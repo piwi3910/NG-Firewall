@@ -113,6 +113,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/rule-sets", label: "Rule sets", doc: "policies#rule-sets", icon: ListChecks, page: <RuleSets />, share: true, of: ["ruleSets"], words: "groups of policies jump chain baseline template" },
   { to: "/zones", label: "Zones", doc: "policies#zones", icon: Boxes, page: <Zones />, words: "segments management access ping" },
   { to: "/addresses", label: "Address objects", doc: "policies#address-objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"], words: "networks ranges groups hosts geo ip country fqdn dns names dynamic lists ready-made private rfc1918 bogons multicast" },
+  { to: "/address-plan", label: "IPAM", doc: "address-plan", icon: MapPinned, page: <AddressPlan />, of: ["subnets", "allocations"], words: "ip address management address plan subnets prefixes cidr allocations reserved addresses reservations free next available utilization address objects" },
   { to: "/services", label: "Services", doc: "policies#services", icon: Plug, page: <Services />, share: true, of: ["services"], words: "ports tcp udp protocols" },
   { to: "/apps", label: "Application control", doc: "apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"], words: "application control layer 7 categories youtube facebook" },
   { to: "/time-ranges", label: "Time ranges", doc: "time-ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "time window maintenance window schedule calendar dates every third friday month school days weekend office hours parental" },
@@ -152,7 +153,6 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/dns", label: "DNS servers", doc: "home-network#dns", item: "DNS", icon: BookA, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns resolver forwarders upstream servers names hosts encrypted dot doh dnssec cache recursive rewrites local domain" },
   { to: "/dns-zones", label: "DNS zones", doc: "dns-filtering#zones-of-your-own", item: "DNS", icon: Globe, page: <DnsZones />, share: true, of: ["dnsFilter"], needs: "modules", words: "authoritative hosted records primary secondary transfer axfr tsig dnssec ds rpz response policy catalog split views trust anchors odoh nexora" },
   { to: "/dynamic-dns", label: "Dynamic DNS", doc: "home-network#a-name-for-your-address", item: "DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns dyndns hostname no-ip duckdns cloudflare dynu" },
-  { to: "/address-plan", label: "IPAM", doc: "address-plan", icon: MapPinned, page: <AddressPlan />, words: "IPAM ip address management subnets allocations" },
   { to: "/routes", label: "Static routes", doc: "routing", icon: RouteIcon, page: <Routes />, share: true, of: ["routes"], words: "gateway default route routing table show ip route lookup rib fib metric next hop" },
   { to: "/routing", label: "Routing protocols", doc: "routing", icon: Waypoints, page: <Protocols />, share: true, of: ["routing"], words: "bgp ospf rip isis bfd router id dynamic routing table learned routes neighbors" },
   { to: "/vrfs", label: "VRFs", doc: "routing", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
@@ -198,14 +198,14 @@ const menu: { to: string; label: string; /** The page of the documentation about
 
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
-  addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
+  addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", allocations: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
   devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups", "workloadBackup.destinations": "/workload-backup", reverseProxies: "/reverse-proxy", kubernetesClusters: "/kubernetes-clusters",
 };
 
 /** The lists whose entries have a dialog of their own that other dialogs can open, by page. */
 const dialogs: Record<string, string> = {
   ...makers,
-  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/policies", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", ptpServers: "/time", "sdwan.sites": "/sdwan", "aiGateway.rules": "/ai-rules", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
+  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/policies", routes: "/routes", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", ptpServers: "/time", "sdwan.sites": "/sdwan", "aiGateway.rules": "/ai-rules", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
   shaping: "/internet-lines", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", virtualMachines: "/virtual-machines", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", portalApps: "/ssl-vpn", controllers: "/switches", backups: "/backups", "workloadBackup.schedules": "/workload-backup",
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */

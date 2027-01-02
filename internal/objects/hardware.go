@@ -203,6 +203,16 @@ func origin(c model.Config, a api.Address, by string) string {
 		}
 		return "Filled by " + strings.Join(from, ", ")
 	}
+	for _, s := range model.List(c.Subnets) {
+		if s.Name == a.Name {
+			return "IPAM, as a subnet"
+		}
+	}
+	for _, x := range model.List(c.Allocations) {
+		if x.Name == a.Name {
+			return "IPAM, in the subnet " + x.Subnet
+		}
+	}
 	return "Typed in the configuration"
 }
 

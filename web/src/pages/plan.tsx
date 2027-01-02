@@ -1,12 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { components } from "../schema";
 import { client, take, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { type Field, Input, type Item } from "../form";
-import { making } from "../making";
+import { Making, making } from "../making";
 import { type Net, useNetworks } from "../networks";
-import { formatIp, inNetwork, parseIp, parseNetwork } from "../addr";
+import { formatIp } from "../addr";
+import { claim, importable, importAll } from "../ipam";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, nameColumn, nameField, names, text } from "./collections";
 import { texts } from "../texts/plan";
@@ -48,7 +49,7 @@ export function AddressPlan() {
         ))}
       </div>
       {subnets.length > 0 && (
-        <Panel title="Type">
+        <Panel title="Utilization">
           <Table head={["Subnet", "Prefix", "Utilization", "Next available", ...(several ? ["Firewalls"] : []), ""]} empty="">
             {subnets.map((s) => (
               <tr key={s.name}>
@@ -135,6 +136,7 @@ export function AddressPlan() {
           macField,
         ]}
       />
+      <NotPlanned />
       {shown && (
         <Dialog title={`${shown.name}, ${shown.prefix}`} side onClose={() => setOpen("")}>
           <p className="mb-4 text-sm text-soft">
@@ -181,22 +183,16 @@ function Unplanned() {
         let name = base;
         for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
         const first = formatIp({ six: n.range.six, n: n.range.first + 1n });
-        // What is planned in the larger network around it now belongs to this one.
-        for (const a of c.allocations ?? []) {
-          const around = c.subnets?.find((s) => s.name === a.subnet);
-          const larger = around && parseNetwork(around.prefix);
-          if (!larger || (around.vrf ?? "") !== (n.vrf ?? "") || larger.six !== n.range.six || larger.bits >= n.range.bits) continue;
-          const whole = a.address.includes("/") ? parseNetwork(a.address) : null;
-          const [from, to = from] = whole ? [whole.first, whole.last].map((x) => ({ six: whole.six, n: x })) : a.address.split("-").map((x) => parseIp(x.trim()));
-          const ends = [inNetwork(n.range, from ?? null), inNetwork(n.range, to ?? null)];
-          if (ends[0] && ends[1]) a.subnet = name;
-          else if (ends[0] || ends[1] || (from && to && from.n < n.range.first && to.n > n.range.last)) throw new Error(`${a.name} (${a.address}) is only partly in ${n.prefix}. Change it in the plan first`);
-        }
+        claim(c, name, n.range, n.vrf);
         (c.subnets ??= []).push({ name, prefix: n.prefix, ...(n.address !== first && { gateway: n.address }), ...(n.vrf && { vrf: n.vrf }) });
       }
     });
   return (
-    <Panel title="Interface subnets not in IPAM" className="mt-4">
+    <Panel
+      title="Interface subnets not in IPAM"
+      className="mt-4"
+      actions={operate && left.length > 1 && <Button disabled={edit.isPending} onClick={() => add(left)}>Add all</Button>}
+    >
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       <Table head={["Prefix", "Interface", "Interface address", ""]} empty="">
         {left.map((n) => (
@@ -214,14 +210,43 @@ function Unplanned() {
           </tr>
         ))}
       </Table>
-      <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3">
-        <span />
-        {operate && left.length > 1 && (
-          <Button disabled={edit.isPending} onClick={() => add(left)}>
-            Add all
-          </Button>
-        )}
-      </div>
+    </Panel>
+  );
+}
+
+/** Address objects that stand for one address, range or network, and can have their place in IPAM too. */
+function NotPlanned() {
+  const draft = useDraft();
+  const edit = useEdit();
+  const { operate } = useRights();
+  const making = useContext(Making);
+  const left = draft.data ? importable(draft.data.config) : [];
+  if (making || !left.length) return null;
+  const add = (names: string[]) => edit.mutate((c) => importAll(c, names));
+  return (
+    <Panel
+      title="Address objects not in IPAM"
+      about={texts.importObjects}
+      className="mt-4"
+      actions={operate && left.length > 1 && <Button disabled={edit.isPending} onClick={() => add(left.map((x) => x.name))}>Import all</Button>}
+    >
+      {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
+      <Table head={["Name", "Address", "Import as", ""]} empty="">
+        {left.map((x) => (
+          <tr key={x.name}>
+            <Cell className="font-medium">{x.name}</Cell>
+            <Cell className="font-mono">{x.value}</Cell>
+            <Cell>{x.subnet === undefined ? "Subnet" : `${x.use === "reserved" ? "Reserved range" : "Host"} in ${x.subnet}`}</Cell>
+            <Cell className="w-0">
+              {operate && (
+                <Button disabled={edit.isPending} aria-label={`Import ${x.name}`} onClick={() => add([x.name])}>
+                  Import
+                </Button>
+              )}
+            </Cell>
+          </tr>
+        ))}
+      </Table>
     </Panel>
   );
 }

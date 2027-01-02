@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowDownToLine, ArrowUpToLine, Ban, Bot, Bug, Building2, CalendarClock, Check as CheckIcon, ChevronDown, Copy, CornerDownRight, EllipsisVertical, Filter, Gauge, Globe, Grid3x3, Hand, KeyRound, Layers, List, LockKeyhole, type LucideIcon, MapPin, Monitor, Network, Pencil, Plus, Power, Replace, Route, ScrollText, Server, ShieldAlert, ShieldCheck, SquareCheck, Stethoscope, Tag as TagIcon, Trash2, Users, X } from "lucide-react";
+import { ArrowDown, ArrowDownToLine, ArrowUpToLine, Ban, Bot, Bug, Building2, CalendarClock, Check as CheckIcon, ChevronDown, Copy, CornerDownRight, EllipsisVertical, Filter, Gauge, Globe, Grid3x3, Hand, KeyRound, Layers, List, LockKeyhole, type LucideIcon, MapPin, MapPinned, Monitor, Network, Pencil, Plus, Power, Replace, Route, ScrollText, Server, ShieldAlert, ShieldCheck, SquareCheck, Stethoscope, Tag as TagIcon, Trash2, Users, X } from "lucide-react";
 import { Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -13,6 +13,7 @@ import { live as onFirewall, scope } from "../scope";
 import { Making, making } from "../making";
 import { Hover, NearMenu } from "../near";
 import { logPage, word } from "../search";
+import { plannedIn } from "../ipam";
 import { addressNamed } from "../known";
 import { aboutService } from "../services";
 import { OffNote } from "../turn";
@@ -51,13 +52,13 @@ const filledBy: Record<string, string> = {
 const objectIcons: Record<string, LucideIcon> = { static: Monitor, group: Layers, dns: Globe, feed: List, interface: Network, zone: Network, device: Monitor, user: Users, country: MapPin, tag: TagIcon };
 
 /** What is in an address object, without leaving the list. */
-function ObjectCard({ o, by }: { o: Config["addresses"][number]; by?: string }) {
+function ObjectCard({ o, by, kind }: { o: Config["addresses"][number]; by?: string; kind?: string }) {
   const now = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), enabled: onFirewall, staleTime: 10_000 }).data?.find((x) => x.name === o.name);
   const holds = [o.values, o.members, o.interfaces, o.zones, o.devices, o.kinds, o.systems, o.users, o.tags, o.countries, o.url ? [o.url] : undefined].flatMap((x) => (x as string[] | undefined) ?? []);
   return (
     <>
       <p className="font-medium text-ink">{o.name}</p>
-      <p className="text-xs text-soft">{[o.description, by && `fills itself: ${by}`].filter(Boolean).join(" · ") || (o.type === "group" ? "Group of objects" : "Address object")}</p>
+      <p className="text-xs text-soft">{[kind, o.description, by && `fills itself: ${by}`].filter(Boolean).join(" · ") || (o.type === "group" ? "Group of objects" : "Address object")}</p>
       {holds.length > 0 && (
         <ul className="mt-2 space-y-0.5 font-mono text-xs text-ink-2">
           {holds.slice(0, 8).map((v) => (
@@ -136,6 +137,15 @@ function Objects({ of, config, policy }: { of: unknown; config: Config; policy: 
   return (
     <span className="flex max-w-xs flex-wrap gap-1.5">
       {list(of).map((name) => {
+        const plan = config.addresses.some((a) => a.name === name) ? undefined : plannedIn(config).find((p) => p.name === name);
+        if (plan)
+          return (
+            <Hover key={name} card={() => <ObjectCard o={{ name, description: plan.description, type: "static", values: [plan.value] }} kind={plan.kind} />}>
+              <Link to={openAt("/address-plan", plan.list, name)} state={from(policy)} className="no-underline! hover:opacity-80">
+                <Tag mono><MapPinned size={12} aria-hidden className="text-soft" />{name}</Tag>
+              </Link>
+            </Hover>
+          );
         const o = addressNamed(config, name);
         const by = filledBy[o?.type ?? ""];
         const Icon = objectIcons[o?.type ?? ""];

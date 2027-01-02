@@ -59,6 +59,7 @@ nav:
       - When something is wrong: troubleshooting.md
   - Firewall:
       - Zones, objects and policies: policies.md
+      - IPAM: address-plan.md
       - Time ranges: time-ranges.md
       - Security posture: security-check.md
       - Encryption: encryption.md
@@ -79,7 +80,6 @@ nav:
       - Floods and port scans: limits.md
       - DNS filtering: dns-filtering.md
   - Network:
-      - IPAM: address-plan.md
       - Network integrations: switches.md
       - IPv6 and IPv4 together: ipv6.md
       - Wi-Fi card: wifi.md

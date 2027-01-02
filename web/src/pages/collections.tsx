@@ -14,6 +14,7 @@ import { JoinedPanels } from "./joined";
 import { RoutingTable } from "./routes";
 import { type Part, Section } from "./system";
 import { useNetworks, useWifi, wifiWords, wifiFields, WifiPanels, WifiState } from "./wifi";
+import { plannedIn } from "../ipam";
 import { knownAddresses, knownOptions, useKnownAddresses } from "../known";
 import { devices, fixedObjects, ipOf, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people, ports } from "../objects";
 import { ofInterface, useNetworks as useNetworksHere } from "../networks";
@@ -25,16 +26,23 @@ import { texts } from "../texts/collections";
 /** Controllers of which the firewall only reads. */
 const readOnlyMakers = ["snmp", "aruba", "ruckus"];
 
-export const names = (key: "interfaces" | "zones" | "addresses" | "subnets") =>
+export const names = (key: "interfaces" | "zones" | "subnets") =>
   making((c, item) => {
-    const those = (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name);
+    const those = (c[key] ?? []).filter((x) => x.name !== item.name);
     if (key === "interfaces") return ports(c, those);
-    const own = those.map((x) => ({ value: x.name }));
-    return key === "addresses" ? [...own, ...knownOptions(c).filter((o) => o.value !== item.name)] : own;
+    return those.map((x) => ({ value: x.name }));
   }, key);
 
-/** What a policy can name: address objects, and the subnets and addresses of the plan. */
-export const objects = (c: Config): { name: string }[] => [...c.addresses, ...(c.subnets ?? []), ...(c.allocations ?? [])];
+/** What a policy can name: address objects, the subnets and addresses of IPAM, and the ready-made objects. */
+export const addressObjects = making(
+  (c, item) =>
+    [
+      ...c.addresses.map((a) => ({ value: a.name, group: "Address objects", ...((a.type ?? "static") === "static" && a.values?.length === 1 && { note: a.values[0], find: `${a.name} ${a.values[0]}` }) })),
+      ...plannedIn(c).map((p) => ({ value: p.name, group: "IPAM", note: p.value, find: `${p.name} ${p.value} ${p.description ?? ""}` })),
+      ...knownOptions(c),
+    ].filter((o) => o.value !== item.name),
+  "addresses", "allocations", "subnets",
+);
 
 /** Names of the plan that an interface can take its address from. */
 export const planned = making((c) => [...(c.subnets ?? []), ...(c.allocations ?? []).filter((a) => (a.use ?? "device") === "device")].map((x) => ({ value: x.name, label: `${"prefix" in x ? x.prefix : x.address}  ${x.name}`, group: "IPAM" })), "subnets");
@@ -272,7 +280,7 @@ export function Interfaces() {
         { key: "providerRule.draftAddress", label: "Draft-3 address format", type: "check", show: is("map-e", "map-t"), help: texts.providerRuleDraftAddress },
         { key: "tunnel.remote", label: "Remote endpoint", options: fixedObjects, placeholder: "203.0.113.9", show: (i) => is(...tunnels)(i) && !evpn(i), help: texts.tunnelRemote4 },
         { key: "tunnel.local", label: "Local endpoint", net: { take: "own" }, options: fixedObjects, show: is("gre", "ipip", "sit", "6rd", "dslite", "vxlan", "l2tp"), help: texts.tunnelLocal },
-        { key: "tunnel.farEnds", label: "Allowed remote VTEPs", type: "list", only: true, options: names("addresses"), show: evpn, help: texts.tunnelFarEnds },
+        { key: "tunnel.farEnds", label: "Allowed remote VTEPs", type: "list", only: true, options: addressObjects, show: evpn, help: texts.tunnelFarEnds },
         { key: "tunnel.routeTarget", label: "Route target", placeholder: "Automatic", show: evpn, help: texts.tunnelRouteTarget },
         { key: "tunnel.id", label: "Tunnel ID (VNI)", type: "number", show: is("gre", "vxlan", "geneve", "l2tp"), help: texts.tunnelId },
         { key: "tunnel.peerId", label: "Peer tunnel ID", help: texts.tunnelPeerId, type: "number", show: is("l2tp"), placeholder: "The same" },
@@ -466,7 +474,10 @@ export function Addresses() {
       title="Address objects"
       about={texts.addressObjects}
       empty="No address objects yet."
-      ready={{ title: "Ready-made", about: texts.readyMade, of: (c) => knownAddresses(c) as unknown as Item[] }}
+      others={[
+        { key: "ready", title: "Ready-made", about: texts.readyMade, of: (c) => knownAddresses(c) as unknown as Item[] },
+        { key: "ipam", title: "IPAM", about: texts.ipamObjects, of: (c) => plannedIn(c).map((p) => ({ ...p, type: "static", values: [p.value] })), path: (i) => [String(i.list), String(i.name)], makes: ["subnets", "allocations"] },
+      ]}
       note={(i) => {
         // Nobody types in what these stand for, so show it without an input.
         const now = live.data?.find((x) => x.name === i.name);
@@ -488,7 +499,7 @@ export function Addresses() {
         {
           head: "Definition",
           cell: (i) =>
-            i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">{live.data?.find((x) => x.name === i.name)?.origin ?? "set by API"}</span> : i.type === "device" ? <Words of={deviceWords(i)} /> : <Words of={i[definedBy[String(i.type)] ?? "values"]} />,
+            i.list ? <span className="flex flex-wrap items-center gap-x-3 gap-y-1"><Words of={i.values} /><span className="text-xs text-soft">{String(i.kind)}</span></span> : i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">{live.data?.find((x) => x.name === i.name)?.origin ?? "set by API"}</span> : i.type === "device" ? <Words of={deviceWords(i)} /> : <Words of={i[definedBy[String(i.type)] ?? "values"]} />,
         },
         {
           head: "Members",
@@ -533,7 +544,7 @@ export function Addresses() {
         },
         { key: "values", label: "Addresses", help: texts.values, net: { take: "network" }, type: "list", placeholder: "10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9", show: is("static") },
         { key: "values", label: "Hostnames", help: texts.values2, type: "list", placeholder: "example.com", show: is("dns") },
-        { key: "members", label: "Members", help: texts.members2, type: "list", only: true, options: names("addresses"), show: is("group") },
+        { key: "members", label: "Members", help: texts.members2, type: "list", only: true, options: addressObjects, show: is("group") },
         { key: "interfaces", label: "Interfaces", help: texts.interfaces2, type: "list", only: true, options: names("interfaces"), show: is("interface") },
         { key: "zones", label: "Zones", type: "list", only: true, options: names("zones"), show: is("zone"), help: texts.zones2 },
         { key: "devices", label: "Devices", help: texts.devices, type: "list", only: true, options: devices, show: is("device"), any: "No named devices" },
@@ -641,7 +652,7 @@ export const Routes = () => (
       { head: "Tag", cell: text("tag") },
     ]}
     fields={[
-      { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: texts.destination },
+      { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: addressObjects, help: texts.destination },
       { key: "gateway", label: "Gateway", help: texts.gateway, net: {}, options: fixedObjects, placeholder: "192.168.1.2", show: (i) => !i.interface },
       { key: "interface", label: "Or tunnel interface", help: texts.interface, type: "choice", none: "No tunnel", options: routeTunnels },
       { key: "metric", label: "Metric", type: "number", help: texts.metric },

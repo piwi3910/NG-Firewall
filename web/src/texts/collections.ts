@@ -90,7 +90,7 @@ export const texts = {
       "\n" +
       "Never allow `https` or `ssh` in the external zone. Use a VPN for remote administration.",
   },
-  addressObjects: { doc: "policies#address-objects", text: "Named addresses for policies, NAT, routes and other features. A change to an object takes effect everywhere it is used. Static objects are edited here and need a commit. Dynamic ones, such as FQDNs, feeds and devices, update by themselves." },
+  addressObjects: { doc: "policies#address-objects", text: "Named addresses for policies, NAT, routes and other features. A change to an object takes effect everywhere it is used. Static objects are edited here and need a commit. Dynamic ones, such as FQDNs, feeds and devices, update by themselves. Subnets and addresses in IPAM are address objects too and share one namespace with these." },
   readyMade: { doc: "policies#ready-made-objects", text: "Predefined objects for private networks, bogons, multicast, public DNS servers and others. They cannot be edited. To change one, add an object with the same name, which then replaces it." },
   type2: { doc: "devices#static-and-dynamic-objects", text: 
       "- Static: hosts, subnets and ranges\n" +
@@ -103,6 +103,7 @@ export const texts = {
       "- Country: GeoIP\n" +
       "- Dynamic: filled by the API, policies or monitors",
   },
+  ipamObjects: { doc: "policies#objects-from-ipam", text: "Every subnet, static address and range in IPAM is an address object under its name, for policies, NAT, routes, groups and all other settings that take one. Edit opens the entry of IPAM. When its address changes there, it changes everywhere." },
   values: { doc: "policies#address-objects", text: "IPv4 and IPv6 hosts, subnets and ranges, such as `10.0.0.5`, `10.0.0.0/22` or `10.0.0.5-10.0.0.9`. Both families can be mixed in one object." },
   values2: { doc: "policies#address-objects", text: "Fully qualified domain names, such as `example.com`. The firewall resolves them regularly and uses all A and AAAA records. Wildcards are not possible. For services with many changing addresses, a web filter or app works better." },
   members2: { doc: "policies#address-objects", text: "Address objects in this group. The group holds the addresses of all of them." },

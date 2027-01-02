@@ -404,6 +404,8 @@ export const status = {
     { name: "quarantine", type: "dynamic", live: true, origin: "Filled by the policy block-scanners", count: 1, entries: ["192.168.1.77"], updated: ago(50) },
     { name: "nas", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.10"] },
     { name: "core-router", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.2"] },
+    { name: "office", type: "static", live: false, origin: "IPAM, as a subnet", count: 1, entries: ["192.168.30.0/24"] },
+    { name: "backup-server", type: "static", live: false, origin: "IPAM, in the subnet office", count: 1, entries: ["192.168.30.10"] },
     { name: "android-phones", type: "device", live: true, origin: "Device detection, which recognises them on the network", count: 1, entries: ["192.168.1.44"], hardware: ["02:00:00:00:00:44"], updated: ago(1) },
   ],
   "/changelog": {

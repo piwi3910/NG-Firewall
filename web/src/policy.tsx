@@ -7,7 +7,7 @@ import { type Field, flatten, Input, type Item, unflatten, same, useNaming } fro
 import { type About, Help } from "./help";
 import { Making, making } from "./making";
 import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
-import { descriptionField, nameField, names, priorities, tagOptions } from "./pages/collections";
+import { addressObjects, descriptionField, nameField, names, priorities, tagOptions } from "./pages/collections";
 import { appChoices, useApps } from "./pages/apps";
 import { sdwanHubs, sdwanLines, sdwanQualities } from "./pages/sdwan";
 import { serviceOptions } from "./services";
@@ -449,9 +449,9 @@ export function place(c: Config, item: Item, old?: string, next?: { to: string; 
 /** A policy as the configuration keeps it. */
 const tidy = (i: Item): Item => ({ from: "", to: "", ...unflatten(Object.fromEntries(Object.entries(fitting(i)).filter(([k, v]) => filled(v) || k === "from" || k === "to")), every) });
 
-const sourcesField: Field = { key: "sources", label: "Sources", help: texts.sources, type: "list", only: true, options: names("addresses"), any: "Any address" };
+const sourcesField: Field = { key: "sources", label: "Sources", help: texts.sources, type: "list", only: true, options: addressObjects, any: "Any address" };
 const usersField = (i: Item): Field => ({ key: "users", label: "Users and groups", help: texts.users, type: "list", only: true, options: people, any: signsIn(i) ? "Any authenticated user" : "Any user" });
-const destinationsField = (served: boolean): Field => ({ key: "destinations", label: served ? "Original destination address" : "Destinations", help: texts.destinations, type: "list", only: true, options: names("addresses"), any: served ? "Any address of the firewall" : "Any address" });
+const destinationsField = (served: boolean): Field => ({ key: "destinations", label: served ? "Original destination address" : "Destinations", help: texts.destinations, type: "list", only: true, options: addressObjects, any: served ? "Any address of the firewall" : "Any address" });
 const servicesField = (served: boolean): Field => ({ key: "services", label: "Services", help: texts.services, type: "list", only: true, options: serviceOptions, any: served ? "Choose a service" : "Any service" });
 const appsField = (apps: Parameters<typeof appChoices>[0]): Field => ({ key: "apps", label: "Apps", help: texts.apps, type: "list", only: true, options: making((c) => appChoices(apps, c), "apps"), any: "Any app" });
 const takesUsers = (i: Item) => !serves(i) || signsIn(i) || has(i, "users");

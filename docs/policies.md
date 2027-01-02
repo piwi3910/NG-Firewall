@@ -94,6 +94,31 @@ out who tries a forbidden port.
 Lists of countries come from DB-IP every month, see [IP Geolocation by DB-IP](https://db-ip.com)
 (CC BY 4.0). A VPN or a mobile network can hide where somebody is.
 
+### Objects from IPAM
+
+Every subnet, address and range in [IPAM](address-plan.md) is an address object under its own name. Policies, NAT, routes, groups and
+all other settings that take an object take these too, and a change in IPAM takes effect everywhere.
+
+=== "Web interface"
+
+    **Policies and objects › Address objects** has them in the group **IPAM**, where you can add and edit them as well. Menus for address objects
+    show them with their addresses under **IPAM**, and end with **New IPAM address** and **New IPAM subnet**.
+
+    ![A policy with names from IPAM](images/gui/policies/policies+backup-nas.png)
+
+=== "Command line"
+
+    ```
+    fw# set subnet office prefix 192.168.30.0/24
+    fw# set allocation backup-server subnet office address 192.168.30.10
+    fw# set policy backup-nas from inside to guest source office destination backup-server action allow
+    fw# commit
+    fw# exit
+    fw> show objects office
+    ```
+
+Static objects with one address or prefix can [move to IPAM](address-plan.md#from-address-objects) and keep their name.
+
 ### Ready-made objects
 
 Every firewall has objects for well-known networks. Use them wherever an address object can be chosen, without adding

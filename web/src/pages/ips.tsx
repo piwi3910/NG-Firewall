@@ -6,7 +6,7 @@ import { Feature, type Mode, passing, PolicyModes, turn } from "../feature";
 import { LogLink } from "../logs";
 import type { Field } from "../form";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { names, offField } from "./collections";
+import { addressObjects, offField } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/ips";
 
@@ -30,7 +30,7 @@ const settings: Field[] = [
     none: "Fail open: pass uninspected",
     options: () => [{ value: "deny", label: "Fail closed: drop" }],
   },
-  { key: "homeNetworks", label: "Protected networks (HOME_NET)", type: "list", only: true, options: names("addresses"), help: texts.homeNetworks },
+  { key: "homeNetworks", label: "Protected networks (HOME_NET)", type: "list", only: true, options: addressObjects, help: texts.homeNetworks },
   { key: "updateHours", label: "Signature update interval (hours)", help: texts.updateHours, type: "number", placeholder: "24" },
 ];
 

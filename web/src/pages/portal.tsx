@@ -7,7 +7,7 @@ import type { Field } from "../form";
 import { certificates, fixedObjects, people } from "../objects";
 import { live as onFirewall } from "../scope";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { descriptionField, nameColumn, nameField, names } from "./collections";
+import { addressObjects, descriptionField, nameColumn, nameField, names } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/portal";
 
@@ -16,7 +16,7 @@ const settings: Field[] = [
   { key: "certificate", label: "Certificate", type: "choice", options: certificates, help: texts.certificate },
   { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: texts.from },
   { key: "title", label: "Title", placeholder: "the name of the portal", help: texts.title },
-  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), help: texts.sources },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: addressObjects, help: texts.sources },
   { key: "port", label: "Port", type: "number", placeholder: "443", help: texts.port },
   { key: "withoutTwoFactor", label: "Allow users without MFA", type: "check", help: texts.withoutTwoFactor },
 ];

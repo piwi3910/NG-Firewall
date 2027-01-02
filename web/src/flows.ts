@@ -129,13 +129,14 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
   },
   {
     title: "What policies match and apply",
-    pages: ["/addresses", "/services", "/apps", "/time-ranges", "/shaping", "/web-filters"],
+    pages: ["/addresses", "/address-plan", "/services", "/apps", "/time-ranges", "/shaping", "/web-filters"],
     draw: (c) => [
       {
         icon: Tags, name: "Match",
         parts: [
           { name: "Zones", to: "/zones", value: c.zones.length },
           count("Address objects", c.addresses.length, "/addresses"),
+          count("IPAM", (c.subnets?.length ?? 0) + (c.allocations?.length ?? 0), "/address-plan"),
           count("Services", c.services.length, "/services"),
           count("Applications", using(c, (p) => p.apps?.length), "/apps"),
           count("Time ranges", c.timeRanges?.length ?? 0, "/time-ranges"),
