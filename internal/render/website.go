@@ -214,7 +214,7 @@ func (h *proxyConf) tlsOptions(s api.PublishedService) string {
 	if pem := model.ClientAuthorities(h.c, w.Tls); pem != "" {
 		// Required as well. Visitors without one then get an explanation
 		// instead of a connection that breaks.
-		f := ProxyClients + w.Name + ".pem"
+		f := ProxyClients + strings.ReplaceAll(w.Name, "/", ":") + ".pem"
 		h.files[f] = pem
 		out = append(out, "verify optional ca-file "+f)
 	}
@@ -405,7 +405,7 @@ func (h *proxyConf) accounts(services []api.PublishedService) {
 		if len(model.List(w.Accounts)) == 0 || s.Mode != "https" && s.Mode != "http" {
 			continue
 		}
-		list := "accounts_" + w.Name
+		list := "accounts_" + strings.ReplaceAll(w.Name, "/", ":") // as in the names of those from a cluster
 		h.userlists[list] = model.List(w.Accounts)
 		is := isService(s)
 		h.line("    http-request auth realm %s if %s !{ http_auth(%s) }", w.Name, is, list)
