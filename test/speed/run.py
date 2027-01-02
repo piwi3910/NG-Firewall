@@ -172,13 +172,19 @@ def pppoe():
     for f in ("chap-secrets",):
         open("/etc/ppp/" + f, "a").write('"me" * "secret" *\n')
     open(f"{tmp}/options", "w").write(f"require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\ndebug\nlogfile {tmp}/pppd-server.log\n")
-    # pppoe-server asks for a plugin by the name that it had before ppp 2.5.
-    for f in glob.glob("/usr/lib/**/pppd/*/pppoe.so", recursive=True):
-        if not os.path.exists(f"{os.path.dirname(f)}/rp-pppoe.so"):
-            os.symlink("pppoe.so", f"{os.path.dirname(f)}/rp-pppoe.so")
-    # It also starts pppd without a place for its complaints.
+    # pppoe-server calls the plugin and its options by the names that they had before
+    # ppp 2.5, and hides what pppd says about that.
     shutil.copy("/usr/sbin/pppd", f"{tmp}/pppd")
-    open(f"{tmp}/pppd.sh", "w").write(f'#!/bin/sh\necho "$@" >>{tmp}/pppd-start.log\nexec {tmp}/pppd "$@" >>{tmp}/pppd-start.log 2>&1\n')
+    open(f"{tmp}/pppd.sh", "w").write(f"""#!/bin/bash
+a=("$@")
+for i in "${{!a[@]}}"; do
+	case "${{a[i]}}" in
+	*/rp-pppoe.so) a[i]=pppoe.so ;;
+	rp_pppoe_*) a[i]=pppoe-${{a[i]#rp_pppoe_}} ;;
+	esac
+done
+exec {tmp}/pppd "${{a[@]}}" >>{tmp}/pppd-start.log 2>&1
+""")
     os.chmod(f"{tmp}/pppd.sh", 0o755)
     server = ["unshare", "-m", "sh", "-c", f'mount --bind {tmp}/pppd.sh /usr/sbin/pppd && exec "$@"', "sh"]
     spawn(server + ["pppoe-server", "-F", "-k", "-I", "twan", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/options"], "wan", "pppoe-server")
