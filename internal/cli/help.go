@@ -182,6 +182,7 @@ var operational = []command{
 		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
 		leaf("vpn-certificate", "Certificate that IPsec clients and devices on Wi-Fi with accounts must trust"),
+		leaf("load-balancers", "Live state of the load balancer: its frontends, backends and servers"),
 		leaf("published-services", "Health and traffic of published services and their servers"),
 		leaf("certificates", "Certificates, when they expire, what uses them and what went wrong"),
 		leaf("authorities", "Own authorities in the draft, which devices have to trust"),
@@ -343,6 +344,11 @@ var operational = []command{
 	{word: "quarantine", help: "Cut a device off, or let it back", next: []command{
 		{word: "add", help: "Cut a device off now", args: quarantineArgs},
 		{word: "release", help: "Let a device back", args: quarantined},
+	}},
+	{word: "load-balancer", help: "Take a server out of a load balancer, or put it back", next: []command{
+		{word: "on", help: "The server gets traffic again", args: balancedServers},
+		{word: "drain", help: "The server keeps its visitors and gets no new ones", args: balancedServers},
+		{word: "off", help: "The server gets nothing any more", args: balancedServers},
 	}},
 	{word: "block", help: "Block a sender on the internet for a while, at once", args: quarantineArgs},
 	{word: "unblock", help: "Let a blocked sender back", args: blockedSenders},

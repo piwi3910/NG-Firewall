@@ -1160,6 +1160,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/load-balancers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health and traffic of the load balancer, with its frontends, backends and servers */
+        get: operations["getLoadBalancers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/load-balancers/{name}/servers/{entry}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Take a server of a load balancer out, or put it back, at once
+         * @description This commits only this change, as a version of its own. Other changes in the draft stay there
+         */
+        put: operations["turnServer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/certificates": {
         parameters: {
             query?: never;
@@ -6151,6 +6188,19 @@ export interface components {
             interfaces: components["schemas"]["InterfaceMeasurements"][];
             machine: components["schemas"]["MachineMeasurements"];
             log: components["schemas"]["LogMeasurements"];
+            published: components["schemas"]["PublishedMeasurements"][];
+        };
+        /** @description A policy that uses a load balancer */
+        PublishedMeasurements: {
+            name: string;
+            /** @description Requests or connections per second */
+            requests: components["schemas"]["Values"];
+            /** @description Failed connections, and answers with 5xx, per second */
+            errors: components["schemas"]["Values"];
+            /** @description Milliseconds until a server answers */
+            response: components["schemas"]["Values"];
+            /** @description Percent of the servers that work */
+            up: components["schemas"]["Values"];
         };
         /** @description One for each step. It is -1 where nothing was measured */
         Values: number[];
@@ -7478,6 +7528,9 @@ export interface components {
         };
         PublishedStatus: {
             name: string;
+            /** @description Load balancer that it uses */
+            pool?: string;
+            mode?: string;
             /** @description At least one server can answer */
             up: boolean;
             /**
@@ -7494,19 +7547,199 @@ export interface components {
             bytesIn: number;
             /** Format: int64 */
             bytesOut: number;
+            /**
+             * Format: int64
+             * @description New connections or requests in the last second
+             */
+            perSecond?: number;
+            /**
+             * Format: int64
+             * @description Visitors that wait for a free server
+             */
+            queued?: number;
+            /**
+             * Format: int64
+             * @description Connections to servers that failed and answers that broke off
+             */
+            errors?: number;
+            /**
+             * Format: int64
+             * @description How often a connection was tried again, or went to another server
+             */
+            retries?: number;
+            answers?: components["schemas"]["HttpAnswers"];
+            times?: components["schemas"]["ProxyTimes"];
+            /**
+             * Format: int64
+             * @description Time since it went up or down
+             */
+            changedSeconds?: number;
+            /**
+             * Format: int64
+             * @description How long no server worked
+             */
+            downSeconds?: number;
             servers: components["schemas"]["PublishedServerStatus"][];
+        };
+        /** @description Answers by the first digit of their status */
+        HttpAnswers: {
+            /**
+             * Format: int64
+             * @description 1xx and 2xx
+             */
+            ok: number;
+            /**
+             * Format: int64
+             * @description 3xx
+             */
+            redirect: number;
+            /**
+             * Format: int64
+             * @description 4xx
+             */
+            clientError: number;
+            /**
+             * Format: int64
+             * @description 5xx
+             */
+            serverError: number;
+        };
+        /** @description Averages over the last 1024 requests or connections, in milliseconds */
+        ProxyTimes: {
+            /** Format: int64 */
+            queue: number;
+            /** Format: int64 */
+            connect: number;
+            /**
+             * Format: int64
+             * @description Until the server begins to answer. 0 for tcp
+             */
+            response: number;
+            /** Format: int64 */
+            total: number;
         };
         PublishedServerStatus: {
             name: string;
+            /** @description Name in the load balancer. An address object adds several servers for one entry */
+            entry?: string;
             address: string;
             /** @enum {string} */
-            state: "up" | "down" | "unchecked" | "disabled";
+            state: "up" | "down" | "unchecked" | "draining" | "disabled";
             /** @description Result of the last health check */
             check?: string;
+            /**
+             * Format: int64
+             * @description Duration of the last health check
+             */
+            checkMilliseconds?: number;
+            /** @description Only works when the others are down */
+            backup?: boolean;
+            /** Format: int64 */
+            weight?: number;
             /** Format: int64 */
             connections: number;
             /** Format: int64 */
+            maxConnections?: number;
+            /** Format: int64 */
+            queued?: number;
+            /** Format: int64 */
+            perSecond?: number;
+            /** Format: int64 */
             totalConnections: number;
+            /** Format: int64 */
+            bytesIn?: number;
+            /** Format: int64 */
+            bytesOut?: number;
+            /** Format: int64 */
+            errors?: number;
+            answers?: components["schemas"]["HttpAnswers"];
+            times?: components["schemas"]["ProxyTimes"];
+            /**
+             * Format: int64
+             * @description How often it went down
+             */
+            failures?: number;
+            /**
+             * Format: int64
+             * @description Time since it went up or down
+             */
+            changedSeconds?: number;
+            /** Format: int64 */
+            downSeconds?: number;
+        };
+        LoadBalancerStatus: {
+            /** @description It only runs while a policy uses it */
+            running: boolean;
+            /**
+             * Format: int64
+             * @description Since the last change of a published service or certificate
+             */
+            uptimeSeconds?: number;
+            /**
+             * Format: int64
+             * @description Of visitors and to servers
+             */
+            connections?: number;
+            /** Format: int64 */
+            maxConnections?: number;
+            frontends: components["schemas"]["FrontendStatus"][];
+            backends: components["schemas"]["PublishedStatus"][];
+        };
+        /** @description A port of the firewall where visitors from one zone come in */
+        FrontendStatus: {
+            zone: string;
+            /** @description Empty means any address of the firewall */
+            address?: string;
+            port: number;
+            mode: string;
+            /** @description Policies that offer something here */
+            services: string[];
+            up: boolean;
+            /**
+             * Format: int64
+             * @description Open now
+             */
+            connections: number;
+            /**
+             * Format: int64
+             * @description The most that were open at the same time
+             */
+            mostConnections?: number;
+            /** Format: int64 */
+            maxConnections?: number;
+            /**
+             * Format: int64
+             * @description New connections in the last second
+             */
+            perSecond: number;
+            /** Format: int64 */
+            requestsPerSecond?: number;
+            /** Format: int64 */
+            totalConnections: number;
+            /** Format: int64 */
+            totalRequests?: number;
+            /** Format: int64 */
+            bytesIn: number;
+            /** Format: int64 */
+            bytesOut: number;
+            /**
+             * Format: int64
+             * @description Requests and connections that were refused
+             */
+            denied: number;
+            /**
+             * Format: int64
+             * @description Requests that made no sense or broke off
+             */
+            errors: number;
+            answers?: components["schemas"]["HttpAnswers"];
+        };
+        ServerTurn: {
+            /**
+             * @description on gives it traffic, drain only lets visitors finish that it has, off ends everything
+             * @enum {string}
+             */
+            state: "on" | "drain" | "off";
         };
         VpnStatus: {
             interface: string;
@@ -9726,16 +9959,97 @@ export interface components {
              */
             serverTls?: "none" | "verify" | "no-verify";
             /**
-             * @description How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+             * @description How to choose a server. source keeps a visitor on one server by address. random takes the less
+             *     busy of two random servers. first fills one server up to its max-connections before the next.
+             *     path, parameter and header send requests with the same one to the same server, such as for a
+             *     cache, for https and http. Empty means round-robin
              * @enum {string}
              */
-            balance?: "round-robin" | "least-connections" | "source";
-            /** @description Keep a visitor on one server with a cookie, for https and http */
+            balance?: "round-robin" | "least-connections" | "source" | "random" | "first" | "path" | "parameter" | "header";
+            /** @description Name of the parameter in the address, or of the header, for balance parameter and header */
+            balanceBy?: string;
+            /** @description Keep a visitor on one server with a cookie, for https and http. The same as persistence cookie */
             sticky?: boolean;
-            /** @description Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections */
+            /**
+             * @description Keep a visitor on the server that answered first. cookie adds one of the firewall. source
+             *     remembers the address, also for tcp. header and application-cookie remember the value of
+             *     persistence-name. Empty means that each request or connection can go to another server
+             * @enum {string}
+             */
+            persistence?: "cookie" | "source" | "header" | "application-cookie";
+            /** @description Name of the header or cookie to remember. For persistence cookie, the name of the cookie that the firewall adds */
+            persistenceName?: string;
+            /** @description How long a visitor who does nothing is remembered. Empty means 30, and for persistence cookie until the browser closes */
+            persistenceMinutes?: number;
+            /**
+             * @description How to check the servers. tcp only connects, http asks for health-path, tls also begins the
+             *     encryption, and the others greet such a server. none always sends traffic. Empty means http with
+             *     a health-path and tcp without
+             * @enum {string}
+             */
+            healthType?: "tcp" | "http" | "tls" | "smtp" | "mysql" | "postgresql" | "redis" | "ldap" | "none";
+            /** @description Path that must answer with 2xx or 3xx, such as /health. Empty only checks if the server accepts connections */
             healthPath?: string;
             /** @description Time between health checks. Empty means 5 */
             healthSeconds?: number;
+            /**
+             * @description Method of the http check. Empty means GET
+             * @enum {string}
+             */
+            healthMethod?: "GET" | "HEAD" | "OPTIONS";
+            /** @description Host name that the http check asks for. Empty means the first name of the website */
+            healthHost?: string;
+            /** @description Answers that are good for the http check, such as 200 or 200-299,401. Empty means 200-399 */
+            healthStatus?: string;
+            /** @description Text that the answer to the http check must contain */
+            healthText?: string;
+            /** @description Port for the checks. Empty means the one of the server */
+            healthPort?: number;
+            /** @description Seconds to wait for the answer to a check. Empty means 5 */
+            healthTimeout?: number;
+            /** @description Failed checks in a row until a server is down. Empty means 3 */
+            healthFall?: number;
+            /** @description Good checks in a row until a server is up again. Empty means 2 */
+            healthRise?: number;
+            /** @description User without a password that the mysql or postgresql check signs in with. Empty for mysql only reads its greeting */
+            healthUser?: string;
+            /** @description Also take a server out after 10 errors in a row with the traffic of visitors, without waiting for a check */
+            passiveChecks?: boolean;
+            /** @description Port where a program on the server answers how busy it is, such as 50%, drain or maint. This is the agent check of HAProxy */
+            agentPort?: number;
+            /** @description End the connections of a server that goes down, so that clients connect again to another one */
+            closeWhenDown?: boolean;
+            /** @description Share the work among all backup servers when the others are down. Otherwise only the first one works */
+            allBackups?: boolean;
+            /** @description Seconds in which a server that is back gets its full share little by little */
+            slowStart?: number;
+            /** @description Seconds to wait until a server accepts a connection. Empty means 5 */
+            connectTimeout?: number;
+            /** @description Seconds to wait for the answer to a request, for https and http. Empty means 60 */
+            responseTimeout?: number;
+            /** @description Seconds until a quiet connection ends, for WebSockets, tls and tcp. Empty means 3600 */
+            idleTimeout?: number;
+            /** @description Seconds that a visitor waits for a free server when all have their max-connections. Empty means 10 */
+            queueTimeout?: number;
+            /** @description How often to try again when a server does not accept a connection. The last time is with another server. Empty means 3 */
+            retries?: number;
+            /** @description Also try again when a server gives no answer, or 502, 503 or 504. Only for GET, HEAD and OPTIONS, which change nothing on the server */
+            retryRequests?: boolean;
+            /** @description Name to ask the servers for with encryption (SNI), which their certificate must have with server-tls verify. Empty means the name that the visitor asks for */
+            serverName?: string;
+            /** @description Certificate of the authority that signed those of the servers, as PEM text, for server-tls verify. Empty means the authorities that Debian trusts */
+            serverAuthority?: string;
+            /** @description Certificate that the firewall shows to the servers (mutual TLS) */
+            clientCertificate?: string;
+            /** @description Speak HTTP/2 with the servers, such as for gRPC, for https and http */
+            http2?: boolean;
+            /**
+             * @description Tell the servers the address of the visitor with the PROXY protocol, also for tcp. The servers must expect it
+             * @enum {string}
+             */
+            proxyProtocol?: "v1" | "v2";
+            /** @description Page that visitors see while no server works, as HTML, for https and http */
+            errorPage?: string;
         };
         KubernetesBackend: {
             /** @description Cluster where the service runs */
@@ -11736,10 +12050,11 @@ export interface components {
          *     that failed or works again, or a restore that ended, device is one that was never seen before, if device
          *     detection reports them, line is an internet line that does not work or is slower than promised,
          *     api-key is an API key that ends soon or may have been copied, change-request is a change of the
-         *     configuration that waits for approval
+         *     configuration that waits for approval,
+         *     load-balancer is a server of a load balancer that goes down or comes back, or the last one that works
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "ssh-request" | "backup" | "workload-backup" | "device" | "line" | "api-key" | "change-request";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "ssh-request" | "backup" | "workload-backup" | "device" | "line" | "api-key" | "change-request" | "load-balancer";
         AlertTarget: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -13301,6 +13616,7 @@ export interface components {
             healthPath?: string;
             /** @description Time between health checks. Empty means 5 */
             healthSeconds?: number;
+            pool?: components["schemas"]["ServerPool"];
             /** @description Write a log entry for each request or connection */
             log?: boolean;
             protection?: components["schemas"]["WebFirewallProtection"];
@@ -13382,6 +13698,12 @@ export interface components {
             weight?: number;
             /** @description Only use it when all others are down */
             backup?: boolean;
+            /** @description Connections, or requests for https and http, that it gets at the same time. More wait for a free server */
+            maxConnections?: number;
+            /** @description How many servers the host name can stand for. Each address that DNS has for the name is a server then. Empty means one */
+            instances?: number;
+            /** @description Send it no new visitors. Those it has can finish, and stay with persistence cookie */
+            draining?: boolean;
             /** @description Send it no traffic */
             disabled?: boolean;
         };
@@ -15259,6 +15581,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublishedStatus"][];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLoadBalancers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadBalancerStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    turnServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the load balancer */
+                name: string;
+                /** @description Name of the server in the load balancer */
+                entry: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerTurn"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

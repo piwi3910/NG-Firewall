@@ -54,19 +54,6 @@ func WebsiteSources(c Config) []string {
 	return slices.Compact(out)
 }
 
-// WithPool gives a published service the servers of a pool.
-func WithPool(s api.PublishedService, pool api.ServerPool) api.PublishedService {
-	s.Servers, s.Sticky, s.HealthPath, s.HealthSeconds = pool.Servers, pool.Sticky, pool.HealthPath, pool.HealthSeconds
-	s.ServerTls, s.Balance = nil, nil
-	if pool.ServerTls != nil {
-		s.ServerTls = ptr(api.PublishedServiceServerTls(*pool.ServerTls))
-	}
-	if pool.Balance != nil {
-		s.Balance = ptr(api.PublishedServiceBalance(*pool.Balance))
-	}
-	return s
-}
-
 // PoolNamed finds a pool of servers.
 func PoolNamed(c Config, name string) (api.ServerPool, bool) {
 	for _, p := range List(c.ServerPools) {
