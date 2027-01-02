@@ -24,6 +24,22 @@ test("warns about weak encryption in forms", () => {
   assert.equal(weak("guestAccess.certificate", undefined, {}), true);
 });
 
+test("knows which load balancers send requests without encryption", () => {
+  const pool = (address, config, more) => weakness("serverPools.serverTls", undefined, { name: "shop", servers: [{ address }], ...more }, config);
+  const proxy = (mode) => ({ policies: [], reverseProxies: [{ name: "site", pool: "shop", mode }] });
+  assert.equal(pool("192.168.1.5").note, true); // not used yet
+  assert.equal(pool("192.168.1.5", proxy()).note, true);
+  assert.equal(pool("203.0.113.5", proxy()).note, false);
+  assert.equal(pool("203.0.113.5", proxy("tls-passthrough")), undefined);
+  assert.equal(pool("203.0.113.5", { policies: [{ name: "db", sendTo: { pool: "shop" } }] }), undefined);
+  assert.equal(pool("203.0.113.5", { policies: [{ name: "web", sendTo: { pool: "shop", mode: "http" } }] }).note, false);
+  assert.equal(pool("192.168.1.5", undefined, { container: "shop" }), undefined);
+  assert.equal(weakness("serverPools.serverTls", undefined, { name: "shop", servers: [{ address: "203.0.113.5", state: "off" }] }).note, true);
+  assert.equal(weak("serverPools.serverTls", "verify", { name: "shop" }), false);
+  assert.equal(weakness("portalApps.serverTls", undefined, { address: "nas.example.com" }).note, false);
+  assert.equal(weak("portalApps.serverTls", undefined, { address: "192.168.1.5", kind: "vnc" }), false);
+});
+
 test("knows which hosts are on the internet", () => {
   const remote = (host, config) => weak("interfaces.tunnel.remote", host, { type: "gre" }, config);
   for (const host of ["8.8.8.8", "2001:4860:4860::8888", "branch.example.com", "[2001:4860:4860::8888]:53", "8.8.8.8:53"]) assert.equal(remote(host), true, host);

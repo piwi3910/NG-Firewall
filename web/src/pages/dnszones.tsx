@@ -497,8 +497,8 @@ export function DnsZones() {
         <Hosts
           kind="zone"
           title="Zones"
-          noun="zone"
-          empty="No zones."
+          noun="DNS zone"
+          empty="No DNS zones."
           fields={zoneFields}
           fresh={{ kind: "primary" }}
           toForm={zoneForm}

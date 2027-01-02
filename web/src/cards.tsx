@@ -472,7 +472,7 @@ function Attacks({ card, range }: CardProps) {
   const rows = (r.data?.lists[0]?.rows ?? []).slice(0, fits(card, 36));
   return (
     <div className="h-full overflow-hidden">
-      <Ranking empty={why(r, r.data && !r.data.enabled ? "Reports are turned off, so nothing is counted." : on ? "No attacks found." : "Intrusion prevention is turned off.")} rows={rows.map((x) => ({ key: x.key, label: x.label ?? x.key, value: x.count, text: `${x.count.toLocaleString()}×`, title: `${x.label ?? x.key}, last ${when(x.last)}`, to: () => void go(reportPage("attacks", range)) }))} />
+      <Ranking empty={why(r, r.data && !r.data.enabled ? "Reporting is disabled." : on ? "No attacks found." : "Intrusion prevention is disabled.")} rows={rows.map((x) => ({ key: x.key, label: x.label ?? x.key, value: x.count, text: `${x.count.toLocaleString()}×`, title: `${x.label ?? x.key}, last ${when(x.last)}`, to: () => void go(reportPage("attacks", range)) }))} />
     </div>
   );
 }
@@ -502,7 +502,7 @@ function Threats() {
         <Legend series={series} />
       </div>
       <div className="min-h-0 flex-1">
-        <TimeChart bars label="Packets stopped by threat blocking" series={series} from={Date.parse(h[0]?.time ?? "") || 0} step={3600_000} format={whole} empty={why(t, t.data?.active ? "Nothing from the lists was stopped." : "Threat blocking is turned off.")} />
+        <TimeChart bars label="Packets stopped by threat blocking" series={series} from={Date.parse(h[0]?.time ?? "") || 0} step={3600_000} format={whole} empty={why(t, t.data?.active ? "Nothing from the lists was stopped." : "Threat blocking is disabled.")} />
       </div>
     </div>
   );
@@ -552,7 +552,7 @@ function InternetLines() {
   const tested = l.data?.tests[0];
   return (
     <Lines
-      empty={why(l, "No internet line is measured.")}
+      empty={why(l, "No WAN interface is measured.")}
       lines={[
         ...(l.data?.lines ?? []).map((x) => ({
           key: x.interface, to: "/internet-lines", main: <span className="font-mono">{x.interface}</span>,
@@ -571,7 +571,7 @@ function Peers() {
   const peers = (v.data ?? []).flatMap((t) => t.peers.map((p) => ({ ...p, interface: t.interface })));
   return (
     <Lines
-      empty={why(v, v.data?.length ? "Nobody is set up for the VPN yet." : "No VPN is set up.")}
+      empty={why(v, v.data?.length ? "No VPN peers yet." : "No VPN is set up.")}
       lines={peers.sort((a, b) => Number(b.connected) - Number(a.connected)).map((p) => ({ key: `${p.interface} ${p.name}`, to: pageOfTunnel(c, p.interface), main: p.user ?? p.name, about: `${p.interface}, ↓ ${bytes(p.rxBytes)} ↑ ${bytes(p.txBytes)}`, end: <Tag tone={p.connected ? "good" : "plain"}>{p.connected ? "connected" : "not connected"}</Tag> }))}
     />
   );
@@ -621,7 +621,7 @@ function Subnets({ card }: CardProps) {
 
 function Monitors() {
   const m = useQuery({ queryKey: ["monitors"], queryFn: () => take(client.GET("/status/monitors")), refetchInterval: 10_000 });
-  return <Lines empty={why(m, "Nothing is watched. Add a monitor from the title.")} lines={(m.data ?? []).map((x) => ({ key: x.name, main: x.name, about: x.error ?? (x.milliseconds !== undefined ? `${Math.round(x.milliseconds)} ms` : undefined), to: openAt("/monitors", "monitors", x.name), end: <Tag tone={!x.tested ? "plain" : x.up ? "good" : "bad"}>{!x.tested ? "not tested" : x.up ? "up" : "down"}</Tag> }))} />;
+  return <Lines empty={why(m, "No monitors yet.")} lines={(m.data ?? []).map((x) => ({ key: x.name, main: x.name, about: x.error ?? (x.milliseconds !== undefined ? `${Math.round(x.milliseconds)} ms` : undefined), to: openAt("/monitors", "monitors", x.name), end: <Tag tone={!x.tested ? "plain" : x.up ? "good" : "bad"}>{!x.tested ? "not tested" : x.up ? "up" : "down"}</Tag> }))} />;
 }
 
 const balancerPage = "/load-balancers";
@@ -884,13 +884,13 @@ function Names({ range }: CardProps) {
     { label: "Answered", color: colors.plain, values: d?.questions.map((n, i) => Math.max(0, n - (d.blocked[i] ?? 0))) ?? [] },
     { label: "Blocked", color: colors.stopped, values: d?.blocked ?? [] },
   ];
-  return <TimeChart label="DNS queries" bars series={series} from={Date.parse(d?.from ?? "") || 0} step={(d?.stepSeconds ?? 60) * 1000} format={whole} empty={on ? why(a, "Nobody asked in this time.") : filterOff} />;
+  return <TimeChart label="DNS queries" bars series={series} from={Date.parse(d?.from ?? "") || 0} step={(d?.stepSeconds ?? 60) * 1000} format={whole} empty={on ? why(a, "No queries in this period.") : filterOff} />;
 }
 function BlockedNames({ card, range }: CardProps) {
   const go = useNavigate();
   const on = Boolean(useFilter().data?.screens);
   const a = useDnsActivity(dnsRange(range), on);
-  return <Ranking rows={(a.data?.blockedNames ?? []).slice(0, fits(card, 38)).map((c) => ({ key: c.key, label: c.key, value: c.count, text: c.count.toLocaleString(), to: () => void go(`/dns-activity?${new URLSearchParams({ name: c.key })}`) }))} empty={on ? why(a, "Nothing was blocked in this time.") : filterOff} />;
+  return <Ranking rows={(a.data?.blockedNames ?? []).slice(0, fits(card, 38)).map((c) => ({ key: c.key, label: c.key, value: c.count, text: c.count.toLocaleString(), to: () => void go(`/dns-activity?${new URLSearchParams({ name: c.key })}`) }))} empty={on ? why(a, "No blocked queries in this period.") : filterOff} />;
 }
 function AiCost({ card, range }: CardProps) {
   const on = Boolean(useGateway().data?.working);
@@ -903,7 +903,7 @@ function AiCost({ card, range }: CardProps) {
         {dollars(d.total.dollars)} <span className="truncate text-xs font-normal text-soft">{many(d.total.inputTokens + d.total.outputTokens)} tokens in {many(d.total.requests)} requests</span>
       </p>
       <div className="min-h-0 flex-1 overflow-hidden">
-        <Ranking rows={[...d.people].sort((a, b) => b.dollars - a.dollars || b.requests - a.requests).slice(0, Math.max(1, fits(card, 38) - 1)).map((p) => ({ key: p.key, label: p.key || "Unknown", value: p.dollars, text: dollars(p.dollars) }))} empty="Nobody used it in this time." />
+        <Ranking rows={[...d.people].sort((a, b) => b.dollars - a.dollars || b.requests - a.requests).slice(0, Math.max(1, fits(card, 38) - 1)).map((p) => ({ key: p.key, label: p.key || "Unknown", value: p.dollars, text: dollars(p.dollars) }))} empty="No use in this period." />
       </div>
     </div>
   );

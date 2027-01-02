@@ -610,7 +610,7 @@ export const NetworkTranslation = () => (
       noun="NAT mapping"
       title="1:1 NAT (NETMAP)"
       about={texts.n11NatNetmap}
-      empty="No translations. Networks keep their addresses."
+      empty="No NAT mappings."
       fresh={() => ({ name: "", to: "", inside: "", outside: "" })}
       columns={[
         nameColumn,
@@ -641,7 +641,7 @@ export const routeTunnels = (c: Config) => ports(c, c.interfaces.filter((i) => [
 export const Routes = () => (
   <CollectionPage
     name="routes"
-    noun="route"
+    noun="static route"
     keyField="destination"
     title="Static routes"
     about={texts.staticRoutes}
@@ -755,7 +755,7 @@ export function Dhcp() {
       ]}
     >
       {onFirewall && <Panel title="Leases" className="mt-4">
-        <Table head={["Address", "Name", "MAC address", "Expires"]} empty="No device has an address from this firewall yet.">
+        <Table head={["Address", "Name", "MAC address", "Expires"]} empty="No DHCP leases yet.">
           {(leases.data ?? []).map((l) => (
             <tr key={l.address}>
               <Cell>{l.address}</Cell>
@@ -774,7 +774,7 @@ export function Dhcp() {
         keyField="interface"
         title="DHCP relay"
         about={texts.dhcpRelay}
-        empty="No relays."
+        empty="No DHCP relays."
         fresh={() => ({ interface: "", servers: [] })}
         columns={[
           { head: "Interface", cell: text("interface") },

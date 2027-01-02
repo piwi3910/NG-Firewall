@@ -132,7 +132,7 @@ an event for [notifications](notifications.md).
 
 === "Web interface"
 
-    **System › Backups**: **Add place**. **Back up now** tries it, also before the commit.
+    **System › Backups**: **Add destination**. **Back up now** tries it, also before the commit.
 
     ![A place for copies](images/gui/configuration/backups+nas.png)
 

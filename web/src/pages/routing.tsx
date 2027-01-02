@@ -121,7 +121,7 @@ const parts: Part[] = [
     lists: [
       {
         key: "neighbors",
-        noun: "neighbor",
+        noun: "BGP neighbor",
         keyField: "address",
         empty: "No BGP neighbors.",
         columns: [
