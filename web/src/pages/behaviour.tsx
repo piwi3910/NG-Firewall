@@ -121,7 +121,7 @@ export function Behaviour() {
   const reacts = config.quarantine?.enabled ? (config.quarantine.reasons ?? []).filter((r) => r in kinds) : [];
   return (
     <>
-      <PageHead title="Unusual behaviour" about="Also called anomaly detection or user and entity behaviour analytics (UEBA): learns what each device usually does, and tells you when it does something else." />
+      <PageHead title="Unusual behaviour" about="Anomaly detection: learns what each device usually does, and reports what differs." />
       <Feature
         title="Watch the behaviour of devices"
         part="behaviour"

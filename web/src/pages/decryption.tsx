@@ -48,9 +48,9 @@ type Way = "off" | "check" | "open";
 type Policy = Config["policies"][number];
 
 const modes: Mode<Way>[] = [
-  { value: "off", label: "Off", about: "Encrypted connections pass closed. The firewall sees only where they go." },
-  { value: "check", label: "Check certificates only", advised: true, about: "Nothing is opened, and devices need nothing. Stops connections to sites whose certificate is fake, expired or for another name." },
-  { value: "open", label: "Open connections", about: "Full SSL interception: intrusion prevention and malware scanning read what is inside. Every device must first trust the certificate of this firewall." },
+  { value: "off", label: "Off", about: "The firewall sees only where connections go." },
+  { value: "check", label: "Check certificates only", advised: true, about: "Stops connections to sites with a wrong or expired certificate. Devices need nothing." },
+  { value: "open", label: "Open connections", about: "Intrusion prevention and malware scanning read what is inside. Every device must first trust the certificate of this firewall." },
 ];
 
 /** Zones with a way to the internet. */
@@ -136,7 +136,7 @@ export function Decryption() {
     <>
       <PageHead
         title="SSL inspection"
-        about="Also called SSL interception, TLS decryption or HTTPS inspection. Most traffic is encrypted, so the firewall cannot see attacks in it. Here you choose how closely it looks."
+        about="TLS decryption: looks for attacks in encrypted traffic."
       />
       <div className="mb-4 space-y-2 empty:hidden">
         {forget.error && <Notice tone="bad">{forget.error.message}</Notice>}
@@ -144,7 +144,7 @@ export function Decryption() {
       </div>
       <Feature title="How closely to look" part="decryption" choice="tls" value={way} modes={modes} onChange={choose}>
         {way === "off" ? (
-          <p className="text-sm text-soft">You can make the certificate below and install it on your devices first. Nothing changes for them until you choose to open connections.</p>
+          <p className="text-sm text-soft">To open connections, first make the certificate below and install it on your devices.</p>
         ) : used.length === 0 ? (
           <Notice tone="warn">Nothing is checked or opened yet. Choose the policies below.</Notice>
         ) : way === "open" && !s?.authority && !shared ? (
@@ -159,7 +159,7 @@ export function Decryption() {
       {!shared && (
         <Panel title="To open connections: what you need to do" className="mb-6">
           <p className="border-b border-line px-5 py-3 text-sm text-soft">
-            The firewall steps in between: it answers your device in place of the site, reads what passes, and makes its own encrypted connection to the site. Your device sees a certificate made by this firewall instead of the one of the site, so it must trust this firewall. Checking certificates needs none of this.
+            Your devices see a certificate of this firewall instead of the one of the site, so they must trust it.
           </p>
           <ol className="divide-y divide-line">
             <Step number={1} done={!!s?.authority} title="Make the certificate of this firewall">
@@ -221,7 +221,6 @@ export function Decryption() {
       {way !== "off" && (
         <PolicyModes
           title="Traffic to look at"
-          about="Each policy has its own choice, so different ways can be used at once. It is the same setting as in the policy itself."
           value={(p) => p.tls ?? "none"}
           modes={[
             { value: "none", label: "Leave closed" },
@@ -234,7 +233,7 @@ export function Decryption() {
       )}
       <Panel title="Connections to your own servers" className="mb-6">
         <div className="space-y-3 p-5 text-sm">
-          <p>Visitors from the internet cannot be asked to install a certificate, and need not: the firewall uses the certificate of your server itself.</p>
+          <p>Visitors need no certificate: the firewall uses the one of your server.</p>
           <ul className="list-disc space-y-1.5 pl-5">
             <li>
               For websites, let the policy send visitors to a <Link to="/server-pools">load balancer</Link>. The firewall then also inspects the requests with its web application firewall.

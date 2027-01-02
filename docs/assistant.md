@@ -30,11 +30,12 @@ your own network, so that nothing leaves your network.
 
 ## Ask about what you see
 
-**Assistant** at the top of every page opens the chat on the right. It stays open
-while you go to other pages. In a dialog, the button with the stars next to **Close**
+**Assistant** at the top of every page opens the chat over the right side of
+the page. It stays open while you choose other pages in the menu. A click on the page
+minimizes it, and **Assistant** brings it back with what you typed. In a dialog, the button with the stars next to **Close**
 does the same, so you can ask about a policy while you edit it.
 
-![The assistant next to the policies](images/gui/assistant/_panel.png)
+![The assistant over the policies](images/gui/assistant/_panel.png)
 
 With **Include this screen**, your question comes with the name of the page and
 what it shows, also in the dialog that is open. Turn it off for a question that

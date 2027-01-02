@@ -6,12 +6,14 @@ import { base, client, take, useAction, useDraft, useRights } from "../api";
 import { choices, type Field, Input, type Item } from "../form";
 import { ColumnFilter, FilterBar, type FilterField, type Filters } from "../filters";
 import { asks, logPage, toggle, word } from "../search";
-import { Button, bytes, Cell, Dialog, Notice, PageHead, Panel, rate, SortHead, Table, Tag } from "../ui";
+import { Button, bytes, Cell, Dialog, Notice, PageHead, Panel, rate, SortHead, Switch, Table, Tag } from "../ui";
 import { appChoices, useApps } from "./apps";
 import { names, priorities } from "./collections";
 
 const where = (address: string, port?: number) => (port === undefined ? address : address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`);
 const numbers = "whitespace-nowrap tabular-nums";
+/** Keeps IPv4 on one line, and breaks a long IPv6 address instead of making the table wider than the screen. */
+const addresses = "font-mono text-xs wrap-anywhere";
 
 /** Ends every connection, after a question. */
 function EndAll() {
@@ -56,12 +58,14 @@ export function LiveTraffic() {
   // Links name an address, a port and so on by themselves.
   const search = [params.get("search"), ...["address", "port", "protocol", "tag"].map((k) => params.get(k) && word(k, params.get(k)!))].filter(Boolean).join(" ");
   const sort = params.get("sort") ?? "-traffic";
-  const set = (change: Record<string, string>) => setParams({ ...(search && { search }), ...(params.get("sort") && { sort }), ...change }, { replace: true });
+  // The services of the firewall talk to each other a lot, which would hide the devices.
+  const own = params.has("own");
+  const set = (change: Record<string, string>) => setParams({ ...(search && { search }), ...(params.get("sort") && { sort }), ...(own && { own: "yes" }), ...change }, { replace: true });
   const filter = (v: string) => set({ search: v });
   const { operate } = useRights();
   const [live, setLive] = useState(true);
   const [limit, setLimit] = useState(200);
-  const query = { search: search || undefined, sort, limit };
+  const query = { search: search || undefined, sort, limit, own };
   const devices = useQuery({ queryKey: ["traffic"], queryFn: () => take(client.GET("/status/traffic")), refetchInterval: live ? 2000 : false });
   const list = useQuery({
     queryKey: ["connections", query],
@@ -73,13 +77,19 @@ export function LiveTraffic() {
   const [text, setText] = useState("");
   const words = text.trim().toLowerCase();
   const found = (devices.data ?? []).filter((d) => [d.name, d.address, d.mac, d.interface].some((x) => x?.toLowerCase().includes(words)));
+  // Without devices the connections get the whole width.
+  const withDevices = devices.isPending || devices.isError || devices.data.length > 0;
+  const rows = list.data?.connections ?? [];
+  // Few connections have these, so the columns are there only when one does.
+  const tags = sort.endsWith("tag") || rows.some((c) => c.tag);
+  const bandwidths = sort.endsWith("bandwidth") || rows.some((c) => c.bandwidth);
   const filters: Filters = {
     fields: filterFields,
     search,
     onChange: filter,
     about: "connections",
     load: async (field, rest) => {
-      const l = await take(client.GET("/status/connections", { params: { query: { search: rest || undefined, limit: 1, values: 200 } } }));
+      const l = await take(client.GET("/status/connections", { params: { query: { search: rest || undefined, limit: 1, values: 200, own } } }));
       const of = (k: string) => l.top?.find((t) => t.field === k)?.values ?? [];
       if (field !== "address") return of(field);
       const sums = new Map<string, number>();
@@ -94,77 +104,88 @@ export function LiveTraffic() {
   );
   return (
     <>
-      <PageHead title="Live traffic" about="Who uses the line now, and what is connected. Choose a device to see its connections.">
+      <PageHead title="Live traffic" about={withDevices ? "Choose a device to see its connections." : undefined}>
+        <span className="mr-2 flex items-center gap-2 text-sm text-soft">
+          Inside the firewall{list.data?.own !== undefined && ` (${list.data.own.toLocaleString()})`}
+          <Switch on={own} label="Show connections of the firewall with itself" onClick={() => setParams({ ...(search && { search }), ...(params.get("sort") && { sort }), ...(!own && { own: "yes" }) }, { replace: true })} />
+        </span>
         <Button onClick={() => setLive(!live)}>
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
         </Button>
         {operate && <EndAll />}
       </PageHead>
       <FilterBar f={filters} first={6} placeholder="Any words, or (device:tablet or port:443) not protocol:udp received:>10MB" />
-      <div className="grid gap-3 xl:grid-cols-[minmax(320px,5fr)_minmax(0,9fr)]">
-        <Panel title="Devices" className="self-start [--rest:210px]">
-          <div className="border-b border-line px-4 py-2">
-            <input aria-label="Search devices" type="search" className="field py-1.5!" placeholder="Name or address" value={text} onChange={(e) => setText(e.target.value)} />
-          </div>
-          <Table filtered sorts head={["Device", "Receiving", "Sending", "Open"]} empty={devices.error?.message ?? (devices.isPending ? "Measuring…" : words ? "Nothing matches." : "No device has a connection now.")}>
-            {found.map((d) => (
-              <tr key={d.address} className={asks(search, word("address", d.address)) ? "bg-hover" : ""}>
-                <Cell>
-                  <button type="button" aria-pressed={asks(search, word("address", d.address))} className="block text-left hover:underline" title={[d.mac, d.interface].filter(Boolean).join(", ")} onClick={() => filter(toggle(search, word("address", d.address)))}>
-                    {d.name && <span className="block font-medium">{d.name}</span>}
-                    <span className={`block font-mono text-xs ${d.name ? "text-soft" : ""}`}>{d.address}</span>
-                  </button>
-                </Cell>
-                <Cell sort={d.receiveBitsPerSecond} className={numbers}>{rate(d.receiveBitsPerSecond)}</Cell>
-                <Cell sort={d.sendBitsPerSecond} className={numbers}>{rate(d.sendBitsPerSecond)}</Cell>
-                <Cell sort={d.connections} className={numbers}>{d.connections.toLocaleString()}</Cell>
-              </tr>
-            ))}
-          </Table>
-        </Panel>
-        <Panel title="Connections" className="self-start [--rest:290px]">
-          {list.error && (
-            <div className="p-4">
-              <Notice tone="bad">{list.error.message}</Notice>
-            </div>
-          )}
-          <Table filtered head={[head("Device", "device"), head("From", "source"), head("To", "destination"), head("Port", "port"), head("Sent", "sent", true, false), head("Received", "received", true, false), head("State", "state"), head("Tag", "tag"), head("Bandwidth", "bandwidth"), ""]} empty={list.isPending ? "Loading…" : "No connections match."}>
-            {(list.data?.connections ?? []).map((c, i) => (
-              <tr key={i}>
-                <Cell className="max-w-40 truncate">{c.deviceName}</Cell>
-                <Cell className="font-mono text-xs">
-                  {where(c.source, c.sourcePort)}
-                  {c.translatedSource && <p className="text-soft">as {c.translatedSource}</p>}
-                </Cell>
-                <Cell className="font-mono text-xs">
-                  {c.destination}
-                  {c.translatedDestination && <p className="text-soft">to {c.translatedDestination}</p>}
-                </Cell>
-                <Cell className={numbers}>{[c.protocol, c.destinationPort].filter(Boolean).join(" ")}</Cell>
-                <Cell className={numbers}>{bytes(c.sentBytes)}</Cell>
-                <Cell className={numbers}>{bytes(c.receivedBytes)}</Cell>
-                <Cell>{c.fastPath ? <Tag tone="good">fast path</Tag> : c.state ? <Tag>{c.state.toLowerCase()}</Tag> : null}</Cell>
-                <Cell>{c.tag && <Tag mono>{c.tag}</Tag>}</Cell>
-                <Cell>{c.bandwidth && <Tag mono>{c.bandwidth}</Tag>}</Cell>
-                <Cell>
-                  <Link className="text-xs" to={logPage([word("source", c.source), word("destination", c.destination)].join(" "))}>
-                    Log
-                  </Link>
-                </Cell>
-              </tr>
-            ))}
-          </Table>
-          {list.data && list.data.total > list.data.connections.length && (
-            <p className="border-t border-line px-4 py-2 text-xs text-soft">
-              The first {list.data.connections.length} of {list.data.total.toLocaleString()} connections.{" "}
-              {limit < 2000 && (
-                <button type="button" className="text-link hover:underline" onClick={() => setLimit(limit * 3)}>
-                  Show more
-                </button>
+      {/* Next to each other only where every column of the connections fits. */}
+      <div className="@container">
+        <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${withDevices ? "@min-[1440px]:grid-cols-[380px_minmax(0,1fr)]" : ""}`}>
+          {withDevices && (
+            <Panel title="Devices" className="self-start [--rest:9999px] @min-[1440px]:[--rest:210px]">
+              {(text || (devices.data ?? []).length > 8) && (
+                <div className="border-b border-line px-4 py-2">
+                  <input aria-label="Search devices" type="search" className="field py-1.5!" placeholder="Name or address" value={text} onChange={(e) => setText(e.target.value)} />
+                </div>
               )}
-            </p>
+              <Table filtered sorts head={["Device", "Receiving", "Sending", "Open"]} empty={devices.error?.message ?? (devices.isPending ? "Measuring…" : "Nothing matches.")}>
+                {found.map((d) => (
+                  <tr key={d.address} className={asks(search, word("address", d.address)) ? "bg-hover" : ""}>
+                    <Cell>
+                      <button type="button" aria-pressed={asks(search, word("address", d.address))} className="block text-left hover:underline" title={[d.mac, d.interface].filter(Boolean).join(", ")} onClick={() => filter(toggle(search, word("address", d.address)))}>
+                        {d.name && <span className="block font-medium">{d.name}</span>}
+                        <span className={`block font-mono text-xs ${d.name ? "text-soft" : ""}`}>{d.address}</span>
+                      </button>
+                    </Cell>
+                    <Cell sort={d.receiveBitsPerSecond} className={numbers}>{rate(d.receiveBitsPerSecond)}</Cell>
+                    <Cell sort={d.sendBitsPerSecond} className={numbers}>{rate(d.sendBitsPerSecond)}</Cell>
+                    <Cell sort={d.connections} className={numbers}>{d.connections.toLocaleString()}</Cell>
+                  </tr>
+                ))}
+              </Table>
+            </Panel>
           )}
-        </Panel>
+          <Panel title="Connections" className="self-start [--rest:290px]">
+            {list.error && (
+              <div className="p-4">
+                <Notice tone="bad">{list.error.message}</Notice>
+              </div>
+            )}
+            <Table filtered head={[head("Device", "device"), head("From", "source"), head("To", "destination"), head("Port", "port"), head("Sent", "sent", true, false), head("Received", "received", true, false), head("State", "state"), ...(tags ? [head("Tag", "tag")] : []), ...(bandwidths ? [head("Bandwidth", "bandwidth")] : []), ""]} empty={list.isPending ? "Loading…" : "No connections match."}>
+              {rows.map((c, i) => (
+                <tr key={i}>
+                  <Cell className="max-w-40 truncate">{c.deviceName ?? (c.own && <span className="text-soft">This firewall</span>)}</Cell>
+                  <Cell className={addresses}>
+                    <p className="min-w-38">{where(c.source, c.sourcePort)}</p>
+                    {c.translatedSource && <p className="text-soft">as {c.translatedSource}</p>}
+                  </Cell>
+                  <Cell className={addresses}>
+                    <p className="min-w-28">{c.destination}</p>
+                    {c.translatedDestination && <p className="text-soft">to {c.translatedDestination}</p>}
+                  </Cell>
+                  <Cell className={numbers}>{[c.protocol, c.destinationPort].filter(Boolean).join(" ")}</Cell>
+                  <Cell className={numbers}>{bytes(c.sentBytes)}</Cell>
+                  <Cell className={numbers}>{bytes(c.receivedBytes)}</Cell>
+                  <Cell>{c.fastPath ? <Tag tone="good">fast path</Tag> : c.state ? <Tag>{c.state.toLowerCase()}</Tag> : null}</Cell>
+                  {tags && <Cell>{c.tag && <Tag mono>{c.tag}</Tag>}</Cell>}
+                  {bandwidths && <Cell>{c.bandwidth && <Tag mono>{c.bandwidth}</Tag>}</Cell>}
+                  <Cell>
+                    <Link className="text-xs" to={logPage([word("source", c.source), word("destination", c.destination)].join(" "))}>
+                      Log
+                    </Link>
+                  </Cell>
+                </tr>
+              ))}
+            </Table>
+            {list.data && list.data.total > list.data.connections.length && (
+              <p className="border-t border-line px-4 py-2 text-xs text-soft">
+                The first {list.data.connections.length} of {list.data.total.toLocaleString()} connections.{" "}
+                {limit < 2000 && (
+                  <button type="button" className="text-link hover:underline" onClick={() => setLimit(limit * 3)}>
+                    Show more
+                  </button>
+                )}
+              </p>
+            )}
+          </Panel>
+        </div>
       </div>
     </>
   );
@@ -363,7 +384,7 @@ export function Troubleshoot() {
   const { manage } = useRights();
   return (
   <>
-    <PageHead title="Troubleshoot" about="Find out why something does not work." />
+    <PageHead title="Troubleshoot" />
     <div className="grid items-start gap-5 xl:grid-cols-2">
       <WhichPolicy />
       {manage && <Capture />}

@@ -509,7 +509,7 @@ export function Policies() {
       name="standards"
       noun="standard"
       title="Standards between zones"
-      about="What holds for all policies between two zones that say nothing else, such as hiding inside addresses towards the internet (source NAT)."
+      about="Used by all policies between two zones that say nothing else."
       ordered
       empty="No standards. Traffic keeps its source address, follows the routing table and is not inspected."
       fresh={() => ({ name: "", to: "" })}
@@ -677,7 +677,7 @@ export function Policies() {
 
   return (
     <>
-      <PageHead title="Policies" about="What may pass between each pair of zones, and what happens to it. The first match from the top decides. Each pair ends with a block.">
+      <PageHead title="Policies" about="The first match from the top decides. Each pair ends with a block.">
         {onFirewall && (
           <Link to="/troubleshoot" className="no-underline!">
             <Button tabIndex={-1}>
@@ -893,7 +893,7 @@ export function Policies() {
           </div>
         </Dialog>
       )}
-      <p className="mt-3 text-xs text-soft">The block at the end of each pair cannot be changed or removed. Only its log can be turned off. Services that you turn on elsewhere, such as DHCP or a VPN, open what they need on this firewall by themselves.{kind !== "addresses" && <> Networks that are swapped as a whole, and IPv4 for devices with only IPv6, are in the view <Link className="text-link" to="?view=addresses">Address translation</Link>.</>}</p>
+      <p className="mt-3 text-xs text-soft">The block at the end of each pair cannot be removed. Services such as DHCP or a VPN open what they need on this firewall by themselves.{kind !== "addresses" && <> Networks that are swapped as a whole, and IPv4 for devices with only IPv6, are in the view <Link className="text-link" to="?view=addresses">Address translation</Link>.</>}</p>
       {standards}
       {kind === "addresses" && <NetworkTranslation />}
       {removal}

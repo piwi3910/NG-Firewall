@@ -35,8 +35,8 @@ export function VirtualMachines() {
       name="virtualMachines"
       noun="virtual machine"
       title="Virtual machines"
-      about="Whole systems such as Ubuntu or Windows that run on this firewall, apart from the firewall itself. Each is a device in the network you choose, with a whole address of its own, and the zone of that network decides what it may do."
-      empty="No virtual machines yet. KubeVirt, which runs them, is fetched when you commit the first one. Until then it uses nothing."
+      about="Each is a device in the network you choose, with the policies of that zone."
+      empty="No virtual machines yet. The first one also downloads KubeVirt, which runs them."
       fresh={() => ({ name: "", interface: "", address: "auto", cpus: 2, memoryMb: 2048, diskGb: 20 })}
       columns={[
         nameColumn,

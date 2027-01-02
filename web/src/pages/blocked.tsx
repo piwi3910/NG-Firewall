@@ -114,7 +114,7 @@ export function Blocked() {
   const { config } = draft.data;
   return (
     <>
-      <PageHead title="Automatic blocks" about="Like fail2ban: whoever on the internet keeps guessing passwords or attacks is blocked for a while, for everything." />
+      <PageHead title="Automatic blocks" about="Blocks who keeps guessing passwords or attacking, like fail2ban." />
       <Feature
         title="Block senders that try to get in"
         part="blockAttackers"
