@@ -52,3 +52,6 @@ export const fileTypes = making(
   ],
   "fileTypes",
 );
+
+/** Domain lists for a field that takes them next to typed domains. */
+export const domainLists = making((c, item) => (c.domainLists ?? []).filter((l) => l.name !== item.name).map((l) => ({ value: l.name, label: [l.name, l.description].filter(Boolean).join(" · "), group: "Domain lists", find: `${l.name} ${l.description ?? ""} ${[...(l.domains ?? []), ...(l.members ?? [])].join(" ")}` })), "domainLists");

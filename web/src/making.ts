@@ -30,6 +30,7 @@ export const nouns = {
   timeRanges: "time range",
   webFilters: "web filter",
   fileTypes: "file type",
+  domainLists: "domain list",
   tenantRestrictions: "tenant restriction",
   ruleSets: "rule set",
   bandwidths: "bandwidth",
