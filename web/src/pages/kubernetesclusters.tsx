@@ -20,8 +20,14 @@ export const clusters = making((c) => (c.kubernetesClusters ?? []).map((k) => ({
 
 const guide = "https://github.com/azrtydxb/Kuvryn-Guard/blob/main/docs/kubernetes.md";
 
-/** What kubectl needs, so that the operator finds this firewall and may fill the cluster. */
-function secret(url: string, cluster: string, token: string, web?: { host?: string; chain?: string }) {
+/** The file of a release that installs the operator. Builds between releases have none. */
+const install = (version = "") => {
+  const releases = "https://github.com/azrtydxb/Kuvryn-Guard/releases";
+  return `${releases}/${/^\d+\.\d+\.\d+$/.test(version) ? `download/${version}` : "latest/download"}/kvguard-operator.yaml`;
+};
+
+/** What installs the operator with kubectl, so that it finds this firewall and may fill the cluster. */
+function command(url: string, cluster: string, token: string, version?: string, web?: { host?: string; chain?: string }) {
   const values: Record<string, string> = { url, cluster, token, ...(web?.chain ? { ...(web.host ? { "server-name": web.host } : {}), "ca.crt": web.chain } : {}) };
   const line = ([k, v]: [string, string]) => (v.includes("\n") ? `  ${k}: |\n${v.trim().replace(/^/gm, "    ")}` : `  ${k}: ${JSON.stringify(v)}`);
   return `kubectl apply -f - <<'EOF'
@@ -37,15 +43,17 @@ metadata:
   namespace: kvguard-operator
 stringData:
 ${Object.entries(values).map(line).join("\n")}
-EOF`;
+EOF
+kubectl apply -f ${install(version)}`;
 }
 
 function Connect({ cluster, user, onClose }: { cluster: string; user: string; onClose: () => void }) {
   const draft = useDraft();
   const made = useQuery({ queryKey: ["certificates-made"], queryFn: () => take(client.GET("/certificates/made")), retry: false });
+  const log = useQuery({ queryKey: ["changelog", "all"], queryFn: () => take(client.GET("/changelog")), retry: false });
   const [item, setItem] = useState<Item>({ url: window.location.origin });
   const token = useAction(() => take(client.POST("/users/{name}/tokens", { params: { path: { name: user } }, body: { name: `${cluster}-${Date.now().toString(36)}`, role: "updater" } })));
-  const text = token.data && secret(String(item.url), cluster, token.data.token, made.data?.find((x) => x.use === "web"));
+  const text = token.data && command(String(item.url), cluster, token.data.token, log.data?.version, made.data?.find((x) => x.use === "web"));
   return (
     <Dialog title={`Connect ${cluster}`} onClose={onClose}>
       <form
@@ -58,10 +66,10 @@ function Connect({ cluster, user, onClose }: { cluster: string; user: string; on
         {token.error && <Notice tone="bad">{token.error.message}</Notice>}
         {text ? (
           <>
-            <p>Run this where kubectl reaches the cluster. It has a token that is not shown again.</p>
+            <p>Run this where kubectl reaches the cluster. It installs or updates the operator. The token in it is not shown again.</p>
             <pre data-private className="max-h-64 overflow-auto rounded-md border border-line p-3 font-mono text-xs">{text}</pre>
             <p>
-              If the operator is not in the cluster yet, <a href={guide} target="_blank" rel="noopener noreferrer">install it</a> next. It uses the secret within two minutes.
+              The operator connects within two minutes. With <a href={guide} target="_blank" rel="noopener noreferrer">an image of your own</a>, leave out the last line.
             </p>
             <div className="flex justify-end gap-2 border-t border-line pt-5">
               <CopyButton text={text} />
@@ -73,7 +81,7 @@ function Connect({ cluster, user, onClose }: { cluster: string; user: string; on
             {draft.data && <Input field={{ key: "url", label: "Firewall URL", help: `As the cluster reaches it. Its zone needs access to the web interface. The operator signs in as ${user}` }} item={item} config={draft.data.config} onChange={(v) => setItem({ url: v })} />}
             <div className="flex justify-end gap-2 border-t border-line pt-5">
               <Button onClick={onClose}>Cancel</Button>
-              <Button look="main" type="submit" disabled={!item.url || made.isPending || token.isPending}>Make token</Button>
+              <Button look="main" type="submit" disabled={!item.url || made.isPending || log.isPending || token.isPending}>Make token</Button>
             </div>
           </>
         )}

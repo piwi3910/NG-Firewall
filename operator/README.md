@@ -10,3 +10,6 @@ It is a Go module of its own, so that the firewall does not depend on the
 Kubernetes libraries. After changing `v1alpha1/types.go`, run `make generate`.
 `make test` runs the unit tests, and `sudo make operator-test` tries it in a real
 K3s with a real firewall.
+
+Each release publishes the image that this test used as `ghcr.io/azrtydxb/kvguard-operator`
+(`publish.sh`), and `kvguard-operator.yaml`, which installs it, among the files of the release.
