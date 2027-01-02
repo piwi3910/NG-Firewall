@@ -23,7 +23,7 @@ Good to know. Incident detection is off after this update until you turn it on u
 - Remote RADIUS servers as an alternative to the built-in one, with failover and a test ([#250](https://github.com/azrtydxb/Kuvryn-Guard/pull/250))
 - Deleting a virtual machine or app can delete its data too, and orphaned volumes are listed ([#248](https://github.com/azrtydxb/Kuvryn-Guard/pull/248))
 - A name is suggested wherever one is entered, also inside dialogs ([#270](https://github.com/azrtydxb/Kuvryn-Guard/pull/270))
-- Warnings when backend servers are reached without encryption ([#257](https://github.com/azrtydxb/Kuvryn-Guard/pull/257))
+- Warnings when backend servers, and screens with VNC on the SSL VPN portal, are reached without encryption ([#257](https://github.com/azrtydxb/Kuvryn-Guard/pull/257))
 - Bufferbloat control (SQM) is under Traffic shaping and in the dialog of the interface ([#254](https://github.com/azrtydxb/Kuvryn-Guard/pull/254))
 - DNS query tracing, traffic recommendations, external URL and Diagnostics are on the pages where they belong ([#265](https://github.com/azrtydxb/Kuvryn-Guard/pull/265))
 - Add buttons say what they add, such as Add VPN server ([#262](https://github.com/azrtydxb/Kuvryn-Guard/pull/262))
