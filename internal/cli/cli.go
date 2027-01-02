@@ -578,38 +578,7 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 			}
 		}
 	case "routes":
-		var s api.RouteTable
-		p := api.GetRoutesParams{}
-		if t := arg(ws, 1); t != "" {
-			p.Table = &t
-		}
-		r, err := c.Client.GetRoutes(ctx, &p)
-		if err := read(r, err, &s); err != nil {
-			return err
-		}
-		c.table(func(w io.Writer) {
-			fmt.Fprintln(w, "TABLE\tNETWORK\tFROM\tMETRIC\tNEXT ROUTER\tINTERFACE")
-			for _, x := range s.Routes {
-				metric := "-"
-				if x.Metric != nil {
-					metric = strconv.Itoa(*x.Metric)
-				}
-				for i, h := range x.Hops {
-					iface := or(h.Interface, "-")
-					if !h.Active {
-						iface += " (down)"
-					}
-					if i == 0 {
-						fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", x.Table, x.Destination, x.Protocol, metric, or(h.Gateway, "-"), iface)
-					} else {
-						fmt.Fprintf(w, "\t\t\t\t%s\t%s\n", or(h.Gateway, "-"), iface)
-					}
-				}
-			}
-		})
-		if s.Total > len(s.Routes) {
-			fmt.Fprintf(c.Out, "%d more routes are not shown.\n", s.Total-len(s.Routes))
-		}
+		return c.showRoutes(ctx, ws[1:])
 	case "routing":
 		var s []api.RoutingNeighbor
 		r, err := c.Client.GetRoutingNeighbors(ctx)
@@ -766,6 +735,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDevices(ctx, arg(ws, 1))
 	case "device-traffic":
 		return c.showDeviceTraffic(ctx, strings.Join(ws[1:], " "))
+	case "portal":
+		return c.showPortal(ctx)
 	case "bastion":
 		return c.showBastion(ctx)
 	case "radius":

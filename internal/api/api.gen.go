@@ -19,6 +19,33 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for Access.
+const (
+	AccessBastion  Access = "bastion"
+	AccessNone     Access = "none"
+	AccessPortal   Access = "portal"
+	AccessVpn      Access = "vpn"
+	AccessWebsites Access = "websites"
+)
+
+// Valid indicates whether the value is a known member of the Access enum.
+func (e Access) Valid() bool {
+	switch e {
+	case AccessBastion:
+		return true
+	case AccessNone:
+		return true
+	case AccessPortal:
+		return true
+	case AccessVpn:
+		return true
+	case AccessWebsites:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ActionKind.
 const (
 	ActionKindAiModel            ActionKind = "ai-model"
@@ -3487,6 +3514,7 @@ const (
 	LogPartModules        LogPart = "modules"
 	LogPartMonitors       LogPart = "monitors"
 	LogPartMulticast      LogPart = "multicast"
+	LogPartPortal         LogPart = "portal"
 	LogPartProxy          LogPart = "proxy"
 	LogPartQuarantine     LogPart = "quarantine"
 	LogPartReverseProxy   LogPart = "reverse-proxy"
@@ -3571,6 +3599,8 @@ func (e LogPart) Valid() bool {
 	case LogPartMonitors:
 		return true
 	case LogPartMulticast:
+		return true
+	case LogPartPortal:
 		return true
 	case LogPartProxy:
 		return true
@@ -4108,6 +4138,63 @@ func (e PortKind) Valid() bool {
 	case PortKindSfp:
 		return true
 	case PortKindWifi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalAppKind.
+const (
+	PortalAppKindVnc     PortalAppKind = "vnc"
+	PortalAppKindWebsite PortalAppKind = "website"
+)
+
+// Valid indicates whether the value is a known member of the PortalAppKind enum.
+func (e PortalAppKind) Valid() bool {
+	switch e {
+	case PortalAppKindVnc:
+		return true
+	case PortalAppKindWebsite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalAppServerTls.
+const (
+	PortalAppServerTlsNoVerify PortalAppServerTls = "no-verify"
+	PortalAppServerTlsNone     PortalAppServerTls = "none"
+	PortalAppServerTlsVerify   PortalAppServerTls = "verify"
+)
+
+// Valid indicates whether the value is a known member of the PortalAppServerTls enum.
+func (e PortalAppServerTls) Valid() bool {
+	switch e {
+	case PortalAppServerTlsNoVerify:
+		return true
+	case PortalAppServerTlsNone:
+		return true
+	case PortalAppServerTlsVerify:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalSessionKind.
+const (
+	PortalSessionKindSsh PortalSessionKind = "ssh"
+	PortalSessionKindVnc PortalSessionKind = "vnc"
+)
+
+// Valid indicates whether the value is a known member of the PortalSessionKind enum.
+func (e PortalSessionKind) Valid() bool {
+	switch e {
+	case PortalSessionKindSsh:
+		return true
+	case PortalSessionKindVnc:
 		return true
 	default:
 		return false
@@ -4714,6 +4801,27 @@ func (e Role) Valid() bool {
 	case RoleUpdater:
 		return true
 	case RoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RouteFoundResult.
+const (
+	RouteFoundResultLocal RouteFoundResult = "local"
+	RouteFoundResultNone  RouteFoundResult = "none"
+	RouteFoundResultRoute RouteFoundResult = "route"
+)
+
+// Valid indicates whether the value is a known member of the RouteFoundResult enum.
+func (e RouteFoundResult) Valid() bool {
+	switch e {
+	case RouteFoundResultLocal:
+		return true
+	case RouteFoundResultNone:
+		return true
+	case RouteFoundResultRoute:
 		return true
 	default:
 		return false
@@ -6672,6 +6780,12 @@ type AcceptedFinding struct {
 	// Leave it out for a new entry.
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
+
+// Access A kind of remote access. portal is the SSL VPN portal with what it opens, vpn is every VPN into
+// the firewall, bastion is the SSH bastion, websites are published websites that ask for a
+// sign-in first, none is none of these. It only takes away: what somebody may open is still decided
+// by the users of each app, server, device and policy. Managing the firewall needs a role instead
+type Access string
 
 // Acme Account at the authority that issues certificates which name no other
 type Acme struct {
@@ -8685,6 +8799,13 @@ type Config struct {
 
 	// PolicyRoutes Send chosen traffic another way than the routing table says. The first match decides
 	PolicyRoutes *[]PolicyRoute `json:"policyRoutes,omitempty"`
+
+	// Portal SSL VPN without a program on the device. Users sign in on a website of their own, away from the web
+	// interface of the firewall, and open inside websites, screens and SSH servers from there in the browser
+	Portal *Portal `json:"portal,omitempty"`
+
+	// PortalApps Websites and screens that users open from the SSL VPN portal
+	PortalApps *[]PortalApp `json:"portalApps,omitempty"`
 
 	// Proxy A proxy that devices are set to use, for web pages, FTP and everything that speaks SOCKS.
 	// Connections through it meet the same policies as direct ones, with their web filters, apps,
@@ -10850,6 +10971,9 @@ type FreeAddressRequest struct {
 
 // Group defines model for Group.
 type Group struct {
+	// Access Kinds of remote access the members may use. Who is in several groups may use what any of them has. Empty adds nothing and takes nothing away
+	Access *[]Access `json:"access,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -13144,6 +13268,123 @@ type PolicyWebFirewall struct {
 // PortKind What one connects to a network card: a copper cable (RJ45), an SFP or QSFP module or cable, Wi-Fi or a mobile network. Left out when the card does not tell, and for interfaces that are not a card
 type PortKind string
 
+// Portal SSL VPN without a program on the device. Users sign in on a website of their own, away from the web
+// interface of the firewall, and open inside websites, screens and SSH servers from there in the browser
+type Portal struct {
+	// Certificate Certificate to show. It needs the name of the portal and those of its websites, so one for *.vpn.example.com and vpn.example.com is easiest
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Enabled Run the portal
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// From Zones that may reach the portal. No policy is needed
+	From *[]string `json:"from,omitempty"`
+
+	// HostName Name of the portal, such as vpn.example.com. It must lead to this firewall, and so must the names of its websites
+	HostName *string `json:"hostName,omitempty"`
+
+	// Port Port of the portal. Published websites can share it. Empty means 443
+	Port *int `json:"port,omitempty"`
+
+	// Sources Address objects that may connect. Empty means any
+	Sources *[]string `json:"sources,omitempty"`
+
+	// Title What the portal calls itself, such as the name of your company. Empty means its host name
+	Title *string `json:"title,omitempty"`
+
+	// WithoutTwoFactor Let in users who only have a password. Otherwise they set up an authenticator app when they sign in for the first time. The sign-in services of Google, Microsoft and others decide this themselves
+	WithoutTwoFactor *bool `json:"withoutTwoFactor,omitempty"`
+}
+
+// PortalApp defines model for PortalApp.
+type PortalApp struct {
+	// Address Host name or IP address of the inside server
+	Address string `json:"address"`
+
+	// Description Free text. Users see it below the label
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Take it off the portal without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// HostName Website - name it has on the portal. Empty means its own name in front of that of the portal, such as nas.vpn.example.com
+	HostName *string `json:"hostName,omitempty"`
+
+	// Kind Website opens a web server under a name of its own. VNC shows the screen of a computer. Empty means website
+	Kind *PortalAppKind `json:"kind,omitempty"`
+
+	// Label What users see. Empty means the name
+	Label *string `json:"label,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Path Website - page to open first, such as /admin. Users can go to the other pages too
+	Path *string `json:"path,omitempty"`
+
+	// Port Port of the server. Empty means 80 for a website, 443 for one with https and 5900 for VNC
+	Port *int `json:"port,omitempty"`
+
+	// ServerTls Website - whether the server itself uses https. Verify only accepts a certificate of a public authority for its host name, no-verify accepts any. Empty means none
+	ServerTls *PortalAppServerTls `json:"serverTls,omitempty"`
+
+	// Users Users and groups that see and open it. Empty means nobody
+	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// PortalAppKind Website opens a web server under a name of its own. VNC shows the screen of a computer. Empty means website
+type PortalAppKind string
+
+// PortalAppServerTls Website - whether the server itself uses https. Verify only accepts a certificate of a public authority for its host name, no-verify accepts any. Empty means none
+type PortalAppServerTls string
+
+// PortalSession defines model for PortalSession.
+type PortalSession struct {
+	App     string            `json:"app"`
+	Kind    PortalSessionKind `json:"kind"`
+	Started time.Time         `json:"started"`
+	User    string            `json:"user"`
+}
+
+// PortalSessionKind defines model for PortalSession.Kind.
+type PortalSessionKind string
+
+// PortalStatus defines model for PortalStatus.
+type PortalStatus struct {
+	// Address Address for users
+	Address *string `json:"address,omitempty"`
+	Enabled bool    `json:"enabled"`
+
+	// Running The service behind the portal answers
+	Running bool `json:"running"`
+
+	// Sessions Open terminals and screens. Websites are in the log
+	Sessions []PortalSession `json:"sessions"`
+
+	// Users Who is signed in, the newest first. End it with DELETE /status/visitors/{user}
+	Users []PortalUser `json:"users"`
+}
+
+// PortalUser defines model for PortalUser.
+type PortalUser struct {
+	// Address Where the user signed in from
+	Address string `json:"address"`
+
+	// Apps How many apps the user can open
+	Apps  int       `json:"apps"`
+	Since time.Time `json:"since"`
+
+	// Source Outside sign-in service. Missing for a password on this firewall
+	Source *string   `json:"source,omitempty"`
+	Until  time.Time `json:"until"`
+	User   string    `json:"user"`
+}
+
 // PowerRequest defines model for PowerRequest.
 type PowerRequest struct {
 	Action PowerRequestAction `json:"action"`
@@ -14130,6 +14371,19 @@ type Route struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
+// RouteFound defines model for RouteFound.
+type RouteFound struct {
+	// Candidates Other routes to the same network, which take over when this one goes
+	Candidates []RouteStatus `json:"candidates"`
+
+	// Result A route leads there, it is the firewall itself, or nothing leads there
+	Result RouteFoundResult `json:"result"`
+	Route  *RouteStatus     `json:"route,omitempty"`
+}
+
+// RouteFoundResult A route leads there, it is the firewall itself, or nothing leads there
+type RouteFoundResult string
+
 // RouteHop defines model for RouteHop.
 type RouteHop struct {
 	// Active The link of the interface is connected
@@ -14140,25 +14394,43 @@ type RouteHop struct {
 
 // RouteStatus defines model for RouteStatus.
 type RouteStatus struct {
+	// AgeSeconds How long a routing protocol has had it. Not known for other routes
+	AgeSeconds  *int64 `json:"ageSeconds,omitempty"`
 	Destination string `json:"destination"`
 
+	// Distance Decides between routes to the same network from several routing protocols. The lower wins
+	Distance *int `json:"distance,omitempty"`
+
 	// Hops Ways to the destination. More than one share the traffic
-	Hops   []RouteHop `json:"hops"`
-	Metric *int       `json:"metric,omitempty"`
+	Hops []RouteHop `json:"hops"`
+
+	// Metric Decides between routes to the same network from one source. The lower wins
+	Metric *int `json:"metric,omitempty"`
 
 	// Protocol Where the route comes from: connected, static, dhcp, bgp, ospf, isis, rip or another source
 	Protocol string `json:"protocol"`
 
 	// Table Main, the name of a VRF, or the way out of a policy route
 	Table string `json:"table"`
+
+	// Used Traffic takes it. Otherwise it is a candidate, which waits for a better route to go
+	Used bool `json:"used"`
 }
 
 // RouteTable defines model for RouteTable.
 type RouteTable struct {
-	// Routes The first 1000 routes
-	Routes []RouteStatus `json:"routes"`
+	// Complete False with thousands of routes. Routes of routing protocols that are only candidates are not in the list then,
+	// and searching or sorting by distance and age finds nothing. Looking up an address shows them.
+	Complete bool          `json:"complete"`
+	Routes   []RouteStatus `json:"routes"`
 
-	// Total Number of routes that match
+	// Tables Routing tables with how many routes each has, whatever was asked for
+	Tables []EventCount `json:"tables"`
+
+	// Top What the routes have most in common. Only when asked for with values
+	Top *[]EventTop `json:"top,omitempty"`
+
+	// Total Number of routes that match, also beyond the limit
 	Total int `json:"total"`
 }
 
@@ -15047,6 +15319,9 @@ type SshServer struct {
 
 	// Port SSH port of the server. Empty means 22
 	Port *int `json:"port,omitempty"`
+
+	// Portal Also offer this server on the SSL VPN portal, as a terminal in the browser. This works without the bastion
+	Portal *bool `json:"portal,omitempty"`
 
 	// Record Record what appears on the screen. Commands without a screen are recorded up to 1 MB. The contents of files are not
 	Record *bool `json:"record,omitempty"`
@@ -16285,6 +16560,9 @@ type UsageEntry struct {
 
 // User defines model for User.
 type User struct {
+	// Access Kinds of remote access this user may use, together with those of the groups of the user. Empty here and in all those groups means every kind, wherever something names the user
+	Access *[]Access `json:"access,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -16523,6 +16801,9 @@ type VisitorSignIn struct {
 
 	// OpenPaths Paths that work without signing in, with everything below them, such as /api/webhook. For apps and services that cannot show a sign-in page
 	OpenPaths *[]string `json:"openPaths,omitempty"`
+
+	// Portal Also show these servers on the SSL VPN portal, to those who may enter. Visitors then sign in there
+	Portal *bool `json:"portal,omitempty"`
 }
 
 // Voucher defines model for Voucher.
@@ -17691,6 +17972,29 @@ type GetRoutesParams struct {
 
 	// Protocol Only routes from this source, such as bgp
 	Protocol *string `form:"protocol,omitempty" json:"protocol,omitempty"`
+
+	// Search Only routes that fit these words, in the language of the search in the log. The fields are destination,
+	// gateway, interface, protocol, table, metric, distance, age, family and state. A network as destination
+	// finds all routes inside of it.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Field to sort by, with - in front for the largest first. Networks in their order come first unless you say otherwise
+	Sort *string `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Values Count this many values of each field, for choosing a filter
+	Values *int `form:"values,omitempty" json:"values,omitempty"`
+
+	// Offset Leave out this many routes from the start
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// FindRouteParams defines parameters for FindRoute.
+type FindRouteParams struct {
+	Address string `form:"address" json:"address"`
+
+	// Table The name of a VRF. Empty or main asks the main routing table
+	Table *string `form:"table,omitempty" json:"table,omitempty"`
 }
 
 // GetSecurityCheckParams defines parameters for GetSecurityCheck.
@@ -19450,6 +19754,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetPortalStatus The SSL VPN portal, who is signed in and what is open
+	//
+	// Corresponds with GET /status/portal (the `GetPortalStatus` operationId).
+	GetPortalStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
 	//
 	// Corresponds with GET /status/proxy (the `GetProxyStatus` operationId).
@@ -19495,10 +19804,18 @@ type ClientInterface interface {
 	// Corresponds with GET /status/radius (the `GetRadiusStatus` operationId).
 	GetRadiusStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetRoutes Routes in force
+	// GetRoutes Routes in force, and those that wait for a better one to go
 	//
 	// Corresponds with GET /status/routes (the `GetRoutes` operationId).
 	GetRoutes(ctx context.Context, params *GetRoutesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindRoute The route that an address takes
+	//
+	// Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
+	// traffic of devices another way.
+	//
+	// Corresponds with GET /status/routes/lookup (the `FindRoute` operationId).
+	FindRoute(ctx context.Context, params *FindRouteParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	//
@@ -23427,6 +23744,21 @@ func (c *Client) GetPolicyStatus(ctx context.Context, reqEditors ...RequestEdito
 	return c.Client.Do(req)
 }
 
+// GetPortalStatus The SSL VPN portal, who is signed in and what is open
+//
+// Corresponds with GET /status/portal (the `GetPortalStatus` operationId).
+func (c *Client) GetPortalStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPortalStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetProxyStatus Who uses the proxy for web, FTP and SOCKS
 //
 // Corresponds with GET /status/proxy (the `GetProxyStatus` operationId).
@@ -23542,11 +23874,29 @@ func (c *Client) GetRadiusStatus(ctx context.Context, reqEditors ...RequestEdito
 	return c.Client.Do(req)
 }
 
-// GetRoutes Routes in force
+// GetRoutes Routes in force, and those that wait for a better one to go
 //
 // Corresponds with GET /status/routes (the `GetRoutes` operationId).
 func (c *Client) GetRoutes(ctx context.Context, params *GetRoutesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRoutesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FindRoute The route that an address takes
+//
+// Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
+// traffic of devices another way.
+//
+// Corresponds with GET /status/routes/lookup (the `FindRoute` operationId).
+func (c *Client) FindRoute(ctx context.Context, params *FindRouteParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindRouteRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -30941,6 +31291,33 @@ func NewGetPolicyStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetPortalStatusRequest constructs an http.Request for the GetPortalStatus method
+func NewGetPortalStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/portal"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetProxyStatusRequest constructs an http.Request for the GetProxyStatus method
 func NewGetProxyStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -31166,6 +31543,128 @@ func NewGetRoutesRequest(server string, params *GetRoutesParams) (*http.Request,
 		if params.Protocol != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "protocol", *params.Protocol, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Values != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "values", *params.Values, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewFindRouteRequest constructs an http.Request for the FindRoute method
+func NewFindRouteRequest(server string, params *FindRouteParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/routes/lookup"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "address", params.Address, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Table != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "table", *params.Table, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -35066,6 +35565,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPolicyStatusResponse, error)
 
+	// GetPortalStatusWithResponse The SSL VPN portal, who is signed in and what is open
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/portal (the `GetPortalStatus` operationId).
+	GetPortalStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPortalStatusResponse, error)
+
 	// GetProxyStatusWithResponse Who uses the proxy for web, FTP and SOCKS
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -35121,12 +35627,22 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/radius (the `GetRadiusStatus` operationId).
 	GetRadiusStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRadiusStatusResponse, error)
 
-	// GetRoutesWithResponse Routes in force
+	// GetRoutesWithResponse Routes in force, and those that wait for a better one to go
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /status/routes (the `GetRoutes` operationId).
 	GetRoutesWithResponse(ctx context.Context, params *GetRoutesParams, reqEditors ...RequestEditorFn) (*GetRoutesResponse, error)
+
+	// FindRouteWithResponse The route that an address takes
+	//
+	// Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
+	// traffic of devices another way.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/routes/lookup (the `FindRoute` operationId).
+	FindRouteWithResponse(ctx context.Context, params *FindRouteParams, reqEditors ...RequestEditorFn) (*FindRouteResponse, error)
 
 	// GetRoutingNeighborsWithResponse Routers this firewall exchanges routes with
 	//
@@ -43233,6 +43749,54 @@ func (r GetPolicyStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetPortalStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PortalStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPortalStatusResponse) GetJSON200() *PortalStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPortalStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPortalStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPortalStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPortalStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPortalStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetProxyStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -43556,6 +44120,54 @@ func (r GetRoutesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetRoutesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FindRouteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RouteFound
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FindRouteResponse) GetJSON200() *RouteFound {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FindRouteResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FindRouteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FindRouteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FindRouteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FindRouteResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -49105,6 +49717,19 @@ func (c *ClientWithResponses) GetPolicyStatusWithResponse(ctx context.Context, r
 	return ParseGetPolicyStatusResponse(rsp)
 }
 
+// GetPortalStatusWithResponse The SSL VPN portal, who is signed in and what is open
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/portal (the `GetPortalStatus` operationId).
+func (c *ClientWithResponses) GetPortalStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPortalStatusResponse, error) {
+	rsp, err := c.GetPortalStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPortalStatusResponse(rsp)
+}
+
 // GetProxyStatusWithResponse Who uses the proxy for web, FTP and SOCKS
 //
 // Returns a wrapper object for the known response body format(s).
@@ -49202,7 +49827,7 @@ func (c *ClientWithResponses) GetRadiusStatusWithResponse(ctx context.Context, r
 	return ParseGetRadiusStatusResponse(rsp)
 }
 
-// GetRoutesWithResponse Routes in force
+// GetRoutesWithResponse Routes in force, and those that wait for a better one to go
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -49213,6 +49838,22 @@ func (c *ClientWithResponses) GetRoutesWithResponse(ctx context.Context, params 
 		return nil, err
 	}
 	return ParseGetRoutesResponse(rsp)
+}
+
+// FindRouteWithResponse The route that an address takes
+//
+// Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
+// traffic of devices another way.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/routes/lookup (the `FindRoute` operationId).
+func (c *ClientWithResponses) FindRouteWithResponse(ctx context.Context, params *FindRouteParams, reqEditors ...RequestEditorFn) (*FindRouteResponse, error) {
+	rsp, err := c.FindRoute(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindRouteResponse(rsp)
 }
 
 // GetRoutingNeighborsWithResponse Routers this firewall exchanges routes with
@@ -55528,6 +56169,39 @@ func ParseGetPolicyStatusResponse(rsp *http.Response) (*GetPolicyStatusResponse,
 	return response, nil
 }
 
+// ParseGetPortalStatusResponse parses an HTTP response from a GetPortalStatusWithResponse call
+func ParseGetPortalStatusResponse(rsp *http.Response) (*GetPortalStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPortalStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PortalStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetProxyStatusResponse parses an HTTP response from a GetProxyStatusWithResponse call
 func ParseGetProxyStatusResponse(rsp *http.Response) (*GetProxyStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -55738,6 +56412,39 @@ func ParseGetRoutesResponse(rsp *http.Response) (*GetRoutesResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest RouteTable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFindRouteResponse parses an HTTP response from a FindRouteWithResponse call
+func ParseFindRouteResponse(rsp *http.Response) (*FindRouteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FindRouteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RouteFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -58141,6 +58848,9 @@ type ServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
+	// GetPortalStatus The SSL VPN portal, who is signed in and what is open
+	// (GET /status/portal)
+	GetPortalStatus(w http.ResponseWriter, r *http.Request)
 	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
 	// (GET /status/proxy)
 	GetProxyStatus(w http.ResponseWriter, r *http.Request)
@@ -58159,9 +58869,12 @@ type ServerInterface interface {
 	// GetRadiusStatus The RADIUS server, who joined through it and what it answered
 	// (GET /status/radius)
 	GetRadiusStatus(w http.ResponseWriter, r *http.Request)
-	// GetRoutes Routes in force
+	// GetRoutes Routes in force, and those that wait for a better one to go
 	// (GET /status/routes)
 	GetRoutes(w http.ResponseWriter, r *http.Request, params GetRoutesParams)
+	// FindRoute The route that an address takes
+	// (GET /status/routes/lookup)
+	FindRoute(w http.ResponseWriter, r *http.Request, params FindRouteParams)
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(w http.ResponseWriter, r *http.Request)
@@ -61918,6 +62631,20 @@ func (siw *ServerInterfaceWrapper) GetPolicyStatus(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetPortalStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetPortalStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPortalStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetProxyStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetProxyStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -62049,8 +62776,119 @@ func (siw *ServerInterfaceWrapper) GetRoutes(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "values" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "values", r.URL.Query(), &params.Values, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "values"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "values", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRoutes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindRoute operation middleware
+func (siw *ServerInterfaceWrapper) FindRoute(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params FindRouteParams
+
+	// ------------- Required query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "table" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "table", r.URL.Query(), &params.Table, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "table"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "table", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindRoute(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -63412,6 +64250,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bandwidths", wrapper.GetBandwidthStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes", wrapper.GetRoutes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes/lookup", wrapper.FindRoute)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routing", wrapper.GetRoutingNeighbors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/evpn", wrapper.GetEvpnStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/sdwan", wrapper.GetSdwanStatus)
@@ -63468,6 +64307,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/host-keys/{name}", wrapper.ForgetSshHostKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings", wrapper.GetSshRecordings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings/{id}", wrapper.GetSshRecording)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/portal", wrapper.GetPortalStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/vpn", wrapper.GetVpnStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/{interface}/clients", wrapper.AddVpnClient)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn/phones", wrapper.GetPhoneVpn)
@@ -69749,6 +70589,44 @@ func (response GetPolicyStatusdefaultJSONResponse) VisitGetPolicyStatusResponse(
 	return err
 }
 
+type GetPortalStatusRequestObject struct {
+}
+
+type GetPortalStatusResponseObject interface {
+	VisitGetPortalStatusResponse(w http.ResponseWriter) error
+}
+
+type GetPortalStatus200JSONResponse PortalStatus
+
+func (response GetPortalStatus200JSONResponse) VisitGetPortalStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPortalStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPortalStatusdefaultJSONResponse) VisitGetPortalStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetProxyStatusRequestObject struct {
 }
 
@@ -70001,6 +70879,45 @@ type GetRoutesdefaultJSONResponse struct {
 }
 
 func (response GetRoutesdefaultJSONResponse) VisitGetRoutesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRouteRequestObject struct {
+	Params FindRouteParams
+}
+
+type FindRouteResponseObject interface {
+	VisitFindRouteResponse(w http.ResponseWriter) error
+}
+
+type FindRoute200JSONResponse RouteFound
+
+func (response FindRoute200JSONResponse) VisitFindRouteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRoutedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response FindRoutedefaultJSONResponse) VisitFindRouteResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -72741,6 +73658,9 @@ type StrictServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
+	// GetPortalStatus The SSL VPN portal, who is signed in and what is open
+	// (GET /status/portal)
+	GetPortalStatus(ctx context.Context, request GetPortalStatusRequestObject) (GetPortalStatusResponseObject, error)
 	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
 	// (GET /status/proxy)
 	GetProxyStatus(ctx context.Context, request GetProxyStatusRequestObject) (GetProxyStatusResponseObject, error)
@@ -72759,9 +73679,12 @@ type StrictServerInterface interface {
 	// GetRadiusStatus The RADIUS server, who joined through it and what it answered
 	// (GET /status/radius)
 	GetRadiusStatus(ctx context.Context, request GetRadiusStatusRequestObject) (GetRadiusStatusResponseObject, error)
-	// GetRoutes Routes in force
+	// GetRoutes Routes in force, and those that wait for a better one to go
 	// (GET /status/routes)
 	GetRoutes(ctx context.Context, request GetRoutesRequestObject) (GetRoutesResponseObject, error)
+	// FindRoute The route that an address takes
+	// (GET /status/routes/lookup)
+	FindRoute(ctx context.Context, request FindRouteRequestObject) (FindRouteResponseObject, error)
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(ctx context.Context, request GetRoutingNeighborsRequestObject) (GetRoutingNeighborsResponseObject, error)
@@ -77186,6 +78109,30 @@ func (sh *strictHandler) GetPolicyStatus(w http.ResponseWriter, r *http.Request)
 	}
 }
 
+// GetPortalStatus operation middleware
+func (sh *strictHandler) GetPortalStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetPortalStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPortalStatus(ctx, request.(GetPortalStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPortalStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPortalStatusResponseObject); ok {
+		if err := validResponse.VisitGetPortalStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetProxyStatus operation middleware
 func (sh *strictHandler) GetProxyStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetProxyStatusRequestObject
@@ -77358,6 +78305,32 @@ func (sh *strictHandler) GetRoutes(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRoutesResponseObject); ok {
 		if err := validResponse.VisitGetRoutesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindRoute operation middleware
+func (sh *strictHandler) FindRoute(w http.ResponseWriter, r *http.Request, params FindRouteParams) {
+	var request FindRouteRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindRoute(ctx, request.(FindRouteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindRoute")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindRouteResponseObject); ok {
+		if err := validResponse.VisitFindRouteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

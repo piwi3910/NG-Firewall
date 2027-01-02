@@ -53,7 +53,7 @@ var operational = []command{
 		leaf("sdwan", "Quality of the internet lines and tunnels between sites, which are in use, and the key of this site"),
 		leaf("telemetry", "Whether log servers, flow collectors and OpenTelemetry receive what is sent"),
 		leaf("objects", "Current contents of the address objects, your own and those that every firewall has"),
-		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
+		{word: "routes", help: "Routes in force and candidates, of all routing tables or one, or the route to an address", args: (*CLI).routeArgs},
 		leaf("routing", "Routers this firewall exchanges routes with"),
 		leaf("evpn", "Networks shared with other sites, and where devices are"),
 		{word: "address-plan", help: "Subnets, how full they are and what does not fit together, or the addresses in one", args: (*CLI).subnetArg},
@@ -171,6 +171,7 @@ var operational = []command{
 		{word: "device-traffic", help: "Where the traffic of one device goes now", args: func(*CLI, []string) []Option {
 			return []Option{{"<device>", "Name, IP address or hardware address"}}
 		}},
+		leaf("portal", "The SSL VPN portal: who is signed in and what is open"),
 		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
 		leaf("radius", "Who joined the network through the RADIUS server, and whom it refused"),
 		leaf("recordings", "Recorded SSH sessions"),
@@ -369,14 +370,6 @@ var configuration = []command{
 
 func init() {
 	configuration[slices.IndexFunc(configuration, func(c command) bool { return c.word == "run" })].next = operational[:1]
-}
-
-// tableArg offers the names of routing tables.
-func (c *CLI) tableArg(ws []string) []Option {
-	if len(ws) > 0 {
-		return nil
-	}
-	return append([]Option{{"main", "The main routing table"}}, c.entryNames(schema.Root.ByJSON("vrfs"), c.tree())...)
 }
 
 func numberArg(*CLI, []string) []Option { return []Option{{"<number>", "From show history"}} }

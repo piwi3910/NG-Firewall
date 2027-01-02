@@ -138,6 +138,7 @@ var features = []func(v *checker){
 	(*checker).watchdog,
 	(*checker).workloadBackup,
 	(*checker).bastion,
+	(*checker).portal,
 	(*checker).radius,
 	(*checker).aiGateway,
 	(*checker).bonds,

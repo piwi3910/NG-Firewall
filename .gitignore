@@ -1,6 +1,7 @@
 /build/
 /web/node_modules/
 /web/dist/
+/web/dist-portal/
 __pycache__/
 # Made by make docs.
 /docs/images/gui/

@@ -276,7 +276,7 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			}
 		case "groups":
 			add("Group %s changes, and with it what its members may do.", name)
-		case "signIn", "bastion", "sshServers", "guestAccess", "radius", "radiusClients", "networkAccounts", "devices":
+		case "signIn", "bastion", "sshServers", "portal", "portalApps", "guestAccess", "radius", "radiusClients", "networkAccounts", "devices":
 			add("%s changes, which decides who gets in.", conf.PathWords(x.Path[:1]))
 		case "assistant":
 			add("The assistant itself changes: where your questions and parts of the configuration go, or what it may send.")

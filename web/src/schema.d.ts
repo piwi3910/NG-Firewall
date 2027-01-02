@@ -704,8 +704,29 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Routes in force */
+        /** Routes in force, and those that wait for a better one to go */
         get: operations["getRoutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/routes/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The route that an address takes
+         * @description Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
+         *     traffic of devices another way.
+         */
+        get: operations["findRoute"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1729,6 +1750,23 @@ export interface paths {
          * @description For administrators. The file is an asciicast, which asciinema and other players show.
          */
         get: operations["getSshRecording"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The SSL VPN portal, who is signed in and what is open */
+        get: operations["getPortalStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4640,10 +4678,28 @@ export interface components {
             since?: string;
         };
         RouteTable: {
-            /** @description Number of routes that match */
+            /** @description Number of routes that match, also beyond the limit */
             total: number;
-            /** @description The first 1000 routes */
             routes: components["schemas"]["RouteStatus"][];
+            /** @description Routing tables with how many routes each has, whatever was asked for */
+            tables: components["schemas"]["EventCount"][];
+            /**
+             * @description False with thousands of routes. Routes of routing protocols that are only candidates are not in the list then,
+             *     and searching or sorting by distance and age finds nothing. Looking up an address shows them.
+             */
+            complete: boolean;
+            /** @description What the routes have most in common. Only when asked for with values */
+            top?: components["schemas"]["EventTop"][];
+        };
+        RouteFound: {
+            /**
+             * @description A route leads there, it is the firewall itself, or nothing leads there
+             * @enum {string}
+             */
+            result: "route" | "local" | "none";
+            route?: components["schemas"]["RouteStatus"];
+            /** @description Other routes to the same network, which take over when this one goes */
+            candidates: components["schemas"]["RouteStatus"][];
         };
         RouteStatus: {
             /** @description Main, the name of a VRF, or the way out of a policy route */
@@ -4651,7 +4707,17 @@ export interface components {
             destination: string;
             /** @description Where the route comes from: connected, static, dhcp, bgp, ospf, isis, rip or another source */
             protocol: string;
+            /** @description Decides between routes to the same network from one source. The lower wins */
             metric?: number;
+            /** @description Decides between routes to the same network from several routing protocols. The lower wins */
+            distance?: number;
+            /**
+             * Format: int64
+             * @description How long a routing protocol has had it. Not known for other routes
+             */
+            ageSeconds?: number;
+            /** @description Traffic takes it. Otherwise it is a candidate, which waits for a better route to go */
+            used: boolean;
             /** @description Ways to the destination. More than one share the traffic */
             hops: components["schemas"]["RouteHop"][];
         };
@@ -4807,6 +4873,38 @@ export interface components {
             vlan?: number;
             /** @description Why it was refused */
             reason?: string;
+        };
+        PortalStatus: {
+            enabled: boolean;
+            /** @description The service behind the portal answers */
+            running: boolean;
+            /** @description Address for users */
+            address?: string;
+            /** @description Who is signed in, the newest first. End it with DELETE /status/visitors/{user} */
+            users: components["schemas"]["PortalUser"][];
+            /** @description Open terminals and screens. Websites are in the log */
+            sessions: components["schemas"]["PortalSession"][];
+        };
+        PortalUser: {
+            user: string;
+            /** @description Outside sign-in service. Missing for a password on this firewall */
+            source?: string;
+            /** @description Where the user signed in from */
+            address: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+            /** @description How many apps the user can open */
+            apps: number;
+        };
+        PortalSession: {
+            user: string;
+            app: string;
+            /** @enum {string} */
+            kind: "ssh" | "vnc";
+            /** Format: date-time */
+            started: string;
         };
         BastionStatus: {
             enabled: boolean;
@@ -5010,7 +5108,7 @@ export interface components {
          *     somebody did, which only administrators see. Firewall is the rest
          * @enum {string}
          */
-        LogPart: "interfaces" | "internet" | "sdwan" | "dhcp" | "dns" | "dynamic-dns" | "routing" | "ipv6" | "multicast" | "wifi" | "switches" | "devices" | "vpn" | "bastion" | "reverse-proxy" | "certificates" | "wifi-accounts" | "guests" | "proxy" | "ai-gateway" | "dns-filter" | "ips" | "malware" | "threats" | "web-firewall" | "decryption" | "apps" | "quarantine" | "blocks" | "decoy" | "behaviour" | "changes" | "configuration" | "modules" | "containers" | "monitors" | "watchdog" | "schedules" | "updates" | "backups" | "workload-backup" | "hardware" | "ups" | "time" | "cluster" | "central" | "telemetry" | "assistant" | "firewall";
+        LogPart: "interfaces" | "internet" | "sdwan" | "dhcp" | "dns" | "dynamic-dns" | "routing" | "ipv6" | "multicast" | "wifi" | "switches" | "devices" | "vpn" | "portal" | "bastion" | "reverse-proxy" | "certificates" | "wifi-accounts" | "guests" | "proxy" | "ai-gateway" | "dns-filter" | "ips" | "malware" | "threats" | "web-firewall" | "decryption" | "apps" | "quarantine" | "blocks" | "decoy" | "behaviour" | "changes" | "configuration" | "modules" | "containers" | "monitors" | "watchdog" | "schedules" | "updates" | "backups" | "workload-backup" | "hardware" | "ups" | "time" | "cluster" | "central" | "telemetry" | "assistant" | "firewall";
         Event: {
             part?: components["schemas"]["LogPart"];
             /**
@@ -7105,6 +7203,9 @@ export interface components {
             bastion?: components["schemas"]["Bastion"];
             /** @description Servers that users reach through the SSH bastion */
             sshServers?: components["schemas"]["SshServer"][];
+            portal?: components["schemas"]["Portal"];
+            /** @description Websites and screens that users open from the SSL VPN portal */
+            portalApps?: components["schemas"]["PortalApp"][];
             radius?: components["schemas"]["Radius"];
             /** @description Access points and switches that ask the RADIUS server who may join */
             radiusClients?: components["schemas"]["RadiusClient"][];
@@ -7343,6 +7444,14 @@ export interface components {
          * @enum {string}
          */
         Role: "admin" | "operator" | "viewer" | "updater" | "metrics";
+        /**
+         * @description A kind of remote access. portal is the SSL VPN portal with what it opens, vpn is every VPN into
+         *     the firewall, bastion is the SSH bastion, websites are published websites that ask for a
+         *     sign-in first, none is none of these. It only takes away: what somebody may open is still decided
+         *     by the users of each app, server, device and policy. Managing the firewall needs a role instead
+         * @enum {string}
+         */
+        Access: "portal" | "vpn" | "bastion" | "websites" | "none";
         User: {
             uuid?: components["schemas"]["Uuid"];
             /** @description Name to sign in with. Letters, digits, dot, dash, underscore and @ */
@@ -7354,6 +7463,8 @@ export interface components {
             /** @description Last moment this user is let in, such as 2027-12-31T00:00:00Z. After it the user is refused everywhere. Empty means no end */
             expires?: string;
             role?: components["schemas"]["Role"];
+            /** @description Kinds of remote access this user may use, together with those of the groups of the user. Empty here and in all those groups means every kind, wherever something names the user */
+            access?: components["schemas"]["Access"][];
             /** @description Address this user has at an outside sign-in service */
             email?: string;
             /**
@@ -7405,6 +7516,61 @@ export interface components {
             idleMinutes?: number;
             /** @description How long recordings are kept. Empty means 90 */
             recordingDays?: number;
+        };
+        /**
+         * @description SSL VPN without a program on the device. Users sign in on a website of their own, away from the web
+         *     interface of the firewall, and open inside websites, screens and SSH servers from there in the browser
+         */
+        Portal: {
+            /** @description Run the portal */
+            enabled?: boolean;
+            /** @description Name of the portal, such as vpn.example.com. It must lead to this firewall, and so must the names of its websites */
+            hostName?: string;
+            /** @description Certificate to show. It needs the name of the portal and those of its websites, so one for *.vpn.example.com and vpn.example.com is easiest */
+            certificate?: string;
+            /** @description Zones that may reach the portal. No policy is needed */
+            from?: string[];
+            /** @description Address objects that may connect. Empty means any */
+            sources?: string[];
+            /** @description Port of the portal. Published websites can share it. Empty means 443 */
+            port?: number;
+            /** @description What the portal calls itself, such as the name of your company. Empty means its host name */
+            title?: string;
+            /** @description Let in users who only have a password. Otherwise they set up an authenticator app when they sign in for the first time. The sign-in services of Google, Microsoft and others decide this themselves */
+            withoutTwoFactor?: boolean;
+        };
+        PortalApp: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description What users see. Empty means the name */
+            label?: string;
+            /** @description Free text. Users see it below the label */
+            description?: string;
+            /** @description Take it off the portal without deleting it */
+            disabled?: boolean;
+            /**
+             * @description Website opens a web server under a name of its own. VNC shows the screen of a computer. Empty means website
+             * @enum {string}
+             */
+            kind?: "website" | "vnc";
+            /**
+             * @description Host name or IP address of the inside server
+             * @default
+             */
+            address: string;
+            /** @description Port of the server. Empty means 80 for a website, 443 for one with https and 5900 for VNC */
+            port?: number;
+            /** @description Users and groups that see and open it. Empty means nobody */
+            users?: string[];
+            /** @description Website - name it has on the portal. Empty means its own name in front of that of the portal, such as nas.vpn.example.com */
+            hostName?: string;
+            /**
+             * @description Website - whether the server itself uses https. Verify only accepts a certificate of a public authority for its host name, no-verify accepts any. Empty means none
+             * @enum {string}
+             */
+            serverTls?: "none" | "verify" | "no-verify";
+            /** @description Website - page to open first, such as /admin. Users can go to the other pages too */
+            path?: string;
         };
         /**
          * @description One address on this firewall for programs that use AI services, such as Claude Code or your
@@ -7761,6 +7927,8 @@ export interface components {
             hostKey?: string;
             /** @description Record what appears on the screen. Commands without a screen are recorded up to 1 MB. The contents of files are not */
             record?: boolean;
+            /** @description Also offer this server on the SSL VPN portal, as a terminal in the browser. This works without the bastion */
+            portal?: boolean;
             /** @description Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there */
             tunnel?: boolean;
         };
@@ -7790,6 +7958,8 @@ export interface components {
             /** @description Names of groups at an outside sign-in service. Their members are in this group too */
             external?: string[];
             role?: components["schemas"]["Role"];
+            /** @description Kinds of remote access the members may use. Who is in several groups may use what any of them has. Empty adds nothing and takes nothing away */
+            access?: components["schemas"]["Access"][];
         };
         Device: {
             uuid?: components["schemas"]["Uuid"];
@@ -8545,6 +8715,8 @@ export interface components {
         VisitorSignIn: {
             /** @description Ask visitors to sign in */
             enabled?: boolean;
+            /** @description Also show these servers on the SSL VPN portal, to those who may enter. Visitors then sign in there */
+            portal?: boolean;
             /** @description Paths that work without signing in, with everything below them, such as /api/webhook. For apps and services that cannot show a sign-in page */
             openPaths?: string[];
         };
@@ -13245,6 +13417,19 @@ export interface operations {
                 table?: string;
                 /** @description Only routes from this source, such as bgp */
                 protocol?: string;
+                /**
+                 * @description Only routes that fit these words, in the language of the search in the log. The fields are destination,
+                 *     gateway, interface, protocol, table, metric, distance, age, family and state. A network as destination
+                 *     finds all routes inside of it.
+                 */
+                search?: string;
+                /** @description Field to sort by, with - in front for the largest first. Networks in their order come first unless you say otherwise */
+                sort?: string;
+                /** @description Count this many values of each field, for choosing a filter */
+                values?: number;
+                /** @description Leave out this many routes from the start */
+                offset?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -13259,6 +13444,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RouteTable"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    findRoute: {
+        parameters: {
+            query: {
+                address: string;
+                /** @description The name of a VRF. Empty or main asks the main routing table */
+                table?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The route, if there is one */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteFound"];
                 };
             };
             default: components["responses"]["Error"];
@@ -14505,6 +14715,27 @@ export interface operations {
                 };
                 content: {
                     "application/x-asciicast": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPortalStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State of the portal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalStatus"];
                 };
             };
             default: components["responses"]["Error"];

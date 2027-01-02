@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-for cmd in ngfwd kvguard ngfw-bastion ngfw-apps ngfw-update ngfw-login ngfw-watchdog; do
+for cmd in ngfwd kvguard ngfw-bastion ngfw-portal ngfw-apps ngfw-update ngfw-login ngfw-watchdog; do
 	case $cmd in
 	ngfwd) dir=usr/sbin ;;
 	kvguard) dir=usr/bin ;;
@@ -53,6 +53,7 @@ install -Dm644 packaging/files/strongswan-mlkem.conf "$root/etc/strongswan.d/cha
 install -Dm644 packaging/mlkem/mlkem.c "$root/usr/share/doc/ngfw/mlkem.c" # its license and source
 install -d "$root/usr/share/ngfw" "$root/etc/ngfw" "$root/etc/ppp/peers"
 cp -r web/dist "$root/usr/share/ngfw/web"
+cp -r web/dist-portal "$root/usr/share/ngfw/portal"
 install -Dm644 CHANGELOG.md "$root/usr/share/ngfw/CHANGELOG.md" # shown after an update
 install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*
 install -Dm644 packaging/files/chrony-dropin.conf "$root/usr/lib/systemd/system/chrony.service.d/ngfw.conf"

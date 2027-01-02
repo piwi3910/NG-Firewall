@@ -11,7 +11,43 @@
 </head>
 <body>
 <main>
-{{if .User}}
+{{if .Secret}}
+<h1>Set up a second factor</h1>
+<p>{{.Title}} asks for a code from your phone each time you sign in as {{.Name}}.</p>
+{{if .Error}}<div class="error" role="alert">{{.Error}}</div>{{end}}
+<section>
+<p>1. Scan this with an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password.</p>
+<img src="{{.QR}}" alt="QR code for your authenticator app" width="200" height="200" style="display:block;margin:16px auto;background:#fff;padding:8px;border-radius:8px;image-rendering:pixelated">
+<p class="note">Or type this key into the app: <strong style="word-break:break-all">{{.Secret}}</strong></p>
+</section>
+<section><form method="post" action="/.ngfw/second-factor">
+<label for="code">2. Code that the app shows</label>
+<input id="code" name="code" required maxlength="20" inputmode="numeric" autocomplete="one-time-code" autofocus>
+<button>Turn on and sign in</button>
+</form></section>
+{{else if .Codes}}
+<h1>Keep your recovery codes</h1>
+<p>Each of these works once instead of a code from your app, if you lose your phone. They are not shown again.</p>
+<section><ul style="margin:0;padding:0;list-style:none;columns:2;font-family:ui-monospace,monospace">{{range .Codes}}<li>{{.}}</li>{{end}}</ul>
+<a class="go" href="{{.Next}}">I saved them, continue</a></section>
+{{else if .Account}}
+<h1>Your account</h1>
+<p>You are signed in as {{.User}}.</p>
+{{if .Done}}<p role="status"><strong>{{.Done}}</strong></p>{{end}}
+{{if .Error}}<div class="error" role="alert">{{.Error}}</div>{{end}}
+{{if .Name}}<section><form method="post" action="/.ngfw/account">
+<input type="hidden" name="username" value="{{.User}}" autocomplete="username">
+<label for="old">Current password</label>
+<input id="old" name="old" type="password" required maxlength="1000" autocomplete="current-password">
+<label for="new">New password</label>
+<input id="new" name="new" type="password" required maxlength="1000" autocomplete="new-password">
+<label for="again">New password again</label>
+<input id="again" name="again" type="password" required maxlength="1000" autocomplete="new-password">
+<button>Change password</button>
+</form></section>{{else}}<p>Your password is not kept on this firewall. Change it where you have your account.</p>{{end}}
+<section><a class="go plain" href="/">Back</a>
+<form method="post" action="/.ngfw/sign-out"><button class="plain">Sign out</button></form></section>
+{{else if .User}}
 <h1>{{.Title}}</h1>
 {{if .Refused}}<div class="error" role="alert">You are signed in as {{.User}}, but this account may not open this page. Ask whoever runs this server, or use another account.</div>
 {{else}}<p>You are signed in as {{.User}}.</p>{{end}}
@@ -21,6 +57,7 @@
 </section>
 {{else}}
 <h1>Sign in to {{.Title}}</h1>
+{{if .Note}}<p>{{.Note}}</p>{{end}}
 {{if .Error}}<div class="error" role="alert">{{.Error}}</div>{{end}}
 {{if .Services}}<section>
 {{range .Services}}<a class="go plain" href="{{.Link}}">Sign in with {{.Label}}</a>

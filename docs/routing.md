@@ -35,13 +35,60 @@
   down, `normal` makes an exception. A policy with `app` cannot choose the way, because the app shows too late. Answers to connections from outside leave
   where the connection came in.
 - **BGP, OSPF, IS-IS, RIP and BFD** run in FRRouting, which starts only when one
-  of them is configured. `show routing` lists the neighbors, `show routes` all
-  routes in force. A neighbor needs no policy to reach the firewall.
+  of them is configured. `show routing` lists the neighbors, `show routes` the
+  [routing table](#routing-table). A neighbor needs no policy to reach the firewall.
 - **Tunnels** (`gre`, `ipip`, `sit`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
 - **EVPN** connects many sites with one VXLAN interface. BGP finds the sites and
   tells where each device is, see below.
 - **VRFs** are separate routing tables. An interface in a VRF cannot offer DHCP,
   DNS or time.
+
+## Routing table
+
+=== "Web interface"
+
+    Three pages show the part **Routing table**, live:
+
+    - **Network › Static routes** begins with all routes of the main table.
+    - **Network › Routing protocols** shows what other routers told, for the table chosen above it.
+    - **Network › VRFs** begins with the first VRF. Above the routes is a choice of all tables.
+
+    ![All routes of the main table](images/gui/routing/routes~routing-table.png)
+
+    ![What routing protocols brought](images/gui/routing/routing~routing-table.png)
+
+    ![The routes of a VRF](images/gui/routing/vrfs~routing-table.png)
+
+    - Filter and sort in the heading of each column, or type a search such as `protocol:bgp destination:10.0.0.0/8`.
+    - **Route to** tells which route an address takes, and which one takes over when it goes.
+    - The card **Routing table** of the [dashboards](dashboards.md) shows one VRF or all, and all sources or one.
+
+=== "Command line"
+
+    ```
+    fw> show routes
+    fw> show routes main protocol:bgp sort:-age
+    fw> show routes lab
+    fw> show routes to 10.20.1.7
+    fw> show routes to 10.77.0.20 table lab
+    ```
+
+| Column | Meaning |
+|---|---|
+| Source | The network of an interface (connected), a static route, DHCP, PPPoE, or the routing protocol |
+| Distance | Decides between routing protocols. The lower wins: 20 for BGP from other networks, 110 for OSPF, 115 for IS-IS, 120 for RIP, 200 for BGP of the own network |
+| Metric | Decides between routes from the same source. The lower wins |
+| Age | How long a routing protocol has had the route. It is not known for others |
+| State | **In use**, **Candidate** for a route that takes over when a better one goes, or **Down** without a link or a way to the gateway |
+
+- The tables of policies with **Policy routing** and of SD-WAN are there too. Which traffic uses them is up to the
+  policies, so the route of an address is the answer without them. To include policies, use
+  **Alerts and automation › Troubleshoot** or `test policy`.
+- A VRF that has no route for an address, also no default route, uses the main table for it. The answer then says so.
+  Policies still decide whether the traffic may pass.
+- BGP offers only its best route for each network. What other BGP neighbors told about the same network is not shown.
+- With more than 5000 routes, such as the whole internet over BGP, candidates of routing protocols are only shown for an
+  address, and searching or sorting by distance and age does not work.
 
 ## Networks over several sites (EVPN)
 

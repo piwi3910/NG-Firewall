@@ -16,7 +16,7 @@ they are the same on every computer.
 ## Arrange a dashboard
 
 - **Add cards** at the top right opens the list of all cards. Some can be there more than once, such as
-  the traffic of two interfaces.
+  the traffic of two interfaces, or the routing tables of two VRFs.
 - Drag a card by its title to move it, and by its lower right corner to change its size. With the
   keyboard, go to the handle of the card and press the arrow keys.
 - The menu of a card has its settings, a large view, its width and height, and **Remove from dashboard**.

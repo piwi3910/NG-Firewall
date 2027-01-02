@@ -44,6 +44,7 @@ func (v *checker) visitors() {
 		return
 	}
 	reached, asked := false, false
+	_, runs := Portal(v.c)
 	for _, s := range Items(v.c.PublishedServices) {
 		if s.SignIn == nil {
 			continue
@@ -61,7 +62,7 @@ func (v *checker) visitors() {
 			v.add(p("enabled"), "Use the mode https with a certificate. Without encryption others could read passwords")
 			continue
 		}
-		if Bool(s.Disabled) || host == "" {
+		if Bool(s.Disabled) || host == "" || runs && OnPortal(s) {
 			continue
 		}
 		asked = true

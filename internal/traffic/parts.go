@@ -43,7 +43,7 @@ var ofUnit = map[string]api.LogPart{
 	"ngfw-nat64": api.LogPartIpv6, "ngfw-dns64": api.LogPartIpv6, "ngfw-map-t": api.LogPartIpv6, "ngfw-igmpproxy": api.LogPartMulticast,
 	"ngfw-wifi-ap": api.LogPartWifi, "ngfw-wifi-client": api.LogPartWifi, "ngfw-wifi-follow": api.LogPartWifi, "ngfw-radius": api.LogPartWifiAccounts,
 	"ngfw-ipsec": api.LogPartVpn, "ngfw-tailscale": api.LogPartVpn, "ngfw-cloudflared": api.LogPartVpn, "ngfw-cloudflared-net": api.LogPartVpn,
-	"ngfw-bastion": api.LogPartBastion, "ngfw-proxy": api.LogPartReverseProxy, "ngfw-webfirewall": api.LogPartWebFirewall,
+	"ngfw-bastion": api.LogPartBastion, "ngfw-portal": api.LogPartPortal, "ngfw-proxy": api.LogPartReverseProxy, "ngfw-webfirewall": api.LogPartWebFirewall,
 	"ngfw-forward": api.LogPartProxy, "ngfw-decrypt": api.LogPartDecryption, "ngfw-apps": api.LogPartApps, "ngfw-ai-gateway": api.LogPartAiGateway,
 	"ngfw-platform": api.LogPartModules, "ngfw-containers": api.LogPartContainers,
 	"chrony": api.LogPartTime, "ngfw-ptp": api.LogPartTime, "ngfw-ups": api.LogPartUps, "ngfw-ups-driver": api.LogPartUps, "ngfw-ups-snmp": api.LogPartUps,

@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 
@@ -87,7 +88,8 @@ forward-zone:
   name: "."
   forward-addr: 127.0.0.1
 `, Dns64Port, dns64Sender, prefix)}
-	r.Units = append(r.Units, Unit{Name: Dns64Unit, Files: []string{Dns64File}, Check: []string{"unbound-checkconf"}})
+	r.Units = append(r.Units, Unit{Name: Dns64Unit, Files: []string{Dns64File}, Check: []string{"unbound-checkconf"},
+		Answers: netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), Dns64Port)})
 }
 
 // WithNat64 adds the IPv6 addresses that stand for IPv4 ones to all objects,
