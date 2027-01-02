@@ -3000,6 +3000,20 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Address' }
         default: { $ref: '#/components/responses/Error' }
+  /known-file-types:
+    get:
+      operationId: getKnownFileTypes
+      tags: [Policies and objects]
+      summary: File type objects that every firewall has, besides those of the configuration
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FileType' }
+        default: { $ref: '#/components/responses/Error' }
   /services:
     get:
       operationId: getServices
@@ -5468,6 +5482,7 @@ components:
         decryption: { $ref: '#/components/schemas/DecryptionResult' }
         decryptionReason: { type: string, description: Why the connection was not decrypted }
         webFilter: { type: string, description: 'Web filter that blocked the website. The category says why' }
+        fileType: { type: string, description: 'Extension of a file that the policy blocked, by its name or its content' }
         list: { type: string, description: Address object of threat blocking that has the address }
         listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
         event: { type: string, description: 'Kind of a system event, such as firewall-offline' }
@@ -7290,6 +7305,12 @@ components:
           x-cli-key: name
           description: Which websites may be visited. A policy that allows traffic can name one
           items: { $ref: '#/components/schemas/WebFilter' }
+        fileTypes:
+          type: array
+          x-cli-name: file-type
+          x-cli-key: name
+          description: Your own file type objects, next to those that every firewall has. The proxy, policies, malware scanning and reverse proxies name them
+          items: { $ref: '#/components/schemas/FileType' }
         containers:
           type: array
           x-cli-name: container
@@ -7877,7 +7898,20 @@ components:
         blockFiles:
           type: array
           x-cli-name: block-file
-          description: 'Endings of files that the proxy does not fetch, such as exe. Works for FTP and for web pages without encryption'
+          description: 'Endings of files that the proxy does not fetch, such as exe. Earlier way to write block-file-type, which also looks at the content. Works for FTP and for web pages without encryption'
+          items: { type: string }
+        blockFileTypes:
+          type: array
+          x-cli-name: block-file-type
+          x-ref: [fileTypes]
+          description: 'File type objects that the proxy does not pass on, by name and content. Works for FTP and for web pages without encryption. For others, use it in a policy with tls open'
+          items: { type: string }
+        webFilter: { type: string, x-cli-name: web-filter, x-ref: [webFilters], description: 'Web filter for everybody who uses the proxy, before the policies and their web filters' }
+        blockApps:
+          type: array
+          x-cli-name: block-app
+          x-ref: [apps, builtinApps]
+          description: 'Apps and categories of apps that the proxy refuses to everybody, on any port'
           items: { type: string }
         ftpReadOnly: { type: boolean, x-cli-name: ftp-read-only, description: Let people only read files with FTP }
     ProxyProtocol:
@@ -9052,6 +9086,12 @@ components:
         ips: { $ref: '#/components/schemas/IpsMode' }
         antivirus: { $ref: '#/components/schemas/AntivirusMode' }
         webFilter: { type: string, x-cli-name: web-filter, x-ref: [webFilters], description: 'Web filter that decides which websites this policy allows. It goes by the name of the website, which the first data of a connection has' }
+        blockFileTypes:
+          type: array
+          x-cli-name: block-file-type
+          x-ref: [fileTypes]
+          description: 'File type objects that are not downloaded through web connections. Encrypted connections only count with tls open'
+          items: { type: string }
         bandwidth: { type: string, x-ref: [bandwidths], description: 'Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them' }
         bandwidthFor:
           type: string
@@ -9438,6 +9478,12 @@ components:
         requests: { type: integer, minimum: 1, maximum: 1000000, description: Requests of one address. Visitors on the internet count by their /64 network with IPv6 }
         seconds: { type: integer, minimum: 1, maximum: 86400, description: Time in which they may ask for that many. Empty means 10 }
         bodyKilobytes: { type: integer, minimum: 1, maximum: 104857600, x-cli-name: body-kilobytes, description: 'Largest upload. Requests that do not say how much they send are refused then' }
+        blockFileTypes:
+          type: array
+          x-cli-name: block-file-type
+          x-ref: [fileTypes]
+          description: 'File type objects that visitors can neither ask for nor upload. Goes by the name in the address, and with the web firewall also by name and content of uploaded files'
+          items: { type: string }
     ProxyVisitorAddress:
       type: object
       x-cli-name: visitor-address
@@ -11504,6 +11550,12 @@ components:
           x-cli-name: except-host
           description: 'Sites whose files are not scanned. example.com includes every name below it'
           items: { type: string }
+        exceptFileTypes:
+          type: array
+          x-cli-name: except-file-type
+          x-ref: [fileTypes]
+          description: 'File type objects that are not scanned, such as large disk images. The content decides where it is known, and otherwise the name'
+          items: { type: string }
         ports:
           type: array
           x-cli-name: port
@@ -11744,6 +11796,24 @@ components:
           type: string
           enum: [allow, block]
           description: 'What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow'
+    FileType:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        extensions:
+          type: array
+          x-cli-name: extension
+          description: 'File extensions without the dot, such as exe or tar.gz. Where the content can be read, a file counts by what it really is, whatever its name says'
+          items: { type: string }
+        members:
+          type: array
+          x-cli-name: member
+          x-ref: [fileTypes]
+          description: Other file type objects that belong to this one, for a group
+          items: { type: string }
     WebCategoryName:
       type: string
       enum: [porn, violence, dating, gambling, social, streaming, games, shopping, piracy, malware, phishing, ads, vpn-proxies, doh, dynamic-dns, url-shorteners, smart-tv]

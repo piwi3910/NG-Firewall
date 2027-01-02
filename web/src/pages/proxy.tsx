@@ -2,9 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { client, type Config, take, useDraft } from "../api";
 import { Feature, turn } from "../feature";
 import type { Field } from "../form";
+import { fileTypes } from "../known";
 import { LogLink } from "../logs";
+import { making } from "../making";
+import { webFilters } from "../policy";
 import { live as onFirewall } from "../scope";
 import { Cell, Notice, PageHead, Panel, Table, when } from "../ui";
+import { appChoices, useApps } from "./apps";
 import { names, tagOptions } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/proxy";
@@ -16,14 +20,19 @@ const protocols = [
 ];
 const short: Record<string, string> = { http: "HTTP and HTTPS", socks: "SOCKS", ftp: "FTP" };
 
-const settings: Field[] = [
+/** The applications come from the firewall, so the settings are made when they are known. */
+const settingsWith = (apps: Parameters<typeof appChoices>[0], old: boolean): Field[] => [
   { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: texts.from },
   { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), help: texts.sources },
   { key: "protocols", label: "Protocols", type: "list", only: true, options: () => protocols, help: texts.protocols },
   { key: "signIn", label: "Require authentication", type: "check", help: texts.signIn },
   { key: "announce", label: "Auto-configuration (WPAD and PAC)", type: "check", help: texts.announce },
   { key: "blockSites", label: "Blocked domains", type: "list", placeholder: "example.com", help: texts.blockSites },
-  { key: "blockFiles", label: "Blocked file extensions", type: "list", placeholder: "exe", help: texts.blockFiles },
+  { key: "webFilter", label: "Web filter", type: "choice", none: "None", options: webFilters, help: texts.webFilter },
+  { key: "blockApps", label: "Blocked applications", type: "list", only: true, any: "None", options: making((c) => appChoices(apps, c), "apps"), help: texts.blockApps },
+  { key: "blockFileTypes", label: "Blocked file types", type: "list", only: true, any: "None", options: fileTypes, help: texts.blockFileTypes },
+  // From before there were file types. Nobody has to start with it now.
+  ...(old ? [{ key: "blockFiles", label: "Blocked file extensions (typed)", type: "list", placeholder: "exe", help: texts.blockFiles } as Field] : []),
   { key: "ftpReadOnly", label: "FTP read-only", help: texts.ftpReadOnly, type: "check" },
   { key: "httpPort", label: "HTTP proxy port", help: texts.httpPort, type: "number", placeholder: "3128", more: true },
   { key: "socksPort", label: "SOCKS port", help: texts.socksPort, type: "number", placeholder: "1080", more: true },
@@ -110,6 +119,7 @@ function Live() {
 
 export function ProxyServer() {
   const draft = useDraft();
+  const apps = useApps().data;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
   const on = !!config.proxy?.enabled;
@@ -132,7 +142,7 @@ export function ProxyServer() {
       </Feature>
       {on && <Connect config={config} />}
       {onFirewall && <Live />}
-      <Section part={{ key: "proxy", title: "Settings", fields: settings }} config={config} />
+      <Section part={{ key: "proxy", title: "Settings", fields: settingsWith(apps, !!config.proxy?.blockFiles?.length) }} config={config} />
     </>
   );
 }

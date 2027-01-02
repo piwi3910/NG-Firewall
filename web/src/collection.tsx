@@ -8,7 +8,7 @@ import { Replaced, useGlobal } from "./central";
 import { Changes } from "./commit";
 import { Editor, type Field, type Item } from "./form";
 import { type About, Help } from "./help";
-import { knownAddresses } from "./known";
+import { knownAddresses, knownFileTypes } from "./known";
 import { Making, type Place, Places } from "./making";
 import { Select } from "./picker";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
@@ -628,7 +628,7 @@ export function Removal({ collection, name, noun, onRemove, onReplaced, onClose 
   const draft = useDraft().data;
   const replace = useReplace();
   const [other, setOther] = useState("");
-  const others = draft ? [...listOf(draft.config, collection), ...(collection === "addresses" ? knownAddresses(draft.config) : [])].map((x) => String(x.name ?? "")).filter((n) => n && n !== name) : [];
+  const others = draft ? [...listOf(draft.config, collection), ...(collection === "addresses" ? knownAddresses(draft.config) : collection === "fileTypes" ? knownFileTypes(draft.config) : [])].map((x) => String(x.name ?? "")).filter((n) => n && n !== name) : [];
   // Somebody who was asked decides, also when nothing uses it any more.
   const asked = useRef(false);
   if (uses.data?.length || (uses.isError && !started.current)) asked.current = true;

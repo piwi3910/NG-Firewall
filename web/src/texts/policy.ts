@@ -57,6 +57,8 @@ export const texts = {
       "- Block file: stops the download and shows a block page",
   },
   webFilter: { doc: "web-filter", text: "Applies a web filter profile, which blocks or allows websites by category and domain. It works by TLS server name, without decryption." },
+  fileBlocking: { doc: "file-types#block-them-in-a-policy", text: "Refuses downloads of the chosen file types over HTTP, by name and by content. HTTPS needs full SSL inspection in the same policy." },
+  blockFileTypes: { doc: "file-types#block-them-in-a-policy", text: "File type objects that clients cannot download. A program that is named `photo.jpg` is still recognized as a program. Uploads are not checked." },
   webFilter2: { doc: "web-filter", text: "Web filter profile. Without one, all websites are allowed that the policy allows." },
   sslInspection: { doc: "decryption", text: "Validates server certificates, or decrypts TLS so that intrusion prevention and malware scanning can inspect the content." },
   tls: { doc: "decryption", text: 

@@ -167,6 +167,9 @@ var operational = []command{
 		{word: "services", help: "Services that every firewall knows, besides your own", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only services with this in their name, use, category or ports"}}
 		}},
+		{word: "file-types", help: "File types that every firewall knows, besides your own", args: func(*CLI, []string) []Option {
+			return []Option{{"<text>", "Only file types with this in their name, use or extensions"}}
+		}},
 		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}
 		}},
@@ -575,6 +578,18 @@ func addressOptions(n *schema.Node, own []Option) []Option {
 	return out
 }
 
+// fileTypeOptions lists the file types that every firewall has, but for those that
+// the configuration has itself.
+func fileTypeOptions(own []Option) []Option {
+	var out []Option
+	for _, t := range model.KnownFileTypes() {
+		if !slices.ContainsFunc(own, func(o Option) bool { return o.Word == t.Name }) {
+			out = append(out, Option{t.Name, *t.Description})
+		}
+	}
+	return out
+}
+
 func (c *CLI) refOptions(n *schema.Node) []Option {
 	var out []Option
 	for _, r := range n.Refs {
@@ -603,6 +618,9 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 			out = append(out, own...)
 			if r == "services" {
 				out = append(out, serviceOptions(own)...)
+			}
+			if r == "fileTypes" {
+				out = append(out, fileTypeOptions(own)...)
 			}
 			// The address plan is left out where only dynamic objects fit.
 			if r == "addresses" && slices.Contains(n.Refs, "subnets") {

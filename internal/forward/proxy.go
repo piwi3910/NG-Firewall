@@ -21,6 +21,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/websites"
 )
 
 const (
@@ -84,6 +85,8 @@ type Refusal struct {
 // Proxy serves all zones.
 type Proxy struct {
 	settings atomic.Pointer[Settings]
+	apps     atomic.Pointer[refusedApps]
+	judges   *websites.Judges
 	net      *network
 	// connect opens a connection for a client. Tests replace it.
 	connect func(ctx context.Context, c client, host, port string) (net.Conn, error)
@@ -107,7 +110,8 @@ type Proxy struct {
 func New(s Settings) *Proxy {
 	p := &Proxy{refusals: make(chan Refusal, 256), slots: make(chan struct{}, maxOpen), open: map[Protocol]int{}, total: map[Protocol]int64{},
 		clients: map[netip.Addr]*ClientStatus{}, conns: map[netip.Addr]map[net.Conn]bool{}, said: map[string]time.Time{}}
-	p.settings.Store(&s)
+	p.judges = websites.NewJudges(websites.Dir)
+	p.use(s)
 	p.people = newPeople()
 	p.connect = p.dial
 	p.ways.proxy = p
@@ -385,8 +389,12 @@ const (
 // join passes everything on between two connections until both are done.
 func join(a, b net.Conn) {
 	pass := func(to, from net.Conn) {
-		to, from = plain(to), plain(from)
+		to, from = plain(to), source(from)
 		_, err := io.Copy(to, from)
+		if no := refusedError(""); errors.As(err, &no) {
+			_, _ = a.Close(), b.Close()
+			return
+		}
 		if w, ok := to.(interface{ CloseWrite() error }); ok {
 			_ = w.CloseWrite()
 		} else {
@@ -411,10 +419,21 @@ func join(a, b net.Conn) {
 // plain gives the connection itself, so that the kernel can pass data on
 // without showing it to us.
 func plain(c net.Conn) net.Conn {
+	if w, ok := c.(*watched); ok {
+		c = w.Conn
+	}
 	if t, ok := c.(*tracked); ok {
 		return t.Conn
 	}
 	return c
+}
+
+// source is plain for the side that is read, where something may have to look.
+func source(c net.Conn) net.Conn {
+	if w, ok := c.(*watched); ok && !w.w.over() {
+		return &watched{plain(w), w.w, w.client}
+	}
+	return plain(c)
 }
 
 // Run serves until ctx ends. ready is called once clients can connect.
@@ -467,6 +486,7 @@ func (p *Proxy) Run(ctx context.Context, socket string, ready func()) error {
 	h := &http.Server{Handler: p.handler(), ReadHeaderTimeout: 5 * time.Second}
 	serve(l, func() error { return h.Serve(l) })
 	go p.keep(ctx)
+	go p.judges.Follow(ctx)
 	ready()
 	select {
 	case <-ctx.Done():

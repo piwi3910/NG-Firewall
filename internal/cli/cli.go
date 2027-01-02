@@ -671,6 +671,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showWebFirewall(ctx)
 	case "services":
 		return c.showServices(ctx, strings.Join(ws[1:], " "))
+	case "file-types":
+		return c.showFileTypes(ctx, strings.Join(ws[1:], " "))
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[1:], " "))
 	case "measurements":

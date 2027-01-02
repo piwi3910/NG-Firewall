@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import type { Config } from "./api";
 import { Editor, type Field, type Item } from "./form";
 import type { About } from "./help";
+import { fileTypes } from "./known";
 import { making } from "./making";
 import { certificates } from "./objects";
 import { names } from "./pages/collections";
@@ -27,6 +28,7 @@ const limitFields = (at: Partial<Field>): Field[] => [
   { key: "limits.requests", label: "Rate limit (requests per client)", type: "number", placeholder: "No limit", ...at },
   { key: "limits.seconds", label: "Rate limit window (s)", type: "number", placeholder: "10", ...at, show: (i) => (at.show?.(i) ?? true) && Boolean(i["limits.requests"]) },
   { key: "limits.bodyKilobytes", label: "Max. body size (KB)", type: "number", placeholder: "No limit", ...at },
+  { key: "limits.blockFileTypes", label: "Blocked file types", type: "list", only: true, any: "None", options: fileTypes, ...at },
 ];
 
 const matchFields: Field[] = [
@@ -46,6 +48,7 @@ const limitHelp: Record<string, About> = {
   "limits.requests": { doc: "published-services#headers-limits-and-cache", text: "Requests that one client address may send within the window. Above it, the client gets status 429 with `Retry-After`. Empty means no limit, the range is 1 to 1,000,000.\n\nIPv6 clients count per /64 network. Behind a CDN or another proxy, set the real IP source first, or all clients share one counter. Example: `100`." },
   "limits.seconds": { doc: "published-services#headers-limits-and-cache", text: "Sliding window in which the requests are counted, from 1 to 86,400 seconds. Default 10.\n\nExample for a login page: 5 requests in `60` seconds." },
   "limits.bodyKilobytes": { doc: "published-services#headers-limits-and-cache", text: "Largest request body, such as an upload. Larger ones get status 413. Empty means no limit.\n\nWith a limit, requests without `Content-Length` (chunked) get status 411, because their size is not known beforehand. Streaming APIs such as gRPC need this empty. Example: `20480` for 20 MB. The value of a route replaces that of the reverse proxy." },
+  "limits.blockFileTypes": { doc: "file-types#protect-your-websites", text: "File type objects that clients cannot request, by the extension in the path. They get status 403.\n\nOn the reverse proxy itself, together with a WAF profile, uploads of these types are refused too, by name and by content. Example: `executables`." },
 };
 
 const routeHelp: Record<string, About> = {

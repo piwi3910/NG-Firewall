@@ -7885,6 +7885,9 @@ type Antivirus struct {
 	// Enabled Run the scanner. When off
 	Enabled *bool `json:"enabled,omitempty"`
 
+	// ExceptFileTypes File type objects that are not scanned, such as large disk images. The content decides where it is known, and otherwise the name
+	ExceptFileTypes *[]string `json:"exceptFileTypes,omitempty"`
+
 	// ExceptHosts Sites whose files are not scanned. example.com includes every name below it
 	ExceptHosts *[]string `json:"exceptHosts,omitempty"`
 
@@ -9318,6 +9321,9 @@ type Config struct {
 
 	// DynamicDns Names on the internet that follow the address of this firewall
 	DynamicDns *[]DynamicDns `json:"dynamicDns,omitempty"`
+
+	// FileTypes Your own file type objects, next to those that every firewall has. The proxy, policies, malware scanning and reverse proxies name them
+	FileTypes *[]FileType `json:"fileTypes,omitempty"`
 
 	// Groups Users with the same role or the same policies
 	Groups []Group `json:"groups"`
@@ -11453,6 +11459,9 @@ type Event struct {
 	// Event Kind of a system event, such as firewall-offline
 	Event *string `json:"event,omitempty"`
 
+	// FileType Extension of a file that the policy blocked, by its name or its content
+	FileType *string `json:"fileType,omitempty"`
+
 	// Findings Everything suspicious in the request, the worst first. The first is also the signature
 	Findings *[]WebFinding `json:"findings,omitempty"`
 
@@ -11640,6 +11649,26 @@ type EvpnStatus struct {
 	Devices      []EvpnDevice  `json:"devices"`
 	Networks     []EvpnNetwork `json:"networks"`
 	TotalDevices int           `json:"totalDevices"`
+}
+
+// FileType defines model for FileType.
+type FileType struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Extensions File extensions without the dot, such as exe or tar.gz. Where the content can be read, a file counts by what it really is, whatever its name says
+	Extensions *[]string `json:"extensions,omitempty"`
+
+	// Members Other file type objects that belong to this one, for a group
+	Members *[]string `json:"members,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // FlowCollector defines model for FlowCollector.
@@ -14046,6 +14075,9 @@ type Policy struct {
 	// BandwidthFor Whose speed the bandwidth is. Sender: download is towards the side that opens the connection. Receiver: download is towards the side it goes to, and with share each, every address there has the speed for itself. Empty means sender
 	BandwidthFor *PolicyBandwidthFor `json:"bandwidthFor,omitempty"`
 
+	// BlockFileTypes File type objects that are not downloaded through web connections. Encrypted connections only count with tls open
+	BlockFileTypes *[]string `json:"blockFileTypes,omitempty"`
+
 	// CompanyAccounts Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall
 	CompanyAccounts *bool `json:"companyAccounts,omitempty"`
 
@@ -14664,6 +14696,9 @@ type ProxyHeader struct {
 
 // ProxyLimits How much a visitor may ask for. More requests get the status 429
 type ProxyLimits struct {
+	// BlockFileTypes File type objects that visitors can neither ask for nor upload. Goes by the name in the address, and with the web firewall also by name and content of uploaded files
+	BlockFileTypes *[]string `json:"blockFileTypes,omitempty"`
+
 	// BodyKilobytes Largest upload. Requests that do not say how much they send are refused then
 	BodyKilobytes *int `json:"bodyKilobytes,omitempty"`
 
@@ -14783,7 +14818,13 @@ type ProxyServer struct {
 	// Announce Tell devices where the proxy is, with a script at /proxy.pac and with DHCP. Only devices that look for a proxy by themselves follow it
 	Announce *bool `json:"announce,omitempty"`
 
-	// BlockFiles Endings of files that the proxy does not fetch, such as exe. Works for FTP and for web pages without encryption
+	// BlockApps Apps and categories of apps that the proxy refuses to everybody, on any port
+	BlockApps *[]string `json:"blockApps,omitempty"`
+
+	// BlockFileTypes File type objects that the proxy does not pass on, by name and content. Works for FTP and for web pages without encryption. For others, use it in a policy with tls open
+	BlockFileTypes *[]string `json:"blockFileTypes,omitempty"`
+
+	// BlockFiles Endings of files that the proxy does not fetch, such as exe. Earlier way to write block-file-type, which also looks at the content. Works for FTP and for web pages without encryption
 	BlockFiles *[]string `json:"blockFiles,omitempty"`
 
 	// BlockSites Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and */ads/ a part of all sites. Parts only work without encryption
@@ -14818,6 +14859,9 @@ type ProxyServer struct {
 
 	// Tag Tag for connections through the proxy, so that policies can tell them from direct ones
 	Tag *string `json:"tag,omitempty"`
+
+	// WebFilter Web filter for everybody who uses the proxy, before the policies and their web filters
+	WebFilter *string `json:"webFilter,omitempty"`
 }
 
 // ProxyServerStatus defines model for ProxyServerStatus.
@@ -20880,6 +20924,11 @@ type ClientInterface interface {
 	// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
 	GetKnownAddresses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetKnownFileTypes File type objects that every firewall has, besides those of the configuration
+	//
+	// Corresponds with GET /known-file-types (the `GetKnownFileTypes` operationId).
+	GetKnownFileTypes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ApplyKubernetesFileWithBody Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	//
 	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
@@ -24363,6 +24412,21 @@ func (c *Client) UpdateSignatures(ctx context.Context, reqEditors ...RequestEdit
 // Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
 func (c *Client) GetKnownAddresses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetKnownAddressesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetKnownFileTypes File type objects that every firewall has, besides those of the configuration
+//
+// Corresponds with GET /known-file-types (the `GetKnownFileTypes` operationId).
+func (c *Client) GetKnownFileTypes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetKnownFileTypesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -31016,6 +31080,33 @@ func NewGetKnownAddressesRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/known-addresses"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetKnownFileTypesRequest constructs an http.Request for the GetKnownFileTypes method
+func NewGetKnownFileTypesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/known-file-types"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -38286,6 +38377,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
 	GetKnownAddressesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKnownAddressesResponse, error)
 
+	// GetKnownFileTypesWithResponse File type objects that every firewall has, besides those of the configuration
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /known-file-types (the `GetKnownFileTypes` operationId).
+	GetKnownFileTypesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKnownFileTypesResponse, error)
+
 	// ApplyKubernetesFileWithBodyWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	//
 	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
@@ -43776,6 +43874,54 @@ func (r GetKnownAddressesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetKnownAddressesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetKnownFileTypesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]FileType
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetKnownFileTypesResponse) GetJSON200() *[]FileType {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetKnownFileTypesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetKnownFileTypesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetKnownFileTypesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetKnownFileTypesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetKnownFileTypesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -53146,6 +53292,19 @@ func (c *ClientWithResponses) GetKnownAddressesWithResponse(ctx context.Context,
 	return ParseGetKnownAddressesResponse(rsp)
 }
 
+// GetKnownFileTypesWithResponse File type objects that every firewall has, besides those of the configuration
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /known-file-types (the `GetKnownFileTypes` operationId).
+func (c *ClientWithResponses) GetKnownFileTypesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKnownFileTypesResponse, error) {
+	rsp, err := c.GetKnownFileTypes(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetKnownFileTypesResponse(rsp)
+}
+
 // ApplyKubernetesFileWithBodyWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 //
 // The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
@@ -58669,6 +58828,39 @@ func ParseGetKnownAddressesResponse(rsp *http.Response) (*GetKnownAddressesRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []Address
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetKnownFileTypesResponse parses an HTTP response from a GetKnownFileTypesWithResponse call
+func ParseGetKnownFileTypesResponse(rsp *http.Response) (*GetKnownFileTypesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetKnownFileTypesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []FileType
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -64229,6 +64421,9 @@ type ServerInterface interface {
 	// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
 	// (GET /known-addresses)
 	GetKnownAddresses(w http.ResponseWriter, r *http.Request)
+	// GetKnownFileTypes File type objects that every firewall has, besides those of the configuration
+	// (GET /known-file-types)
+	GetKnownFileTypes(w http.ResponseWriter, r *http.Request)
 	// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(w http.ResponseWriter, r *http.Request)
@@ -66586,6 +66781,20 @@ func (siw *ServerInterfaceWrapper) GetKnownAddresses(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetKnownAddresses(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetKnownFileTypes operation middleware
+func (siw *ServerInterfaceWrapper) GetKnownFileTypes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKnownFileTypes(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -70535,6 +70744,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/web-filter/categories", wrapper.GetWebCategories)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/web-filter/check", wrapper.CheckWebsite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/known-addresses", wrapper.GetKnownAddresses)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/known-file-types", wrapper.GetKnownFileTypes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/services", wrapper.GetServices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
@@ -73865,6 +74075,44 @@ type GetKnownAddressesdefaultJSONResponse struct {
 }
 
 func (response GetKnownAddressesdefaultJSONResponse) VisitGetKnownAddressesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKnownFileTypesRequestObject struct {
+}
+
+type GetKnownFileTypesResponseObject interface {
+	VisitGetKnownFileTypesResponse(w http.ResponseWriter) error
+}
+
+type GetKnownFileTypes200JSONResponse []FileType
+
+func (response GetKnownFileTypes200JSONResponse) VisitGetKnownFileTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKnownFileTypesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetKnownFileTypesdefaultJSONResponse) VisitGetKnownFileTypesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -80324,6 +80572,9 @@ type StrictServerInterface interface {
 	// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
 	// (GET /known-addresses)
 	GetKnownAddresses(ctx context.Context, request GetKnownAddressesRequestObject) (GetKnownAddressesResponseObject, error)
+	// GetKnownFileTypes File type objects that every firewall has, besides those of the configuration
+	// (GET /known-file-types)
+	GetKnownFileTypes(ctx context.Context, request GetKnownFileTypesRequestObject) (GetKnownFileTypesResponseObject, error)
 	// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(ctx context.Context, request ApplyKubernetesFileRequestObject) (ApplyKubernetesFileResponseObject, error)
@@ -83133,6 +83384,30 @@ func (sh *strictHandler) GetKnownAddresses(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetKnownAddressesResponseObject); ok {
 		if err := validResponse.VisitGetKnownAddressesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetKnownFileTypes operation middleware
+func (sh *strictHandler) GetKnownFileTypes(w http.ResponseWriter, r *http.Request) {
+	var request GetKnownFileTypesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetKnownFileTypes(ctx, request.(GetKnownFileTypesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetKnownFileTypes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetKnownFileTypesResponseObject); ok {
+		if err := validResponse.VisitGetKnownFileTypesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

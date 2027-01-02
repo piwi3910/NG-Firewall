@@ -1,0 +1,27 @@
+# File type objects that every firewall has. One per line:
+#
+#   name | title | extensions, or "group" with the names of others here
+#
+# A name stays forever, because configurations use it. What a file really is comes
+# from internal/filetype, which has to use the same extensions.
+
+executables | Programs and installers of all systems | group windows-programs macos-programs linux-programs mobile-apps java-programs
+windows-programs | Windows programs, libraries and installers | exe dll scr sys ocx cpl drv msi msp mst msix appx msixbundle appxbundle msu pif
+macos-programs | macOS programs and installers | dmg pkg mpkg xip macho dylib command
+linux-programs | Linux programs and packages | elf so run appimage deb rpm snap flatpak ko
+mobile-apps | Apps for Android, iPhone and iPad | apk apks xapk aab ipa dex
+java-programs | Java programs | jar war ear class jnlp
+scripts | Scripts, without the JavaScript of websites | group windows-scripts unix-scripts
+windows-scripts | Scripts and shortcuts that Windows runs | bat cmd ps1 psm1 psd1 vbs vbe jse wsf wsh hta reg lnk scf url inf chm sct
+unix-scripts | Shell, Python, Perl and Ruby scripts | sh bash zsh ksh csh fish py pyw pl rb
+office-macros | Office files with macros | docm dotm xlsm xltm xlsb xlam pptm potm ppsm ppam sldm
+office-legacy | Office files of the older formats, which can have macros | doc dot xls xlt xla ppt pot pps rtf
+office-documents | Office files without macros, and OpenDocument | docx dotx xlsx xltx pptx ppsx potx odt ods odp odg ott ots otp
+pdf | PDF documents | pdf
+archives | Archives and compressed files | zip zipx rar 7z tar gz tgz bz2 tbz tbz2 xz txz zst lz cab arj ace lzh
+disk-images | Images of disks and virtual machines | iso img vhd vhdx vmdk qcow2 ova wim esd vdi dmg
+video | Films and video | mp4 m4v m4s mkv webm mov avi wmv flv f4v mpg mpeg vob ogv 3gp 3g2 mts m2ts asf
+audio | Music and sound | mp3 m4a m4b aac flac wav ogg oga opus wma mid midi amr aiff
+images | Pictures | jpg jpeg jfif png apng gif webp bmp tif tiff heic heif avif ico svg psd
+media | Video, sound and pictures | group video audio images
+torrents | BitTorrent files | torrent

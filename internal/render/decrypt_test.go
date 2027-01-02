@@ -66,6 +66,22 @@ func TestDecryptionByApp(t *testing.T) {
 	}
 }
 
+// A policy that blocks types of files needs to see them, also without the
+// scanner, and the service has to know which policy it is.
+func TestFileTypesOfPolicies(t *testing.T) {
+	c := withDecryption()
+	c.Decryption, c.Ips = nil, nil
+	c.Policies[1].Ips, c.Policies[1].Decrypt, c.Policies[3].Ips = nil, nil, nil
+	if r := Render(c, objects.Contents{}); r.Files[DecryptFile].Content != "" {
+		t.Error("it runs without a reason")
+	}
+	c.Policies[1].BlockFileTypes = &[]string{"pdf"}
+	r := Render(c, objects.Contents{})
+	has(t, r.Ruleset(nil), part(r.Ruleset(nil), "chain decrypt_by_app"), "redirect to :")
+	has(t, "settings", r.Files[DecryptFile].Content, `"files": [`, `"pdf"`)
+	loads(t, r.Ruleset(nil))
+}
+
 func TestDecryptionFollowsPolicyRoutes(t *testing.T) {
 	c := withDecryption()
 	if f := Render(c, objects.Contents{}).Files[DecryptFile].Content; strings.Contains(f, "wayMask") {

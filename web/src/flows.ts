@@ -129,7 +129,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
   },
   {
     title: "What policies match and apply",
-    pages: ["/addresses", "/services", "/apps", "/time-ranges", "/shaping", "/web-filters"],
+    pages: ["/addresses", "/services", "/apps", "/time-ranges", "/shaping", "/web-filters", "/file-types"],
     draw: (c) => [
       {
         icon: Tags, name: "Match",
@@ -148,7 +148,8 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         icon: ShieldCheck, name: "Security and QoS",
         parts: [
           count("Web filters", using(c, (p) => p.webFilter), "/web-filters"),
-          count("Intrusion prevention", using(c, (p) => p.ips && p.ips !== "off"), "/ips"),
+          count("File blocking", using(c, (p) => p.blockFileTypes?.length), "/file-types"),
+          count("IPS", using(c, (p) => p.ips && p.ips !== "off"), "/ips"),
           count("SSL inspection", using(c, (p) => p.tls), "/decryption"),
           count("Traffic shaping", using(c, (p) => p.bandwidth), "/shaping"),
         ],

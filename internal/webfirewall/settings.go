@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/filetype"
 )
 
 // The reverse proxy tells with these headers which service a request is for
@@ -35,6 +36,8 @@ type Service struct {
 	Level      int                            `json:"level"`
 	Apps       []api.WebFirewallApp           `json:"apps,omitempty"`
 	Exceptions []api.WebFirewallRuleException `json:"exceptions,omitempty"`
+	// Files are extensions of files that nobody may upload.
+	Files filetype.List `json:"files,omitempty"`
 }
 
 // Load reads the settings from a file.

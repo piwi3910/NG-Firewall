@@ -11,6 +11,7 @@ import (
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/filetype"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/malware"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/websites"
@@ -86,7 +87,9 @@ type Policy struct {
 	Tls    api.PolicyTls    `json:"tls,omitempty"`
 	// Scan says whether files are scanned for malware, and then stopped.
 	Scan api.AntivirusMode `json:"scan,omitempty"`
-	Log  bool              `json:"log"`
+	// Files are the extensions of files that are not let through.
+	Files filetype.List `json:"files,omitempty"`
+	Log   bool          `json:"log"`
 	// Ai and Company say which requests are changed on their way.
 	Ai      api.PolicyAi `json:"ai,omitempty"`
 	Company bool         `json:"company,omitempty"`
@@ -126,7 +129,7 @@ type Report struct {
 	// Inside is the port in place of the server's between the two halves, where
 	// intrusion prevention sees the connection. Zero means the real one.
 	Inside int `json:"inside,omitempty"`
-	// Found is malware. Such a report comes later than the one about the
+	// Found is malware, or a file of a type that is not allowed. Such a report comes later than the one about the
 	// connection, and says nothing else.
 	Found *malware.Finding `json:"found,omitempty"`
 	// Decision is there when the policy depended on the app.

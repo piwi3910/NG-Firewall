@@ -183,6 +183,7 @@ const fields: FilterField[] = [
   { field: "service", label: "Published service" },
   { field: "list", label: "List" },
   { field: "webfilter", label: "Web filter" },
+  { field: "filetype", label: "File type" },
   { field: "decryption", label: "SSL inspection", show: (v) => results[v as keyof typeof results] ?? v },
   partField,
   { field: "event", label: "Event type" },
@@ -561,6 +562,7 @@ function Details({ e, search, onFilter, onClose }: { e: Event; search: string; o
           {row("Request", e.request)}
           {row("Reference", e.reference)}
           {row("Web filter", e.webFilter, "webfilter", e.webFilter && <Link className="text-link" to={openAt("/web-filters", "webFilters", e.webFilter)}>{e.webFilter}</Link>)}
+          {row("File type", e.fileType, "filetype")}
           {row("Decryption", e.decryption, "decryption", e.decryption && results[e.decryption] + (e.decryptionReason ? `: ${e.decryptionReason}` : ""))}
         </dl>
         {!!e.findings?.length && (

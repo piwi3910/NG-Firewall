@@ -140,7 +140,7 @@ On the command line, `show log ips` or a search such as `show log part:quarantin
 | Page | Search |
 | --- | --- |
 | Intrusion prevention, Malware scanning, Threat blocking, Web firewall | `kind:ips`, `kind:malware`, `kind:threat`, `kind:web` |
-| SSL inspection, Apps, Web filters | `-decryption:none`, `-app:none`, `-webfilter:none` |
+| SSL inspection, Apps, Web filters, File types | `-decryption:none`, `-app:none`, `-webfilter:none`, `-filetype:none` |
 | Quarantine, Automatic blocklist | `part:quarantine`, `part:blocks` |
 | Behaviour analytics, Honeypot | `part:behaviour`, `part:decoy` |
 | Any other service | `show log service part:dhcp`, with its name after `part:` |
