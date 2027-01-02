@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/filetype"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/webfirewall"
 )
@@ -184,6 +185,34 @@ func TestUploads(t *testing.T) {
 		if a, _ := send(t, front, "shop", uploading(t, "<script>alert(document.cookie)</script>", size)); a.StatusCode != 403 {
 			t.Errorf("%d bytes: an attack in a field passed", size)
 		}
+	}
+}
+
+func TestUploadedFileTypes(t *testing.T) {
+	p, front := server(t, webfirewall.Service{Name: "shop", Mode: api.WebFirewallModeBlock, Files: filetype.List{"exe"}})
+	program := "MZ" + strings.Repeat("\x00", 58) + "\x40\x00\x00\x00PE\x00\x00"
+	part := func(name, content string) request {
+		return request{method: "POST", path: "/up", kind: "multipart/form-data; boundary=x",
+			body: "--x\r\nContent-Disposition: form-data; name=\"f\"; filename=\"" + name + "\"\r\nContent-Type: image/jpeg\r\n\r\n" + content + "\r\n--x--\r\n"}
+	}
+	for name, x := range map[string]struct {
+		q    request
+		want int
+	}{
+		"picture":  {part("a.jpg", "\xff\xd8\xff\xe0 picture"), 200},
+		"by name":  {part("a.exe", "text"), 403},
+		"disguise": {part("a.jpg", program), 403},
+		"alone":    {request{method: "PUT", path: "/a.bin", kind: "application/octet-stream", body: program}, 403},
+		"fine":     {request{method: "PUT", path: "/a.bin", kind: "application/octet-stream", body: "text"}, 200},
+	} {
+		a, body := send(t, front, "shop", x.q)
+		if a.StatusCode != x.want {
+			t.Errorf("%s: %d %s", name, a.StatusCode, body)
+		}
+	}
+	// The same again is not reported.
+	if r := <-p.reports; r.Findings[0].Rule != fileRule {
+		t.Errorf("%+v", r)
 	}
 }
 

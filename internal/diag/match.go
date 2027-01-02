@@ -80,8 +80,12 @@ type Question struct {
 	Hardware            string // address of the network card of the sender, if known
 	Interface           string // empty follows the route to the source
 	App                 string // empty leaves out the policies that name apps
-	Dscp                string // priority in the packets
-	Waiting             bool   // the sender did not sign in as a guest
+	// User is who sends it, with their groups, if somebody signed in says so. Empty
+	// goes by the address.
+	User    string
+	Groups  []string
+	Dscp    string // priority in the packets
+	Waiting bool   // the sender did not sign in as a guest
 	// Isolated has the end that is in quarantine, if one is.
 	Isolated netip.Addr
 	Held     []Held // senders that policies block
@@ -89,12 +93,15 @@ type Question struct {
 }
 
 // services of the firewall itself, as in the access setting of a zone.
-var ownServices = []struct {
+type ownService struct {
 	name  api.ZoneAccess
 	proto []string
 	port  int
-}{
-	{api.ZoneAccessHttps, []string{"tcp"}, 443}, {api.ZoneAccessSsh, []string{"tcp"}, 22}, {api.ZoneAccessPing, []string{"icmp"}, 0},
+}
+
+// The port of the web interface depends on the configuration.
+var ownServices = []ownService{
+	{api.ZoneAccessSsh, []string{"tcp"}, 22}, {api.ZoneAccessPing, []string{"icmp"}, 0},
 	{api.ZoneAccessDns, []string{"tcp", "udp"}, 53}, {api.ZoneAccessNtp, []string{"udp"}, 123},
 }
 
@@ -237,6 +244,9 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 	}
 	if !hop.Local {
 		way = chooseWay(c, sys, func(r api.PolicyRoute) bool {
+			if model.SteeringOf(r) != "" && slices.Contains(model.NotSteered(c), in) {
+				return false
+			}
 			return (r.From == from || r.From == "") && (model.Str(r.To) == "" || *r.To == zoneOf(hop.Interface)) && sender(r.Name, r.Users) && model.Holds(c, r.During, now) && tagged(r.Tags) && prioritized(r.Dscp) && sends(r.Sources) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port)
 		}, dst)
 	}
@@ -325,6 +335,9 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 				step("Policy %s sends it to servers. The firewall answers for them", published)
 				port = l.Local
 			}
+		} else if z := c.Zones[slices.IndexFunc(c.Zones, func(z api.Zone) bool { return z.Name == from })]; port == 443 && model.RedirectsToWeb(c, z) {
+			port = model.WebPort(c)
+			step("The firewall redirects it to the web interface on port %d", port)
 		}
 	}
 
@@ -335,7 +348,7 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 			other = q.Source
 		}
 		switch {
-		case hop.Local && slices.Contains(render.QuarantineOpen, port) && q.Protocol == "tcp":
+		case hop.Local && slices.Contains(render.QuarantineOpen(c), port) && q.Protocol == "tcp":
 			step("%s is in quarantine, but may still manage the firewall if the zone may", q.Isolated)
 		case !hop.Local && len(model.List(q2.Allow)) > 0 && within(q2.Allow, other):
 			step("%s is in quarantine, but may still reach %s", q.Isolated, other)
@@ -436,7 +449,7 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 				access = *z.Access
 			}
 		}
-		for _, s := range ownServices {
+		for _, s := range append(slices.Clone(ownServices), ownService{api.ZoneAccessHttps, []string{"tcp"}, model.WebPort(c)}) {
 			if slices.Contains(s.proto, q.Protocol) && s.port == port {
 				if slices.Contains(access, s.name) {
 					return decide("allow", "Zone %s may use %s on the firewall", from, s.name)
@@ -495,6 +508,9 @@ func listener(c model.Config, zone, in string, dst netip.Addr, port int) (model.
 // isUser reports whether the traffic belongs to the users of p, with the same
 // sets as the rules.
 func isUser(c model.Config, contents objects.Contents, p api.Policy, q Question) bool {
+	if q.User != "" {
+		return model.IsAnyOf(c, model.List(p.Users), q.User, q.Groups)
+	}
 	return q.Hardware != "" && slices.Contains(render.UserMACs(c, p), q.Hardware) ||
 		slices.ContainsFunc(contents[render.PolicyUsers(p.Name)], func(r ipset.Range) bool {
 			return r.From.Is4() == q.Source.Is4() && !q.Source.Less(r.From) && !r.To.Less(q.Source)

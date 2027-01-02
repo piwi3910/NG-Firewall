@@ -180,7 +180,7 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 	// The failover service places addresses and routes in a cluster.
 	clustered := model.Clustered(c)
 	vrfOf := model.VrfOf(c)
-	ways := wayRoutes(c)
+	ways, mtus := wayRoutes(c), model.MTUs(c)
 	for _, i := range c.Interfaces {
 		base := NetworkDir + "/" + FilePrefix + i.Name
 		if i.Type == api.InterfaceTypePppoe {
@@ -221,7 +221,7 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=xfrm\n\n[Xfrm]\nInterfaceId=%d\nIndependent=yes\n", header, i.Name, model.TunnelID(i.Name))
 			r.Files[base+".netdev"] = File{Content: dev, Mode: 0o644}
 		}
-		if i.Type == api.InterfaceTypeTailscale || model.ByCarrier(i.Type) {
+		if model.Joined(i.Type) || model.ByCarrier(i.Type) {
 			// Without a file, networkd could apply one that is not ours.
 			r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + i.Name + "\n\n[Link]\nUnmanaged=yes\n", Mode: 0o644}
 			continue
@@ -237,8 +237,8 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		p("[Link]\nRequiredForOnline=no")
 		if model.Tunnel(i.Type) {
 			p("MTUBytes=%d", TunnelMTU(c, i))
-		} else if i.Mtu != nil {
-			p("MTUBytes=%d", *i.Mtu)
+		} else if m := mtus[i.Name]; m > 0 {
+			p("MTUBytes=%d", m)
 		} else if m := tunnelMtu(c, i); m > 0 {
 			p("MTUBytes=%d", m)
 		}
@@ -415,9 +415,11 @@ func pppQuote(s string) string {
 }
 
 func pppoe(i api.Interface, c model.Config) string {
-	mtu := 1492
+	mtu := model.PppoeMTU
 	if i.Mtu != nil {
-		mtu = min(*i.Mtu, 1492)
+		// Above 1492, pppd asks the provider for it (PPP-Max-Payload) and uses 1492
+		// when there is no answer to that.
+		mtu = min(*i.Mtu, 1500)
 	}
 	ipv6 := "+ipv6"
 	if model.IPv6Mode(i) == api.InterfaceIpv6ModeOff {

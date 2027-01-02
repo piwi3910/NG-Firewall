@@ -23,7 +23,8 @@ fw# confirm
 
 ## The web interface does not open
 
-1. Use `https://`, not `http://`, and the address from the login screen of the firewall.
+1. Use `https://`, not `http://`, and the address with the port from the login screen of the firewall,
+   such as `https://192.168.1.1:4443`. Port 443 only leads there while nothing is published on it.
 2. The computer must be in a zone with `https` access. A new firewall has it on the inside only.
 3. Try another port of the firewall. `show interfaces` at the machine tells which has a link.
 4. Look at the computer: with 192.168.1.1 as the firewall it needs an address such as 192.168.1.100.

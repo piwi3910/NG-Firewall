@@ -80,6 +80,7 @@ const sharedDirectories: Field = {
   key: "sharedDirectories",
   label: "Shared volumes",
   type: "items",
+  of: "containers.sharedDirectories",
   help: texts.sharedDirectories,
   fields: [
     { key: "path", label: "Mount path", placeholder: "/data" },
@@ -92,6 +93,7 @@ const hosts: Field = {
   key: "hosts",
   label: "Host aliases",
   type: "items",
+  of: "containers.hosts",
   more: true,
   help: texts.hosts,
   fields: [
@@ -166,7 +168,7 @@ export function Containers() {
           more: true,
           help: texts.companions,
           fresh: { name: "", image: "" },
-          entry: "companion",
+          of: "containers.companions",
           fields: [
             { key: "name", label: "Name", placeholder: "db", help: texts.companionName },
             { key: "image", label: "Image", placeholder: "docker.io/library/mongo:8.0.40", help: texts.image },

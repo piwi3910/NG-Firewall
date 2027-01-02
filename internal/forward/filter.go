@@ -66,13 +66,24 @@ func (p *Proxy) filter(c client, u *url.URL) error {
 	if end := blockedFile(s.Files, u.Path); end != "" {
 		return p.refuse(c, what, whyFile(end))
 	}
+	app := "web"
+	if u.Scheme == "ftp" {
+		app = "ftp"
+	}
+	if why := p.refusedHost(u.Hostname(), app, true); why != "" {
+		return p.refuse(c, what, why)
+	}
 	return nil
 }
 
-// filterHost is for connections of which only the name is known.
-func (p *Proxy) filterHost(c client, host string) error {
+// filterHost is for connections of which only the name is known. app is what they
+// are for, if that is clear.
+func (p *Proxy) filterHost(c client, host, app string) error {
 	if blockedSite(p.settings.Load().Sites, host, "") {
 		return p.refuse(c, host, whySite)
+	}
+	if why := p.refusedHost(host, app, app != ""); why != "" {
+		return p.refuse(c, host, why)
 	}
 	return nil
 }

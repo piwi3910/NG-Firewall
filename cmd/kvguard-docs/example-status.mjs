@@ -1,6 +1,7 @@
 // What the pictures show of a firewall in use, because the service that they are
 // taken from has no traffic. The addresses are from networks meant for examples.
 const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
+const offloads = (xdp) => [...["rss", "checksum", "tso", "gro", "udp-gro"].map((name) => ({ name, state: "active" })), { name: "xdp", state: xdp }, { name: "ipsec", state: "unavailable" }, { name: "flow-offload", state: "unavailable" }];
 
 /** What services wrote. */
 const said = [
@@ -207,10 +208,10 @@ export const status = {
     ],
     drives: [{ name: "nvme0n1", kind: "nvme", model: "Example SSD 256GB", serial: "EX256-0001", firmware: "2B1Q", size: 256060514304, readBytesPerSecond: 0, writeBytesPerSecond: 81920, busyPercent: 0.4, health: "good", reasons: [], celsius: 43.9, wearPercent: 3, sparePercent: 100, hours: 4210, starts: 18, writtenBytes: 6.4e12, errors: 0, checked: ago(12) }],
     ports: [
-      { name: "eth0", mac: "02:00:00:00:00:01", up: true, kind: "copper", card: "Intel I226-V", megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 186e6, sendBitsPerSecond: 14e6, receivePacketsPerSecond: 16900, sendPacketsPerSecond: 8200, received: 612e6, sent: 301e6, damaged: 0, missed: 0, dropped: 214, linkLosses: 1 },
-      { name: "eth1", mac: "02:00:00:00:00:02", up: true, kind: "copper", card: "Intel I226-V", megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 14e6, sendBitsPerSecond: 186e6, receivePacketsPerSecond: 8300, sendPacketsPerSecond: 17000, received: 309e6, sent: 618e6, damaged: 3, missed: 0, dropped: 1822, linkLosses: 2 },
-      { name: "eth2", mac: "02:00:00:00:00:03", up: false, kind: "copper", card: "Realtek RTL8125 2.5GbE", vendor: "Realtek", model: "RTL8125 2.5GbE Controller", driver: "r8169", firmware: "rtl8125b-2_0.0.2", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 0, sendBitsPerSecond: 0, receivePacketsPerSecond: 0, sendPacketsPerSecond: 0, received: 0, sent: 0, damaged: 0, missed: 0, dropped: 0, linkLosses: 0 },
-      { name: "eth3", mac: "02:00:00:00:00:04", up: true, kind: "sfp", card: "Intel X710 10GbE SFP+", megabits: 10000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller X710 for 10GbE SFP+", driver: "i40e", firmware: "9.20", slot: "8.0 GT/s x4", slotMax: "8.0 GT/s x8", queues: 4, receiveBitsPerSecond: 2.1e6, sendBitsPerSecond: 1.4e6, receivePacketsPerSecond: 410, sendPacketsPerSecond: 380, received: 18e6, sent: 17e6, damaged: 0, missed: 0, dropped: 12, linkLosses: 0, module: { vendor: "Example Optics", part: "SFP-10G-SR", serial: "EO7731", celsius: 46.2, volts: 3.29, receiveDbm: -2.8, sendDbm: -2.3, receiveLowDbm: -13.9 } },
+      { name: "eth0", mac: "02:00:00:00:00:01", up: true, kind: "copper", card: "Intel I226-V", megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, mtu: 1500, mtuMax: 9216, flowControl: "off", offloads: offloads("available"), receiveBitsPerSecond: 186e6, sendBitsPerSecond: 14e6, receivePacketsPerSecond: 16900, sendPacketsPerSecond: 8200, received: 612e6, sent: 301e6, damaged: 0, missed: 0, dropped: 214, linkLosses: 1 },
+      { name: "eth1", mac: "02:00:00:00:00:02", up: true, kind: "copper", card: "Intel I226-V", megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, mtu: 1500, mtuMax: 9216, flowControl: "off", offloads: offloads("available"), receiveBitsPerSecond: 14e6, sendBitsPerSecond: 186e6, receivePacketsPerSecond: 8300, sendPacketsPerSecond: 17000, received: 309e6, sent: 618e6, damaged: 3, missed: 0, dropped: 1822, linkLosses: 2 },
+      { name: "eth2", mac: "02:00:00:00:00:03", up: false, kind: "copper", card: "Realtek RTL8125 2.5GbE", vendor: "Realtek", model: "RTL8125 2.5GbE Controller", driver: "r8169", firmware: "rtl8125b-2_0.0.2", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, mtu: 1500, mtuMax: 9194, flowControl: "off", offloads: offloads("unavailable"), receiveBitsPerSecond: 0, sendBitsPerSecond: 0, receivePacketsPerSecond: 0, sendPacketsPerSecond: 0, received: 0, sent: 0, damaged: 0, missed: 0, dropped: 0, linkLosses: 0 },
+      { name: "eth3", mac: "02:00:00:00:00:04", up: true, kind: "sfp", card: "Intel X710 10GbE SFP+", megabits: 10000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller X710 for 10GbE SFP+", driver: "i40e", firmware: "9.20", slot: "8.0 GT/s x4", slotMax: "8.0 GT/s x8", queues: 4, mtu: 1500, mtuMax: 9702, flowControl: "off", offloads: offloads("available"), receiveBitsPerSecond: 2.1e6, sendBitsPerSecond: 1.4e6, receivePacketsPerSecond: 410, sendPacketsPerSecond: 380, received: 18e6, sent: 17e6, damaged: 0, missed: 0, dropped: 12, linkLosses: 0, module: { vendor: "Example Optics", part: "SFP-10G-SR", serial: "EO7731", celsius: 46.2, volts: 3.29, receiveDbm: -2.8, sendDbm: -2.3, receiveLowDbm: -13.9 } },
       { name: "wlan0", mac: "02:00:00:00:00:05", up: true, kind: "wifi", card: "MediaTek MT7922 802.11ax", vendor: "MediaTek", model: "MT7922 802.11ax PCI Express Wireless Network Adapter", driver: "mt7921e", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 1, receiveBitsPerSecond: 3.2e6, sendBitsPerSecond: 9.8e6, receivePacketsPerSecond: 620, sendPacketsPerSecond: 1100, received: 8e6, sent: 14e6, damaged: 0, missed: 0, dropped: 31, linkLosses: 1 },
     ],
     processes: [
@@ -342,6 +343,34 @@ export const status = {
     enabled: true,
     devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.31"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
   }),
+  "/status/honeypot": () => ({
+    enabled: true, answers: true,
+    senders: [
+      { address: "192.168.1.31", mac: "02:00:00:00:00:31", name: "television", interface: "eth1", zone: "inside", quarantined: true, first: ago(26), last: ago(12), count: 47,
+        hits: [
+          { address: "192.168.1.31", decoy: "192.168.1.250", port: 23, service: "Telnet", first: ago(26), last: ago(12), count: 38, tried: ["User root", "User admin", "User support", "User guest"] },
+          { address: "192.168.1.31", decoy: "192.168.1.250", port: 22, service: "SSH", first: ago(24), last: ago(13), count: 9, tried: ["User root, password", "Client SSH-2.0-Go"] },
+        ] },
+      { address: "192.168.1.44", mac: "02:00:00:00:00:44", name: "Ann's phone", interface: "eth1", zone: "inside", quarantined: false, first: ago(5 * day), last: ago(190), count: 3,
+        hits: [{ address: "192.168.1.44", decoy: "192.168.1.250", port: 80, service: "HTTP", first: ago(5 * day), last: ago(190), count: 3, tried: ["GET /", "Client Fing/12.4"] }] },
+    ],
+  }),
+  "/status/incidents": () => {
+    const signal = (time, source, kind, subject, text, severity, more) => ({ time: ago(time), last: ago(time), source, kind, subject, text, severity, active: true, count: 1, ...more });
+    const incident = (id, title, severity, category, cause, affected, started, signals, more) => ({ id, title, severity, category, cause, affected, started: ago(started), last: ago(started - 2), state: "open", decision: "alert", reasons: ["It is critical"], signals, ...more });
+    return {
+      enabled: true, measurements: 24, learned: 24, patterns: 61, logsLearnedAt: ago(20 * day),
+      incidents: [
+        incident("k3v9q2m7xw4a", "Monitor web-shop is down", "warning", "service", "Commit 41 by anna came 3 minutes before and changed something that this depends on", [], 12,
+          [signal(12, "event", "monitor-down", "Monitor web-shop", "Monitor web-shop is down: The server answers with 503", "warning"), signal(9, "log", "log-burst", "Service reverse-proxy", "no server of the pool shop answers", "warning", { count: 3, value: 64, usual: 2 })],
+          { reasons: ["It began after a commit that changed something it depends on"], commit: { version: 41, previous: 40, user: "anna", comment: "New address for the shop", time: ago(15), related: true } }),
+        incident("h6d4z9y3sj7u", "The file system /var is 82% full and is full in about 5 days if it goes on like this", "warning", "hardware", "Not known", [], 2 * day, [signal(2 * day, "forecast", "disk-fills", "This firewall", "The file system /var is 82% full and is full in about 5 days if it goes on like this", "warning")], { decision: "show", reasons: ["It is a fault, but not a critical one"] }),
+        incident("p8c2n5t1rb6e", "The internet line eth0 does not work", "critical", "internet", "Interface eth0. Everything else here depends on it", ["Interface wg0", "Monitor internet", "Service dynamic-dns"], 3 * day,
+          [signal(3 * day, "metric", "packet-loss", "Interface eth0", "Packet loss is 38%, usually 0%", "warning", { active: false, value: 38, usual: 0 }), signal(3 * day - 2, "event", "line-down", "Interface eth0", "The internet line eth0 does not work", "critical", { active: false })],
+          { state: "resolved", ended: ago(3 * day - 21), verdict: "real" }),
+      ],
+    };
+  },
   "/status/behaviour": () => ({
     enabled: true, waits: false, learnDays: 7,
     findings: [
@@ -424,6 +453,8 @@ export const status = {
     { name: "quarantine", type: "dynamic", live: true, origin: "Filled by the policy block-scanners", count: 1, entries: ["192.168.1.77"], updated: ago(50) },
     { name: "nas", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.10"] },
     { name: "core-router", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.2"] },
+    { name: "office", type: "static", live: false, origin: "IPAM, as a subnet", count: 1, entries: ["192.168.30.0/24"] },
+    { name: "backup-server", type: "static", live: false, origin: "IPAM, in the subnet office", count: 1, entries: ["192.168.30.10"] },
     { name: "android-phones", type: "device", live: true, origin: "Device detection, which recognises them on the network", count: 1, entries: ["192.168.1.44"], hardware: ["02:00:00:00:00:44"], updated: ago(1) },
   ],
   "/changelog": {
@@ -507,6 +538,14 @@ export const status = {
       interface: "office0", type: "openvpn", addresses: ["10.71.0.6"], offered: ["10.70.0.0/16"],
       peers: [{ name: "vpn.example.net:1194", connected: true, endpoint: "198.51.100.40:1194", addresses: ["10.70.0.0/16"], since: ago(95), rxBytes: 1.2e9, txBytes: 88e6 }],
     },
+    {
+      interface: "zt0", type: "zerotier", nodeId: "1c33c1ced0", addresses: ["10.147.17.1/24"],
+      peers: [{ name: "8056c2e21c (controller)", connected: true, endpoint: "203.0.113.30:9993", addresses: [], rxBytes: 0, txBytes: 0 }],
+    },
+    {
+      interface: "ng0", type: "ngrok",
+      peers: [{ name: "wiki", connected: true, endpoint: "https://wiki.example.com", addresses: [], rxBytes: 21e6, txBytes: 640e6 }],
+    },
   ],
   "/web-filter/categories": () => {
     const list = (name, title, description, domains) => ({ name, title, description, used: !!domains, ...(domains ? { domains, updated: ago(180) } : {}) });
@@ -527,6 +566,20 @@ export const status = {
   "/status/load-balancers": () => balancers(),
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
   "/status/antivirus": () => ({ active: true, ready: true, version: "1.4.3", signatures: "27860", signaturesFrom: ago(400), scanned: 48210, found: 2, stopped: 2, skipped: 14, failed: 0 }),
+  "/status/tenant-restrictions": () => {
+    const service = (service, state, reason, devices = []) => ({ service, state, ...(reason && { reason }), hosts: [], devices });
+    return [
+      {
+        name: "office-accounts",
+        services: [
+          service("google", "enforced"),
+          service("microsoft", "enforced"),
+          service("slack", "partial", "Some connections could not be decrypted", [{ source: "192.168.1.34", host: "slack.com", until: ago(-20 * 60), reason: "The device refuses the certificate" }]),
+          service("github", "disabled"),
+        ],
+      },
+    ];
+  },
   "/status/proxy": () => ({
     active: true, running: true, refused: 12, failed: 31,
     protocols: [{ protocol: "http", port: 3128, open: 14, total: 8204 }, { protocol: "socks", port: 1080, open: 2, total: 96 }, { protocol: "ftp", port: 2121, open: 0, total: 7 }],
@@ -538,7 +591,7 @@ export const status = {
       { user: "ann", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), apps: 3 },
       { user: "carl", source: "google", address: "203.0.113.90", since: ago(190), until: ago(190 - 12 * 60), apps: 1 },
     ],
-    sessions: [{ user: "ann", app: "office-pc", kind: "vnc", started: ago(3) }],
+    sessions: [{ user: "ann", app: "office-pc", kind: "vnc", started: ago(3) }, { user: "ann", app: "web", kind: "files", started: ago(1) }],
   }),
   "/status/visitors": () => [
     { user: "ann", source: "google", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), servers: ["photos", "wiki"] },
@@ -622,7 +675,7 @@ export const status = {
 const routed = [
   ["main", "0.0.0.0/0", "static", "198.51.100.1", "eth0"], ["main", "10.9.0.0/24", "ospf", "192.168.1.2", "eth1", 110, 20, 93000], ["main", "10.20.0.0/24", "bgp", "192.0.2.1", "eth2", 20, 0, 8110],
   ["main", "10.20.1.0/24", "bgp", "192.0.2.1", "eth2", 20, 0, 8110], ["main", "10.20.1.0/24", "ospf", "192.168.1.2", "eth1", 110, 30, 93000, false], ["main", "10.30.0.0/24", "bgp", "192.0.2.1", "eth2", 20, 0, 640],
-  ["main", "192.0.2.0/24", "connected", "", "eth2"], ["main", "192.168.1.0/24", "connected", "", "eth1"], ["main", "198.51.100.0/24", "connected", "", "eth0"], ["main", "2001:db8:1::/64", "connected", "", "eth1"],
+  ["main", "192.0.2.0/24", "connected", "", "eth2"], ["main", "192.0.2.2/32", "local", "", "eth2"], ["main", "192.168.1.0/24", "connected", "", "eth1"], ["main", "198.51.100.0/24", "connected", "", "eth0"], ["main", "2001:db8:1::/64", "connected", "", "eth1"],
   ["lab", "0.0.0.0/0", "static", "10.77.0.1", "eth3"], ["lab", "10.77.0.0/24", "connected", "", "eth3"], ["lab", "10.78.0.0/24", "static", "10.77.0.9", "eth3", , 50],
 ].map(([table, destination, protocol, gateway, name, distance, metric, ageSeconds, used = true]) => ({ table, destination, protocol, used, distance, metric, ageSeconds, hops: [{ ...(gateway && { gateway }), interface: name, active: true }] }));
 function routingTable(query) {
@@ -663,6 +716,31 @@ export const more = {
     devices: [{ address: "192.168.1.52", destination: "203.0.113.66", list: "feodo", attempts: 4, last: ago(500) }],
     ports: [{ name: "eth0", early: true }],
   }),
+  "/status/ips": () => ({
+    engines: [{ mode: "detect", running: true, signatures: 57932, blocking: 0 }],
+    sources: [{ name: "emerging-threats", signatures: 49812, updated: ago(200), added: 46, changed: ago(200) }, { name: "sslbl", signatures: 8120, updated: ago(200), added: 12, changed: ago(1640) }],
+    categories: [["botcc", 212, 212], ["exploit", 2110, 1904], ["games", 91, 0], ["malware", 28410, 25122], ["p2p", 148, 0], ["phishing", 6120, 5874], ["policy", 702, 0], ["sslbl", 8120, 8120]].map(([name, signatures, blocking]) => ({ name, signatures, blocking, sources: [name === "sslbl" ? "sslbl" : "emerging-threats"] })),
+  }),
+  "/status/threat-center": () => ({
+    since: ago(day), total: 1318, blocked: 1296,
+    hours: wave(24, 20, 110).map((n, i) => ({ value: ago((23 - i) * 60), total: Math.round(n) + (i % 7 === 3 ? 6 : 0), blocked: Math.round(n) })),
+    sources: [["reputation", 1188, 1188], ["ips", 61, 39], ["dns", 44, 44], ["blocklist", 17, 17], ["honeypot", 8, 8]].map(([value, total, blocked]) => ({ value, total, blocked })),
+    devices: [["192.168.1.52", "television", 31, 31], ["192.168.1.20", "ben-laptop", 19, 11], ["192.168.20.14", "guest phone", 9, 9]].map(([value, label, total, blocked]) => ({ value, label, total, blocked })),
+    countries: [["NL", 402], ["US", 377], ["CN", 198], ["RU", 121], ["BR", 64]].map(([value, total]) => ({ value, total, blocked: total })),
+    threats: [["Address on spamhaus-drop", 811, 811], ["Address on dshield", 377, 377], ["ET MALWARE Known botnet check-in", 23, 23], ["ET POLICY Remote desktop tool", 14, 0]].map(([value, total, blocked]) => ({ value, total, blocked })),
+  }),
+  "/status/threat-center/events": () => [
+    { id: "ips-3", time: ago(1), source: "ips", blocked: true, title: "ET MALWARE Known botnet check-in", severity: "critical", category: "malware", signature: "2019401", device: "192.168.1.52", deviceName: "television", remote: "203.0.113.66", country: "NL", outward: true, policy: "inside-to-internet", port: "tcp 80", event: 3 },
+    { id: "rep-9", time: ago(2), source: "reputation", blocked: true, title: "Address on spamhaus-drop", list: "spamhaus-drop", remote: "198.51.100.23", country: "US", outward: false, port: "tcp 23", event: 9 },
+    { id: "dns-1", time: ago(6), source: "dns", blocked: true, title: "login-parcel.example", category: "phishing", domain: "login-parcel.example", device: "192.168.20.14", deviceName: "guest phone", outward: true },
+    { id: "ips-2", time: ago(31), source: "ips", blocked: false, title: "ET POLICY Remote desktop tool", severity: "minor", category: "policy", signature: "2027865", device: "192.168.1.20", deviceName: "ben-laptop", remote: "203.0.113.90", country: "US", outward: true, policy: "inside-to-internet", port: "tcp 443", event: 2 },
+  ],
+  "/status/threat-center/sources": () => [
+    { kind: "signatures", name: "standard", title: "Emerging Threats Open", catalog: "emerging-threats", entries: 49812, used: true, updated: ago(200), added: 46, changed: ago(200) },
+    { kind: "signatures", name: "sslbl", title: "SSLBL", catalog: "sslbl", entries: 8120, used: true, updated: ago(200), added: 12, changed: ago(1640) },
+    { kind: "addresses", name: "spamhaus-drop", title: "Spamhaus DROP", catalog: "spamhaus-drop", entries: 1580, used: true, updated: ago(200) },
+    { kind: "domains", name: "malware", title: "Malware", entries: 214300, used: true, updated: ago(95) },
+  ],
   "/status/security-check": () => ({
     score: 86,
     checks: quarters.map((i) => ({ name: `check-${i}`, area: ["access", "traffic", "protection", "upkeep"][i % 4], title: `Check ${i}`, importance: ["high", "medium", "low"][i % 3], state: [5, 10, 17].includes(i) ? "failed" : "passed" })),
@@ -683,7 +761,6 @@ export const more = {
 /** A list of the DNS filter. */
 const list = (name, title, entries, license, more = {}) => ({ name, title, used: true, entries, updated: ago(95), license, ...more });
 
-/** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
 /** What a container or virtual machine keeps, which goes with it. */
 export const removal = (name) => ({ data: [{ name, bytes: 21.5e9, usedBytes: 1.9e9, machine: true, inUse: true }], backups: 3 });
 
@@ -697,7 +774,30 @@ export const cast = [
   [14, "o", "exit\r\n"],
 ].map((x) => JSON.stringify(x)).join("\n") + "\n";
 
+/** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
 export const inDoc = {
+  "threat-center": more,
+  "threat-blocking": {
+    "/status/threats": () => ({
+      active: true, devices: [{ address: "192.168.1.52", destination: "203.0.113.66", list: "attackers", attempts: 4, last: ago(500) }], ports: [{ name: "eth0", early: true }],
+      lists: [], hours: wave(24, 20, 130).map((n, i) => ({ time: ago((23 - i) * 60), packetsIn: Math.round(n), packetsOut: i === 15 ? 4 : 0 })),
+    }),
+    "/status/threat-center/sources": () => [
+      { kind: "addresses", name: "drop", title: "Spamhaus DROP", catalog: "spamhaus-drop", entries: 1580, used: true, updated: ago(200), next: ago(-1240), hits: 1287, unique: 1402, overlap: [{ list: "partners", entries: 178 }] },
+      { kind: "addresses", name: "attackers", title: "DShield", catalog: "dshield", entries: 20, used: true, updated: ago(40), next: ago(-20), hits: 377, unique: 1, overlap: [{ list: "drop", entries: 19 }] },
+      { kind: "addresses", name: "partners", entries: 9312, used: true, updated: ago(35), next: ago(-25), hits: 64, unique: 9120, overlap: [], hints: ["9.9.9.9 is in it, a public DNS server that many devices use"] },
+    ],
+    "/threat-lookup": () => ({
+      value: "198.51.100.23", kind: "address", verdict: "blocked", by: "drop", country: "US", searched: 29,
+      matches: [
+        { kind: "addresses", list: "drop", title: "Spamhaus DROP", entry: "198.51.100.0/24", used: true, action: "block" },
+        { kind: "addresses", list: "partners", entry: "198.51.100.23", since: ago(3 * day), used: true, action: "log" },
+        { kind: "signatures", list: "emerging-threats", title: "emerging-threats", entry: "ET 3CORESec Poor Reputation IP group 12", signature: "2525011", category: "3coresec", used: true, action: "alert" },
+      ],
+      hits: [{ id: "rep-9", time: ago(2), source: "reputation", blocked: true, title: "Address on the list drop", list: "drop", remote: "198.51.100.23", country: "US", outward: false, port: "tcp 23", event: 9 }],
+    }),
+  },
+  "intrusion-prevention": { "/status/ips": more["/status/ips"] },
   "virtual-machines": {
     "/status/container-data": () => [
       { name: "debian", bytes: 21.5e9, usedBytes: 1.9e9, machine: true, inUse: true },
@@ -724,7 +824,7 @@ export const inDoc = {
     ],
   },
   "api-access": {
-    "/status/api": { port: 443, zones: ["lab"], mcp: true, mcpPath: "/mcp", sections: [{ name: "policies", word: "policy" }, { name: "addresses", word: "address" }] },
+    "/status/api": { port: 4443, zones: ["lab"], mcp: true, mcpPath: "/mcp", sections: [{ name: "policies", word: "policy" }, { name: "addresses", word: "address" }] },
     "/users": () => {
       const at = (days) => new Date(Date.now() + days * 864e5).toISOString();
       return [

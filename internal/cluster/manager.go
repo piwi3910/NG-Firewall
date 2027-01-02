@@ -22,6 +22,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/central"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/certs"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decoy"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/guests"
@@ -72,6 +73,7 @@ type Manager struct {
 	Monitors     *monitor.Manager
 	Guests       *guests.Manager
 	Quarantine   *quarantine.Manager
+	Honeypot     *decoy.Manager
 	Behaviour    *behaviour.Manager
 	Usage        *review.Usage
 	// Taken has what to do after a shared file changed, by its name.
@@ -530,6 +532,7 @@ func (m *Manager) adopt(ctx context.Context, in configuration) error {
 		return errors.New("the other member has other software, and this one does not know all of its settings. Update both to the same version")
 	}
 	model.Modernize(&in.Config) // from a member before its update
+	model.KeepWebPort(&in.Config)
 	id, err := m.id()
 	if err != nil {
 		return err

@@ -66,6 +66,22 @@ func TestDecryptionByApp(t *testing.T) {
 	}
 }
 
+// A policy that blocks types of files needs to see them, also without the
+// scanner, and the service has to know which policy it is.
+func TestFileTypesOfPolicies(t *testing.T) {
+	c := withDecryption()
+	c.Decryption, c.Ips = nil, nil
+	c.Policies[1].Ips, c.Policies[1].Decrypt, c.Policies[3].Ips = nil, nil, nil
+	if r := Render(c, objects.Contents{}); r.Files[DecryptFile].Content != "" {
+		t.Error("it runs without a reason")
+	}
+	c.Policies[1].BlockFileTypes = &[]string{"pdf"}
+	r := Render(c, objects.Contents{})
+	has(t, r.Ruleset(nil), part(r.Ruleset(nil), "chain decrypt_by_app"), "redirect to :")
+	has(t, "settings", r.Files[DecryptFile].Content, `"files": [`, `"pdf"`)
+	loads(t, r.Ruleset(nil))
+}
+
 func TestDecryptionFollowsPolicyRoutes(t *testing.T) {
 	c := withDecryption()
 	if f := Render(c, objects.Contents{}).Files[DecryptFile].Content; strings.Contains(f, "wayMask") {
@@ -162,17 +178,44 @@ func TestScanRules(t *testing.T) {
 func TestRequestsChange(t *testing.T) {
 	c := withDecryption()
 	ai := api.PolicyAiGatewayOnly
-	c.Policies[1].Ips, c.Policies[1].Decrypt, c.Policies[1].Ai, c.Policies[2].CompanyAccounts = nil, nil, &ai, model.Ptr(true)
+	c.Policies[1].Ips, c.Policies[1].Decrypt, c.Policies[1].Ai, c.Policies[2].TenantRestriction = nil, nil, &ai, model.Ptr("work")
 	c.Ips = nil
-	c.CompanyAccounts = &api.CompanyAccounts{Slack: &[]string{"T1", "E2"}}
+	c.TenantRestrictions = &[]api.TenantRestriction{{Name: "work", Services: &[]api.TenantService{{Service: "slack", Tenants: &[]string{"T1", "E2"}}}}}
 	c.AiGateway = &api.AiGateway{Enabled: model.Ptr(true)}
 	r := Render(c, objects.Contents{"tv": nil})
 	rules := r.Ruleset(nil)
 	has(t, rules, part(rules, "chain d_decides_open"), "ct label set 1", "goto decrypt_by_app")
 	has(t, rules, part(rules, "chain opened_after"), "udp dport { 443, 8443 } reject")
-	has(t, "settings", r.Files[DecryptFile].Content, `"ai": "gateway-only"`, `"company": true`, `"X-Slack-Allowed-Workspaces": "T1,E2"`, `"X-Slack-Allowed-Workspaces-Requester": "T1"`, AiGatewayTaken)
-	c.AiGateway, c.CompanyAccounts = nil, nil
+	has(t, "settings", r.Files[DecryptFile].Content, `"ai": "gateway-only"`, `"tenants": "work"`, `"X-Slack-Allowed-Workspaces": "T1,E2"`, `"X-Slack-Allowed-Workspaces-Requester": "T1"`, AiGatewayTaken)
+	c.AiGateway, c.TenantRestrictions = nil, nil
 	if r := Render(c, objects.Contents{"tv": nil}); r.Files[DecryptFile].Content != "" {
 		t.Error("the proxy runs for nothing")
 	}
+}
+
+// Who is left out from a service has a label of their own, and so has what comes
+// through the proxy.
+func TestTenantLabels(t *testing.T) {
+	c := withDecryption()
+	c.Ips = nil
+	c.Policies[1].Ips, c.Policies[1].Decrypt, c.Policies[1].TenantRestriction = nil, nil, model.Ptr("work")
+	c.TenantRestrictions = &[]api.TenantRestriction{{Name: "work", Services: &[]api.TenantService{
+		{Service: "google", Tenants: &[]string{"example.com"}, BypassUsers: &[]string{"kid"}, BypassSources: &[]string{"tv"}},
+		{Service: "slack", Tenants: &[]string{"T1"}},
+		{Service: "github", Disabled: model.Ptr(true), Tenants: &[]string{"e"}, BypassSources: &[]string{"tv"}},
+	}}}
+	r := Render(c, objects.Contents{"tv": nil})
+	rules := r.Ruleset(nil)
+	labels := part(rules, "chain tenant_labels")
+	has(t, rules, rules, "jump tenant_labels", "@um_tenant.work.google")
+	has(t, rules, labels, "ether saddr @um_tenant.work.google", "ip saddr @a4_tv", "ct label set")
+	has(t, "settings", r.Files[DecryptFile].Content, `"bypass": `)
+	if strings.Contains(rules, "tenant.work.github") || strings.Contains(r.Files[DecryptFile].Content, "Github") || strings.Count(r.Files[DecryptFile].Content, `"bypass"`) != 1 {
+		t.Errorf("a service that is off is restricted:\n%s", r.Files[DecryptFile].Content)
+	}
+
+	c.Policies[1].TenantRestriction = nil
+	c.Proxy = &api.ProxyServer{Enabled: model.Ptr(true), From: &[]string{"in"}, TenantRestriction: model.Ptr("work")}
+	r = Render(c, objects.Contents{"tv": nil})
+	has(t, "settings", r.Files[DecryptFile].Content, `"proxied": `, `"proxyTenants": "work"`)
 }

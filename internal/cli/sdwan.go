@@ -43,7 +43,7 @@ func (c *CLI) showSdwan(ctx context.Context) error {
 	if len(s.Choices) > 0 {
 		fmt.Fprintln(c.Out)
 		c.table(func(w io.Writer) {
-			fmt.Fprintln(w, "POLICY ROUTE\tTO\tUSES\tQUALITY")
+			fmt.Fprintln(w, "POLICY\tSTEERING RULE\tTO\tUSES\tQUALITY")
 			for _, x := range s.Choices {
 				uses, quality := strings.Join(x.Ways, ", "), "good enough"
 				if uses == "" {
@@ -54,7 +54,11 @@ func (c *CLI) showSdwan(ctx context.Context) error {
 				} else if !x.GoodEnough {
 					quality = "NOT MET"
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", or(x.PolicyRoute, "(others)"), x.To, uses, quality)
+				policy := or(x.PolicyRoute, "(others)")
+				if x.PolicyRoute == nil && x.Steering != nil {
+					policy = "(by tag)"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", policy, or(x.Steering, "-"), x.To, uses, quality)
 			}
 		})
 	}

@@ -16,6 +16,20 @@ export const texts = {
   latencyMs: { doc: "sd-wan", text: "Maximum round-trip time in milliseconds. Voice and video need about 150 ms or less. Empty ignores the latency." },
   jitterMs: { doc: "sd-wan", text: "Maximum variation of the round-trip time in milliseconds. Voice needs about 30 ms or less. Empty ignores the jitter." },
   lossPercent: { doc: "sd-wan", text: "Maximum packet loss in percent, 1 to 100. Voice suffers from 1 percent on. Empty ignores the loss." },
+  steering: { doc: "sd-wan#steer-by-tag-and-traffic-shaper", text:
+      "Selects WAN links by traffic tag or traffic shaper. Both are the shared objects of **Traffic tags** and **Traffic shaping**: nothing is classified here. Tagging rules set the tags, and policies assign the shapers.\n" +
+      "\n" +
+      "Order: a policy with its own policy routing comes first, then steering by the shaper of a policy, then steering by tag. The rest takes the default WAN links. Connected networks and static routes always stay reachable. Traffic that enters on a WAN link is not steered.",
+  },
+  steeringTags: { doc: "sd-wan#steer-by-tag-and-traffic-shaper", text: "Connections with any of these tags. The tag has to come from a tagging rule, which can match DSCP, source, destination and service. **Set tag** in a policy is evaluated after routing, so it is too late. Each tag can be in one steering rule." },
+  steeringBandwidths: { doc: "sd-wan#steer-by-tag-and-traffic-shaper", text: "Connections to which a policy or a zone default assigns any of these traffic shapers. Policies that match applications do not count, because the application is identified only after the link is selected. Each shaper can be in one steering rule." },
+  steeringLines: { doc: "sd-wan#steer-by-tag-and-traffic-shaper", text: "WAN links for this traffic, in order of preference. Traffic to other sites takes the tunnels over these links." },
+  steeringPrefer: { doc: "sd-wan#steer-by-tag-and-traffic-shaper", text: "How to select among the links that meet the SLA profile.\n\n- **priority order**: the first in the list.\n- **lowest latency**, **lowest jitter**, **lowest packet loss**: the best measured one.\n- **weighted load balancing**: distributes connections by the weight of the links." },
+  steeringQuality: { doc: "sd-wan#steer-by-tag-and-traffic-shaper", text: "SLA profile with limits for latency, jitter and packet loss. A link that exceeds them is used only if no other meets them." },
+  steeringSite: { doc: "sd-wan#steer-by-tag-and-traffic-shaper", text: "Sends this traffic through the tunnel to a hub, which forwards it to the internet. Without WAN links above, all links can carry the tunnel." },
+  steeringStrict: { doc: "sd-wan#steer-by-tag-and-traffic-shaper", text: "Drops the traffic while none of its links is up. Otherwise it follows the routing table meanwhile." },
+  hideDscp: { doc: "sd-wan#qos-in-tunnels", text: "By default the DSCP of the traffic is copied to the outer header of tunnel packets, and a traffic shaper with a priority sets it: `cs1` for low, `cs0` for normal, `af41` for high and `ef` for highest. Shapers and QoS of the ISP can then prioritize inside the encrypted tunnel.\n\nOn, the outer DSCP is always 0. Nobody on the path sees the class, and a shaper treats all tunnel traffic alike." },
+  general: { doc: "sd-wan#measurements-and-quality-between-sites", text: "Default WAN links, the local site with the zone and ports of its tunnels, QoS marking in tunnels, and the health check interval and failure threshold." },
   sites: { doc: "sd-wan", text: "All sites of the SD-WAN, including this one. Encrypted tunnels are built over every combination of links. Enter the same list on every firewall, or distribute it with central management." },
   publicKey: { doc: "sd-wan", text: "Public key of the firewall at that site. It is shown on this page there, and by `show sdwan`. The private key never leaves that firewall." },
   networks: { doc: "sd-wan", text: "Subnets at that site that other sites can reach, such as `10.1.0.0/16`. Each subnet can belong to one site only. Routes to them are added automatically." },

@@ -2,8 +2,8 @@ import type { Topic } from "../help";
 
 /** Help behind the question marks of pages/vpn.tsx. */
 export const texts = {
-  vpnServers: { doc: "vpn", text: "Remote access and site-to-site VPNs in which the other side connects to this firewall: phones, laptops and branch firewalls. WireGuard, IPsec with IKEv2 and OpenVPN are supported. Tailscale and Cloudflare tunnels are interface types under Network › Interfaces." },
-  vpnClients: { doc: "vpn#connect-to-a-vpn-provider", text: "VPNs in which this firewall dials out: to another firewall, to the server of a company, or to a commercial VPN provider. WireGuard, IPsec with IKEv2 and OpenVPN are supported. Tailscale and Cloudflare tunnels are interface types under Network › Interfaces." },
+  vpnServers: { doc: "vpn", text: "Remote access and site-to-site VPNs in which the other side connects to this firewall: phones, laptops and branch firewalls. WireGuard, IPsec with IKEv2 and OpenVPN are supported. Tailscale, Headscale, ZeroTier, Cloudflare Tunnel, Pangolin and ngrok are interface types under Network › Interfaces." },
+  vpnClients: { doc: "vpn#connect-to-a-vpn-provider", text: "VPNs in which this firewall dials out: to another firewall, to the server of a company, or to a commercial VPN provider. WireGuard, IPsec with IKEv2 and OpenVPN are supported. Tailscale, Headscale, ZeroTier, Cloudflare Tunnel, Pangolin and ngrok are interface types under Network › Interfaces." },
   name: { doc: "vpn", text: "Name of the tunnel interface, such as `vpn0`. Up to 15 letters, digits and dashes. Policies, routes and the routing table use it." },
   zone: { doc: "policies#zones", text: "Zone of the tunnel interface. Policies from and to this zone control the traffic in the tunnel. Choose an existing zone, or type a new name to create one. A separate zone for each purpose keeps the policies simple." },
   addresses: { doc: "vpn#phones-and-laptops", text: "IP address of this firewall inside the WireGuard tunnel, with the prefix length, such as `10.8.0.1/24`. Clients get their addresses from the same network, so it must not overlap with a network at either side. Add an IPv6 address for dual stack." },
@@ -61,7 +61,7 @@ export const texts = {
       "To send internet traffic through the tunnel, add policy routing with this interface to a policy.",
   },
   protocol: { doc: "vpn#openvpn-for-people-and-devices", text: "Transport protocol. UDP is faster and the default. TCP passes networks that block UDP, but is slow on lines with packet loss, because both layers retransmit." },
-  port: { doc: "vpn#openvpn-for-people-and-devices", text: "Port on which the server listens. The default is 1194. It is open in every zone without a policy. With TCP, ports 22, 53, 80 and 443 are not available, because the firewall uses them itself." },
+  port: { doc: "vpn#openvpn-for-people-and-devices", text: "Port on which the server listens. The default is 1194. It is open in every zone without a policy. With TCP, ports 22, 53, 80 and the port of the web interface are not available, because the firewall uses them itself. Port 443 is available if nothing is published on it." },
   serverName2: { doc: "vpn#connect-to-an-openvpn-server", text: "Common name that the certificate of the server must have (`verify-x509-name`). Empty accepts every server certificate that the CA signed." },
   anyCertificate: { doc: "vpn#connect-to-an-openvpn-server", text: "Skips the check that the certificate is marked for a server (`remote-cert-tls server`). Only for old servers. Without the check, another client of the same VPN can impersonate the server." },
   keyProtection: { doc: "vpn#openvpn-client-settings-from-the-file", text: "How the static key protects the TLS control channel:\n- `tls-auth`: signs the packets\n- `tls-crypt`: signs and encrypts them, with one key for all clients\n- `tls-crypt-v2`: the same, with a key for each client\n\nIt must be the same as in the `.ovpn` file of the server." },

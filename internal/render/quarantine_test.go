@@ -87,3 +87,13 @@ func TestBlockedSenders(t *testing.T) {
 		t.Error("there are rules while it is off")
 	}
 }
+
+func TestDecoyServices(t *testing.T) {
+	c := model.Config{
+		Interfaces: []api.Interface{{Name: "lan0", Type: "ethernet", Mode: "static", Addresses: &[]string{"192.0.2.1/24"}}},
+		Decoy:      &api.Decoy{Enabled: model.Ptr(true), Addresses: &[]string{"192.0.2.250"}, Services: &[]api.DecoyServices{api.DecoyServicesSsh, api.DecoyServicesRdp}},
+	}
+	if rules := Render(c, objects.Contents{}).Ruleset(nil); !strings.Contains(rules, "ip daddr { 192.0.2.250 } tcp dport { 22, 3389 } redirect") {
+		t.Errorf("not only the chosen services\n%s", rules)
+	}
+}

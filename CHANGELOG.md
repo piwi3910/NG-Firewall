@@ -4,6 +4,48 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.5.0](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.5.0), 2027-01-02
+
+The web interface and the API get a port of their own, 4443, so that 80 and 443 are free for published services, the SSL VPN portal and OpenVPN. Each threat feed has its own action, direction and zones, single addresses and domains can be allowed or blocked with a reason and an end, and a lookup tells which feed has an address. SD-WAN steers traffic by traffic tags and traffic shapers and keeps its priority in the tunnels between sites. The page Hardware shows what the network cards and processor accelerate, and each port has settings for MTU, flow control and XDP.
+
+Good to know. Port 443 keeps leading to the web interface as long as nothing is published there, and policies for port 443 of the firewall count for the new port too. A firewall that uses 4443 for something else keeps the web interface on 443. Latency trouble shorter than 10 minutes is no longer an incident.
+
+- The web interface and API have a port of their own, 4443, and 443 redirects there while nothing else uses it ([#245](https://github.com/azrtydxb/Kuvryn-Guard/pull/245))
+- Threat feeds with an action, direction and zones of their own, overrides with an end date, and indicator lookup ([#280](https://github.com/azrtydxb/Kuvryn-Guard/pull/280))
+- SD-WAN steering rules with traffic tags and traffic shapers, and QoS in the tunnels between sites ([#268](https://github.com/azrtydxb/Kuvryn-Guard/pull/268))
+- Hardware acceleration, flow control, jumbo frames and XDP per port, and a low-latency power profile ([#239](https://github.com/azrtydxb/Kuvryn-Guard/pull/239))
+- File types as objects, and web filters, applications and file types in the proxy ([#273](https://github.com/azrtydxb/Kuvryn-Guard/pull/273))
+- Latency incidents with fewer false alarms and more real deviations ([#279](https://github.com/azrtydxb/Kuvryn-Guard/pull/279))
+- An incident names the commit that caused it, not an older one ([#284](https://github.com/azrtydxb/Kuvryn-Guard/pull/284))
+
+## [0.4.1](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.4.1), 2027-01-02
+
+The firewall looks for incidents by itself: it notices measurements and log messages that are not as usual, puts what belongs together in one incident and names the probable cause. The threat center shows what every protection found in one live feed. Live traffic is a flow diagram from device to application to destination. The SSL VPN portal opens Windows computers with RDP, files and terminals in the browser. ZeroTier, Headscale, Pangolin and ngrok join the tunnels. IPAM and the address objects are one, the honeypot shows who came and what they tried, and DHCP can send any option and boot devices over the network.
+
+Good to know. Incident detection is off after this update until you turn it on under Alerts and automation. Load balancers that reach their servers without encryption now show as a finding, so the score of Security posture can drop a little. Some settings moved to the page where they belong, and the search finds them under their old and new names. The package is about 65 MB larger, mostly because of Pangolin's connector.
+
+- Incidents: live detection with the probable cause, and root cause analysis by the assistant ([#259](https://github.com/azrtydxb/Kuvryn-Guard/pull/259))
+- Threat center: a live feed of all threats, and more free and paid sources for lists and signatures ([#266](https://github.com/azrtydxb/Kuvryn-Guard/pull/266))
+- SSL VPN portal with remote desktop (RDP), files and shared terminals, and browser sign-in for SSH ([#258](https://github.com/azrtydxb/Kuvryn-Guard/pull/258))
+- Connect with ZeroTier and Headscale, publish with Pangolin and ngrok ([#251](https://github.com/azrtydxb/Kuvryn-Guard/pull/251))
+- Live traffic as a flow diagram from device to application to destination ([#256](https://github.com/azrtydxb/Kuvryn-Guard/pull/256))
+- Design the login page of the captive portal by dragging blocks, with four templates ([#272](https://github.com/azrtydxb/Kuvryn-Guard/pull/272))
+- Tenant restrictions per cloud service, each with its own switch and exceptions ([#269](https://github.com/azrtydxb/Kuvryn-Guard/pull/269))
+- Honeypot: see who connected and what they tried, and block them with a policy ([#263](https://github.com/azrtydxb/Kuvryn-Guard/pull/263))
+- IPAM is part of the address objects, and existing objects can be imported into it ([#264](https://github.com/azrtydxb/Kuvryn-Guard/pull/264))
+- Live routing table first, apart from the configured routes, and its cards on every dashboard ([#261](https://github.com/azrtydxb/Kuvryn-Guard/pull/261))
+- Any DHCP option, and network boot with a TFTP server ([#252](https://github.com/azrtydxb/Kuvryn-Guard/pull/252))
+- Remote RADIUS servers as an alternative to the built-in one, with failover and a test ([#250](https://github.com/azrtydxb/Kuvryn-Guard/pull/250))
+- Deleting a virtual machine or app can delete its data too, and orphaned volumes are listed ([#248](https://github.com/azrtydxb/Kuvryn-Guard/pull/248))
+- A name is suggested wherever one is entered, also inside dialogs ([#270](https://github.com/azrtydxb/Kuvryn-Guard/pull/270))
+- Warnings when backend servers, and screens with VNC on the SSL VPN portal, are reached without encryption ([#257](https://github.com/azrtydxb/Kuvryn-Guard/pull/257))
+- Bufferbloat control (SQM) is under Traffic shaping and in the dialog of the interface ([#254](https://github.com/azrtydxb/Kuvryn-Guard/pull/254))
+- DNS query tracing, traffic recommendations, external URL and Diagnostics are on the pages where they belong ([#265](https://github.com/azrtydxb/Kuvryn-Guard/pull/265))
+- Add buttons say what they add, such as Add VPN server ([#262](https://github.com/azrtydxb/Kuvryn-Guard/pull/262))
+- Complete help for load balancers, reverse proxies, containers and clusters ([#255](https://github.com/azrtydxb/Kuvryn-Guard/pull/255))
+- Containers get shared memory in line with their memory limit ([#267](https://github.com/azrtydxb/Kuvryn-Guard/pull/267))
+- The operator test waits until the website answers ([#260](https://github.com/azrtydxb/Kuvryn-Guard/pull/260))
+
 ## [0.4.0](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.4.0), 2027-01-02
 
 The reverse proxy and the load balancer can do what people know from nginx and HAProxy: routes by host name and path, SNI, TLS passthrough, client certificates, HTTP/3, a cache, health checks, and live status of each frontend, backend and server. Both can follow the services and Ingresses of a Kubernetes cluster. Programs and AI agents can work with the firewall through API keys with limits, and through an MCP server that is off until you switch it on. A key can be limited to asking for changes, which a person then commits. Files for Docker Compose, Kubernetes and Helm can be imported. The SSH bastion plays recordings, shows sessions live and can ask for approval first. Pages have diagrams that show how a feature works, more help behind each question mark, and the network map can be dragged and zoomed.

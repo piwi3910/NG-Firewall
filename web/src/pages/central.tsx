@@ -5,6 +5,7 @@ import { useGlobal } from "../central";
 import { Changes } from "../commit";
 import { Words } from "../collection";
 import { choices, Editor, type Field, Input, type Item } from "../form";
+import { propose } from "../propose";
 import { enter, scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { texts } from "../texts/central";
@@ -184,7 +185,9 @@ function Client() {
 }
 
 function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: string }) {
-  const [name, setName] = useState(given);
+  const config = useWholeDraft().data?.config;
+  const [typed, setName] = useState<string>();
+  const name = typed ?? (given || (config ? propose("central.firewalls", {}, config, config.central?.firewalls?.map((f) => f.name)) : ""));
   const [copied, setCopied] = useState(false);
   const invite = useAction(() => take(client.POST("/central/invitations", { body: { name } })));
   const code = invite.data?.code;
@@ -431,6 +434,7 @@ function Server() {
           initial={edited}
           config={config}
           keyField="name"
+          of="central.shared"
           taken={taken}
           onClose={() => setEdited(null)}
           onSave={(item) =>

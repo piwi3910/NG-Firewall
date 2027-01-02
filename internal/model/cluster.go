@@ -97,6 +97,8 @@ func (v *checker) secondMember(m api.ClusterMember) {
 			v.add(at("cluster", "members", m.Name, field), "%s is in the VRF %s. All VRFs belong to %s", i.Name, vrfOf[i.Name], first)
 		case owned && i.Type == api.InterfaceTypeTailscale:
 			v.add(at("cluster", "members", m.Name, field), "%s is for Tailscale, which belongs to %s", i.Name, first)
+		case owned && i.Type == api.InterfaceTypeZerotier:
+			v.add(at("cluster", "members", m.Name, field), "%s is for ZeroTier, which belongs to %s", i.Name, first)
 		}
 	}
 }

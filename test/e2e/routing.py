@@ -165,7 +165,7 @@ def t_vrf():
     wait(lambda: pings("reda", "192.168.1.1"), "the VRF", 40)
     assert seen_as("reda", "10.77.0.10", 80) == "192.168.1.10"
     assert not reaches("redb", "192.168.1.10"), "no policy allows this"
-    assert reaches("reda", "192.168.1.1", 443), "the firewall itself"
+    assert reaches("reda", "192.168.1.1", 4443), "the firewall itself"
     assert not pings("redb", "10.77.0.1"), "this zone has no access"
     assert not reaches("reda", "203.0.113.1") and not reaches("lan", "10.77.0.10")
     assert seen_as("lan", "203.0.113.1", 80) == "203.0.113.2", "the main table lost the same address"
@@ -465,7 +465,7 @@ def t_tunnels():
         remove(c, *[i["name"] for i in state["kept"]], "sites", "inside-sites")
         c["routes"] = [r for r in c["routes"] if not r["destination"].startswith("10.210.")]
     apply(gone)
-    assert "t-" not in sh("ip -br link", "fw").stdout and not reaches("wan", "203.0.113.2", 443)
+    assert "t-" not in sh("ip -br link", "fw").stdout and not reaches("wan", "203.0.113.2", 4443)
 
 
 def site(ns, local, n, asn):

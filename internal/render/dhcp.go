@@ -63,6 +63,11 @@ func dhcpOptions(c model.Config, d api.DhcpServer, pre netip.Prefix, answers boo
 	} else if len(model.List(d.NtpServers)) == 0 && slices.Contains(AccessPorts(c, api.ZoneAccessNtp), d.Interface) && !has(42) {
 		p("dhcp-option=tag:%s,option:ntp-server,%s", tag, pre.Addr())
 	}
+	if i, ok := model.FindInterface(c, d.Interface); ok && (i.Mtu != nil || i.Type == api.InterfaceTypeVlan) && !has(26) {
+		if m := model.MTUs(c)[d.Interface]; m > 0 && m != 1500 {
+			p("dhcp-option=tag:%s,option:mtu,%d", tag, m)
+		}
+	}
 	if s := model.Str(d.Domain); s != "" {
 		p(`dhcp-option=tag:%s,option:domain-name,"%s"`, tag, strings.TrimSuffix(s, "."))
 	}

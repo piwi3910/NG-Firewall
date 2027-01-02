@@ -123,11 +123,16 @@ func TestRedirectRules(t *testing.T) {
 	)
 	got := regexp.MustCompile(`redirect to :2\d{4}`).ReplaceAllString(strings.Join(proxyRedirects(c), "\n"), "redirect")
 	want := `iifname { "wan0" } ip daddr 203.0.113.9 ip saddr @a4_office tcp dport 25 counter name policy_one redirect
-iifname { "lan0" } fib daddr type local fib daddr . iif type != local tcp dport 443 counter name policy_web redirect
+iifname { "lan0" } fib daddr type local tcp dport 443 counter name policy_web redirect
 iifname { "wan0" } fib daddr type local tcp dport 443 counter name policy_web redirect
 iifname { "wan0" } fib daddr type local tcp dport 80 redirect`
 	if got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	// On port 443, the web interface keeps the own address of the interface.
+	c.System.WebPort = model.Ptr(443)
+	if got := strings.Join(proxyRedirects(c), "\n"); !strings.Contains(got, `iifname { "lan0" } fib daddr type local fib daddr . iif type != local tcp dport 443 counter`) {
+		t.Errorf("the web interface is gone:\n%s", got)
 	}
 	// The authority is not in the sources of the only service on port 80.
 	c = publishing(api.PublishedService{Name: "web", From: []string{"outside"}, Mode: "http", Port: 80, Sources: &[]string{"office"}, Servers: server("10.0.0.1")})

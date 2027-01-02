@@ -444,6 +444,16 @@ func (c *client) serve(t *tls.Conn, address string, proves int) error {
 		}
 		reply(w, p)
 	}))
+	mux.HandleFunc("PUT /guest-images", open.track(func(w http.ResponseWriter, r *http.Request) {
+		var in map[string][]byte
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMessage)).Decode(&in); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		} else if c.m.Images == nil {
+			http.NotFound(w, r)
+		} else if err := c.m.Images.ImportImages(in); err != nil {
+			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		}
+	}))
 	mux.HandleFunc("GET /addresses", open.track(func(w http.ResponseWriter, r *http.Request) {
 		if c.m.Uses == nil {
 			http.NotFound(w, r)
@@ -513,9 +523,13 @@ func (c *client) state() state {
 	for _, z := range cfg.Zones {
 		zones = append(zones, z.Name)
 	}
+	var missing []string
+	if c.m.Images != nil {
+		missing = c.m.Images.MissingImages(cfg)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	s := state{Zones: zones, Hostname: cfg.System.Hostname, Software: c.m.software, Version: v.Version, Fault: fault, Refused: c.saved.Refused}
+	s := state{Images: missing, Zones: zones, Hostname: cfg.System.Hostname, Software: c.m.software, Version: v.Version, Fault: fault, Refused: c.saved.Refused}
 	if c.saved.Held != nil {
 		s.Digest, s.IDs, s.Issued = c.heldB.digest(), c.heldB.ids(), c.heldB.Issued
 	}

@@ -59,26 +59,37 @@ Each connection of the proxy goes through the firewall as if the device had made
 [reports](reports.md) show the device. The proxy gives nobody access that they do not have without it,
 neither to other zones nor to the firewall.
 
-On top of that, the proxy has filters of its own, for everybody who uses it:
+## Filters
+
+On top of that, the proxy has filters of its own, for everybody who uses it. They use the same objects as policies: a
+[web filter](web-filter.md), [applications](apps.md) and their categories, and [file types](file-types.md).
 
 === "Web interface"
 
-    **Protection › Proxy**, part **Settings**: fill in **Blocked domains** and **Blocked file extensions**.
+    **Protection › Proxy**, part **Settings**: choose a **Web filter**, **Blocked applications** and **Blocked file types**. Each list
+    also has an entry to add one that is not there yet.
 
     ![The filters of the proxy](images/gui/proxy/proxy~settings--filters.png)
 
 === "Command line"
 
     ```
-    fw# set proxy block-site games.example.com block-site example.org/videos block-site */ads/
-    fw# set proxy block-file exe block-file msi
+    fw# set web-filter everybody category porn category gambling
+    fw# set proxy web-filter everybody
+    fw# set proxy block-app bittorrent block-app tiktok
+    fw# set proxy block-file-type executables block-file-type office-macros
+    fw# set proxy block-site example.org/videos block-site */ads/
     fw# set proxy ftp-read-only
     fw# commit
     ```
 
-A name includes every name below it. In an encrypted connection the proxy only sees the name of the site, so parts of a site and types of
-files only work for pages without encryption and for FTP. For the inside of encrypted
-connections, use SSL inspection with malware scanning.
+- The filters of the proxy come first. What they let through still has to pass the policies.
+- For other rules for some people, devices or times, use the web filter, the apps and the file types of a policy instead.
+- `block-site` is for single websites, and for parts of a website such as `example.org/videos`, which a web filter does not know. A name
+  includes every name below it.
+- In an encrypted connection the proxy only sees the name of the site. So parts of a site and file types only work for pages without
+  encryption and for FTP. For the others, [block file types in a policy](file-types.md#block-them-in-a-policy) with SSL inspection.
+- `block-file exe` is how earlier versions blocked extensions. It still works, by name only.
 
 ## Allow the internet only through the proxy
 
@@ -154,6 +165,7 @@ Most phones and Macs need the address of the script in their network settings. T
 | --- | --- |
 | `set proxy source office` | Only devices in this address object, instead of everyone in the zones |
 | `set proxy protocol http` | Only this protocol. Without it all three: `http`, `socks` and `ftp` |
+| `set proxy tenant-restriction office-accounts` | Which accounts people may use in cloud services, unless the policy has its own [tenant restriction](company-accounts.md#through-the-proxy) |
 | `set proxy http-port 8080` | Another port. Also `socks-port` and `ftp-port` |
 
 ## What it cannot do

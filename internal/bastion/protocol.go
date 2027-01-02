@@ -47,6 +47,24 @@ type Welcome struct {
 	Refused string `json:"refused,omitempty"`
 }
 
+// Browser asks /browser to let a user sign in on the SSL VPN portal instead, which is
+// the only way for those of Google and other services. First it asks whether that is
+// possible, then with Start for a code, and then with ID how it goes.
+type Browser struct {
+	Address string `json:"address"`
+	User    string `json:"user"`
+	Start   bool   `json:"start,omitempty"`
+	ID      string `json:"id,omitempty"`
+}
+
+// Page is the answer: what the user has to do, or the Welcome once it is done.
+type Page struct {
+	Link string `json:"link,omitempty"` // nothing when there is no portal
+	Code string `json:"code,omitempty"`
+	ID   string `json:"id,omitempty"`
+	Welcome
+}
+
 // Visitor names a signed-in user to /servers.
 type Visitor struct {
 	Ticket string `json:"ticket"`
@@ -102,9 +120,24 @@ type Report struct {
 	Sessions []Session `json:"sessions"`
 }
 
+// Typing asks /typed what administrators type in the sessions of this process. The
+// answer, a list of Typed, comes as soon as there is something, or empty after a while.
+type Typing struct {
+	Portal bool `json:"portal,omitempty"`
+}
+
+// Typed is for the terminal of a session.
+type Typed struct {
+	Session string `json:"session"`
+	By      string `json:"by"`
+	Text    string `json:"text"`
+}
+
 // Session is an open session.
 type Session struct {
 	api.SshSession
+	// Screen says that it has a terminal, which an administrator can join.
+	Screen bool     `json:"screen,omitempty"`
 	Groups []string `json:"groups,omitempty"` // see Welcome
 }
 
@@ -154,11 +187,21 @@ func NewClient(socket string) *Client {
 
 // Ask sends a question. A *Refusal is an answer that the user may read.
 func (c *Client) Ask(path string, question, answer any) error {
+	return c.ask(context.Background(), path, question, answer)
+}
+
+// ask does not wait for the answer any more when ctx ends.
+func (c *Client) ask(ctx context.Context, path string, question, answer any) error {
 	b, err := json.Marshal(question)
 	if err != nil {
 		return err
 	}
-	r, err := c.http.Post("http://kvguard"+path, "application/json", bytes.NewReader(b))
+	q, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://kvguard"+path, bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	q.Header.Set("Content-Type", "application/json")
+	r, err := c.http.Do(q)
 	if err != nil {
 		return errors.Join(ErrNoAnswer, err)
 	}

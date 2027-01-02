@@ -80,7 +80,7 @@ func (f *Firewall) connect() (*api.ClientWithResponses, error) {
 	}
 	u, err := url.Parse(base)
 	if err != nil || u.Scheme != "https" || u.Host == "" {
-		return nil, failed(reasonSettings, "The url in the firewall secret must look like https://192.168.1.1")
+		return nil, failed(reasonSettings, "The url in the firewall secret must look like https://192.168.1.1:4443")
 	}
 	if token == "" {
 		return nil, failed(reasonSettings, "The firewall secret has no token")
@@ -97,8 +97,14 @@ func (f *Firewall) connect() (*api.ClientWithResponses, error) {
 	hc := &http.Client{
 		Transport: tr,
 		Timeout:   20 * time.Second,
-		// The API never redirects, so do not carry the token anywhere else.
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		// Port 443 of the firewall leads to the port of the API. Never carry the token
+		// to another host.
+		CheckRedirect: func(r *http.Request, via []*http.Request) error {
+			if r.URL.Scheme != "https" || r.URL.Hostname() != u.Hostname() || len(via) > 3 {
+				return http.ErrUseLastResponse
+			}
+			return nil
+		},
 	}
 	c, err := api.NewClientWithResponses(strings.TrimRight(base, "/")+"/api/v1", api.WithHTTPClient(hc),
 		api.WithRequestEditorFn(func(_ context.Context, r *http.Request) error {

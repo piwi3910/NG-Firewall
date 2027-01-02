@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"bytes"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 
@@ -99,5 +101,54 @@ func TestDialUpMode(t *testing.T) {
 	d := edit(t, e, withPPPoE)
 	if p := d.Problems; len(p) != 0 {
 		t.Error(p)
+	}
+}
+
+// pictures is a store of images in memory.
+type pictures map[string][]byte
+
+func (p pictures) ImagesOf(names []string, _ int) map[string][]byte {
+	out := map[string][]byte{}
+	for _, n := range names {
+		if p[n] != nil {
+			out[n] = p[n]
+		}
+	}
+	return out
+}
+
+func (p pictures) ImportImages(in map[string][]byte) error { maps.Copy(p, in); return nil }
+
+func TestBackupHasImages(t *testing.T) {
+	const logo, back, gone = "logo-0123456789ab.png", "back-0123456789ab.jpg", "gone-0123456789ab.png"
+	store, there := pictures{logo: bytes.Repeat([]byte{0, 1, 250}, 999), back: {7}, "unused-0123456789ab.png": {1}}, pictures{}
+	old, other := open(t, t.TempDir(), &fakeSystem{}), open(t, t.TempDir(), &fakeSystem{})
+	old.Images, other.Images = store, there
+	edit(t, old, func(c *model.Config) {
+		c.GuestAccess = &api.GuestAccess{Page: &api.GuestPage{BackgroundImage: model.Ptr(back), Blocks: &[]api.GuestBlock{
+			{Name: "logo", Type: api.GuestBlockTypeImage, Image: model.Ptr(logo)}, {Name: "gone", Type: api.GuestBlockTypeImage, Image: model.Ptr(gone)}}}}
+	})
+	if _, err := old.Commit(t.Context(), "me", old.Draft().Revision, "", 0); err != nil {
+		t.Fatal(err)
+	}
+	plain, err := old.Backup("a long password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(plain, "unused") || !strings.Contains(plain, "Without the image "+gone) {
+		t.Error("the file does not say what is in it")
+	}
+	hidden, err := old.HiddenBackup("a long password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{plain, strings.ReplaceAll(plain, "\n", "\r\n"), hidden} {
+		clear(there)
+		if _, err := other.LoadFile(text, "a long password"); err != nil {
+			t.Fatal(err)
+		}
+		if len(there) != 2 || !bytes.Equal(there[logo], store[logo]) || !bytes.Equal(there[back], store[back]) {
+			t.Errorf("the images did not come back: %d", len(there))
+		}
 	}
 }

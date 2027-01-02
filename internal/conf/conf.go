@@ -78,12 +78,13 @@ var instead = map[string]string{
 	"destination-nat":   "Use: set policy NAME send-to address ADDRESS",
 	"route-policy":      "Use: set policy NAME way-out",
 	"published-service": "Use: set server-pool NAME server, and set policy NAME send-to pool NAME",
+	"company-accounts":  "Use: set tenant-restriction NAME service google tenant example.com, and set policy NAME tenant-restriction NAME",
 }
 
 // Child finds the setting of n that word names.
 func Child(n *schema.Node, word string) (*schema.Node, error) {
 	if c := n.Child(word); c != nil && c.Legacy {
-		return nil, fmt.Errorf("%s is part of the policies now. %s", word, instead[word])
+		return nil, fmt.Errorf("%s is part of something else now. %s", word, instead[word])
 	}
 	name, err := Pick(word, names(Settable(n)))
 	if err != nil {

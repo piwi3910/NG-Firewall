@@ -6,8 +6,9 @@ import { Lines, wholeLine } from "../lines";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
 import { texts } from "../texts/system";
+import { usualPort } from "../webport";
 
-export type Part = { key: "api" | "signIn" | "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "companyAccounts" | "watchdog" | "workloadBackup"; title: string; about?: About; fields: Field[] };
+export type Part = { key: "api" | "signIn" | "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "incidents" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "watchdog" | "workloadBackup"; title: string; about?: About; fields: Field[] };
 
 // The one of this browser comes first.
 const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -96,6 +97,24 @@ const sections: Part[] = [
         none: "Self-signed",
         options: certificates,
         help: texts.certificate,
+      },
+      {
+        key: "webPort",
+        label: "HTTPS port of the web interface and API",
+        type: "number",
+        placeholder: String(usualPort),
+        help: texts.webPort,
+      },
+      {
+        key: "powerProfile",
+        label: "Power profile",
+        type: "choice",
+        none: "Default (balanced)",
+        options: () => [
+          { value: "balanced", label: "Balanced" },
+          { value: "low-latency", label: "Low latency" },
+        ],
+        help: texts.powerProfile,
       },
     ],
   },

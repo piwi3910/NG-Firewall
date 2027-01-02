@@ -148,6 +148,11 @@ func (v *checker) proxyServer() {
 			v.add(where("blockFiles"), "%q is not the ending of a file. Enter it in small letters and without the dot, such as exe", e)
 		}
 	}
+	refs(v, fileTypesOf(c), "file type", List(s.BlockFileTypes), where("blockFileTypes"))
+	if n := Str(s.WebFilter); n != "" {
+		ref(v, byName(List(c.WebFilters), func(f api.WebFilter) string { return f.Name }), "web filter", n, where("webFilter"))
+	}
+	v.appNames(List(s.BlockApps), where("blockApps"))
 	used := map[int]string{}
 	for _, k := range ProxyProtocols {
 		n, field := ProxyPort(p, k), string(k)+"Port"

@@ -67,6 +67,11 @@ func (e *Engine) readFile() (model.Config, error) {
 	if c, err = e.fromTree(t); err != nil {
 		return c, err
 	}
+	// A file from before the web interface had a port of its own. An edit of a later one
+	// must not move the web interface by itself.
+	if e.running.Version == 0 || e.running.Config.System.WebPort != nil {
+		model.KeepWebPort(&c)
+	}
 	// A new name that somebody typed for an entry counts everywhere.
 	read := model.Clone(c)
 	model.Link(e.running.Config, &c)

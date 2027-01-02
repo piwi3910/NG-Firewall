@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"path/filepath"
 	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/alert"
@@ -10,8 +11,10 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/mdns"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/mld"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/sdwan"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/server"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/shape"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/tune"
 )
 
 // follower keeps something on the machine in line with the configuration. It
@@ -22,11 +25,14 @@ type follower interface {
 }
 
 // background runs the services that are part of this program.
-func background(ctx context.Context, e *engine.Engine, s *server.Server, units bool, state string) {
+func background(ctx context.Context, e *engine.Engine, s *server.Server, units bool, state, run string) {
 	alerts := s.Alerts()
 	events.Subscribe(alerts.Receive)
 	go alerts.Run(ctx)
-	fs := []follower{&shape.Shaper{}, &mdns.Repeater{}, &mld.Proxy{}, s.DynamicDNS(), alerts, s.Threats, s.Mobile, s.Ups, s.Clock, s.Leavers(), s.Hours(), s.Bandwidths()}
+	fs := []follower{&shape.Shaper{}, &sdwan.Classes{}, &mdns.Repeater{}, &mld.Proxy{}, s.DynamicDNS(), alerts, s.Threats, s.Mobile, s.Ups, s.Clock, s.Leavers(), s.Hours(), s.Bandwidths()}
+	if units {
+		fs = append(fs, tune.New(filepath.Join(run, "tune.json")))
+	}
 	watch := alert.NewWatcher()
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
@@ -37,6 +43,7 @@ func background(ctx context.Context, e *engine.Engine, s *server.Server, units b
 		for _, f := range fs {
 			f.Follow(ctx, here)
 		}
+		s.Incidents.Follow(c)
 		if n%5 == 0 {
 			// Containers, recordings and updates share the disk of the logs.
 			st := alert.State{Config: c, Version: v, Fault: e.Fault(), Disks: []string{"/", state, "/var/log"}}

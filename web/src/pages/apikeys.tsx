@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { client, type Config, take, useAction, useDraft, useRights, useSession } from "../api";
-import { type Field, Input, type Item } from "../form";
+import { type Field, Input, type Item, useNaming } from "../form";
 import { Lines } from "../lines";
 import { fixedObjects } from "../objects";
 import type { components } from "../schema";
@@ -61,8 +61,12 @@ const Secret = ({ token, onClose }: { token: string; onClose: () => void }) => (
   </Dialog>
 );
 
-function Form({ title, fields, start, config, save, label, error, busy, onClose, children }: { title: string; fields: Field[]; start: Item; config: Config; save: (item: Item) => void; label: string; error?: string; busy: boolean; onClose: () => void; children?: React.ReactNode }) {
+function Form({ of, taken, title, fields, start, config, save, label, error, busy, onClose, children }: { /** The list that a new entry is named for, see propose.ts. */ of?: string; taken?: (item: Item) => string[]; title: string; fields: Field[]; start: Item; config: Config; save: (item: Item) => void; label: string; error?: string; busy: boolean; onClose: () => void; children?: React.ReactNode }) {
   const [item, setItem] = useState(start);
+  const naming = useNaming({ of, config, taken: taken?.(item) });
+  const latest = useRef(item);
+  latest.current = item;
+  const input = (f: Field, item: Item) => <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem((i) => ({ ...i, [f.key]: v }))} />;
   return (
     <Dialog title={title} wide={fields.length > 4} onClose={onClose}>
       <form
@@ -70,11 +74,11 @@ function Form({ title, fields, start, config, save, label, error, busy, onClose,
         onSubmit={(e) => {
           e.preventDefault();
           (document.activeElement as HTMLElement | null)?.blur();
-          setItem((now) => (save(now), now));
+          setTimeout(() => save(of ? { ...latest.current, name: naming.name(latest.current) } : latest.current));
         }}
       >
         {error && <Notice tone="bad">{error}</Notice>}
-        <Lines fields={fields}>{(f) => <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem((i) => ({ ...i, [f.key]: v }))} />}</Lines>
+        <Lines fields={fields}>{(f) => (f.key === "name" ? naming.wrap(f, item, input) : input(f, item))}</Lines>
         <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           {children}
           <Button onClick={onClose}>Cancel</Button>
@@ -85,7 +89,7 @@ function Form({ title, fields, start, config, save, label, error, busy, onClose,
   );
 }
 
-function Add({ users, mine, sections, config, done, onClose }: { users: string[]; mine: string; sections: Sections; config: Config; done: (token: string) => void; onClose: () => void }) {
+function Add({ keys, users, mine, sections, config, done, onClose }: { keys: Key[]; users: string[]; mine: string; sections: Sections; config: Config; done: (token: string) => void; onClose: () => void }) {
   const make = useAction((item: Item) =>
     take(client.POST("/users/{name}/tokens", { params: { path: { name: String(item.user) } }, body: { name: String(item.name ?? "").trim(), days: (item.days as number | undefined) || undefined, ...limitsOf(item) } })),
   );
@@ -94,7 +98,7 @@ function Add({ users, mine, sections, config, done, onClose }: { users: string[]
     ...(users.length > 1 ? [{ key: "user", label: "User", type: "choice", options: () => users.map((value) => ({ value })), help: texts.user } as Field] : []),
     ...limits(sections),
   ];
-  return <Form title="New API key" label="Create API key" fields={fields} start={{ ...careful, user: users.includes(mine) ? mine : users[0] }} config={config} busy={make.isPending} error={make.error?.message} onClose={onClose} save={(item) => make.mutate(item, { onSuccess: (t) => done(t.token) })} />;
+  return <Form of="users.tokens" taken={(i) => keys.filter((k) => k.user === i.user).map((k) => k.name)} title="New API key" label="Create API key" fields={fields} start={{ ...careful, user: users.includes(mine) ? mine : users[0] }} config={config} busy={make.isPending} error={make.error?.message} onClose={onClose} save={(item) => make.mutate(item, { onSuccess: (t) => done(t.token) })} />;
 }
 
 function Edit({ of, sections, config, done, onClose }: { of: Key; sections: Sections; config: Config; done: (token: string) => void; onClose: () => void }) {
@@ -170,7 +174,7 @@ export function Keys({ user }: { user?: string }) {
           </tr>
         ))}
       </Table>
-      {open === "new" && <Add users={users.map((u) => u.name)} mine={session?.username ?? ""} sections={sections} config={config} done={done} onClose={() => setOpen(null)} />}
+      {open === "new" && <Add keys={keys} users={users.map((u) => u.name)} mine={session?.username ?? ""} sections={sections} config={config} done={done} onClose={() => setOpen(null)} />}
       {open && open !== "new" && <Edit of={open} sections={sections} config={config} done={done} onClose={() => setOpen(null)} />}
       {secret && <Secret token={secret} onClose={() => setSecret("")} />}
     </Panel>

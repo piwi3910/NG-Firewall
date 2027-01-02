@@ -373,9 +373,11 @@ func (r *reviewer) unusedObjects() {
 	} {
 		names := unused[x.list]
 		if x.list == "addresses" {
-			// Programs outside fill dynamic objects, so they may be about to be used.
+			// Others fill these objects, so they may be about to be used.
 			names = slices.DeleteFunc(names, func(n string) bool {
-				return slices.ContainsFunc(r.c.Addresses, func(a api.Address) bool { return a.Name == n && a.Type == api.AddressTypeDynamic })
+				return slices.ContainsFunc(r.c.Addresses, func(a api.Address) bool {
+					return a.Name == n && (a.Type == api.AddressTypeDynamic || a.Type == api.AddressTypeHoneypot)
+				})
 			})
 		}
 		if len(names) == 0 {

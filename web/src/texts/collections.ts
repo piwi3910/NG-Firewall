@@ -14,7 +14,8 @@ export const texts = {
       "- Wi-Fi and cellular: a card or modem in this machine\n" +
       "- GRE, IPIP, 6in4, VXLAN, Geneve, L2TP: tunnels without encryption\n" +
       "- 6rd, DS-Lite, MAP-E, MAP-T: IPv4 and IPv6 transition at an ISP\n" +
-      "- Tailscale and Cloudflare Tunnel: tunnels to these services\n" +
+      "- Tailscale, Headscale and ZeroTier: membership in an overlay network\n" +
+      "- Cloudflare Tunnel, Pangolin and ngrok: publishing without an open port\n" +
       "\n" +
       "WireGuard, IPsec and OpenVPN are under Remote access.",
   },
@@ -59,8 +60,27 @@ export const texts = {
   tailscaleNetworks: { doc: "vpn#tailscale", text: "Subnet router: local networks that devices in the tailnet can reach, such as `192.168.1.0/24`. Approve the routes in the Tailscale admin console too. Policies from the zone still apply." },
   tailscaleAcceptRoutes: { doc: "vpn#tailscale", text: "Installs the subnet routes that other devices in the tailnet advertise. Check that they do not overlap with your own networks." },
   tailscaleExitNode: { doc: "vpn#tailscale", text: "Advertises this firewall as an exit node, so that devices in the tailnet can send all their internet traffic through it. Approve it in the admin console. It also needs a policy from this zone to the internet." },
-  tailscaleAuthKey: { doc: "vpn#tailscale", text: "Auth key from the Tailscale admin console, to join without interaction. Empty shows a URL on this page after the commit, where an administrator of the tailnet signs in." },
-  tailscaleServerUrl: { doc: "vpn#tailscale", text: "URL of your own control server, such as `https://headscale.example.com`. Empty uses the service of Tailscale." },
+  tailscaleAuthKey: { doc: "vpn#tailscale", text: "Auth key from the Tailscale admin console, or from `headscale preauthkeys create`, to join without interaction. Empty shows a URL on this page after the commit, where an administrator of the tailnet signs in." },
+  tailscaleServerUrl: { doc: "vpn#headscale", text: "URL of your Headscale server, such as `https://headscale.example.com`. Its certificate must come from a public authority." },
+  controlServer: { doc: "vpn#headscale", text: "Server that authenticates the devices of the network and distributes their keys and routes. Headscale is one that you host yourself." },
+  pangolinEndpoint: { doc: "vpn#pangolin", text: "HTTPS URL of the Pangolin server, without a path. Newt, the connector on this firewall, connects to it. Its certificate must come from a public authority." },
+  pangolinSiteId: { doc: "vpn#pangolin", text: "ID of the site. Pangolin shows it together with the secret when you create a site of the type Newt. The zone needs `dns` in its management access, a policy to the server for TCP port 443 and UDP ports 51820 and 21820, and policies to the servers that you publish." },
+  pangolinSecret: { doc: "vpn#pangolin", text: "Secret of the site. Pangolin shows it only once, when you create the site." },
+  ngrokAuthtoken: { doc: "vpn#ngrok", text: "Authtoken from the ngrok dashboard. The zone needs `dns` in its management access, a policy to the internet for TCP port 443, and policies to the servers that you publish." },
+  ngrokEndpoints: { doc: "vpn#ngrok", text: "Services to publish. Without authentication in the ngrok dashboard, everybody on the internet reaches them." },
+  ngrokName: { doc: "vpn#ngrok", text: "Name of the endpoint on this firewall. The status shows its public URL under this name." },
+  ngrokUrl: { doc: "vpn#ngrok", text: "Public address, such as `https://shop.example.com` or `tcp://1.tcp.ngrok.io:12345`. Reserve it in the ngrok dashboard first. Only your other ngrok endpoints reach a name that ends with `.internal`. Empty lets ngrok assign one." },
+  ngrokProtocol: { doc: "vpn#ngrok", text:
+      "How ngrok passes the traffic on.\n" +
+      "- HTTP: to a web server without encryption\n" +
+      "- HTTPS, verify certificate: to a web server with a certificate of a public authority for its upstream address\n" +
+      "- HTTPS, do not verify: accepts any certificate, also a self-signed one\n" +
+      "- TCP: any TCP service\n" +
+      "- TLS passthrough: the server terminates TLS itself" },
+  ngrokAddress: { doc: "vpn#ngrok", text: "Host name, IP address or address object of the server. A policy from this zone must allow the connection." },
+  ngrokPort: { doc: "vpn#ngrok", text: "TCP port on which the server listens." },
+  zerotierNetworkId: { doc: "vpn#zerotier", text: "ID of the network, 16 hexadecimal digits. The first 10 are the node ID of its controller. After the commit, authorize the node ID of this firewall there." },
+  zerotierNetworks: { doc: "vpn#zerotier", text: "The network of the ZeroTier addresses, and networks behind other members. Addresses and routes outside of them are ignored, so the controller cannot redirect other traffic." },
   mode: { doc: "home-network", text: 
       "IPv4 addressing:\n" +
       "- Static: the addresses below\n" +
@@ -80,7 +100,10 @@ export const texts = {
   prefixId: { doc: "ipv6", text: "Subnet ID: which /64 of the delegated prefix to use, 0 to 65535. A /56 has 256 of them. Each interface needs its own. Empty uses the VLAN ID or a free one." },
   addresses3: { doc: "ipv6", text: "IPv6 addresses with the prefix length, such as `2001:db8:1::1/64`, or the name of a subnet or allocation in IPAM. Use a /64 for networks with clients, as SLAAC needs it." },
   requestPrefix: { doc: "ipv6", text: "Requests a delegated prefix of this length from the ISP (DHCPv6-PD), 48 to 64. Often 56 or 48. Internal interfaces can then take their /64 from it. Empty requests none. The ISP may assign a smaller one." },
-  mtu: { doc: "home-network", text: "Maximum transmission unit in bytes, 1280 to 9216. Empty uses 1500, or what the tunnel or PPPoE leaves (usually 1492). Jumbo frames need the same value on all devices of the network." },
+  mtu: { doc: "home-network#jumbo-frames", text: "Maximum transmission unit in bytes, 1280 to 9216. Empty uses 1500, or what the tunnel or PPPoE leaves (usually 1492). Jumbo frames (usually 9000) need the same value on all devices of the network and on the switch. The parent of a VLAN and the members of a bridge or bond are raised with it. PPPoE takes up to 1500 (RFC 4638) and falls back to 1492 if the ISP does not support it." },
+  flowControl: { doc: "home-network#flow-control", text: "Ethernet flow control with pause frames (802.3x), negotiated with the switch.\n- Off: a full queue drops packets, which gives the lowest latency. Default of new installations\n- Receive only: stops sending when the other end asks\n- Send only: asks the other end to stop when the firewall is too busy\n- Receive and send: both. One slow device can then stall the whole link\n- Driver default: leaves it to the driver, often on\nA change renegotiates the link, which goes down for a few seconds." },
+  xdp: { doc: "home-network#xdp-and-other-offloads", text: "eXpress Data Path: the driver of the network card handles packets before the network stack. IP reputation blocking drops listed senders there, which saves much processor time in an attack.\n- Native (driver mode), if supported: runs in the driver, on the processor, not in the card itself. Used when everything on the port is in the external zones of IP reputation blocking. Default\n- Off: nftables drops them instead. For a card that misbehaves\nThe link can go down for a moment when XDP starts or stops." },
+  offloads: { doc: "home-network#xdp-and-other-offloads", text: "What the card and its driver take over, and what is in use now.\n- RSS: several receive queues, spread over the cores\n- Checksum, TSO and GRO: check, split and join TCP packets\n- UDP GRO: joins forwarded UDP packets, such as QUIC. Only used with two or more receive queues, as it is slower with one\n- Native XDP: early drop in the driver\n- IPsec (ESP): encrypts tunnels in the card\n- Flow offload: the card could forward connections itself. The firewall does not use it and forwards on the fast path" },
   anySource: { doc: "routing", text: "Turns off reverse path filtering (strict uRPF) on this interface. Normally packets are dropped as spoofed if the route back to the source uses another interface. Only for networks with asymmetric routing." },
   lldp: { doc: "devices#complete-the-map", text: "Link Layer Discovery Protocol (802.1AB): sends the name of this firewall and port to the neighbor, and shows the switch and port at the other end. The network map uses it. Leave it off on the WAN side, where the ISP would learn it." },
   zones: { doc: "policies#zones", text: "Groups of interfaces with the same level of trust. Policies control the traffic between zones, and everything that no policy allows is denied. Traffic between interfaces in the same zone follows the zone defaults." },
@@ -90,7 +113,7 @@ export const texts = {
       "\n" +
       "Never allow `https` or `ssh` in the external zone. Use a VPN for remote administration.",
   },
-  addressObjects: { doc: "policies#address-objects", text: "Named addresses for policies, NAT, routes and other features. A change to an object takes effect everywhere it is used. Static objects are edited here and need a commit. Dynamic ones, such as FQDNs, feeds and devices, update by themselves." },
+  addressObjects: { doc: "policies#address-objects", text: "Named addresses for policies, NAT, routes and other features. A change to an object takes effect everywhere it is used. Static objects are edited here and need a commit. Dynamic ones, such as FQDNs, feeds and devices, update by themselves. Subnets and addresses in IPAM are address objects too and share one namespace with these." },
   readyMade: { doc: "policies#ready-made-objects", text: "Predefined objects for private networks, bogons, multicast, public DNS servers and others. They cannot be edited. To change one, add an object with the same name, which then replaces it." },
   type2: { doc: "devices#static-and-dynamic-objects", text: 
       "- Static: hosts, subnets and ranges\n" +
@@ -101,8 +124,10 @@ export const texts = {
       "- Device and user: their current addresses\n" +
       "- Route tag: prefixes with a tag\n" +
       "- Country: GeoIP\n" +
+      "- Honeypot: senders that connected to the honeypot lately\n" +
       "- Dynamic: filled by the API, policies or monitors",
   },
+  ipamObjects: { doc: "policies#objects-from-ipam", text: "Every subnet, static address and range in IPAM is an address object under its name, for policies, NAT, routes, groups and all other settings that take one. Edit opens the entry of IPAM. When its address changes there, it changes everywhere." },
   values: { doc: "policies#address-objects", text: "IPv4 and IPv6 hosts, subnets and ranges, such as `10.0.0.5`, `10.0.0.0/22` or `10.0.0.5-10.0.0.9`. Both families can be mixed in one object." },
   values2: { doc: "policies#address-objects", text: "Fully qualified domain names, such as `example.com`. The firewall resolves them regularly and uses all A and AAAA records. Wildcards are not possible. For services with many changing addresses, a web filter or app works better." },
   members2: { doc: "policies#address-objects", text: "Address objects in this group. The group holds the addresses of all of them." },
@@ -117,6 +142,7 @@ export const texts = {
   },
   users: { doc: "users", text: "Current addresses of these users and groups: of their devices, their sign-ins and their VPN connections." },
   tags2: { doc: "tags", text: "Prefixes of all routes with one of these tags, from static routes and from dynamic routing." },
+  hitHours: { doc: "decoy#use-the-senders-in-policies", text: "How long a sender stays in the object after its last connection to the honeypot, 1 to 720 hours. The default is 24.\n\nDevices on connected networks are tracked by MAC address, so the object follows them to another IPv4 or IPv6 address." },
   countries: { doc: "policies#address-objects", text: "GeoIP: networks used in these countries, updated every month. VPNs, mobile networks and cloud services can hide where somebody really is, so this lowers the noise but is no access control." },
   hostPart: { doc: "ipv6", text: "Interface ID of one device, such as `::10`. The object then holds only the address that the current prefix of the interface and this ID make. For a server behind a changing prefix. Empty uses the whole subnets." },
   catalog: { doc: "policies#address-objects", text: "Predefined threat feed or list, such as Spamhaus DROP, DShield, IPsum or Tor exit nodes. Choose Custom URL for a list of your own." },

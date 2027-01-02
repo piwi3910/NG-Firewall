@@ -67,3 +67,43 @@ fw> update signatures
 ```
 
 `update signatures` downloads them at once.
+
+## Categories
+
+Every signature belongs to a category, such as `malware`, `games` or `p2p`. Change
+what happens for a whole one, or look for it only in some zones:
+
+=== "Web interface"
+
+    1. On the page Intrusion prevention, find the category in the table **Categories**.
+    2. Choose **Suppress**, **Alert** or **Drop**. **By severity** is the default.
+    3. To look for it in some zones only, name them under **Category overrides**.
+    4. Commit.
+
+    ![Categories with the number of signatures](images/gui/intrusion-prevention/ips~categories.png)
+
+=== "Command line"
+
+    ```
+    fw> show ips
+    fw# set ips category games action ignore
+    fw# set ips category p2p action block zone guest
+    fw# commit
+    ```
+
+`ignore` removes the signatures, `detect` only raises alerts and `block` stops the
+traffic in policies that block. An override of a single signature wins over its category.
+
+## More sources of signatures
+
+Emerging Threats Open is used unless you name sources yourself. Others, free and
+paid, are on the page Signatures and feeds of the [threat center](threat-center.md#add-a-source):
+
+```
+fw# set ips source standard catalog emerging-threats
+fw# set ips source sslbl catalog sslbl
+fw# set ips source mine url "https://rules.example.com/mine.rules"
+fw# commit
+```
+
+`show threat-sources` prints the age and number of signatures of each.

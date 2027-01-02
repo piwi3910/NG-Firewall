@@ -52,11 +52,17 @@ func withoutOff(c Config) Config {
 		c.Sdwan = Ptr(*c.Sdwan)
 		c.Sdwan.Lines = listOn(c.Sdwan.Lines, func(x api.SdwanLine) *bool { return x.Disabled })
 		c.Sdwan.Sites = listOn(c.Sdwan.Sites, func(x api.SdwanSite) *bool { return x.Disabled })
+		c.Sdwan.Steering = listOn(c.Sdwan.Steering, func(x api.SdwanSteering) *bool { return x.Disabled })
 	}
 	if c.Ips != nil {
 		c.Ips = Ptr(*c.Ips)
 		c.Ips.Sources = listOn(c.Ips.Sources, func(x api.IpsSource) *bool { return x.Disabled })
 		c.Ips.Exceptions = listOn(c.Ips.Exceptions, func(x api.IpsException) *bool { return x.Disabled })
+		c.Ips.Categories = listOn(c.Ips.Categories, func(x api.IpsCategory) *bool { return x.Disabled })
+	}
+	if c.ThreatBlocking != nil {
+		c.ThreatBlocking = Ptr(*c.ThreatBlocking)
+		c.ThreatBlocking.Overrides = listOn(c.ThreatBlocking.Overrides, func(x api.ThreatOverride) *bool { return x.Disabled })
 	}
 	if c.DnsFilter != nil {
 		c.DnsFilter = Ptr(*c.DnsFilter)

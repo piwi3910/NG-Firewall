@@ -31,7 +31,11 @@ func init() {
 		if !model.Decrypts(c) {
 			return nil
 		}
-		return neverOpened(c)
+		out := neverOpened(c)
+		for _, b := range model.Bypasses(c) {
+			out = append(out, model.List(b.Sources)...)
+		}
+		return out
 	})
 }
 
@@ -68,15 +72,12 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 			continue
 		}
 		x := decrypt.Policy{Label: label, Name: p.Name, Apps: model.List(p.Apps), Action: p.Action, Mark: marks[model.PolicyIps(c, p)],
-			Log: model.Bool(p.Log), Scan: model.PolicyScan(c, p), Ai: model.PolicyAi(c, p), Company: model.PolicyCompany(c, p)}
+			Log: model.Bool(p.Log), Scan: model.PolicyScan(c, p), Files: model.PolicyFiles(c, p), Ai: model.PolicyAi(c, p), Tenants: model.PolicyTenants(c, p)}
 		if t := model.PolicyTls(c, p); t != api.PolicyTlsOwnServers {
 			x.Tls = t
 		}
 		if _, number := webFilter(c, p); number > 0 {
 			x.WebFilter, s.WebFilters = model.Str(p.WebFilter), websites.Filters(c)
-		}
-		if x.Company {
-			s.Company = model.CompanyHeaders(c)
 		}
 		if x.Ai != "" {
 			g, _ := model.AiGateway(c)
@@ -89,6 +90,22 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 			x.Learn4, x.Learn6 = Table+" "+LearnSet(true, p.Name), Table+" "+LearnSet(false, p.Name)
 		}
 		s.Policies = append(s.Policies, x)
+	}
+	extra := model.ExtraLabels(c)
+	for _, t := range model.TenantsInUse(c) {
+		r := decrypt.Restriction{Name: t.Name}
+		for _, x := range model.List(t.Services) {
+			for _, h := range model.TenantHeaders(x) {
+				if n, ok := extra[model.BypassName(t.Name, x.Service)]; ok {
+					h.Bypass = n + 1
+				}
+				r.Services = append(r.Services, h)
+			}
+		}
+		s.Tenants = append(s.Tenants, r)
+	}
+	if n, ok := extra[model.ProxiedLabel]; ok {
+		s.Proxied, s.ProxyTenants = n+1, model.ProxyTenants(c)
 	}
 	slices.SortFunc(s.Policies, func(a, b decrypt.Policy) int { return a.Label - b.Label })
 	b, _ := json.MarshalIndent(s, "", "  ")
@@ -122,7 +139,7 @@ func portSet(c model.Config) string { return "{ " + strings.Join(model.DecryptPo
 
 // interceptSet has all ports that the proxy may get connections to.
 func interceptSet(c model.Config) string {
-	if !model.Scans(c) {
+	if !model.ReadsPlain(c) {
 		return portSet(c)
 	}
 	return "{ " + strings.Join(append(slices.Clone(model.WebPorts(c)), model.DecryptPorts(c)...), ", ") + " }"
@@ -176,11 +193,12 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 	var pairs []pair
 	for _, k := range n.pairs(zones, false) {
 		if slices.ContainsFunc(n.c.Policies, func(p api.Policy) bool {
-			return p.From == k.from && p.To == k.to && model.PolicyIntercepts(n.c, p)
+			return p.From == k.from && p.To == k.to && (model.PolicyIntercepts(n.c, p) || model.OnlyProxied(n.c, p))
 		}) {
 			pairs = append(pairs, k)
 		}
 	}
+	n.extraLabels()
 	n.line("  chain decrypt {")
 	// After the port forwards: who comes in through one does not know our
 	// certificate. The kernel skips this chain for them.
@@ -189,10 +207,13 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 		n.line("    iifname %s jump guest_decrypt", quoted(ports))
 	}
 	closed := ""
-	if model.Scans(n.c) { // what is not encrypted anyway is still scanned
+	if model.ReadsPlain(n.c) { // what is not encrypted anyway is still read
 		closed = "tcp dport " + portSet(n.c) + " "
 	}
 	n.exceptions(closed, "accept")
+	if len(model.ExtraLabels(n.c)) > 0 && len(pairs) > 0 {
+		n.line("    tcp dport %s jump tenant_labels", portSet(n.c))
+	}
 	for _, k := range pairs {
 		n.line("    iifname %s tcp dport %s fib daddr . mark oifname %s jump decrypt_%s_to_%s",
 			quoted(zones[k.from].Interfaces), interceptSet(n.c), quoted(zones[k.to].Interfaces), k.from, k.to)
@@ -204,11 +225,11 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 		var byAppBefore []string // rules for connections that an earlier policy decrypts for some apps
 		if byApp {
 			for _, p := range ps {
-				if len(model.List(p.Apps)) > 0 && model.PolicyIntercepts(n.c, p) {
+				if via, ok := n.intercepts(p); ok && len(model.List(p.Apps)) > 0 {
 					if p.Guard != nil {
-						byAppBefore = append(byAppBefore, fmt.Sprintf("ct label %d jump guard_%s", labels[p.Name], p.Name))
+						byAppBefore = append(byAppBefore, fmt.Sprintf("%sct label %d jump guard_%s", via, labels[p.Name], p.Name))
 					}
-					byAppBefore = append(byAppBefore, fmt.Sprintf("ct label %d goto decrypt_by_app", labels[p.Name]))
+					byAppBefore = append(byAppBefore, fmt.Sprintf("%sct label %d goto decrypt_by_app", via, labels[p.Name]))
 				}
 			}
 		}
@@ -234,13 +255,15 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 				verdict = "goto d_decides_" + p.Name
 				n.line("  chain d_decides_%s {", p.Name)
 				n.line("    ct label set %d", labels[p.Name])
-				if model.PolicyIntercepts(n.c, p) {
+				via, ok := n.intercepts(p)
+				if ok {
 					if p.Guard != nil {
-						n.line("    jump guard_%s", p.Name)
+						n.line("    %sjump guard_%s", via, p.Name)
 					}
-					n.line("    goto decrypt_by_app")
-				} else {
-					n.line("    %s", strings.Join(append(byAppBefore, "accept"), "\n    "))
+					n.line("    %sgoto decrypt_by_app", via)
+				}
+				if !ok || via != "" {
+					n.line("    %s", strings.Join(append(slices.Clone(byAppBefore), "accept"), "\n    "))
 				}
 				n.line("  }")
 			case model.PolicyIntercepts(n.c, p):
@@ -289,6 +312,45 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 	n.line("  }")
 }
 
+// intercepts reports whether connections of p go to the decrypting proxy, and matches
+// those that do if it is only for what comes through the proxy for devices.
+func (n *nft) intercepts(p api.Policy) (via string, ok bool) {
+	if model.PolicyIntercepts(n.c, p) {
+		return "", true
+	}
+	if model.OnlyProxied(n.c, p) {
+		return "iifname " + quoted(proxyInterfaces(n.c)) + " ", true
+	}
+	return "", false
+}
+
+// extraLabels notes on a connection who is left out from tenant restrictions, and
+// whether it comes through the proxy for devices.
+func (n *nft) extraLabels() {
+	labels := model.ExtraLabels(n.c)
+	if len(labels) == 0 {
+		return
+	}
+	n.line("  chain tenant_labels {")
+	for _, b := range model.Bypasses(n.c) {
+		set := fmt.Sprintf("ct label set %d", labels[b.Name])
+		for _, m := range fromUsers(b.Name, b.Users, true) {
+			if m != "" {
+				n.line("    %s%s", m, set)
+			}
+		}
+		if len(model.List(b.Sources)) > 0 {
+			for _, m := range n.match(b.Sources, nil, nil, set) {
+				n.line("    %s", m)
+			}
+		}
+	}
+	if l, ok := labels[model.ProxiedLabel]; ok {
+		n.line("    iifname %s ct label set %d", quoted(proxyInterfaces(n.c)), l)
+	}
+	n.line("  }")
+}
+
 // redirect writes how a connection of p gets to the proxy. The proxy reports
 // what it did, so a policy that logs waits for that.
 func (n *nft) redirect(p api.Policy) string {
@@ -301,7 +363,7 @@ func (n *nft) redirect(p api.Policy) string {
 		case scan != "":
 			port = model.ScanPortsOpen[scan]
 		}
-		if !model.Scans(n.c) {
+		if !model.ReadsPlain(n.c) {
 			return what + fmt.Sprintf("meta l4proto tcp redirect to :%d", port)
 		}
 		// Which ports go to the proxy depends on what the policy wants.
