@@ -2337,11 +2337,18 @@ def t_quarantine():
 def t_decoy():
     "whoever connects to a decoy raises an alert, and goes into quarantine if that is chosen"
     before = api("GET", "/config/running")
+    # A device of its own, because quarantine leaves one alone for an hour after its release.
+    usual = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    def become(address):
+        sh(f"ip link set trunk address {address}", "lan")
+        sh("ip neigh flush to 192.168.1.10", "fw")
+        wait(lambda: pings("lan", "192.168.1.1"), "the device with its new address")
     trap = "192.168.1.250"
     alerts = lambda: [e for e in api("GET", "/status/alerts") if e["event"] == "attack" and trap in e["message"]]
     commit(lambda c: c.update(decoy={"enabled": True, "addresses": [trap]}))
     sh(f"ip addr add {trap}/32 dev lan0", "fw", check=False)  # networkd does this
     try:
+        become("02:00:00:00:de:01")
         assert pings("lan", trap)
         time.sleep(1)
         assert not alerts(), "a ping is no attack"
@@ -2377,10 +2384,11 @@ def t_decoy():
         commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["inside"], "rules": [{"name": "honeypot", "triggers": ["decoy"], "action": "isolate"}]}))
         knock(445)
         wait(lambda: api("GET", "/status/quarantine")["devices"], "the quarantine")
-        assert not reaches("lan", "203.0.113.1", 80)
+        wait(lambda: not reaches("lan", "203.0.113.1", 80), "the device to be cut off")
     finally:
         commit(lambda c: (c.clear(), c.update(before)))
         sh(f"ip addr del {trap}/32 dev lan0", "fw", check=False)
+        become(usual)
     assert reaches("lan", "203.0.113.1", 80), "all is as before"
     wait(lambda: not sh("ss -Hltn sport = :28013", "fw").stdout, "the decoy to stop")
 
