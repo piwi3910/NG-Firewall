@@ -7,6 +7,7 @@ import { type Net, useNetworks } from "../networks";
 import { ports } from "../objects";
 import { Notice, PageHead } from "../ui";
 import { Section } from "./system";
+import { texts } from "../texts/decoy";
 
 /** Another router gives the firewall its address there, so the network is not in the configuration. */
 const behind = (c: Config) => c.interfaces.filter((i) => i.mode === "dhcp" && ["ethernet", "vlan", "bridge", "bond", "wifi"].includes(i.type));
@@ -19,7 +20,7 @@ const settings = (config: Config, networks: Net[]): Field[] => [
     net: { free: true, only: "ipv4", from: (n) => n.interface !== undefined && !config.interfaces.some((i) => i.name === n.interface && i.type === "bridge" && !i.members?.length) },
     type: "list",
     placeholder: "192.168.1.250",
-    help: "Free IPv4 addresses on your networks, outside the DHCP range. One on each network is enough",
+    help: texts.addresses,
     then: (v) => {
       const at = networks.find((n) => n.learned && (v as string[] | undefined)?.some((a) => inNetwork(n.range, parseIp(a))));
       return at ? { interface: at.interface } : {};
@@ -32,7 +33,7 @@ const settings = (config: Config, networks: Net[]): Field[] => [
     none: "None",
     options: (c) => ports(c, behind(c)),
     show: () => behind(config).length > 0,
-    help: "For addresses in a network where another router gives the firewall its own address. Choose ones that it gives to nobody else",
+    help: texts.interface,
   },
 ];
 
@@ -45,14 +46,14 @@ export function Decoy() {
   const reacts = config.quarantine?.enabled && config.quarantine.reasons?.includes("decoy");
   return (
     <>
-      <PageHead title="Honeypot" about="A honeypot: whoever connects to an unused address is looking for something to attack." />
+      <PageHead title="Honeypot" about={texts.honeypot} />
       <Feature
         title="Honeypot decoys"
         part="decoy"
         value={d?.enabled ? "on" : "off"}
         modes={[
-          { value: "off", label: "Off", about: "Nobody answers on unused addresses." },
-          { value: "on", label: "On", about: "The firewall answers on the addresses below, and a connection to one raises an alert." },
+          { value: "off", label: "Off", about: texts.off },
+          { value: "on", label: "On", about: texts.on },
         ]}
         onChange={(c, v) => turn(c, "decoy", v === "on")}
       >
@@ -63,7 +64,6 @@ export function Decoy() {
             Open quarantine
           </Link>
         </p>
-        <p className="text-sm text-soft">Apps that search the network for devices connect too, so watch the alerts for some days first.</p>
       </Feature>
       <Section part={{ key: "decoy", title: "Settings", fields: settings(config, networks) }} config={config} />
     </>

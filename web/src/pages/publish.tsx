@@ -80,7 +80,7 @@ const poolFields: Field[] = [
     { key: "persistenceName", label: "Cookie or header name", placeholder: "JSESSIONID", show: is("persistence", "application-cookie", "header", "cookie"), help: "Name of the cookie or header that identifies the session. Required for Application cookie and HTTP header. For Cookie insert it is the name of the cookie that is added, and empty generates one. Example: `JSESSIONID` or `X-Session-Id`." },
     { key: "persistenceMinutes", label: "Persistence timeout (minutes)", type: "number" as const, placeholder: "30", show: (i: Item) => !!i.persistence, help: "Time without traffic after which the client may get another server, 1 to 43200 (30 days). Empty means 30. For Cookie insert, empty means until the browser closes." },
     { key: "allBackups", label: "Use all backup servers", type: "check" as const, show: (i: Item) => ((i.servers as Item[] | undefined) ?? []).filter((s) => s.backup).length > 1, help: "Distributes traffic among all backup servers when no regular server is up (`option allbackups`). Otherwise only the first backup server is used." },
-  ].map((f) => ({ ...f, tab: "Backend servers" })),
+  ],
   ...[
     {
       key: "healthType", label: "Health check type", type: "choice" as const, none: "TCP connect", options: some({ http: "HTTP", tls: "TLS handshake", smtp: "SMTP", mysql: "MySQL", postgresql: "PostgreSQL", redis: "Redis", ldap: "LDAP", none: "Disabled" }),

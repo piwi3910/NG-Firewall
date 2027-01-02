@@ -4,7 +4,6 @@ import { client, take, useAction, useDraft, useRights } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { Feature } from "../feature";
 import { choices, type Field, Input, type Item } from "../form";
-import { LogLink } from "../logs";
 import { Making, making } from "../making";
 import { timeRanges } from "../policy";
 import type { components } from "../schema";
@@ -13,6 +12,7 @@ import { Button, bytes, Cell, CopyButton, Dialog, Notice, PageHead, Panel, Table
 import { isCloud, placeFields, SignIn, where } from "./backups";
 import { descriptionField, disabledField, nameColumn, nameField } from "./collections";
 import { Section } from "./system";
+import { texts } from "../texts/workloadbackup";
 
 type Stored = components["schemas"]["StoredWorkloadBackup"];
 
@@ -26,13 +26,13 @@ const destinations = making((c) => (c.workloadBackup?.destinations ?? []).map((d
 const scheduleFields: Field[] = [
   nameField,
   descriptionField,
-  { key: "destination", label: "Destination", type: "choice", options: destinations },
-  { key: "containers", label: "Containers", type: "list", only: true, options: (c) => (c.containers ?? []).map((x) => ({ value: x.name })), help: "With their pods and data. Choose nothing here and no virtual machine to back up everything, also what you add later" },
-  { key: "virtualMachines", label: "Virtual machines", type: "list", only: true, options: (c) => (c.virtualMachines ?? []).map((x) => ({ value: x.name })), help: "With all their disks" },
-  { key: "time", label: "Time", placeholder: "02:30", help: "Local time of the firewall. Leave it empty to run when a time range begins" },
-  { key: "days", label: "Days", type: "list", only: true, options: choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), help: "Empty means every day" },
-  { key: "during", label: "Schedule", type: "list", only: true, options: timeRanges, any: "Always", help: "Such as every third Friday" },
-  { key: "keep", label: "Retention (backups)", type: "number", placeholder: "14", help: "Each holds everything, but only takes the space of what changed" },
+  { key: "destination", label: "Destination", help: texts.destination, type: "choice", options: destinations },
+  { key: "containers", label: "Containers", type: "list", only: true, options: (c) => (c.containers ?? []).map((x) => ({ value: x.name })), help: texts.containers },
+  { key: "virtualMachines", label: "Virtual machines", type: "list", only: true, options: (c) => (c.virtualMachines ?? []).map((x) => ({ value: x.name })), help: texts.virtualMachines },
+  { key: "time", label: "Time", placeholder: "02:30", help: texts.time },
+  { key: "days", label: "Days", type: "list", only: true, options: choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), help: texts.days },
+  { key: "during", label: "Schedule", type: "list", only: true, options: timeRanges, any: "Always", help: texts.during },
+  { key: "keep", label: "Retention (backups)", type: "number", placeholder: "14", help: texts.keep },
   { ...disabledField, label: "Manual only" },
 ];
 
@@ -40,7 +40,7 @@ const password: Field = {
   key: "password",
   label: "Repository encryption passphrase",
   type: "password",
-  help: "At least 10 characters. Keep it somewhere else too: without it nobody can read the backups, not even this firewall after a new installation. With another one, a new set of backups begins. Older backups show up again when you enter theirs",
+  help: texts.password,
 };
 
 const states = { running: "warn", complete: "good", partial: "warn", failed: "bad", deleting: "plain" } as const;
@@ -67,13 +67,13 @@ function Restore({ backup, onClose, onDone }: { backup: Stored; onClose: () => v
       >
         {restore.error && <Notice tone="bad">{restore.error.message}</Notice>}
         <Input
-          field={{ key: "name", label: "What", type: "choice", options: () => can.map((w) => ({ value: w.name, label: `${w.name}, ${w.type === "container" ? "container" : "virtual machine"}${w.bytes === undefined ? "" : `, ${bytes(w.bytes)}`}` })) }}
+          field={{ key: "name", label: "What", help: texts.name, type: "choice", options: () => can.map((w) => ({ value: w.name, label: `${w.name}, ${w.type === "container" ? "container" : "virtual machine"}${w.bytes === undefined ? "" : `, ${bytes(w.bytes)}`}` })) }}
           item={item}
           config={{} as never}
           onChange={set("name")}
         />
         <Input
-          field={{ key: "as", label: "Restore as", placeholder: chosen ? `${chosen.name}-restored` : "", help: "Makes a second one next to it, with an address of its own. Good to look at old data. Leave it empty to bring back the original, which replaces its current data" }}
+          field={{ key: "as", label: "Restore as", placeholder: chosen ? `${chosen.name}-restored` : "", help: texts.as }}
           item={item}
           config={{} as never}
           onChange={set("as")}
@@ -155,7 +155,7 @@ export function WorkloadBackup() {
       name="workloadBackup.destinations"
       noun="destination"
       title="Destinations"
-      about="Give each firewall a folder of its own."
+      about={texts.destinations}
       empty="No destinations yet. Velero starts with the first one, and uses nothing until then."
       fresh={() => ({ name: "", type: "smb" })}
       columns={[
@@ -205,7 +205,7 @@ export function WorkloadBackup() {
   const error = status.error ?? start.error ?? remove.error ?? forget.error;
   return (
     <>
-      <PageHead title="VM and pod backup" about="Virtual machines, containers and pods with their data, using Velero." />
+      <PageHead title="VM and pod backup" about={texts.vmAndPodBackup} />
       <div className="mb-4 space-y-2 empty:hidden">
         {error && <Notice tone="bad">{error.message}</Notice>}
         {said && <Notice tone="good">{said}</Notice>}
@@ -216,8 +216,8 @@ export function WorkloadBackup() {
           part="workloadBackup"
           value={on ? "on" : "off"}
           modes={[
-            { value: "off", label: "Off", about: "No backups and no restores. Velero does not run. What is stored stays there." },
-            { value: "on", label: "On", about: "Schedules run. Velero uses about 165 MB of memory, and more during a backup." },
+            { value: "off", label: "Off", about: texts.off },
+            { value: "on", label: "On", about: texts.on },
           ]}
           modules={["platform", "backup"]}
           onChange={(c, v) => void (c.workloadBackup = { ...c.workloadBackup, disabled: v === "off" ? true : undefined })}
@@ -244,7 +244,7 @@ export function WorkloadBackup() {
       {to}
       {schedules}
       {onFirewall && (
-        <Panel title="Stored backups" className="mt-4">
+        <Panel title="Stored backups" about={{ doc: "vm-backup#restore", text: "Backups at all destinations that this firewall can read with its encryption passphrase. Failures and restores are also in the log, and can send a notification." }} className="mt-4">
           <Table head={["Created", "Schedule", "Destination", "State", "Contents", ""]} empty="Nothing is stored yet. Backups that another installation left at a destination show up here too, when the password is the same.">
             {(s?.backups ?? []).map((b) => (
               <tr key={`${b.destination}/${b.id}`}>
@@ -275,13 +275,11 @@ export function WorkloadBackup() {
               </tr>
             ))}
           </Table>
-          <p className="px-4 py-4 text-sm text-soft">Failures and restores are also in the <LogLink>log</LogLink>, and can send a notification.</p>
         </Panel>
       )}
       {s?.publicKey && w?.destinations?.some((d) => d.type === "sftp" && !d.password) && (
-        <Panel title="SSH public key of this firewall" className="mt-4">
+        <Panel title="SSH public key of this firewall" about={{ doc: "vm-backup#destinations", text: "Public key for SFTP without a password. Add this line to `~/.ssh/authorized_keys` of the user on the server." }} className="mt-4">
           <div className="space-y-2 p-4 text-sm">
-            <p className="text-soft">For SFTP without a password. Put this line into the file .ssh/authorized_keys of the user on the server.</p>
             <p className="font-mono text-xs break-all">{s.publicKey}</p>
             <CopyButton text={s.publicKey} />
           </div>

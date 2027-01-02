@@ -8,6 +8,7 @@ import { scope } from "../scope";
 import { Button, Cell, Panel, Table } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
 import { Section } from "./system";
+import { texts } from "../texts/apps";
 
 export const useApps = () => useQuery({ queryKey: ["apps"], queryFn: () => take(client.GET("/apps")), staleTime: 60_000 });
 
@@ -43,7 +44,7 @@ const always: Field[] = [
     key: "identifyApps",
     label: "Application identification on all traffic",
     type: "check",
-    help: "Shows the app in the log for all policies that log. Policies that name apps work without this",
+    help: texts.identifyApps,
   },
 ];
 
@@ -68,14 +69,14 @@ export function Apps() {
         name="apps"
         noun="app"
         title="Application control"
-        about="Use apps or whole categories in a policy, on any port."
+        about={texts.applicationControl}
         empty="No apps of your own. The firewall already knows the apps below."
         fresh={() => ({ name: "", domains: [] })}
         columns={[nameColumn, { head: "Domains", cell: (i) => <Words of={i.domains} any="none" /> }]}
         fields={[
           nameField,
           descriptionField,
-          { key: "domains", label: "Domains", type: "list", placeholder: "erp.example.com", help: "Names of its servers. Names below them count too. With the name of a known app, yours takes its place" },
+          { key: "domains", label: "Domains", type: "list", placeholder: "erp.example.com", help: texts.domains },
         ]}
       />
       {/* Each firewall decides this for itself, because it costs time for every connection. */}

@@ -201,6 +201,7 @@ type unifiDevice struct {
 		Up      bool   `json:"up"`
 		Uplink  bool   `json:"is_uplink"`
 		Network string `json:"native_networkconf_id"`
+		Profile string `json:"portconf_id"`
 	} `json:"port_table"`
 }
 
@@ -238,7 +239,7 @@ func (u *unifi) Facts(ctx context.Context) (Facts, error) {
 		return f, err
 	}
 	for _, d := range devices {
-		e := Equipment{MAC: mac(d.MAC), Name: or(d.Name, d.Model), Model: d.Model, Address: d.IP, Version: d.Version, Up: d.State == 1, Above: mac(d.Uplink.MAC), Kind: api.ControllerEquipmentKindOther}
+		e := Equipment{CanRestart: true, MAC: mac(d.MAC), Name: or(d.Name, d.Model), Model: d.Model, Address: d.IP, Version: d.Version, Up: d.State == 1, Above: mac(d.Uplink.MAC), Kind: api.ControllerEquipmentKindOther}
 		switch d.Type {
 		case "usw":
 			e.Kind = api.ControllerEquipmentKindSwitch
@@ -260,7 +261,7 @@ func (u *unifi) Facts(ctx context.Context) (Facts, error) {
 			}
 			f.Neighbours = append(f.Neighbours, x)
 		}
-		chosen := map[int]string{}
+		chosen, off := map[int]string{}, map[int]bool{}
 		for _, raw := range d.Overrides {
 			var o struct {
 				Index   int    `json:"port_idx"`
@@ -269,9 +270,13 @@ func (u *unifi) Facts(ctx context.Context) (Facts, error) {
 			if json.Unmarshal(raw, &o) == nil {
 				chosen[o.Index] = o.Network
 			}
+			var all map[string]any
+			if json.Unmarshal(raw, &all) == nil {
+				off[o.Index] = unifiOff(all)
+			}
 		}
 		for _, p := range d.Ports {
-			e.Ports = append(e.Ports, Port{ID: strconv.Itoa(p.Index), Name: p.Name, Up: p.Up, Uplink: p.Uplink, VLAN: vlans[cmp.Or(chosen[p.Index], p.Network)]})
+			e.Ports = append(e.Ports, Port{ID: strconv.Itoa(p.Index), Name: p.Name, Up: p.Up, Uplink: p.Uplink, Leads: p.Uplink, CanSwitch: slices.Contains([]string{"usw", "udm", "uap"}, d.Type), Enabled: !off[p.Index], VLAN: vlans[cmp.Or(chosen[p.Index], p.Network)]})
 		}
 		f.Equipment = append(f.Equipment, e)
 	}
@@ -499,4 +504,73 @@ func (u *unifi) Block(ctx context.Context, m string, on bool) error {
 		cmd = "block-sta"
 	}
 	return u.data(ctx, http.MethodPost, u.of("/cmd/stamgr"), map[string]any{"cmd": cmd, "mac": m}, nil)
+}
+
+// unifiOff tells whether a port is off. UniFi has no such setting: its web pages
+// let in only the devices on a list, and leave the list empty.
+func unifiOff(port map[string]any) bool {
+	secured, _ := port["port_security_enabled"].(bool)
+	list, _ := port["port_security_mac_address"].([]any)
+	return secured && len(list) == 0 || text(port, "forward") == "disabled"
+}
+
+func (u *unifi) Switch(ctx context.Context, _ Facts, i Interface, on bool) error {
+	if i.Wifi != "" {
+		return u.put("wlanconf", i.Wifi, map[string]any{"enabled": on})(ctx)
+	}
+	index, err := strconv.Atoi(i.Port)
+	if err != nil {
+		return fmt.Errorf("there is no port %q", i.Port)
+	}
+	devices, err := u.devices(ctx)
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(devices, func(d unifiDevice) bool { return mac(d.MAC) == i.Equipment })
+	if at < 0 {
+		return fmt.Errorf("there is no switch %s", i.Equipment)
+	}
+	// The list is written as a whole, so the other ports go back as they were.
+	all, port := []map[string]any{}, map[string]any(nil)
+	for _, raw := range devices[at].Overrides {
+		var o map[string]any
+		if err := json.Unmarshal(raw, &o); err != nil {
+			return errors.New("the settings of the ports are not readable")
+		}
+		if o["port_idx"] == float64(index) {
+			port = o
+		}
+		all = append(all, o)
+	}
+	if port == nil {
+		port = map[string]any{"port_idx": index}
+		for _, p := range devices[at].Ports {
+			if p.Index == index && p.Profile != "" {
+				port["portconf_id"] = p.Profile
+			}
+		}
+		all = append(all, port)
+	}
+	if list, _ := port["port_security_mac_address"].([]any); len(list) > 0 && !on {
+		return errors.New("only some devices may use this port, and turning it off would lose that list. Turn it off in the controller")
+	}
+	if !on {
+		port["port_security_enabled"] = true
+	} else {
+		port["port_security_enabled"] = false
+		if text(port, "native_networkconf_id") == "" && text(port, "tagged_vlan_mgmt") == "block_all" {
+			// The web pages also take the port out of every network.
+			for _, k := range []string{"excluded_networkconf_ids", "forward", "native_networkconf_id", "voice_networkconf_id"} {
+				delete(port, k)
+			}
+			port["tagged_vlan_mgmt"] = "auto"
+		} else if text(port, "forward") == "disabled" {
+			port["forward"] = "all"
+		}
+	}
+	return u.put("device", devices[at].ID, map[string]any{"port_overrides": all})(ctx)
+}
+
+func (u *unifi) Restart(ctx context.Context, e Equipment) error {
+	return u.data(ctx, http.MethodPost, u.of("/cmd/devmgr"), map[string]any{"cmd": "restart", "mac": e.MAC, "reboot_type": "soft"}, nil)
 }

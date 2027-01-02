@@ -255,14 +255,19 @@ func frontends(l []model.Listener, rows []statRow) []api.FrontendStatus {
 	}
 	for _, x := range l {
 		r := by[fmt.Sprintf("port_%d", x.Local)]
-		f := api.FrontendStatus{Zone: x.Zone, Port: x.Port, Mode: "http", Services: []string{}, Up: r["status"] == "OPEN",
-			Connections: r.num("scur"), MostConnections: r.some("smax"), MaxConnections: r.some("slim"), PerSecond: r.num("rate"), TotalConnections: r.num("stot"),
-			BytesIn: r.num("bin"), BytesOut: r.num("bout"), Denied: r.num("dreq", "dresp", "dcon", "dses"), Errors: r.num("ereq"), Answers: r.answers()}
+		// What looks at the name first also counts what stays encrypted. Both have to be open.
+		door := r
+		if front, ok := by[fmt.Sprintf("front_%d", x.Local)]; ok {
+			door = front
+		}
+		f := api.FrontendStatus{Zone: x.Zone, Port: x.Port, Mode: "http", Services: []string{}, Up: r["status"] == "OPEN" && door["status"] == "OPEN",
+			Connections: door.num("scur"), MostConnections: door.some("smax"), MaxConnections: door.some("slim"), PerSecond: door.num("rate"), TotalConnections: door.num("stot"),
+			BytesIn: door.num("bin"), BytesOut: door.num("bout"), Denied: r.num("dreq", "dresp", "dcon", "dses"), Errors: r.num("ereq"), Answers: r.answers()}
 		if x.Address.IsValid() {
 			f.Address = model.Ptr(x.Address.String())
 		}
 		if len(x.Services) > 0 {
-			f.Mode = string(x.Services[0].Mode)
+			f.Mode = x.Mode()
 		}
 		if f.Answers != nil {
 			f.RequestsPerSecond, f.TotalRequests = r.some("req_rate"), r.some("req_tot")

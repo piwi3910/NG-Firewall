@@ -73,6 +73,7 @@ func (h *proxyConf) backend(s api.PublishedService) {
 	options := h.serverOptions(s, pool)
 	tls := h.serverTLS(s, pool, checkName)
 	byCookie := web && model.PersistenceOf(pool) == api.ServerPoolPersistenceCookie
+	h.websiteBackend(s)
 	opened := h.portalBackend(s)
 	for _, x := range pool.Servers {
 		for _, t := range h.targets(x) {
@@ -158,7 +159,7 @@ func (h *proxyConf) persistence(s api.PublishedService, pool api.ServerPool) {
 		if several(pool) {
 			more += " dynamic\n    dynamic-cookie-key " + VisitorService(s.Name)
 		}
-		h.line("    cookie %s insert indirect nocache httponly%s", cmp.Or(name, "kvguard-"+strings.ReplaceAll(s.Name, "/", "-")), more)
+		h.line("    cookie %s insert indirect nocache httponly%s", cmp.Or(name, "kvguard-"+strings.NewReplacer("/", "-", ":", "-").Replace(s.Name)), more)
 	case p == api.ServerPoolPersistenceHeader:
 		table("string len 128")
 		h.line("    stick on req.hdr(%s)", name)

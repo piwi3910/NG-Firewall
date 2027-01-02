@@ -144,7 +144,7 @@ func (u *unifiKey) Facts(ctx context.Context) (Facts, error) {
 		macs[d.ID] = mac(d.MacAddress)
 	}
 	for _, d := range devices {
-		e := Equipment{MAC: mac(d.MacAddress), Name: or(d.Name, d.Model), Model: d.Model, Address: d.IPAddress, Version: d.FirmwareVersion, Up: d.State == "ONLINE", Kind: api.ControllerEquipmentKindOther}
+		e := Equipment{id: d.ID, CanRestart: true, MAC: mac(d.MacAddress), Name: or(d.Name, d.Model), Model: d.Model, Address: d.IPAddress, Version: d.FirmwareVersion, Up: d.State == "ONLINE", Kind: api.ControllerEquipmentKindOther}
 		has := func(s string) bool {
 			return slices.ContainsFunc(d.Features, func(x string) bool { return strings.EqualFold(x, s) })
 		}
@@ -190,3 +190,9 @@ func (u *unifiKey) AddNetwork(ctx context.Context, _ Facts, _ Want, n Wanted) er
 func (u *unifiKey) SetPort(context.Context, Facts, string, string, int) error { return errNeedsAccount }
 func (u *unifiKey) SetWifi(context.Context, Facts, string, int) error         { return errNeedsAccount }
 func (u *unifiKey) Block(context.Context, string, bool) error                 { return errNeedsAccount }
+
+func (u *unifiKey) Switch(context.Context, Facts, Interface, bool) error { return errNeedsAccount }
+
+func (u *unifiKey) Restart(ctx context.Context, e Equipment) error {
+	return u.do(ctx, http.MethodPost, u.root+u.of("/devices/"+url.PathEscape(e.id)+"/actions"), map[string]any{"action": "RESTART"}, nil)
+}

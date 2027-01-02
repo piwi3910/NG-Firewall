@@ -16,6 +16,7 @@ import { both, logPage, toggle, word } from "../search";
 import { Button, Cell, Choice, IconButton, Notice, PageHead, Panel, SortHead, Table, Tag, bytes, when } from "../ui";
 import { LoadBalancerReport } from "./loadbalancer";
 import { Section } from "./system";
+import { texts } from "../texts/reports";
 
 type Schemas = components["schemas"];
 type By = Schemas["ReportField"];
@@ -119,12 +120,11 @@ export function Reports() {
       part="reporting"
       value={on ? "on" : "off"}
       modes={[
-        { value: "off", label: "Off", about: "Only what policies log is known. Records from before stay until they are too old." },
-        { value: "on", label: "On", about: "Counts every connection by website, app, device, user, country and policy, and shows all connections in the log." },
+        { value: "off", label: "Off", about: texts.off },
+        { value: "on", label: "On", about: texts.on },
       ]}
       onChange={(c, v) => turn(c, "reporting", v === "on")}
     >
-      <p className="text-sm text-soft">Everything stays on this firewall. Only totals are kept, not each connection, and never what is on a page. Tell the people on your network that you do this.</p>
     </Feature>
   );
   if (!onFirewall)
@@ -402,12 +402,12 @@ function Suggestions({ range, onRule }: { range: Schemas["ReportRange"]; onRule?
 
 const timed = (i: Item) => Boolean((i.during as string[] | undefined)?.length);
 const settings: Field[] = [
-  { key: "keepDays", label: "Retention (days)", type: "number", placeholder: "90", help: "Older records are deleted. The size on disk stays limited" },
-  { key: "noSites", label: "Exclude websites and servers (privacy)", type: "check", help: "Apps, devices and policies still show. The log leaves out the names too" },
-  { key: "email", label: "Email channel", type: "choice", none: "None", options: (c) => (c.alerts ?? []).filter((a) => ["email", "microsoft365", "google"].includes(a.type)).map((a) => ({ value: a.name })), help: "A channel for email, from the page Notifications. The report goes to its recipients" },
-  { key: "every", label: "Frequency", type: "choice", none: "Weekly, on Monday", options: () => [{ value: "day", label: "Daily" }, { value: "month", label: "Monthly, on the 1st" }], show: (i) => !!i.email && !timed(i) },
-  { key: "every", label: "Period", type: "choice", none: "The last week", options: () => [{ value: "day", label: "The last day" }, { value: "month", label: "The last month" }], show: (i) => !!i.email && timed(i) },
-  { key: "during", label: "Or schedule", type: "list", only: true, options: timeRanges, any: "None", show: (i) => !!i.email, help: "Such as every first Monday. The report goes out each time it begins" },
+  { key: "keepDays", label: "Retention (days)", type: "number", placeholder: "90", help: texts.keepDays },
+  { key: "noSites", label: "Exclude websites and servers (privacy)", type: "check", help: texts.noSites },
+  { key: "email", label: "Email channel", type: "choice", none: "None", options: (c) => (c.alerts ?? []).filter((a) => ["email", "microsoft365", "google"].includes(a.type)).map((a) => ({ value: a.name })), help: texts.email },
+  { key: "every", label: "Frequency", help: texts.every, type: "choice", none: "Weekly, on Monday", options: () => [{ value: "day", label: "Daily" }, { value: "month", label: "Monthly, on the 1st" }], show: (i) => !!i.email && !timed(i) },
+  { key: "every", label: "Period", help: texts.every2, type: "choice", none: "The last week", options: () => [{ value: "day", label: "The last day" }, { value: "month", label: "The last month" }], show: (i) => !!i.email && timed(i) },
+  { key: "during", label: "Or schedule", type: "list", only: true, options: timeRanges, any: "None", show: (i) => !!i.email, help: texts.during },
 ];
 
 export function ReportSettings() {

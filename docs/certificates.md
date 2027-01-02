@@ -154,6 +154,11 @@ trust all its certificates after you installed one file on them.
 [Install the file](decryption.md#install-the-certificate) the same way as that for SSL inspection. An authority is good for ten years. Its private key is in the
 configuration, encrypted, so backups and the other member of a cluster have it too.
 
+The authority can also make **client certificates** for devices, for websites that
+[ask visitors for one](published-services.md#tls). In the web interface, open the authority: **Client certificate for a
+device (mTLS)** downloads a `.p12` file. On the command line, `client-certificate inside laptop-anna laptop-anna.p12`
+writes it. It is valid for 397 days, and the firewall keeps no copy.
+
 Your company can also give the firewall an authority below its own: enter its certificate and key under **More
 settings**, or as `chain` and `key`. Devices that trust the company then need nothing.
 

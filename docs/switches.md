@@ -1,7 +1,8 @@
 # Network integrations
 
 Link the firewall to switches and access points of other makers, or to their controller. It then knows at which
-port or Wi-Fi network each device is, creates new VLANs there, and checks that both fit together.
+port or Wi-Fi network each device is, creates new VLANs there, and checks that both fit together. It can also turn
+[interfaces on and off and reboot devices](#enable-and-disable-interfaces-and-reboot-devices), by hand or when something fails.
 
 The ports and the Wi-Fi card of the firewall itself are not here but under **Network › Interfaces**, see
 [internet and networks](home-network.md) and [Wi-Fi](wifi.md).
@@ -25,8 +26,8 @@ for devices and VLANs. The firewall finds out by itself, and the check tells you
 
 The firewall must reach that address, and the account needs the right to change settings.
 
-Aruba, RUCKUS One and switches with SNMP are only read: which device is where, and with SNMP also ports and
-VLANs. The firewall changes nothing there and tells you what to check by hand. The community of SNMP version 2c
+With Aruba, RUCKUS One and switches with SNMP, the firewall creates no VLANs and changes none. It tells you what to
+check by hand. The community of SNMP version 2c
 crosses the network unencrypted, so prefer version 3.
 
 The services in the cloud are asked every two minutes, and tell of a new device some minutes later than a switch
@@ -34,7 +35,8 @@ in your network. NETGEAR Insight has no API, so use SNMP for its switches.
 
 OpenWrt needs a file that says what the firewall may do. Copy [kuvryn-guard.json](files/kuvryn-guard.json) to
 `/usr/share/rpcd/acl.d/` on the device, and run `/etc/init.d/rpcd restart` there. It also needs LuCI with
-HTTPS, and the package `lldpd` for LLDP. After an update of OpenWrt, copy the file again.
+HTTPS, and the package `lldpd` for LLDP. Copy the file again after an update of OpenWrt, and also if you have one from
+before 2 January 2027: reboots and the state of interfaces need its new rights.
 
 SONiC forgets changes at a restart until you save them there with `write memory`.
 
@@ -139,5 +141,77 @@ afterwards. Ports that lead to other equipment or to the firewall
 can't be changed here, so you can't cut yourself off. The [list of devices and the map](devices.md)
 show the switch and port, or the Wi-Fi network, of each device, and the map how
 the equipment is connected.
+
+## Enable and disable interfaces, and reboot devices
+
+A linked device can be a switch, an access point, or a router such as one with a 5G modem.
+
+=== "Web interface"
+
+    - **Network › Network integrations › Interfaces** of a device lists its ports and other interfaces, each with a
+      switch. The Wi-Fi networks have theirs in the list below.
+    - **Reboot** asks once more, and then restarts the device.
+
+    ![The interfaces of a 5G router](images/gui/switches/_interfaces.png)
+
+=== "Command line"
+
+    ```
+    fw> show controllers
+    fw> controller interface mobile wwan off
+    fw> controller interface home "Cupboard Port 4" on
+    fw> controller reboot home Cupboard
+    ```
+
+Both work at once and have no commit. The device keeps the setting over a restart, except with SONiC and SNMP, where
+that depends on the switch.
+
+| | Interfaces on and off | Reboot |
+| --- | --- | --- |
+| **UniFi Network** | Switch ports and Wi-Fi networks. Not if the console takes the API key only for devices and VLANs | yes |
+| **Omada** | Switch ports that are not in a link aggregation, and Wi-Fi networks | yes |
+| **MikroTik** | All, also LTE, Wi-Fi, VPN and VLAN interfaces | yes, the user needs the right `reboot` |
+| **OpenWrt** | All of the file `network`, such as `wwan`, ports of the bridge, and Wi-Fi networks | yes |
+| **SONiC** | Ports | no, its API does not offer it |
+| **Meraki** | Ports of switches and gateways, and Wi-Fi networks | yes, once a minute |
+| **Nebula** | Switch ports and Wi-Fi networks | yes |
+| **Aruba** | no, a port gets its settings from profiles for whole groups | yes |
+| **RUCKUS One** | Switch ports | yes |
+| **SNMP** | Ports, with a user or community that may write | no, there is no standard for it |
+
+An interface that leads to this firewall or to other equipment, or has the address that the firewall uses for the
+device, can't be turned off here. Nobody could turn it on again.
+
+### When something fails, or by time
+
+[Actions](monitoring.md#monitors) do the same for the [watchdog](watchdog.md), monitors and schedules. Here the 5G
+router only has a connection while the main line does not work:
+
+=== "Web interface"
+
+    1. **Alerts and automation › Actions**: add an action **Enable an interface of a linked device**, and one with **Disable an interface of a linked device**.
+    2. **Alerts and automation › Watchdog**: add a rule that runs the first one, and afterwards the second.
+
+    ![An action that turns on the 5G interface](images/gui/switches/actions+mobile-on.png)
+
+=== "Command line"
+
+    ```
+    fw# set controller mobile type openwrt address 192.168.1.5 username root password secret
+    fw# set action mobile-on type device-interface-on controller mobile device-interface wwan
+    fw# set action mobile-off type device-interface-off controller mobile device-interface wwan
+    fw# set action mobile-reboot type device-reboot controller mobile
+    fw# set watchdog rule main-line check ping target 1.1.1.1 interface eth0
+    fw# set watchdog rule main-line action run-actions run mobile-on afterwards mobile-off
+    ```
+
+Turn `wwan` off by hand once. From then on the rule turns it on when the line fails, and off when it is back.
+
+- If the device does not answer, the firewall tries again: for an hour with an interface, for ten minutes with a
+  reboot. Then you get a [notification](notifications.md) of the kind `fault`.
+- If a newer action wants the opposite meanwhile, only that counts.
+- The list shows which schedule, monitor or rule turned an interface on or off. `afterwards` also runs if the firewall
+  restarted in between.
+- You can always use the switch yourself.
 
 [Quarantine](quarantine.md#block-it-at-the-switch-too) can also block a device at its switch or access point.

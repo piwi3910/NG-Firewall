@@ -10,6 +10,7 @@ import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
 import { Button, Cell, Choice, duration, Notice, Panel, SortHead, Table, Tag } from "../ui";
 import { mono } from "./live";
+import { Help } from "../help";
 
 type Route = components["schemas"]["RouteStatus"];
 
@@ -114,7 +115,7 @@ function Lookup({ table }: { table: string }) {
                 </p>
               ))}
               <p className="mt-1 text-xs text-soft">
-                Policies and SD-WAN can send traffic of devices another way. <Link to="/troubleshoot">Test traffic against the policies</Link>
+                <Link to="/troubleshoot">Policy lookup</Link> <Help title="Policy lookup" about={{ doc: "routing#routing-table", text: "Policy routing and SD-WAN can override this route for traffic that the firewall forwards. The policy lookup on the page Diagnostics takes them into account." }} />
               </p>
             </>
           )}

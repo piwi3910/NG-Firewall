@@ -437,6 +437,9 @@ func (l *lowering) publish(i int, p api.Policy) {
 	s := p.SendTo
 	x := api.PublishedService{Name: p.Name, Description: p.Description, Disabled: p.Disabled, Log: p.Log, LogKeyword: p.LogKeyword, Sources: p.Sources, Guard: p.Guard,
 		Mode: PublishMode(*s), Certificate: s.Certificate, HostNames: s.HostNames, Path: s.Path, RedirectHttp: s.RedirectHttp, Servers: []api.PublishedServer{}}
+	if n := Str(s.ReverseProxy); n != "" {
+		x.ReverseProxy, x.Certificates = s.ReverseProxy, WebsiteOf(l.c, api.PublishedService{ReverseProxy: s.ReverseProxy}).Certificates
+	}
 	if p.From != "" {
 		x.From = []string{p.From}
 	}
@@ -446,6 +449,7 @@ func (l *lowering) publish(i int, p api.Policy) {
 		}
 		x = WithPool(x, pool)
 	}
+	x = withCertificates(l.c, x)
 	if i := p.SignIn; i != nil && Bool(i.Enabled) {
 		x.SignIn, x.Users = i, p.Users
 	}

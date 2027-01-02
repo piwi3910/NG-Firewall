@@ -76,6 +76,8 @@ type Manager struct {
 	Power func() error
 	// Redial connects a mobile connection again.
 	Redial func(name string)
+	// Device takes an action for a linked device, and returns at once.
+	Device func(by string, a api.Action)
 }
 
 // New returns a manager that does nothing until Run.
@@ -428,6 +430,11 @@ func (m *Manager) do(ctx context.Context, a api.Action, host, kind, name, text s
 		return m.objects.Update(model.Str(a.Object), []string{model.Str(a.Address)}, nil, 0)
 	case api.ActionTypeRemoveAddress:
 		return m.objects.Update(model.Str(a.Object), nil, []string{model.Str(a.Address)}, 0)
+	case api.ActionTypeDeviceInterfaceOn, api.ActionTypeDeviceInterfaceOff, api.ActionTypeDeviceReboot:
+		if m.Device == nil {
+			return errors.New("this firewall cannot reach linked devices now")
+		}
+		m.Device(by(kind, name), a)
 	}
 	return nil
 }

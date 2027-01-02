@@ -11,6 +11,7 @@ import { live as onFirewall, scope } from "../scope";
 import { logPage } from "../search";
 import { Button, Cell, CopyButton, Notice, Panel, Table, Tag, when } from "../ui";
 import { disabledField, nameColumn, nameField } from "./collections";
+import { texts } from "../texts/notifications";
 
 const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
 
@@ -170,46 +171,46 @@ function Preview({ search }: { search: string }) {
 const channelFields: Field[] = [
   nameField,
   {
-    key: "type", label: "Type", type: "choice", options: () => Object.entries(types).map(([value, t]) => ({ value, ...t })),
+    key: "type", label: "Type", help: texts.type, type: "choice", options: () => Object.entries(types).map(([value, t]) => ({ value, ...t })),
     // What belongs to one service must not go to another.
     then: (v) => ({ url: v === "ntfy" ? randomTopic() : undefined, token: undefined, account: undefined, recipients: undefined, sender: undefined, ...(v === "email" && { security: "starttls" }) }),
     below: (i) => <p className="mt-1.5 text-xs text-soft">{steps[String(i.type)]}</p>,
   },
-  { key: "url", label: "Webhook URL", type: "password", show: is("webhook", "slack", "teams", "google-chat", "discord"), help: "Kept secret, because whoever has it can use it" },
-  { key: "url", label: "Topic URL", show: is("ntfy"), help: "Or a topic on a server of your own", below: (i) => <Subscribe url={String(i.url ?? "")} /> },
-  { key: "url", label: "Server URL", placeholder: "https://matrix.example.com", show: is("matrix", "gotify") },
-  { key: "tenant", label: "Directory (tenant) ID", show: is("microsoft365") },
-  { key: "account", label: "Application (client) ID", show: is("microsoft365") },
-  { key: "account", label: "Phone number ID", show: is("whatsapp"), help: "From the page API Setup at Meta. Not the number itself" },
-  { key: "account", label: "Account SID", placeholder: "AC…", show: is("sms") },
-  { key: "token", label: "Client secret", type: "password", show: is("microsoft365"), help: "Its value, not its ID. It expires, so note the date" },
-  { key: "token", label: "JSON key of the service account", type: "password", show: is("google"), help: "Paste all of the file" },
-  { key: "token", label: "Token", type: "password", show: is("telegram", "pushover", "whatsapp", "matrix", "gotify", "sms") },
-  { key: "token", label: "Access token (optional)", type: "password", show: is("ntfy"), more: true },
-  { key: "token", label: "Integration key", type: "password", show: is("pagerduty") },
-  { key: "template", label: "Template name", placeholder: "firewall_message", show: is("whatsapp") },
-  { key: "language", label: "Template language", placeholder: "en", show: is("whatsapp"), help: "Exactly as Meta shows it, such as en or en_US" },
-  { key: "recipients", label: "Recipients", type: "list", placeholder: "you@example.com", show: is("email", "microsoft365", "google") },
-  { key: "recipients", label: "Phone numbers", type: "list", placeholder: "+971501234567", show: is("whatsapp", "sms") },
-  { key: "recipients", label: "Chat IDs", type: "list", placeholder: "Number of the chat", show: is("telegram"), below: (i, set) => <FindChat item={i} set={set} /> },
-  { key: "recipients", label: "User keys", type: "list", show: is("pushover") },
-  { key: "recipients", label: "Rooms", type: "list", placeholder: "!abc:example.com", show: is("matrix") },
-  { key: "sender", label: "Sender", placeholder: "firewall@example.com", show: is("email", "microsoft365", "google") },
-  { key: "sender", label: "Twilio sender number", placeholder: "+12025550123", show: is("sms") },
-  { key: "server", label: "SMTP server", placeholder: "smtp.gmail.com:587", show: is("email") },
+  { key: "url", label: "Webhook URL", type: "password", show: is("webhook", "slack", "teams", "google-chat", "discord"), help: texts.url },
+  { key: "url", label: "Topic URL", show: is("ntfy"), help: texts.url2, below: (i) => <Subscribe url={String(i.url ?? "")} /> },
+  { key: "url", label: "Server URL", help: texts.url3, placeholder: "https://matrix.example.com", show: is("matrix", "gotify") },
+  { key: "tenant", label: "Directory (tenant) ID", help: texts.tenant, show: is("microsoft365") },
+  { key: "account", label: "Application (client) ID", help: texts.account, show: is("microsoft365") },
+  { key: "account", label: "Phone number ID", show: is("whatsapp"), help: texts.account2 },
+  { key: "account", label: "Account SID", help: texts.account3, placeholder: "AC…", show: is("sms") },
+  { key: "token", label: "Client secret", type: "password", show: is("microsoft365"), help: texts.token },
+  { key: "token", label: "JSON key of the service account", type: "password", show: is("google"), help: texts.token2 },
+  { key: "token", label: "Token", help: texts.token3, type: "password", show: is("telegram", "pushover", "whatsapp", "matrix", "gotify", "sms") },
+  { key: "token", label: "Access token (optional)", help: texts.token4, type: "password", show: is("ntfy"), more: true },
+  { key: "token", label: "Integration key", help: texts.token5, type: "password", show: is("pagerduty") },
+  { key: "template", label: "Template name", help: texts.template, placeholder: "firewall_message", show: is("whatsapp") },
+  { key: "language", label: "Template language", placeholder: "en", show: is("whatsapp"), help: texts.language },
+  { key: "recipients", label: "Recipients", help: texts.recipients, type: "list", placeholder: "you@example.com", show: is("email", "microsoft365", "google") },
+  { key: "recipients", label: "Phone numbers", help: texts.recipients2, type: "list", placeholder: "+971501234567", show: is("whatsapp", "sms") },
+  { key: "recipients", label: "Chat IDs", help: texts.recipients3, type: "list", placeholder: "Number of the chat", show: is("telegram"), below: (i, set) => <FindChat item={i} set={set} /> },
+  { key: "recipients", label: "User keys", help: texts.recipients4, type: "list", show: is("pushover") },
+  { key: "recipients", label: "Rooms", help: texts.recipients5, type: "list", placeholder: "!abc:example.com", show: is("matrix") },
+  { key: "sender", label: "Sender", help: texts.sender, placeholder: "firewall@example.com", show: is("email", "microsoft365", "google") },
+  { key: "sender", label: "Twilio sender number", help: texts.sender2, placeholder: "+12025550123", show: is("sms") },
+  { key: "server", label: "SMTP server", help: texts.server, placeholder: "smtp.gmail.com:587", show: is("email") },
   {
-    key: "security", label: "Encryption", type: "choice", show: is("email"),
+    key: "security", label: "Encryption", help: texts.security, type: "choice", show: is("email"),
     options: () => [
       { value: "starttls", label: "STARTTLS (587)" },
       { value: "tls", label: "Implicit TLS (465)" },
       { value: "none", label: "None" },
     ],
   },
-  { key: "username", label: "Username", show: is("email") },
-  { key: "password", label: "Password", type: "password", show: is("email"), help: "For Gmail, an app password" },
-  { key: "during", label: "Schedule", type: "list", only: true, options: timeRanges, any: "Always", help: "What happens at other times is not sent later. It stays in the list of events" },
-  { key: "rulesOnly", label: "Rules only", type: "check", help: "Without this, it also gets the events below by itself" },
-  { key: "events", label: "Events", type: "list", only: true, any: "All events", options: () => kinds, show: (i) => i.rulesOnly !== true },
+  { key: "username", label: "Username", help: texts.username, show: is("email") },
+  { key: "password", label: "Password", type: "password", show: is("email"), help: texts.password },
+  { key: "during", label: "Schedule", type: "list", only: true, options: timeRanges, any: "Always", help: texts.during },
+  { key: "rulesOnly", label: "Rules only", type: "check", help: texts.rulesOnly },
+  { key: "events", label: "Events", help: texts.events, type: "list", only: true, any: "All events", options: () => kinds, show: (i) => i.rulesOnly !== true },
   disabledField,
 ];
 
@@ -217,26 +218,26 @@ const what = (i: Item) => (i.look === "log" ? "log" : "events");
 const ruleFields: Field[] = [
   nameField,
   {
-    key: "look", label: "Trigger", type: "choice", start: (i) => (i.log ? "log" : "events"),
+    key: "look", label: "Trigger", help: texts.look, type: "choice", start: (i) => (i.log ? "log" : "events"),
     options: () => [
       { value: "events", label: "System event" },
       { value: "log", label: "Log match" },
     ],
   },
-  { key: "events", label: "Events", type: "list", only: true, options: () => kinds, show: (i) => what(i) === "events" },
+  { key: "events", label: "Events", help: texts.events2, type: "list", only: true, options: () => kinds, show: (i) => what(i) === "events" },
   {
     key: "log", label: "Log filter", placeholder: "action:blocked policy:guest port:22", show: (i) => what(i) === "log",
-    help: "Written like a search on the log page. Policies only write there when their log setting is on",
+    help: texts.log,
     below: (i) => <Preview search={String(i.log ?? "")} />,
   },
-  { key: "to", label: "Channels", type: "list", only: true, options: making((c) => (c.alerts ?? []).map((a) => ({ value: a.name })), "alerts") },
-  { key: "text", label: "Message", placeholder: "The name of the rule", help: "Comes before the details" },
-  { key: "count", label: "Threshold (events)", type: "number", placeholder: "1" },
-  { key: "minutes", label: "Window (minutes)", type: "number", placeholder: "10", show: (i) => Number(i.count ?? 1) > 1 },
-  { key: "quietMinutes", label: "Cooldown (minutes)", type: "number", placeholder: "10 for the log, 0 for events", help: "The next message tells how many there were meanwhile" },
-  { key: "during", label: "Schedule", type: "list", only: true, options: timeRanges, any: "Always" },
+  { key: "to", label: "Channels", help: texts.to, type: "list", only: true, options: making((c) => (c.alerts ?? []).map((a) => ({ value: a.name })), "alerts") },
+  { key: "text", label: "Message", placeholder: "The name of the rule", help: texts.text },
+  { key: "count", label: "Threshold (events)", help: texts.count, type: "number", placeholder: "1" },
+  { key: "minutes", label: "Window (minutes)", help: texts.minutes, type: "number", placeholder: "10", show: (i) => Number(i.count ?? 1) > 1 },
+  { key: "quietMinutes", label: "Cooldown (minutes)", type: "number", placeholder: "10 for the log, 0 for events", help: texts.quietMinutes },
+  { key: "during", label: "Schedule", help: texts.during2, type: "list", only: true, options: timeRanges, any: "Always" },
   {
-    key: "importance", label: "Priority", type: "choice", none: "By event severity",
+    key: "importance", label: "Priority", help: texts.importance, type: "choice", none: "By event severity",
     options: () => [
       { value: "low", label: "Low (silent)" },
       { value: "normal", label: "Normal" },
@@ -262,7 +263,7 @@ export function Notifications() {
         name="notificationRules"
         noun="rule"
         title="Notifications"
-        about="Messages wait while the internet connection is down."
+        about={texts.notifications}
         empty={channels ? "No rules. Channels still get the events chosen in them." : "Add a channel below first. It says where messages go."}
         fresh={() => ({ name: "", to: channels === 1 ? [draft.data!.config.alerts![0]!.name] : [] })}
         prefill={log === null ? undefined : { log }}
@@ -281,7 +282,7 @@ export function Notifications() {
         name="alerts"
         noun="channel"
         title="Channels"
-        about="A channel can also get events without a rule."
+        about={texts.channels}
         empty="No channels yet."
         fresh={() => ({ name: "", type: "email", security: "starttls" })}
         columns={[

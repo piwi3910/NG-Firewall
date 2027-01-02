@@ -70,7 +70,7 @@ func (v *checker) visitors() {
 			v.add(at("publishedServices", s.Name, "hostNames"), "Enter the names of these servers. Visitors come back to them from %s", host)
 		}
 		for _, x := range Items(v.c.Certificates) {
-			if x.Name == Str(s.Certificate) && s.Port == 443 && slices.ContainsFunc(x.Domains, func(d string) bool { return covers(d, host) }) {
+			if slices.Contains(ServiceCertificates(s), x.Name) && s.Port == 443 && slices.ContainsFunc(x.Domains, func(d string) bool { return covers(d, host) }) {
 				reached = true
 			}
 		}

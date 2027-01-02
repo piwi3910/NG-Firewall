@@ -18,8 +18,8 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
-// snmp reads any switch that knows the usual tables. It changes nothing: what
-// switches accept through SNMP differs too much from maker to maker.
+// snmp reads any switch that knows the usual tables. It only turns ports on and
+// off: what else switches accept through SNMP differs too much from maker to maker.
 type snmp struct{ *gosnmp.GoSNMP }
 
 const (
@@ -31,6 +31,7 @@ const (
 	oidVlanHosts   = ".1.3.6.1.2.1.17.7.1.2.2.1.2" // the same, for each VLAN
 	oidVlanName    = ".1.3.6.1.2.1.17.7.1.4.3.1.1"
 	oidPortVlan    = ".1.3.6.1.2.1.17.7.1.4.5.1.1"
+	oidIfOn        = ".1.3.6.1.2.1.2.2.1.7" // 1 is on, 2 is off
 	oidIfUp        = ".1.3.6.1.2.1.2.2.1.8"
 	oidIfName      = ".1.3.6.1.2.1.31.1.1.1.1"
 	oidIfAlias     = ".1.3.6.1.2.1.31.1.1.1.18"
@@ -153,7 +154,7 @@ func (s *snmp) Facts(ctx context.Context) (Facts, error) {
 		return f, errors.New("this device answers, but does not tell which devices are at its ports. The table for that is BRIDGE-MIB")
 	}
 	tables := map[string]map[string]gosnmp.SnmpPDU{}
-	for _, oid := range []string{oidPortIndex, oidVlanHosts, oidVlanName, oidPortVlan, oidIfUp, oidIfName, oidIfAlias} {
+	for _, oid := range []string{oidPortIndex, oidVlanHosts, oidVlanName, oidPortVlan, oidIfOn, oidIfUp, oidIfName, oidIfAlias} {
 		if tables[oid], err = s.table(ctx, oid); err != nil {
 			return f, err
 		}
@@ -172,7 +173,10 @@ func (s *snmp) Facts(ctx context.Context) (Facts, error) {
 	names := map[int]string{}
 	for _, k := range ports {
 		index := strconv.Itoa(whole(tables[oidPortIndex][k]))
-		p := Port{ID: or(words(tables[oidIfName][index]), k), Name: words(tables[oidIfAlias][index])}
+		p := Port{ID: or(words(tables[oidIfName][index]), k), Name: words(tables[oidIfAlias][index]), index: index}
+		if on, ok := tables[oidIfOn][index]; ok {
+			p.CanSwitch, p.Enabled = true, whole(on) != 2
+		}
 		if up, ok := tables[oidIfUp][index]; ok {
 			p.Up = whole(up) == 1
 		}
@@ -288,3 +292,26 @@ func (s *snmp) SetPort(context.Context, Facts, string, string, int) error { retu
 func (s *snmp) SetWifi(context.Context, Facts, string, int) error { return ErrUnsupported }
 
 func (s *snmp) Block(context.Context, string, bool) error { return ErrUnsupported }
+
+func (s *snmp) Switch(ctx context.Context, f Facts, i Interface, on bool) error {
+	_, p, err := f.at(i.Equipment, i.Port)
+	if err != nil {
+		return err
+	}
+	s.Context = ctx
+	const refusedByUser = "the switch does not let this user or community change anything. Give it the right to write there"
+	out, err := s.Set([]gosnmp.SnmpPDU{{Name: oidIfOn + "." + p.index, Type: gosnmp.Integer, Value: map[bool]int{true: 1, false: 2}[on]}})
+	if err != nil {
+		// A switch often says nothing to a community that may only read.
+		return fmt.Errorf("the switch did not take the change. The user or community may need the right to write there: %w", err)
+	}
+	switch out.Error {
+	case gosnmp.NoError:
+		return nil
+	case gosnmp.NoAccess, gosnmp.AuthorizationError, gosnmp.NotWritable, gosnmp.ReadOnly, gosnmp.NoSuchName:
+		return errors.New(refusedByUser)
+	}
+	return fmt.Errorf("the switch refused the change: %s", out.Error)
+}
+
+func (s *snmp) Restart(context.Context, Equipment) error { return ErrUnsupported }
