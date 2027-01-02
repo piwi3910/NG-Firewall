@@ -26,7 +26,9 @@ export const texts = {
       "\n" +
       "- Low: 9, only large deviations\n" +
       "- Normal: 6, the default\n" +
-      "- High: 4, also small deviations, with more false alarms",
+      "- High: 4, also small deviations, with more false alarms\n" +
+      "\n" +
+      "Latency uses half of that, and must deviate for 10 minutes.",
   },
   analysis: { doc: "incidents#root-cause-analysis-by-the-assistant", text:
       "Root cause analysis by the model of the assistant.\n" +
