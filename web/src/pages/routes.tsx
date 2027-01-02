@@ -165,7 +165,7 @@ export function RoutingTable({ table: fixed, first = main, start = "" }: { /** T
   const total = live.data?.total ?? 0;
   const numbers = "whitespace-nowrap tabular-nums";
   return (
-    <Panel title="Routing table" className="mt-6 [--rest:330px]">
+    <Panel title="Routing table" className="mt-4 [--rest:330px]">
       {fixed === undefined && tables.length > 1 && (
         <div className="border-b border-line px-4 py-2.5">
           {all.length <= 6 ? <Choice label="Routing table" value={table} options={all} onChange={(v) => set("table", v)} /> : <Select label="Routing table" className="max-w-sm" value={table} options={all.map((t) => ({ value: t.value, label: `${t.label} (${t.count.toLocaleString()})` }))} onChange={(v) => set("table", v)} />}

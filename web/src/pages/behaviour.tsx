@@ -52,7 +52,7 @@ function Live({ config }: { config: Config }) {
   return (
     <>
       {error && <Notice tone="bad">{error.message}</Notice>}
-      <Panel title="Unusual in the last 30 days" className="mb-6">
+      <Panel title="Unusual in the last 30 days" className="mb-4">
         <Table sorts head={["Device", "Kind", "What happened", "Last", ""]} empty={known ? "Nothing unusual." : "Nothing unusual so far. The firewall is still learning your devices."}>
           {findings.map((f) => (
             <tr key={f.id}>
@@ -81,8 +81,8 @@ function Live({ config }: { config: Config }) {
           ))}
         </Table>
       </Panel>
-      <Panel title="What is usual" className="mb-6">
-        <p className="border-b border-line px-5 py-3 text-sm text-soft">
+      <Panel title="What is usual" className="mb-4">
+        <p className="border-b border-line px-4 py-3 text-sm text-soft">
           {known} of {devices.length} devices are known. The firewall learns the others until they were in use on {learnDays} days.
         </p>
         <Table sorts head={["Device", "State", "Most sent in an hour", "In a day", "Devices contacted in 10 minutes", "Countries", ""]} empty="No device was seen yet.">

@@ -143,7 +143,7 @@ function Create({ config, onPrint, onClose }: { config: Config; onPrint: (v: Vou
             <li key={v.code} data-private>{v.code}</li>
           ))}
         </ul>
-        <div className="mt-6 flex justify-end gap-2">
+        <div className="mt-4 flex justify-end gap-2">
           <Button onClick={onClose}>Close</Button>
           <Button look="main" onClick={() => onPrint(add.data)}>
             Print
@@ -154,7 +154,7 @@ function Create({ config, onPrint, onClose }: { config: Config; onPrint: (v: Vou
   return (
     <Dialog title="Create vouchers" onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           add.mutate(Object.fromEntries(Object.entries(item).filter(([, v]) => v !== "" && v !== undefined)));
@@ -190,7 +190,7 @@ function Vouchers() {
   return (
     <Panel title="Vouchers">
       {drop.error && <Notice tone="bad">{drop.error.message}</Notice>}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
         <p className="text-sm text-soft">Codes to hand out. They work at once, without a commit.</p>
         <div className="flex gap-2">
           {unused.length > 0 && (
@@ -240,7 +240,7 @@ export function Guests() {
   return (
     <>
       <PageHead title="Guest Wi-Fi" about="A captive portal: guests accept terms, enter a voucher or sign in first." />
-      <div className="space-y-5">
+      <div className="space-y-4">
         <Feature
           title="Sign-in page for guests"
           part="guestAccess"

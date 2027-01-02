@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useId } from "react";
 import { Link } from "react-router";
 import { client, type Config, type ModuleState, take, useDraft, useEdit, useRights } from "./api";
+import { type About, Help, plain } from "./help";
 import { live as onFirewall } from "./scope";
 import { Cell, Choice, Notice, Panel, Table, Tag } from "./ui";
 
@@ -36,7 +37,7 @@ function Progress({ modules }: { modules: string[] }) {
   );
 }
 
-export type Mode<T extends string> = { value: T; label: string; about: string; /** Shown as recommended. */ advised?: boolean };
+export type Mode<T extends string> = { value: T; label: string; about: About; /** Shown as recommended. */ advised?: boolean };
 
 /**
  * The switch of a feature, at the top of its page: one card for each choice, with
@@ -62,20 +63,23 @@ export function Feature<T extends string>({ title, part, choice = part, value, m
   const { operate } = useRights();
   const waits = draft.data?.changes.some((c) => c.path[0] === part || (c.path[0] === "policies" && c.path[2] === choice));
   return (
-    <Panel title={title} hush className="mb-6">
-      <div className="space-y-4 p-5">
+    <Panel title={title} hush className="mb-4">
+      <div className="space-y-3 px-4 py-3">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         <div role="radiogroup" aria-label={title} className={`grid gap-3 ${modes.length > 2 ? "lg:grid-cols-3" : "sm:grid-cols-2"}`}>
           {modes.map((m) => (
-            <label key={m.value} className={`flex gap-3 rounded-lg border p-4 has-focus-visible:outline-2 ${m.value === value ? "border-accent bg-hover" : "border-line"} ${operate ? "cursor-pointer" : ""}`}>
-              <input type="radio" name={name} className="mt-1 size-4 shrink-0 accent-accent" checked={m.value === value} disabled={!operate || edit.isPending} onChange={() => edit.mutate((c) => onChange(c, m.value))} />
+            <div key={m.value} className={`flex items-center gap-2 rounded-lg border pr-3 has-[input:focus-visible]:outline-2 ${m.value === value ? "border-accent bg-hover" : "border-line"}`}>
+            <label className={`flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 ${operate ? "cursor-pointer" : ""}`}>
+              <input type="radio" name={name} className="size-4 shrink-0 accent-accent" aria-describedby={`${name}-${m.value}`} checked={m.value === value} disabled={!operate || edit.isPending} onChange={() => edit.mutate((c) => onChange(c, m.value))} />
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-2 font-medium">
                   {m.label} {m.advised && <Tag tone="good">start with this</Tag>}
                 </span>
-                <span className="mt-1 block text-sm text-soft">{m.about}</span>
+                <span id={`${name}-${m.value}`} className="sr-only">{plain(m.about)}</span>
               </span>
             </label>
+            <Help title={m.label} about={m.about} />
+            </div>
           ))}
         </div>
         {waits && <Notice tone="info">This is only in the draft so far. Commit it with the button at the top of the page.</Notice>}
@@ -98,7 +102,7 @@ export const passing = (c: Config) => c.policies.filter((p) => p.action === "all
 export function PolicyModes<T extends string>({ title, about, value, modes, onChange }: {
   title: string;
   /** What the title and the choices do not say. */
-  about?: string;
+  about?: About;
   value: (p: Policy) => T;
   modes: { value: T; label: string }[];
   onChange: (p: Policy, value: T, c: Config) => void;
@@ -108,11 +112,10 @@ export function PolicyModes<T extends string>({ title, about, value, modes, onCh
   const { operate } = useRights();
   const policies = draft.data ? passing(draft.data.config) : [];
   return (
-    <Panel title={title} className="mb-6">
-      {about && <p className="border-b border-line px-5 py-3 text-sm text-soft">{about}</p>}
+    <Panel title={title} about={about} className="mb-4">
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       {policies.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-soft">
+        <p className="px-4 py-3 text-center text-sm text-soft">
           No policy lets traffic through yet. <Link to="/policies">Add one</Link> first.
         </p>
       ) : (

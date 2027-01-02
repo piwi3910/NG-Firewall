@@ -74,7 +74,7 @@ function send(file: Blob, progress: (percent: number) => void) {
 function Offer({ file, from, busy, children }: { file: File; from: string; busy: boolean; children: ReactNode }) {
   return (
     <Panel title={`Version ${file.version}`}>
-      <div className="space-y-4 p-5">
+      <div className="space-y-4 p-4">
         <p className="text-sm text-soft">
           {from}, made {when(file.built)}, {bytes(file.size)}
         </p>
@@ -230,7 +230,7 @@ export function Updates() {
           }}
         />
       </PageHead>
-      <div className="space-y-5">
+      <div className="space-y-4">
         {live.error && !(job && !job.error) && <Notice tone="bad">{live.error.message}</Notice>}
         {failed && <Notice tone="bad">{failed.message}</Notice>}
         {s && !s.supported && <Notice tone="warn">This firewall was not installed from the Kuvryn Guard image, so it cannot update itself. Update its Debian packages instead.</Notice>}
@@ -295,7 +295,7 @@ export function Updates() {
         )}
         {s?.waiting && (
           <Panel title="Waiting for a restart">
-            <div className="space-y-4 p-5">
+            <div className="space-y-4 p-4">
               <p className="text-sm text-soft">
                 Newer parts of Debian{s.waiting.packages.some((p) => p.startsWith("linux-image")) && ", with a new kernel,"} have been there since {when(s.waiting.since)}. They need a restart of one or two minutes, at a time you choose. Install them first, which does not interrupt anything.
               </p>
@@ -310,7 +310,7 @@ export function Updates() {
         )}
         {s?.supported && (
           <Panel title="Versions on this firewall">
-            <p className="px-5 py-4 text-sm text-soft">
+            <p className="px-4 py-4 text-sm text-soft">
               The firewall has two partitions and runs from one of them{running && `, now ${running.name.toUpperCase()}`}. An update that needs no restart changes that one. The other{running && `, now ${other(running.name).toUpperCase()},`} is the backup with an earlier version. It gets the updates that need a restart, and otherwise a copy of the running version after five updates or a week.
             </p>
             <Table head={["Partition", "Version", "State", "Installed", ""]} empty="Loading…">
