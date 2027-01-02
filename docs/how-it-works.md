@@ -5,10 +5,10 @@
 | API specification, the source of the server, client and command line syntax | [`api/openapi.yaml`](https://github.com/azrtydxb/Kuvryn-Guard/blob/main/api/openapi.yaml) |
 | Control service: draft, checks, commit, rollback | `cmd/kvguardd`, `internal/engine` |
 | nftables rules and service configuration | `internal/render`, `internal/system` |
-| RADIUS server for Wi-Fi accounts: settings, and who joined | `internal/render/radius.go`, `internal/radius` |
+| RADIUS server for 802.1X accounts: settings, and who joined | `internal/render/radius.go`, `internal/radius` |
 | SSH bastion, and its side in the control service | `cmd/kvguard-bastion`, `internal/bastion` |
 | SSL VPN portal: its page, and its side in the control service | `web/portal`, `cmd/kvguard-portal`, `internal/portal`. Sign-in and websites: `internal/visitors` and the proxy |
-| Guest Wi-Fi: the page, vouchers and who is signed in | `internal/guests` |
+| Captive portal: the page, vouchers and who is signed in | `internal/guests` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | App catalogue | `internal/catalog`, and the apps in [a repository of their own](https://github.com/azrtydxb/Kuvryn-Guard-Apps) |
 | SD-WAN: measuring lines and choosing between them | `internal/sdwan` |

@@ -233,7 +233,7 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
       {options.map((o) => (
         <div key={o.value} className={`flex items-center gap-2 rounded-md border pr-3 ${o.value === value ? "border-link bg-hover" : "border-line"}`}>
         <label className={`flex min-w-0 flex-1 items-start gap-3 py-2.5 pl-3 ${o.why ? "opacity-55" : "cursor-pointer"}`}>
-          <input type="radio" name={name} className="mt-1 accent-accent" aria-describedby={`${name}-${o.value}`} value={o.value} checked={o.value === value} disabled={Boolean(o.why)} onChange={() => onChange(o.value)} />
+          <input type="radio" name={name} className="mt-0.5 accent-accent" aria-describedby={`${name}-${o.value}`} value={o.value} checked={o.value === value} disabled={Boolean(o.why)} onChange={() => onChange(o.value)} />
           <span className="min-w-0">
             <span className="block text-sm font-medium text-ink">{o.label}</span>
             <span id={`${name}-${o.value}`} className={o.why ? "mt-0.5 block text-xs text-soft" : "sr-only"}>{o.why ?? plain(o.help)}</span>

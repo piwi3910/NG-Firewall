@@ -5,10 +5,10 @@ import { ahead, big, date, dayOf, iso, later, months, type Period, short, starts
 import { Button, IconButton } from "./ui";
 
 const kinds = {
-  week: { label: "Every week", fresh: {} },
-  weekday: { label: "On a weekday of the month", fresh: { weeks: ["first"], days: ["monday"] } },
-  day: { label: "On a day of the month", fresh: { monthDays: ["1"] } },
-  dates: { label: "On chosen dates", fresh: { dates: [] } },
+  week: { label: "Weekly", fresh: {} },
+  weekday: { label: "Monthly, by weekday", fresh: { weeks: ["first"], days: ["monday"] } },
+  day: { label: "Monthly, by date", fresh: { monthDays: ["1"] } },
+  dates: { label: "Specific dates", fresh: { dates: [] } },
 };
 type Kind = keyof typeof kinds;
 const kindOf = (p: Period): Kind => (p.dates ? "dates" : p.monthDays ? "day" : p.weeks ? "weekday" : "week");
@@ -119,7 +119,7 @@ export function Times({ value, onChange, zone }: { value: Period[]; onChange: (v
             <div key={i} role="group" aria-label={p.name} className="space-y-2.5 rounded-md border border-line p-3" onFocus={() => setUsed(i)}>
               <div className="flex flex-wrap items-end gap-2">
                 <label className="min-w-full flex-[2] text-xs text-soft sm:min-w-48">
-                  Repeats
+                  Recurrence
                   <Select
                     className="mt-1"
                     value={kind}

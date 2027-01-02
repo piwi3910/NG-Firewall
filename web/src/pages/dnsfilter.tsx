@@ -24,12 +24,12 @@ const filterOf = (c: Config) => (c.dnsFilter ??= {} as Filter);
 /** The kinds of names. Their lists only show while the filter runs. */
 export const categories: Record<string, { label: string; about: string; icon: LucideIcon; /** Its usual lists have one that is only free for non-commercial use. */ terms?: boolean }> = {
   malware: { label: "Malware", about: "Sites that spread harmful programs or control infected devices", icon: Bug, terms: true },
-  phishing: { label: "Phishing and fraud", about: "Fake shops, and sites that steal passwords", icon: Fish },
-  "ads-tracking": { label: "Advertising and tracking", about: "Ads, and services that follow people across websites", icon: Megaphone, terms: true },
+  phishing: { label: "Phishing", about: "Fake shops, and sites that steal passwords", icon: Fish },
+  "ads-tracking": { label: "Ads and trackers", about: "Ads, and services that follow people across websites", icon: Megaphone, terms: true },
   adult: { label: "Adult", about: "Pornography and other content for adults", icon: VenetianMask, terms: true },
   gambling: { label: "Gambling", about: "Casinos, betting and lotteries", icon: Dices },
   social: { label: "Social media", about: "Facebook, Instagram, TikTok and others", icon: MessagesSquare },
-  "crypto-mining": { label: "Crypto mining", about: "Sites that let your devices earn money for others", icon: Pickaxe },
+  "crypto-mining": { label: "Cryptomining", about: "Sites that let your devices earn money for others", icon: Pickaxe },
   piracy: { label: "Piracy", about: "Illegal copies of films, music and programs", icon: Clapperboard },
   drugs: { label: "Drugs", about: "Shops and sites about illegal drugs", icon: Pill },
   "fake-news": { label: "Fake news", about: "Sites that are known for false stories", icon: Newspaper },
@@ -51,7 +51,7 @@ const useLists = () => {
 
 export function FilterState() {
   const s = useFilter().data;
-  return s ? <Tag tone={s.filtering ? "good" : s.enabled ? "warn" : "plain"}>{s.filtering ? "filtering" : s.enabled ? "not filtering" : "off"}</Tag> : null;
+  return s ? <Tag tone={s.filtering ? "good" : s.enabled ? "warn" : "plain"}>{s.filtering ? "filtering" : s.enabled ? "inactive" : "off"}</Tag> : null;
 }
 
 /** What a page about the filter says while the filter is off or does not work. */
@@ -63,7 +63,7 @@ export function FilterNotice({ off }: { off?: string }) {
   if (!s.enabled)
     return off ? (
       <Notice tone="info">
-        {off} <Link to="/dns-filtering">Turn on DNS filtering</Link>
+        {off} <Link to="/dns-filtering">Enable DNS filtering</Link>
       </Notice>
     ) : null;
   if (s.error) return <Notice tone="bad">{s.error}</Notice>;
@@ -129,18 +129,18 @@ function Sources({ name, config, onClose }: { name: string; config: Config; onCl
           <>
             {now && (
               <Choice
-                label="Which lists"
+                label="Blocklist sources"
                 value={chosen ? "own" : "usual"}
                 disabled={!operate}
                 options={[
-                  { value: "usual", label: "The usual lists" },
-                  { value: "own", label: "Choose them" },
+                  { value: "usual", label: "Default lists" },
+                  { value: "own", label: "Custom selection" },
                 ]}
                 onChange={(v) => setChosen(v === "usual" ? null : used)}
               />
             )}
             <div className="overflow-hidden rounded-lg border border-line">
-              <Table head={["List", "Names", "Terms", ""]} empty="This category has no lists.">
+              <Table head={["List", "Domains", "Terms", ""]} empty="This category has no lists.">
                 {live.lists.map((l) => (
                   <tr key={l.name}>
                     <Cell>
@@ -150,7 +150,7 @@ function Sources({ name, config, onClose }: { name: string; config: Config; onCl
                         </Check>
                       ) : (
                         <span className="flex items-center gap-2">
-                          {l.title} {l.used && <Tag tone="good">used</Tag>}
+                          {l.title} {l.used && <Tag tone="good">active</Tag>}
                         </span>
                       )}
                       {l.credit && <p className="mt-1 max-w-md text-xs text-soft">{l.credit}</p>}
@@ -235,7 +235,7 @@ function Categories({ config }: { config: Config }) {
     { value: "groups", label: "Groups" },
   ];
   return (
-    <Panel title="What to block" part="dnsFilter">
+    <Panel title="Blocked categories" part="dnsFilter">
       <div className="space-y-4 p-4" data-field="categories">
         <p className="text-sm text-soft">
           Groups means only the <Link to="/dns-groups">device groups</Link> that name the category. Click the number of names to see or choose the lists behind it.
@@ -269,12 +269,12 @@ function Categories({ config }: { config: Config }) {
           })}
           <li className={`flex flex-col rounded-lg border px-3 py-2.5 ${newest ? "border-line-strong bg-raised" : "border-line"}`}>
             <p className="flex items-center gap-2.5 font-medium">
-              <Sprout size={17} aria-hidden className={newest ? "text-accent" : "text-soft"} /> New domains
+              <Sprout size={17} aria-hidden className={newest ? "text-accent" : "text-soft"} /> Newly registered domains (NRD)
             </p>
             <p className="mt-0.5 mb-2 flex-1 text-xs text-soft">Registered in the last seven days, as attacks often use them. It also stops new websites that are harmless, and takes about 200 MB of memory</p>
             <div className="flex">
               <Choice
-                label="Block New domains"
+                label="Block newly registered domains"
                 value={newest ? "everyone" : "off"}
                 disabled={!operate || edit.isPending}
                 options={options.slice(0, 2)}
@@ -309,17 +309,17 @@ function Categories({ config }: { config: Config }) {
 const suspicious: Field[] = [
   {
     key: "suspicious.action",
-    label: "When a device does this",
+    label: "Action",
     type: "choice",
-    none: "Send an alert",
+    none: "Alert",
     options: () => [
-      { value: "block", label: "Send an alert and stop the domain" },
-      { value: "off", label: "Do not look for it" },
+      { value: "block", label: "Alert and block the domain" },
+      { value: "off", label: "Disabled" },
     ],
     help: "Stopping a domain works for everybody, and only for tunnels. Random names lead nowhere already. Protection › Quarantine can also cut the device off",
   },
-  { key: "suspicious.hours", label: "Hours that a domain stays stopped", type: "number", placeholder: "24", help: "After the last such question", show: (i) => i["suspicious.action"] === "block" },
-  { key: "suspicious.ignore", label: "Never suspicious", type: "list", placeholder: "example.com", help: "Domains of programs that need many names, such as a virus scanner", show: (i) => i["suspicious.action"] !== "off" },
+  { key: "suspicious.hours", label: "Block duration (hours)", type: "number", placeholder: "24", help: "After the last such question", show: (i) => i["suspicious.action"] === "block" },
+  { key: "suspicious.ignore", label: "Detection exceptions", type: "list", placeholder: "example.com", help: "Domains of programs that need many names, such as a virus scanner", show: (i) => i["suspicious.action"] !== "off" },
 ];
 
 /** Devices that no list would find. */
@@ -330,9 +330,9 @@ function Finds() {
   const { operate } = useRights();
   const error = found.error ?? forget.error ?? edit.error;
   return (
-    <Panel title="Suspicious devices in the last month">
+    <Panel title="Detections, last 30 days">
       {error && <Notice tone="bad">{error.message}</Notice>}
-      <Table sorts head={["Device", "What it did", "Last", ""]} empty="No device did anything suspicious.">
+      <Table sorts head={["Device", "Detection", "Last seen", ""]} empty="No device did anything suspicious.">
         {(found.data ?? []).map((f) => (
           <tr key={`${f.device} ${f.domain}`}>
             <Cell className="font-mono">{f.device}</Cell>
@@ -355,10 +355,10 @@ function Finds() {
                         })
                       }
                     >
-                      <CheckIcon size={16} /> Never suspicious
+                      <CheckIcon size={16} /> Detection exceptions
                     </Button>
                   )}
-                  <IconButton label={f.stoppedUntil ? `Forget this and answer ${f.domain} again` : "Forget this"} onClick={() => forget.mutate({ device: f.device, domain: f.domain })}>
+                  <IconButton label={f.stoppedUntil ? `Forget this and answer ${f.domain} again` : "Dismiss"} onClick={() => forget.mutate({ device: f.device, domain: f.domain })}>
                     <Trash2 size={16} />
                   </IconButton>
                 </div>
@@ -375,30 +375,30 @@ const exceptions: Field[] = [
   { key: "allow", label: "Never block", type: "list", placeholder: "example.com", help: "These names and all below them, whatever a list says" },
   {
     key: "answer",
-    label: "Answer for a blocked name",
+    label: "Block response",
     type: "choice",
-    none: "An address that leads nowhere",
+    none: "Null address (0.0.0.0, ::)",
     options: () => [
-      { value: "no-such-name", label: "The name does not exist" },
-      { value: "refused", label: "Refuse to answer" },
+      { value: "no-such-name", label: "NXDOMAIN" },
+      { value: "refused", label: "REFUSED" },
     ],
   },
-  { key: "intercept", label: "Also answer devices that ask another DNS server", type: "check", help: "This does not catch encrypted DNS" },
-  { key: "acceptTerms", label: "Use lists that are only free for non-commercial use", type: "check", help: "Some categories need it" },
+  { key: "intercept", label: "Redirect external DNS queries (DNS interception)", type: "check", help: "This does not catch encrypted DNS" },
+  { key: "acceptTerms", label: "Allow lists licensed for non-commercial use", type: "check", help: "Some categories need it" },
 ];
 
 const safeSearch: Field[] = [
-  { key: "safeSearch.google", label: "Google without explicit results", type: "check" },
-  { key: "safeSearch.bing", label: "Bing without explicit results", type: "check" },
-  { key: "safeSearch.duckduckgo", label: "DuckDuckGo without explicit results", type: "check" },
+  { key: "safeSearch.google", label: "Google SafeSearch", type: "check" },
+  { key: "safeSearch.bing", label: "Bing SafeSearch", type: "check" },
+  { key: "safeSearch.duckduckgo", label: "DuckDuckGo Safe Search", type: "check" },
   {
     key: "safeSearch.youtube",
-    label: "YouTube",
+    label: "YouTube Restricted Mode",
     type: "choice",
-    none: "No restriction",
+    none: "Off",
     options: () => [
-      { value: "moderate", label: "Moderate restriction" },
-      { value: "strict", label: "Strict restriction" },
+      { value: "moderate", label: "Moderate" },
+      { value: "strict", label: "Strict" },
     ],
   },
 ];
@@ -411,7 +411,7 @@ function OwnLists() {
     <CollectionPage
       part
       name="dnsFilter.lists"
-      title="Your own lists"
+      title="Custom lists"
       about="In the format of Pi-hole or AdGuard. They count for everyone, except for device groups that do not name them."
       noun="list"
       empty="No lists of your own. The categories above do not need any."
@@ -428,7 +428,7 @@ function OwnLists() {
             </>
           ),
         },
-        { head: "Its names are", cell: (i) => <Tag tone={i.kind === "allow" ? "good" : "bad"}>{i.kind === "allow" ? "never blocked" : "blocked"}</Tag> },
+        { head: "Action", cell: (i) => <Tag tone={i.kind === "allow" ? "good" : "bad"}>{i.kind === "allow" ? "allowlist" : "blocked"}</Tag> },
         { head: "Downloaded", live: true, cell: (i) => <ListState name={String(i.name)} /> },
         { head: "", live: true, cell: (i) => <ListRefresh name={String(i.name)} /> },
       ]}
@@ -436,16 +436,16 @@ function OwnLists() {
         { key: "name", label: "Name", placeholder: "Work" },
         {
           key: "kind",
-          label: "Its names are",
+          label: "Action",
           type: "choice",
           options: () => [
             { value: "block", label: "Blocked" },
-            { value: "allow", label: "Never blocked" },
+            { value: "allow", label: "Allowlist" },
           ],
         },
-        { key: "url", label: "Web address", placeholder: "https://example.com/names.txt", help: "A text file with one name on each line, or in the format of hosts files or AdGuard" },
-        { key: "refreshMinutes", label: "Minutes between downloads", type: "number", placeholder: "1440, so once a day" },
-        { key: "disabled", label: "Turn off without deleting", type: "check" },
+        { key: "url", label: "URL", placeholder: "https://example.com/names.txt", help: "A text file with one name on each line, or in the format of hosts files or AdGuard" },
+        { key: "refreshMinutes", label: "Update interval (minutes)", type: "number", placeholder: "1440, so once a day" },
+        { key: "disabled", label: "Disabled", type: "check" },
       ]}
     />
   );
@@ -511,10 +511,10 @@ export function DnsFiltering() {
       </Feature>
       <div className="space-y-4">
         <Categories config={config} />
-        <Section part={{ key: "dnsFilter", title: "Exceptions and answers", fields: exceptions }} config={config} look="plain" />
-        <Section part={{ key: "dnsFilter", title: "Safe search", about: "For everyone. A device group has its own choice.", fields: safeSearch }} config={config} look="plain" />
+        <Section part={{ key: "dnsFilter", title: "Allowlist, blocklist and block response", fields: exceptions }} config={config} look="plain" />
+        <Section part={{ key: "dnsFilter", title: "SafeSearch", about: "For everyone. A device group has its own choice.", fields: safeSearch }} config={config} look="plain" />
         <OwnLists />
-        <Section part={{ key: "dnsFilter", title: "Suspicious questions", about: "Finds devices that hide data in DNS, and malware that tries many random names. No list knows these.", fields: suspicious }} config={config} look="plain" />
+        <Section part={{ key: "dnsFilter", title: "DGA and DNS tunneling detection", about: "Finds devices that hide data in DNS, and malware that tries many random names. No list knows these.", fields: suspicious }} config={config} look="plain" />
         {s?.enabled && <Finds />}
         {scope.kind === "own" && s?.screens && (
           <p className="text-sm text-soft">
@@ -548,17 +548,17 @@ export function DnsGroups() {
       columns={[
         nameColumn,
         { head: "Devices", cell: (i) => <Words of={i.networks} /> },
-        { head: "Blocks", cell: (i) => <Words of={[...((i.categories as string[] | undefined) ?? []).map(categoryName), ...((i.lists as string[] | undefined) ?? [])]} any="nothing" /> },
-        { head: "Never blocks", cell: (i) => <Words of={i.allow} /> },
-        { head: "Safe search", cell: (i) => <Words of={searches(i)} any="off" /> },
+        { head: "Blocked categories", cell: (i) => <Words of={[...((i.categories as string[] | undefined) ?? []).map(categoryName), ...((i.lists as string[] | undefined) ?? [])]} any="nothing" /> },
+        { head: "Allowlist", cell: (i) => <Words of={i.allow} /> },
+        { head: "SafeSearch", cell: (i) => <Words of={searches(i)} any="off" /> },
       ]}
       fields={[
         { key: "name", label: "Name", placeholder: "Guests" },
         descriptionField,
-        { key: "networks", label: "Devices and networks", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.32/28", help: "A device can only be in one group. The most exact address counts" },
+        { key: "networks", label: "Client addresses", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.32/28", help: "A device can only be in one group. The most exact address counts" },
         {
           key: "categories",
-          label: "Block these categories",
+          label: "Blocked categories",
           type: "list",
           only: true,
           any: "None",
@@ -566,7 +566,7 @@ export function DnsGroups() {
           options: (c) => categoryOptions().filter((o) => scope.kind === "shared" || c.dnsFilter?.categories?.some((x) => x.name === o.value)),
           help: "A category that is missing here is off. Turn it on for groups on the page DNS filtering first",
         },
-        { key: "lists", label: "Use these lists of your own", type: "list", only: true, any: "None", options: ownLists },
+        { key: "lists", label: "Custom lists", type: "list", only: true, any: "None", options: ownLists },
         { key: "allow", label: "Never block", type: "list", placeholder: "example.com", help: "Besides the names that are never blocked for anyone" },
         ...safeSearch,
       ]}
@@ -574,7 +574,7 @@ export function DnsGroups() {
       {!making && config && !config.dnsFilter?.enabled && (
         <div className="mt-4">
           <Notice tone="info">
-            Groups only count while the filter is on. <Link to="/dns-filtering">Turn on DNS filtering</Link>
+            Groups only count while the filter is on. <Link to="/dns-filtering">Enable DNS filtering</Link>
           </Notice>
         </div>
       )}

@@ -183,8 +183,8 @@ function System() {
   const rows: [string, ReactNode][] = [
     ["Name", <Link key="n" to="/system">{d.hostname}</Link>],
     ["Software", <Link key="s" to="/updates">{d.softwareVersion}</Link>],
-    ["Running for", duration(d.uptimeSeconds)],
-    ["Internet address", outside?.addresses.find((a) => !a.startsWith("fe80"))?.replace(/\/.*/, "") ?? "—"],
+    ["Uptime", duration(d.uptimeSeconds)],
+    ["Public IP address", outside?.addresses.find((a) => !a.startsWith("fe80"))?.replace(/\/.*/, "") ?? "—"],
     ["Machine", [machine?.vendor, machine?.product].filter(Boolean).join(" ") || d.architecture],
     ["Serial number", machine?.serial ?? "—"],
     ["Linux", machine?.kernel ?? "—"],
@@ -255,7 +255,7 @@ function Traffic({ card, range }: CardProps) {
   // A managed firewall can lack the one that was chosen for another.
   const of = (name?: string) => m?.interfaces.find((i) => i.name === name);
   const chosen = of(card.options?.interface) ?? of(outside) ?? of(busiest);
-  const series: Series[] = chosen ? [{ label: "Receiving", color: colors.receive, values: chosen.receive }, { label: "Sending", color: colors.send, values: chosen.send }] : [];
+  const series: Series[] = chosen ? [{ label: "RX", color: colors.receive, values: chosen.receive }, { label: "TX", color: colors.send, values: chosen.send }] : [];
   return (
     <div className="flex h-full min-h-0 flex-col pt-2">
       <div className="flex flex-wrap items-center justify-between gap-x-4 px-4">
@@ -314,7 +314,7 @@ const tops: Record<string, Top> = {
   apps: { title: "Top apps", view: "apps", field: "app" },
   destinations: { title: "Top destinations", view: "websites", field: "address" },
   site: { title: "Top websites", view: "websites", by: "site", field: "site" },
-  category: { title: "Kinds of apps", view: "apps", by: "category" },
+  category: { title: "App categories", view: "apps", by: "category" },
   country: { title: "Top countries", view: "", by: "country", field: "country" },
   user: { title: "Top users", view: "devices", by: "user", field: "user" },
   policy: { title: "Traffic by policy", view: "policies", by: "policy", field: "policy" },
@@ -344,7 +344,7 @@ function TopList({ card, range }: CardProps) {
     void go(t.field && key ? logPage(port && of === "apps" ? word("port", port) : word(t.field, key), back(range)) : reportPage(t.view, range));
   };
   const total = (v: { receivedBytes: number; sentBytes: number }) => v.receivedBytes + v.sentBytes;
-  const name = (key: string, label?: string) => (key === "" ? (t.by === "user" ? "Nobody signed in" : t.by === "policy" ? "No policy matched" : "Not known") : key === "*" ? "Many small ones" : (label ?? (t.by === "country" && /^[A-Z]{2}$/.test(key) ? (countryNames.of(key) ?? key) : key)));
+  const name = (key: string, label?: string) => (key === "" ? (t.by === "user" ? "Unidentified user" : t.by === "policy" ? "No matching policy" : "Unknown") : key === "*" ? "Other" : (label ?? (t.by === "country" && /^[A-Z]{2}$/.test(key) ? (countryNames.of(key) ?? key) : key)));
   const rows = t.by
     ? (report.data?.lists[0]?.rows ?? []).map((r) => ({ ...r, label: name(r.key, r.label) })).sort((a, b) => total(b) - total(a))
     : (usage.data?.[of as "devices" | "apps" | "destinations"] ?? []).map((u) => ({ ...u, label: u.name ?? u.key }));
@@ -394,7 +394,7 @@ function Score({ card }: CardProps) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 px-4 pt-3">
-        <Meter value={r.data.score} label="Security check" color={scoreColor(r.data.score)} />
+        <Meter value={r.data.score} label="Security posture" color={scoreColor(r.data.score)} />
       </div>
       <p className="px-4 py-1 text-center text-xs text-soft">{open.length ? `${open.length} ${open.length === 1 ? "thing" : "things"} to look at` : "Nothing to do"}</p>
       <ul className="pb-2">
@@ -425,9 +425,9 @@ function Protection() {
     ["SSL inspection", "/decryption", !!c.decryption?.enabled],
     ["Threat blocking", "/threats", !!c.threatBlocking?.enabled],
     ["Quarantine", "/quarantine", !!c.quarantine?.enabled],
-    ["Automatic blocks", "/blocked", !!c.blockAttackers?.enabled],
-    ["Unusual behaviour", "/behaviour", !!c.behaviour?.enabled],
-    ["Decoy", "/decoy", !!c.decoy?.enabled],
+    ["Automatic blocklist", "/blocked", !!c.blockAttackers?.enabled],
+    ["Behaviour analytics", "/behaviour", !!c.behaviour?.enabled],
+    ["Honeypot", "/decoy", !!c.decoy?.enabled],
   ];
   return (
     <ul className="grid h-full auto-rows-min grid-cols-[repeat(auto-fill,minmax(150px,1fr))] content-start gap-x-2 overflow-y-auto px-2.5 py-2">
@@ -479,7 +479,7 @@ function Attacks({ card, range }: CardProps) {
 
 function Behaviour() {
   const b = useQuery({ queryKey: ["behaviour"], queryFn: () => take(client.GET("/status/behaviour")), refetchInterval: 30_000 });
-  return <Lines empty={why(b, b.data?.enabled ? "No device does anything unusual." : "Unusual behaviour is not watched. Turn it on from the title.")} lines={(b.data?.findings ?? []).map((f) => ({ key: f.id, main: f.name ?? f.address, about: f.text, title: f.text, to: "/behaviour", end: when(f.last) }))} />;
+  return <Lines empty={why(b, b.data?.enabled ? "No device does anything unusual." : "Behaviour analytics is disabled. Enable it from the title.")} lines={(b.data?.findings ?? []).map((f) => ({ key: f.id, main: f.name ?? f.address, about: f.text, title: f.text, to: "/behaviour", end: when(f.last) }))} />;
 }
 
 function Isolated() {
@@ -729,10 +729,10 @@ function Interfaces() {
             { value: "all", label: "All", count: found.length },
           ]}
         />
-        <Select label="Zone" className="w-auto! max-md:w-full!" value={zone} onChange={setZone} options={[{ value: "", label: "All zones" }, ...zones.map((z) => ({ value: z.name })), { value: none, label: "In no zone" }]} />
+        <Select label="Zone" className="w-auto! max-md:w-full!" value={zone} onChange={setZone} options={[{ value: "", label: "All zones" }, ...zones.map((z) => ({ value: z.name })), { value: none, label: "Unassigned" }]} />
         <input aria-label="Search interfaces" type="search" className="field w-auto! min-w-48 flex-1" placeholder="Name, card or address" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
-      <Table filtered head={["Interface", "Zone", "Link", "Addresses", "Receiving", "Sending", "Received", "Sent"]} empty={zone || words ? "Nothing matches." : link === "up" ? "No interface is connected." : link === "down" ? "All interfaces are connected." : "No interfaces."}>
+      <Table filtered head={["Interface", "Zone", "Link", "Addresses", "RX", "TX", "Received", "Sent"]} empty={zone || words ? "Nothing matches." : link === "up" ? "No interface is connected." : link === "down" ? "All interfaces are connected." : "No interfaces."}>
         {shown.map((i) => (
           <tr key={i.name}>
             <Cell>
@@ -847,10 +847,10 @@ function Sites() {
 // ---- devices ----
 
 const byOf: Record<string, { title: string; label: (d: Schemas["DeviceStatus"]) => string }> = {
-  kind: { title: "Devices by kind", label: (d) => (d.kind ? deviceKinds[d.kind].label : "Not known") },
-  system: { title: "Devices by system", label: (d) => (d.system ? systems[d.system] : "Not known") },
+  kind: { title: "Devices by kind", label: (d) => (d.kind ? deviceKinds[d.kind].label : "Unknown") },
+  system: { title: "Devices by system", label: (d) => (d.system ? systems[d.system] : "Unknown") },
   zone: { title: "Devices by zone", label: (d) => d.zone ?? "No zone" },
-  maker: { title: "Devices by maker", label: (d) => d.maker ?? "Not known" },
+  maker: { title: "Devices by maker", label: (d) => d.maker ?? "Unknown" },
 };
 function DeviceRing({ card }: CardProps) {
   const go = useNavigate();
@@ -881,7 +881,7 @@ function Names({ range }: CardProps) {
     { label: "Answered", color: colors.plain, values: d?.questions.map((n, i) => Math.max(0, n - (d.blocked[i] ?? 0))) ?? [] },
     { label: "Blocked", color: colors.stopped, values: d?.blocked ?? [] },
   ];
-  return <TimeChart label="Names that devices asked for" bars series={series} from={Date.parse(d?.from ?? "") || 0} step={(d?.stepSeconds ?? 60) * 1000} format={whole} empty={on ? why(a, "Nobody asked in this time.") : filterOff} />;
+  return <TimeChart label="DNS queries" bars series={series} from={Date.parse(d?.from ?? "") || 0} step={(d?.stepSeconds ?? 60) * 1000} format={whole} empty={on ? why(a, "Nobody asked in this time.") : filterOff} />;
 }
 function BlockedNames({ card, range }: CardProps) {
   const go = useNavigate();
@@ -900,7 +900,7 @@ function AiCost({ card, range }: CardProps) {
         {dollars(d.total.dollars)} <span className="truncate text-xs font-normal text-soft">{many(d.total.inputTokens + d.total.outputTokens)} tokens in {many(d.total.requests)} requests</span>
       </p>
       <div className="min-h-0 flex-1 overflow-hidden">
-        <Ranking rows={[...d.people].sort((a, b) => b.dollars - a.dollars || b.requests - a.requests).slice(0, Math.max(1, fits(card, 38) - 1)).map((p) => ({ key: p.key, label: p.key || "Not known", value: p.dollars, text: dollars(p.dollars) }))} empty="Nobody used it in this time." />
+        <Ranking rows={[...d.people].sort((a, b) => b.dollars - a.dollars || b.requests - a.requests).slice(0, Math.max(1, fits(card, 38) - 1)).map((p) => ({ key: p.key, label: p.key || "Unknown", value: p.dollars, text: dollars(p.dollars) }))} empty="Nobody used it in this time." />
       </div>
     </div>
   );
@@ -912,48 +912,48 @@ const look: Choices = { key: "look", label: "Shown as", of: () => [{ value: "rin
 
 export const kinds: Record<string, Kind> = {
   system: { title: "System information", about: "Name, software, addresses and machine", group: "Firewall", width: 3, height: 3, to: "/system", Body: System },
-  processor: { title: "Processor", about: "How busy it is, as a number or a graph", group: "Firewall", width: 2, height: 1, small: true, ranged: true, to: "/hardware?part=processor", Body: Processor },
+  processor: { title: "CPU", about: "How busy it is, as a number or a graph", group: "Firewall", width: 2, height: 1, small: true, ranged: true, to: "/hardware?part=processor", Body: Processor },
   memory: { title: "Memory", about: "How much is used", group: "Firewall", width: 2, height: 1, small: true, ranged: true, to: "/hardware?part=processor", Body: Memory },
   temperature: { title: "Temperature", about: "Of the processor", group: "Firewall", width: 2, height: 1, small: true, ranged: true, to: "/hardware?part=sensors", Body: Temperature },
   configuration: { title: "Configuration", about: "The version in force, and who made it", group: "Firewall", width: 2, height: 1, small: true, to: "/history", Body: Configuration },
-  space: { title: "Space on the drives", about: "For the system, the configuration and logs", group: "Firewall", width: 3, height: 2, to: "/hardware?part=drives", Body: Space },
+  space: { title: "Disk usage", about: "For the system, the configuration and logs", group: "Firewall", width: 3, height: 2, to: "/hardware?part=drives", Body: Space },
   alerts: { title: "Alerts", about: "What happened that somebody may want to know", group: "Firewall", width: 4, height: 3, to: "/notifications", Body: Alerts },
   updates: { title: "Updates", about: "What has a newer version", group: "Firewall", width: 3, height: 2, to: "/updates", Body: News },
   modules: { title: "Modules", about: "Which run, and their memory", group: "Firewall", width: 4, height: 3, to: "/modules", Body: ModuleList },
 
-  traffic: { title: "Traffic", about: "Speed of one interface over time", group: "Traffic", width: 6, height: 3, ranged: true, to: "/live", options: [{ key: "interface", label: "Interface", of: ports, none: "The line to the internet" }], Body: Traffic },
+  traffic: { title: "Traffic", about: "Speed of one interface over time", group: "Traffic", width: 6, height: 3, ranged: true, to: "/live", options: [{ key: "interface", label: "Interface", of: ports, none: "WAN throughput" }], Body: Traffic },
   connections: { title: "Connections", about: "How many are open", group: "Traffic", width: 2, height: 1, small: true, ranged: true, to: "/live", Body: Connections },
   top: {
     title: (c) => topOf(c).title, about: "By how much they send and receive", group: "Traffic", width: 3, height: 3, ranged: true, to: (c, r) => reportPage(topOf(c).view, r),
-    options: [{ key: "of", label: "What to compare", of: () => Object.entries(tops).map(([value, t]) => ({ value, label: t.title })) }, look], also: Object.keys(tops).map((of) => ({ of })), Body: TopList,
+    options: [{ key: "of", label: "Metric", of: () => Object.entries(tops).map(([value, t]) => ({ value, label: t.title })) }, look], also: Object.keys(tops).map((of) => ({ of })), Body: TopList,
   },
-  speeds: { title: "Who uses the line now", about: "Devices by their speed at this moment", group: "Traffic", width: 4, height: 3, to: "/live", Body: Speeds },
+  speeds: { title: "Top talkers", about: "Devices by their speed at this moment", group: "Traffic", width: 4, height: 3, to: "/live", Body: Speeds },
 
-  score: { title: "Security check", about: "The score, and what to look at first", group: "Security", width: 3, height: 3, to: "/security-check", Body: Score },
+  score: { title: "Security posture", about: "The score, and what to look at first", group: "Security", width: 3, height: 3, to: "/security-check", Body: Score },
   protection: { title: "Protection", about: "What is turned on and what is not", group: "Security", width: 3, height: 3, to: "/security-check", Body: Protection },
   decisions: { title: "Decisions in the log", about: "Allowed and blocked over time", group: "Security", width: 6, height: 2, ranged: true, to: "/log", Body: Decisions },
   blocked: { title: "Blocked", about: "How many connections were refused", group: "Security", width: 2, height: 1, small: true, ranged: true, to: (_, r) => logPage("action:blocked", back(r)), Body: Blocked },
-  stopped: { title: "Blocked just now", about: "The newest entries of the log", group: "Security", width: 4, height: 3, to: logPage("action:blocked"), Body: Stopped },
-  policies: { title: "Policies by use", about: "Which match most, and how many never do", group: "Security", width: 4, height: 3, to: "/policies", Body: PolicyUse },
+  stopped: { title: "Recent blocks", about: "The newest entries of the log", group: "Security", width: 4, height: 3, to: logPage("action:blocked"), Body: Stopped },
+  policies: { title: "Policy hit count", about: "Which match most, and how many never do", group: "Security", width: 4, height: 3, to: "/policies", Body: PolicyUse },
   attacks: { title: "Attacks", about: "What intrusion prevention found", group: "Security", width: 4, height: 3, ranged: true, to: (_, r) => reportPage("attacks", r), Body: Attacks },
   threats: { title: "Threat blocking", about: "Stopped traffic with known bad addresses, by hour", group: "Security", width: 4, height: 3, to: "/threats", Body: Threats },
-  isolated: { title: "Quarantine and blocks", about: "Devices cut off, and senders that have to wait", group: "Security", width: 4, height: 3, to: "/quarantine", Body: Isolated },
-  behaviour: { title: "Unusual behaviour", about: "Devices that do what they never did", group: "Security", width: 4, height: 3, to: "/behaviour", Body: Behaviour },
+  isolated: { title: "Quarantine and blocklist", about: "Devices cut off, and senders that have to wait", group: "Security", width: 4, height: 3, to: "/quarantine", Body: Isolated },
+  behaviour: { title: "Behaviour analytics", about: "Devices that do what they never did", group: "Security", width: 4, height: 3, to: "/behaviour", Body: Behaviour },
 
-  names: { title: "Names asked for", about: "Questions to the DNS filter over time, and how many it blocked", group: "Security", width: 6, height: 2, ranged: true, to: "/dns-activity", Body: Names },
-  "blocked-names": { title: "Blocked names", about: "Those that devices asked for most", group: "Security", width: 3, height: 3, ranged: true, to: "/dns-activity?result=blocked", Body: BlockedNames },
+  names: { title: "DNS queries", about: "Questions to the DNS filter over time, and how many it blocked", group: "Security", width: 6, height: 2, ranged: true, to: "/dns-activity", Body: Names },
+  "blocked-names": { title: "Blocked DNS queries", about: "Those that devices asked for most", group: "Security", width: 3, height: 3, ranged: true, to: "/dns-activity?result=blocked", Body: BlockedNames },
   ai: { title: "AI usage", about: "What it cost, and who used most", group: "Traffic", width: 3, height: 3, ranged: true, to: "/ai-usage", Body: AiCost },
 
   sites: { title: "Firewalls and sites", about: "A picture of the lines, VPNs, other sites and firewalls", group: "Network", width: 6, height: 4, to: "/sdwan", Body: Sites },
   ports: { title: "Ports", about: "The sockets of the machine and their links", group: "Network", width: 6, height: 2, to: "/interfaces", Body: Ports },
   interfaces: { title: "Interfaces", about: "All of them in a table, with speed and addresses", group: "Network", width: 12, height: 4, to: "/interfaces", Body: Interfaces },
-  lines: { title: "Internet lines", about: "Delay, losses and outages", group: "Network", width: 4, height: 2, to: "/internet-lines", Body: InternetLines },
+  lines: { title: "WAN links", about: "Delay, losses and outages", group: "Network", width: 4, height: 2, to: "/internet-lines", Body: InternetLines },
   vpn: { title: "VPN", about: "Who is connected", group: "Network", width: 4, height: 3, to: "/vpn", Body: Peers },
   "routing-table": {
     title: (c) => (c.options?.table ? `Routing table ${c.options.table === "*" ? "of all VRFs" : c.options.table}` : "Routing table"), about: "Networks, gateways and where each route comes from, of one VRF or all", group: "Network", width: 6, height: 3,
     to: (c) => routesPage(c.options?.table, c.options?.source && `protocol:${c.options.source}`),
     options: [
-      { key: "table", label: "VRF", of: tableOptions, none: "Main routing table" },
+      { key: "table", label: "VRF", of: tableOptions, none: "Global (default)" },
       { key: "source", label: "Routes from", of: () => [{ value: learnedFrom, label: "All routing protocols" }, ...Object.entries(sources).map(([value, label]) => ({ value, label }))], none: "Every source" },
     ],
     Body: RouteList,
