@@ -234,4 +234,4 @@ In the web interface these are in the same form, rarely used ones under **More s
   [configuration](configuration.md) only hold their settings.
 - In a [cluster](cluster.md), the other member starts the machine with disks of its own.
 - Settings that UEFI keeps, and the keys of the security chip, are gone after a restart.
-- Cards and USB devices of the firewall can't be given to a machine.
+- A machine can have [USB devices of the firewall](host-devices.md#virtual-machines), but not its PCI cards.

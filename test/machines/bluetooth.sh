@@ -1,14 +1,13 @@
 #!/bin/bash
 # Runs our units for Bluetooth with the real BlueZ and an adapter that exists only in a
-# program, and asks as a container does. For a machine that is thrown away afterwards.
+# program, and asks as a container does. bluetooth-vm.sh runs this in a virtual machine.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-test/machines/modules.sh bluetooth btusb hci_vhci
 apt-get update -q >/dev/null
-apt-get install -qy bluez bluez-test-tools >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get install -qy --no-install-recommends bluez bluez-test-tools dbus-daemon python3-dbus-fast >/dev/null
 systemctl disable --now bluetooth.service
 modprobe -r btusb bluetooth 2>/dev/null || true
-CGO_ENABLED=0 go build -o /usr/lib/kvguard/kvguard-bluetooth ./cmd/kvguard-bluetooth
+install -Dm755 kvguard-bluetooth /usr/lib/kvguard/kvguard-bluetooth
 install -m644 packaging/files/bluetooth.conf packaging/files/bluetooth-bus.conf /usr/lib/kvguard/
 install -m644 packaging/files/modprobe.conf /usr/lib/modprobe.d/ngfw.conf
 install -m644 packaging/units/kvguard-bluetooth*.service /etc/systemd/system/
@@ -19,15 +18,11 @@ systemctl start kvguard-bluetooth.service
 modprobe hci_vhci
 btvirt -l2 >/dev/null &
 radio=$!
-# As a program in a container.
+# As a program in a container: root in its own namespace, nobody on the firewall.
 ask() {
-	docker run --rm -v /run/kvguard-bluetooth:/run/dbus:ro -e DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket \
-		--security-opt no-new-privileges --cap-drop ALL bluetooth-client "$@"
+	setpriv --reuid 100000 --regid 100000 --clear-groups --no-new-privs unshare --user --map-root-user --mount --net \
+		sh -c 'mount --bind /run/kvguard-bluetooth /run/dbus && DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket exec "$@"' - "$@"
 }
-docker build -q -t bluetooth-client - <<'IMAGE'
-FROM debian:trixie-slim
-RUN apt-get update -q && apt-get install -qy --no-install-recommends python3-dbus-fast >/dev/null
-IMAGE
 ask python3 -c '
 import asyncio
 from dbus_fast import BusType

@@ -114,7 +114,9 @@ adapter, and containers reach it over D-Bus at `/run/dbus`, as Home Assistant ex
 
 ## Virtual machines
 
-A machine gets the whole device, and its system needs the driver:
+A machine gets the whole device, and its system needs the driver. Small cloud images such as Debian's `genericcloud` have no
+drivers for USB at all, Debian in the app catalogue has them. Other systems may need a package with more drivers, such as
+`linux-modules-extra` of Ubuntu:
 
 === "Web interface"
 

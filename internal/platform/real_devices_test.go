@@ -38,7 +38,7 @@ func TestRealDevices(t *testing.T) {
 			exec 3>&-
 		done
 		mknod /tmp/other c 166 1 && echo "it makes device files"
-		cat /dev/kmsg 2>/dev/null | head -1 && echo "it reads the log of Linux"
+		[ -n "$(timeout 1 head -c 10 /dev/kmsg 2>/dev/null)" ] && echo "it reads the log of Linux"
 		echo end; } >/data/new 2>&1
 		mv /data/new /data/now; sleep 1
 	done`

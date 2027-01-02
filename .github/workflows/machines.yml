@@ -47,14 +47,15 @@ jobs:
             systems) export SYSTEMS=ubuntu,debian,fedora,almalinux,rocky test=RealSystems ;;
             *-os) export SYSTEMS=${{ matrix.what }} test=RealSystems ;;
             backup) export test=RealBackup KVGUARD_PLACE='{"name":"nas","type":"smb","server":"127.0.0.1","share":"b","username":"nas","password":"only for this test"}' ;;
-            devices) export test=RealDevices; sudo test/machines/modules.sh vhci_hcd cdc_acm ;;
+            # The kernel of genericcloud has no USB.
+            devices) export test=RealDevices image=generic; sudo test/machines/modules.sh vhci_hcd cdc_acm ;;
             *) export test=RealMachine ;;
           esac
-          sudo env "SYSTEMS=$SYSTEMS" "KVGUARD_PLACE=$KVGUARD_PLACE" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
+          sudo env "SYSTEMS=$SYSTEMS" "KVGUARD_PLACE=$KVGUARD_PLACE" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-${image:-genericcloud}-amd64.qcow2 \
             build/platform.test -test.v -test.run "$test" -test.timeout 40m
       - name: Bluetooth
         if: matrix.what == 'devices' && !cancelled()
-        run: sudo env "PATH=$PATH" test/machines/bluetooth.sh
+        run: sudo env "PATH=$PATH" test/machines/bluetooth-vm.sh
       - name: What Kubernetes says
         if: failure() || cancelled()
         run: |
