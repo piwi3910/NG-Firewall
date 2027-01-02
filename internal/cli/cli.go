@@ -501,6 +501,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.telemetry(ctx)
 	case "watchdog":
 		return c.showWatchdog(ctx)
+	case "kubernetes":
+		return c.showKubernetes(ctx)
 	case "switched":
 		var s []api.Switched
 		r, err := c.Client.GetSwitched(ctx)

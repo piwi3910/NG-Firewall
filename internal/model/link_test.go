@@ -188,7 +188,7 @@ func TestSettingsSayWhatTheyName(t *testing.T) {
 }
 
 // namesNothing are settings that are called like a list but do not name its entries.
-var namesNothing = map[string]bool{"addresses": true, "address": true, "certificate": true, "device": true, "app": true}
+var namesNothing = map[string]bool{"addresses": true, "address": true, "certificate": true, "device": true, "app": true, "service": true}
 
 func TestFindingsFollow(t *testing.T) {
 	to := func(n *schema.Node, name string) string {

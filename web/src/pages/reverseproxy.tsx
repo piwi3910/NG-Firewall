@@ -54,7 +54,7 @@ const Shared = () => (
     columns={[
       nameColumn,
       { head: "Hostnames", cell: (i) => <Words of={(i.hostNames as string[] | undefined) ?? []} any="any" /> },
-      { head: "Backend", cell: (i) => (i.pool ? <Link to={openAt("/server-pools", "serverPools", i.pool)}>{String(i.pool)}</Link> : "—") },
+      { head: "Backend", cell: (i) => (i.pool ? <Link to={openAt("/server-pools", "serverPools", i.pool)}>{String(i.pool)}</Link> : i.cluster ? <Link to={openAt("/kubernetes-clusters", "kubernetesClusters", i.cluster)}>{`Ingresses of ${String(i.cluster)}`}</Link> : "—") },
       { head: "Certificate", cell: (i) => (i.certificate ? <Link to={openAt("/certificates", "certificates", i.certificate)}>{String(i.certificate)}</Link> : withoutOne(i.mode as string | undefined)) },
       { head: "Routes", cell: (i) => (i.routes as Item[] | undefined)?.length ?? 0 },
       { head: "Used by", cell: (i, c) => <Words of={sitesOf(c).filter((s) => s.p.sendTo?.reverseProxy === i.name).map((s) => (s.set ? `${s.set}: ${s.p.name}` : s.p.name))} any="no policy" /> },
@@ -93,6 +93,7 @@ export function ReverseProxy() {
   const row = (site: Site) => {
     const { p, set } = site;
     const to = sentTo(config, p)!;
+    const cluster = config.reverseProxies?.find((r) => r.name === to.reverseProxy)?.cluster;
     const mode = modeOf(config, p);
     const mine = runs(config, site);
     const now = (published.data ?? []).filter(mine);
@@ -137,7 +138,7 @@ export function ReverseProxy() {
         </Cell>
         <Cell>{p.from || (set ? "where the set is applied" : "—")}</Cell>
         <Cell>
-          {to.pool ? <Link to={openAt("/server-pools", "serverPools", to.pool)}>{to.pool}</Link> : "—"}
+          {to.pool ? <Link to={openAt("/server-pools", "serverPools", to.pool)}>{to.pool}</Link> : cluster ? <Link to={openAt("/kubernetes-clusters", "kubernetesClusters", cluster)}>Ingresses of {cluster}</Link> : "—"}
           {servers.length > 0 && (
             <p className="mt-1">
               <Tag tone={up === servers.length ? "good" : up ? "warn" : "bad"}>{up} of {servers.length} working</Tag>

@@ -212,6 +212,10 @@ fw# set policy vault from outside service https action allow send-to reverse-pro
 A server that fails its check gets no visitors until it works again. `sticky` keeps a visitor on one
 server with a cookie, `balance source` does it by address.
 
+Instead of a list, the servers can be the pods of a [Kubernetes service](kubernetes.md#services-behind-a-load-balancer) or a
+[container on the firewall](kubernetes.md#containers-on-the-firewall), and Ingresses of a cluster can
+[become websites](kubernetes.md#ingresses-as-websites).
+
 ## Limits
 
 - No Brotli, no mirroring of requests, and no static files or FastCGI. Use a web server behind the firewall for those.

@@ -20,6 +20,7 @@ operations-on-the-command-line:
     getSignInOptions: Signing in through another service happens in a browser
     openTerminal: It opens this command line in the web interface
     openVirtualMachineScreen: A screen needs a browser. The guide says to use SSH otherwise
+    replaceKubernetesCluster: The operator in the cluster calls it. People see the result with show kubernetes
     replaceObject: For programs that know all entries of an object. People use set, or block
     setChangelogSeen: The web interface shows news by itself after an update. Here show changelog does when asked
     setDesk: Dashboards and favourites belong to the web interface
@@ -50,6 +51,7 @@ operations-in-the-web-interface:
     finishSamlSignIn: The other service sends the browser there
     finishSignIn: The other service sends the browser there
     getSamlMetadata: The other service reads it. The page Sign-in shows its address to copy
+    replaceKubernetesCluster: The operator in the cluster calls it. The page Kubernetes clusters shows the result
     replaceObject: For programs that fill dynamic objects. The page Address objects edits them
     setUserPassword: The dialog of a user has a password, which takes effect with a commit
     updateObject: For programs that fill dynamic objects. The page Address objects edits them
