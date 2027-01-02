@@ -21,12 +21,12 @@ export const useBalancers = () => useQuery({ queryKey: ["load-balancers"], query
 export const usePast = (range: Range) =>
   useQuery({ queryKey: ["measurements", range], queryFn: () => take(client.GET("/status/history", { params: { query: { range } } })), refetchInterval: range === "hour" ? 10_000 : 60_000, placeholderData: keepPreviousData });
 
-export const unused = "No policy sends traffic to a load balancer.";
+export const unused = "No policy refers to a load balancer.";
 export const serverStates: Record<Server["state"], { label: string; tone: "good" | "bad" | "warn" | "plain"; color: string }> = {
   up: { label: "Up", tone: "good", color: "var(--color-good)" },
-  unchecked: { label: "Not checked", tone: "plain", color: "var(--color-soft)" },
-  draining: { label: "Draining", tone: "warn", color: "var(--color-warn)" },
-  disabled: { label: "Off", tone: "plain", color: "var(--color-line-strong)" },
+  unchecked: { label: "No check", tone: "plain", color: "var(--color-soft)" },
+  draining: { label: "Drain", tone: "warn", color: "var(--color-warn)" },
+  disabled: { label: "Maintenance", tone: "plain", color: "var(--color-line-strong)" },
   down: { label: "Down", tone: "bad", color: "var(--color-bad)" },
 };
 /** How many servers can get traffic, of those that should. */
@@ -43,10 +43,10 @@ const addressOf = (f: Frontend) => `${f.address ? (f.address.includes(":") ? `[$
 export const frontendName = (f: Frontend) => `${f.zone} ${addressOf(f)}`;
 
 export const measures = {
-  requests: { title: "Load balancer requests", short: "Requests per second", about: "Requests or connections per second", format: whole },
-  errors: { title: "Load balancer errors", short: "Errors per second", about: "Failed connections and 5xx answers per second", format: whole },
+  requests: { title: "Load balancer request rate", short: "Request rate (req/s)", about: "Requests or connections per second", format: whole },
+  errors: { title: "Load balancer error rate", short: "Error rate (errors/s)", about: "Failed connections and 5xx answers per second", format: whole },
   response: { title: "Load balancer response time", short: "Response time", about: "Until a server answers", format: ms },
-  up: { title: "Load balancer availability", short: "Servers up", about: "Percent of the servers that work", format: (v: number) => `${Math.round(v)}%` },
+  up: { title: "Load balancer availability", short: "Availability", about: "Percentage of servers that are up", format: (v: number) => `${Math.round(v)}%` },
 } satisfies Record<string, { title: string; short: string; about: string; format: (v: number) => string }>;
 export type Measure = keyof typeof measures;
 
@@ -65,7 +65,7 @@ export function BackendChart({ of, range, only }: { of: Measure; range: Range; o
         <Legend series={series} />
       </div>
       <div className="min-h-0 flex-1">
-        <TimeChart label={measures[of].title} series={series} from={Date.parse(past.data?.from ?? "") || 0} step={(past.data?.stepSeconds ?? 1) * 1000} format={measures[of].format} empty={past.error?.message ?? (past.isPending ? "Loading…" : "Nothing measured yet.")} />
+        <TimeChart label={measures[of].title} series={series} from={Date.parse(past.data?.from ?? "") || 0} step={(past.data?.stepSeconds ?? 1) * 1000} format={measures[of].format} empty={past.error?.message ?? (past.isPending ? "Loading…" : "No data yet.")} />
       </div>
     </div>
   );
@@ -84,7 +84,7 @@ const Num = ({ children, bad }: { children: ReactNode; bad?: boolean }) => <Cell
 function Frontends({ of }: { of: Frontend[] }) {
   return (
     <Panel title="Frontends">
-      <Table head={["Listens on", "Policies", "State", "Connections", "Most", "New per second", "Total", "Received", "Sent", "Denied", "Errors", "4xx / 5xx"]} empty={unused}>
+      <Table head={["Bind", "Policies", "Status", "Sessions", "Peak", "Sessions/s", "Total", "RX", "TX", "Denied", "Errors", "4xx / 5xx"]} empty={unused}>
         {of.map((f) => (
           <tr key={frontendName(f)}>
             <Cell>
@@ -92,7 +92,7 @@ function Frontends({ of }: { of: Frontend[] }) {
               <p className="text-xs text-soft">{f.zone}, {f.mode}</p>
             </Cell>
             <Cell>{f.services.join(", ")}</Cell>
-            <Cell><Tag tone={f.up ? "good" : "bad"}>{f.up ? "Open" : "Closed"}</Tag></Cell>
+            <Cell><Tag tone={f.up ? "good" : "bad"}>{f.up ? "Open" : "Down"}</Tag></Cell>
             <Num>{n(f.connections)}{f.maxConnections ? <span className="text-soft"> of {n(f.maxConnections)}</span> : ""}</Num>
             <Num>{n(f.mostConnections)}</Num>
             <Num>{n(f.perSecond)}</Num>
@@ -109,7 +109,7 @@ function Frontends({ of }: { of: Frontend[] }) {
   );
 }
 
-const turns = [{ value: "on", label: "On" }, { value: "drain", label: "Drain" }, { value: "off", label: "Off" }] as const;
+const turns = [{ value: "on", label: "Ready" }, { value: "drain", label: "Drain" }, { value: "off", label: "Maint" }] as const;
 
 function Backends({ of }: { of: Backend[] }) {
   const { operate } = useRights();
@@ -128,17 +128,17 @@ function Backends({ of }: { of: Backend[] }) {
               </h2>
               <Tag tone={w.tone}>{w.up} of {w.all} up</Tag>
               <span className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-soft tabular-nums">
-                <span>{n(b.connections)} open</span>
-                <span>{n(b.perSecond)} per second</span>
-                <span className={b.queued ? "text-warn" : ""}>{n(b.queued)} in the queue</span>
-                <span>{n(b.totalConnections)} in total</span>
+                <span>{n(b.connections)} sessions</span>
+                <span>{n(b.perSecond)} req/s</span>
+                <span className={b.queued ? "text-warn" : ""}>{n(b.queued)} queued</span>
+                <span>{n(b.totalConnections)} total</span>
                 <span className={b.errors ? "text-bad" : ""}>{n(b.errors)} errors</span>
                 <span>{n(b.retries)} retries</span>
-                <span>{answerTime(b)} response</span>
-                <span>{bytes(b.bytesIn)} received, {bytes(b.bytesOut)} sent</span>
+                <span>{answerTime(b)} response time</span>
+                <span>RX {bytes(b.bytesIn)}, TX {bytes(b.bytesOut)}</span>
               </span>
             </header>
-            <Table head={["Server", ...(operate && b.pool ? ["Traffic"] : []), "State", "Weight", "Connections", "Queue", "Total", "Errors", "4xx / 5xx", "Response", "Failures"]} empty="DNS has no address for the servers.">
+            <Table head={["Server", ...(operate && b.pool ? ["Administrative state"] : []), "Status", "Weight", "Sessions", "Queue", "Total", "Errors", "4xx / 5xx", "Response time", "Failures"]} empty="DNS has no address for the servers.">
               {b.servers.map((s) => {
                 const state = serverStates[s.state];
                 return (
@@ -150,7 +150,7 @@ function Backends({ of }: { of: Backend[] }) {
                     {operate && b.pool && (
                       <Cell className="w-0 whitespace-nowrap">
                         {s.entry && (
-                          <Choice label={`Traffic for ${s.entry}`} disabled={turn.isPending} value={s.state === "disabled" ? "off" : s.state === "draining" ? "drain" : "on"} options={[...turns]} onChange={(state) => turn.mutate({ name: b.pool!, entry: s.entry!, state })} />
+                          <Choice label={`Administrative state of ${s.entry}`} disabled={turn.isPending} value={s.state === "disabled" ? "off" : s.state === "draining" ? "drain" : "on"} options={[...turns]} onChange={(state) => turn.mutate({ name: b.pool!, entry: s.entry!, state })} />
                         )}
                       </Cell>
                     )}
@@ -188,7 +188,7 @@ export function LoadBalancerStatus() {
   const go = useNavigate();
   const d = q.data;
   const head = (
-    <PageHead title="Load balancer status">
+    <PageHead title="Load balancer status" about={{ text: `Live statistics of HAProxy, refreshed every 5 seconds. Counters start at zero whenever a commit reloads the load balancer${d?.uptimeSeconds === undefined ? "" : `, last ${duration(d.uptimeSeconds)} ago`}.\n\n- Frontend: an address and port that clients connect to, by source zone.\n- Backend: the pool of servers that a policy uses.\n- Queued: requests that wait because every server is at its maximum connections.\n- Errors: failed connections and aborted responses.\n- Response time: average of the last 1024 requests.\n\nReady, Drain and Maint change the administrative state of a server at once, as a version of its own in the history.`, doc: "load-balancer#status-of-frontends-backends-and-servers" }}>
       {d?.running && desk.loaded && (
         <Button
           onClick={() => {
@@ -204,7 +204,7 @@ export function LoadBalancerStatus() {
     </PageHead>
   );
   if (!d) return <>{head}{q.error ? <Notice tone="bad">{q.error.message}</Notice> : <p className="text-soft">Loading…</p>}</>;
-  if (!d.running) return <>{head}<Notice tone="info">{unused} <Link to="/server-pools">Add a load balancer</Link>, then choose it in a policy.</Notice></>;
+  if (!d.running) return <>{head}<Notice tone="info">{unused} <Link to="/server-pools">Add a load balancer</Link> and refer to it in a policy.</Notice></>;
   const servers = working(d.backends.flatMap((b) => b.servers));
   const ups = d.backends.filter((b) => working(b.servers).up > 0).length;
   const sum = (f: (b: Backend) => number | undefined) => d.backends.reduce((a, b) => a + (f(b) ?? 0), 0);
@@ -217,9 +217,9 @@ export function LoadBalancerStatus() {
           <Tile label="Frontends open" value={`${d.frontends.filter((f) => f.up).length} of ${d.frontends.length}`} />
           <Tile label="Backends up" value={`${ups} of ${d.backends.length}`} />
           <Tile label="Servers up" value={`${servers.up} of ${servers.all}`} />
-          <Tile label="Connections" value={n(d.frontends.reduce((a, f) => a + f.connections, 0))} />
-          <Tile label="Per second" value={n(sum((b) => b.perSecond))} />
-          <Tile label="In the queue" value={n(sum((b) => b.queued))} />
+          <Tile label="Sessions" value={n(d.frontends.reduce((a, f) => a + f.connections, 0))} />
+          <Tile label="Request rate (req/s)" value={n(sum((b) => b.perSecond))} />
+          <Tile label="Queued" value={n(sum((b) => b.queued))} />
         </div>
         <div className="grid gap-3 lg:grid-cols-3">
           {(["requests", "errors", "response"] as const).map((m) => (
@@ -230,7 +230,6 @@ export function LoadBalancerStatus() {
         </div>
         <Frontends of={d.frontends} />
         <Backends of={d.backends} />
-        {d.uptimeSeconds !== undefined && <p className="text-xs text-soft">Totals count since the last change of the load balancer, {duration(d.uptimeSeconds)} ago.</p>}
       </div>
     </>
   );
@@ -251,13 +250,13 @@ function summary(p: Past, step: number) {
 }
 
 /** The part of the page Reports about the load balancer. */
-export function LoadBalancerReport({ range, shorter }: { range: Range; /** Somebody asked for a longer time. */ shorter: boolean }) {
+export function LoadBalancerReport({ range }: { range: Range }) {
   const past = usePast(range);
   const rows = (past.data?.published ?? []).map((p) => summary(p, past.data!.stepSeconds));
   const fixed = (v: number | undefined, digits: number) => (v === undefined ? "" : v.toFixed(digits));
   const save = () => {
     const cell = (v: string | number) => `"${String(v).replaceAll('"', '""')}"`;
-    const lines = [["Backend", "Requests", "Average per second", "Most per second", "Errors", "Response ms", "Servers up %"], ...rows.map((r) => [r.name, Math.round(r.requests), fixed(r.perSecond, 2), fixed(r.most, 2), Math.round(r.errors), fixed(r.response, 0), fixed(r.up, 2)])];
+    const lines = [["Backend", "Requests", "Average req/s", "Peak req/s", "Errors", "Response time (ms)", "Availability (%)"], ...rows.map((r) => [r.name, Math.round(r.requests), fixed(r.perSecond, 2), fixed(r.most, 2), Math.round(r.errors), fixed(r.response, 0), fixed(r.up, 2)])];
     const url = URL.createObjectURL(new Blob([lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
     Object.assign(document.createElement("a"), { href: url, download: `load-balancer-${range}.csv` }).click();
     URL.revokeObjectURL(url);
@@ -265,7 +264,6 @@ export function LoadBalancerReport({ range, shorter }: { range: Range; /** Someb
   return (
     <div className="space-y-3">
       {past.error && <Notice tone="bad">{past.error.message}</Notice>}
-      {shorter && <p className="text-xs text-soft">Measurements go back a month.</p>}
       <div className="grid gap-3 lg:grid-cols-2">
         {(Object.keys(measures) as Measure[]).map((m) => (
           <Part key={m} title={measures[m].short} className="h-56">
@@ -273,8 +271,8 @@ export function LoadBalancerReport({ range, shorter }: { range: Range; /** Someb
           </Part>
         ))}
       </div>
-      <Part title="Backends" more={rows.length > 0 && <Button onClick={save}><Download size={16} aria-hidden /> CSV</Button>}>
-        <Table head={["Backend", "Requests", "Average per second", "Most per second", "Errors", "Response time", "Servers up"]} empty={past.isPending ? "Loading…" : unused}>
+      <Part title={range === "month" ? "Backends, last month" : "Backends"} more={rows.length > 0 && <Button onClick={save}><Download size={16} aria-hidden /> CSV</Button>}>
+        <Table head={["Backend", "Requests", "Average req/s", "Peak req/s", "Errors", "Response time", "Availability"]} empty={past.isPending ? "Loading…" : unused}>
           {rows.map((r) => (
             <tr key={r.name}>
               <Cell><span className="font-medium">{r.name}</span></Cell>

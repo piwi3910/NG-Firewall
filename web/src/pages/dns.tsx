@@ -94,8 +94,8 @@ function Path({ config }: { config: Config }) {
   const chosen = (filter?.upstreams ?? []).filter((u) => !u.disabled && u.address !== "127.0.0.1:53");
   const apart = recursive || (filter?.upstreams?.length && !filter.upstreams.some((u) => !u.disabled && u.address === "127.0.0.1:53"));
   return (
-    <Panel title="How a name is looked up" className="mb-8">
-      <div className="space-y-5 p-5">
+    <Panel title="How a name is looked up" className="mb-4">
+      <div className="space-y-4 p-4">
         <Way from="Your network">
           <Stop name="DNS filter" skipped={!config.dnsFilter?.enabled}>
             {config.dnsFilter?.enabled ? "Blocks what you chose" : "Off, so skipped"}
@@ -119,10 +119,10 @@ function Path({ config }: { config: Config }) {
 
 function Group({ title, about, children }: { title: string; about: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="mb-10">
+    <section aria-label={title} className="mb-4">
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="mt-1 mb-4 max-w-2xl text-sm text-soft">{about}</p>
-      <div className="space-y-6">{children}</div>
+      <div className="space-y-4">{children}</div>
     </section>
   );
 }
@@ -281,7 +281,7 @@ function Options({ config }: { config: Config }) {
   };
   return (
     <Panel part="dnsFilter">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5" data-field="options">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5" data-field="options">
         <div className="min-w-0">
           <h2 className="font-semibold">How the filter works</h2>
           <p className="text-sm text-soft">Signatures (DNSSEC), looking names up without a provider, who may ask, and what it remembers.</p>
@@ -290,7 +290,7 @@ function Options({ config }: { config: Config }) {
           <Pencil size={15} /> Change
         </Button>
       </div>
-      <dl className="grid gap-x-8 gap-y-3 border-t border-line px-5 py-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
+      <dl className="grid gap-x-8 gap-y-3 border-t border-line px-4 py-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
         {set.length === 0 && <p className="col-span-full text-soft">Everything is as the firewall usually has it: it asks the servers of your network, and does not check signatures.</p>}
         {set.map((s) => {
           const o = options.find((x) => x.key === s.name);
@@ -357,15 +357,11 @@ export function Dns() {
         <FilterNotice />
       </div>
       <Path config={config} />
-      <div className="mb-6 space-y-6">
+      <div className="my-4 space-y-4">
         <Section part={{ key: "dns", title: "DNS servers", about: "For devices in a zone with dns access, and for the firewall unless it has its own below.", fields: servers }} config={config} />
         <Section part={{ key: "dns", title: "Own names", fields: ownNames }} config={config} look="plain" />
+        {onFirewall && <Section part={{ key: "system", title: "DNS servers of the firewall itself", fields: itself }} config={config} look="plain" />}
       </div>
-      {onFirewall && (
-        <div className="mb-10">
-          <Section part={{ key: "system", title: "DNS servers of the firewall itself", fields: itself }} config={config} look="plain" />
-        </div>
-      )}
       {shown ? (
         <Group title="For the DNS filter" about="Optional. The filter uses the servers above.">
           <Options config={config} />

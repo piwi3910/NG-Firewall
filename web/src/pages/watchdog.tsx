@@ -153,7 +153,7 @@ const hang: Part = {
 function State() {
   const { data, error } = useWatchdog();
   const h = data?.hang;
-  if (!h) return <p className="p-5 text-sm text-soft">{error?.message ?? "Loading…"}</p>;
+  if (!h) return <p className="p-4 text-sm text-soft">{error?.message ?? "Loading…"}</p>;
   const [tone, word] = ({ off: ["plain", "off"], starting: ["warn", "starting"], active: ["good", "watching"], paused: ["warn", "paused"], fault: ["bad", "does not work"] } as const)[h.state];
   const rows: [string, string][] = [
     ["Watchdog", h.device ? `${h.device}, ${h.hardware ? "in the hardware" : "in software"}` : "—"],
@@ -161,7 +161,7 @@ function State() {
     ["Restarts by rules in 24 hours", String(data.restarts)],
   ];
   return (
-    <div className="space-y-4 p-5">
+    <div className="space-y-4 p-4">
       <Tag tone={tone}>{word}</Tag>
       {h.message && <Notice tone={h.state === "fault" ? "bad" : "warn"}>{h.message}</Notice>}
       {h.device && !h.hardware && <p className="text-sm text-soft">This machine has no watchdog of its own that Linux knows. The one in software helps when services or the disk hang, but not when Linux itself stops.</p>}
@@ -185,7 +185,7 @@ export function Watchdog() {
   return (
     <>
       <PageHead title="Watchdog" about="Restarts what stopped working: an interface, a container, a module or the whole firewall." />
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="space-y-4">
         <Section part={hang} config={data.config} look="plain" />
         {onFirewall && (
           <Panel title="State">

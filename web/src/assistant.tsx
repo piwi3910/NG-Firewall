@@ -41,7 +41,7 @@ function Apply({ conversation, title, proposal, onClose }: { conversation: strin
   return (
     <Dialog side title={`Apply: ${title}`} onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           apply.mutate(undefined, {
@@ -305,7 +305,7 @@ export function AssistantPanel({ page, chosen, choose, onClose }: { page: string
               <Talk key={chosen} id={chosen} onGone={() => choose("")} />
             ) : (
               s && (
-                <div className="space-y-5">
+                <div className="space-y-4">
                   <p className="text-soft">Ask about this page or anything else on the firewall. It reads and proposes. Nothing changes until you apply a fix.</p>
                   <div className="flex flex-col items-start gap-2">
                     {look && (

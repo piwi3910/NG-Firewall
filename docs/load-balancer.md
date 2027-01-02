@@ -8,7 +8,7 @@ other TCP service.
 
 === "Web interface"
 
-    1. **Policies and objects › Load balancer › Load balancers**: **Add load balancer**. Add the servers and choose the **Algorithm**.
+    1. **Policies and objects › Load balancer › Load balancers**: **Add load balancer**. Add the backend servers and choose the **Load balancing algorithm**.
     2. Under **Health checks**, choose how to check the servers.
     3. **Policies and objects › Policies**: add a policy with the part **Load balancer**, or a website with the part **Reverse proxy**.
 
@@ -35,7 +35,7 @@ object. An object stands for all its addresses, and `instances` lets a host name
 | --- | --- | --- |
 | `round-robin` | Round robin | Each in turn, by weight |
 | `least-connections` | Least connections | The server with the fewest connections |
-| `random` | Random | The less busy of two random servers |
+| `random` | Random (power of two choices) | The less busy of two random servers |
 | `first` | First available | The first server until it has its `max-connections`, then the next |
 | `source` | Source IP hash | The same server for the same address |
 | `path` | URI hash | The same server for the same path, such as for caches |
@@ -157,7 +157,7 @@ Totals begin again when a commit changes the load balancer.
 
 === "Web interface"
 
-    **Policies and objects › Load balancer › Status**: choose **Drain** or **Off** next to the server, and **On** to put it back.
+    **Policies and objects › Load balancer › Status**: choose **Drain** or **Maint** next to the server, and **Ready** to put it back.
 
 === "Command line"
 
@@ -167,7 +167,7 @@ Totals begin again when a commit changes the load balancer.
     fw> load-balancer on shop web2
     ```
 
-**Drain** lets visitors finish and sends no new ones. Visitors with `persistence cookie` stay. **Off** sends nothing any more. This works at once
+**Drain** (`drain`) lets visitors finish and sends no new ones. Visitors with `persistence cookie` stay. **Maint**, for maintenance (`off`), sends nothing any more. This works at once
 and for all policies that use the load balancer. It is a version of its own in the history, and other changes in your draft wait.
 
 ## Cards and reports
@@ -179,9 +179,9 @@ also go on your other dashboards, with **Add cards**, in the group **Load balanc
 
 | Card | Shows |
 | --- | --- |
-| Load balancer requests, errors, response time, availability | A graph over an hour to a month, of all backends or one |
-| Load balancer servers | How many are up, down, draining or off |
-| Server state | Each server with its health check, those that are down first |
+| Load balancer request rate, error rate, response time, availability | A graph over an hour to a month, of all backends or one |
+| Load balancer servers | How many are up, down, in drain or maintenance |
+| Backend server status | Each server with its health check, those that are down first |
 | Load balancer frontends, Load balancer backends | Each of them with its traffic |
 
 ![A dashboard for the load balancer](images/gui/load-balancer/_balancer.png)

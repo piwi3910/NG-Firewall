@@ -140,7 +140,7 @@ export function WifiPanels() {
   const unused = cards.filter((c) => config?.interfaces.find((i) => i.name === c.name)?.type === "ethernet");
   const devices = cards.flatMap((c) => (c.networks ?? []).flatMap((n) => n.devices.map((d) => ({ ...d, ssid: n.ssid }))));
   return (
-    <div className="mt-6 space-y-6">
+    <div className="mt-4 space-y-4">
       {unused.map((c) => (
         <Notice key={c.name} tone="info">
           <div className="flex flex-wrap items-center justify-between gap-3">

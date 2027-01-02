@@ -629,7 +629,7 @@ function Published() {
       empty={why(p, unused)}
       lines={(p.data?.backends ?? []).map((x) => {
         const w = working(x.servers);
-        return { key: x.name, main: x.name, about: `${x.connections} open, ${x.perSecond ?? 0} per second${x.queued ? `, ${x.queued} in the queue` : ""}, ${bytes(x.bytesOut)} sent`, to: balancerPage, end: <Tag tone={w.tone}>{w.up} of {w.all} up</Tag> };
+        return { key: x.name, main: x.name, about: `${x.connections} sessions, ${x.perSecond ?? 0} req/s${x.queued ? `, ${x.queued} queued` : ""}, TX ${bytes(x.bytesOut)}`, to: balancerPage, end: <Tag tone={w.tone}>{w.up} of {w.all} up</Tag> };
       })}
     />
   );
@@ -641,8 +641,8 @@ function Frontends() {
     <Lines
       empty={why(p, unused)}
       lines={(p.data?.frontends ?? []).map((f) => ({
-        key: frontendName(f), main: frontendName(f), title: f.services.join(", "), about: `${f.services.join(", ")}: ${f.connections} open, ${f.requestsPerSecond ?? f.perSecond} per second`, to: balancerPage,
-        end: <Tag tone={f.up ? "good" : "bad"}>{f.up ? "Open" : "Closed"}</Tag>,
+        key: frontendName(f), main: frontendName(f), title: f.services.join(", "), about: `${f.services.join(", ")}: ${f.connections} sessions, ${f.requestsPerSecond ?? f.perSecond} ${f.requestsPerSecond === undefined ? "sessions" : "req"}/s`, to: balancerPage,
+        end: <Tag tone={f.up ? "good" : "bad"}>{f.up ? "Open" : "Down"}</Tag>,
       }))}
     />
   );
@@ -650,7 +650,7 @@ function Frontends() {
 
 /** The backends one can choose: policies that a load balancer works for. */
 const backendOptions = (c: Config): Option[] => [...c.policies.filter((x) => x.sendTo?.pool || x.sendTo?.reverseProxy).map((x) => ({ value: x.name })), ...(c.ruleSets ?? []).flatMap((s) => s.policies.filter((x) => x.sendTo?.pool || x.sendTo?.reverseProxy).map((x) => ({ value: `${s.name}/${x.name}` })))];
-const backendChoice: Choices = { key: "backend", label: "Backend", of: backendOptions, none: "All of them" };
+const backendChoice: Choices = { key: "backend", label: "Backend", of: backendOptions, none: "All backends" };
 const worst = ["down", "draining", "disabled", "unchecked", "up"];
 
 /** The worst come first, because the card may not show all. */
@@ -661,7 +661,7 @@ function ServerList({ card }: CardProps) {
     <Lines
       empty={why(p, unused)}
       lines={all.sort((x, y) => worst.indexOf(x.s.state) - worst.indexOf(y.s.state)).map(({ b, s }) => ({
-        key: `${b.name} ${s.name}`, main: `${s.name}, ${b.name}`, title: s.check, about: s.check ?? `${s.address}, ${s.connections} open, ${s.totalConnections.toLocaleString()} in total`, to: balancerPage,
+        key: `${b.name} ${s.name}`, main: `${s.name}, ${b.name}`, title: s.check, about: s.check ?? `${s.address}, ${s.connections} sessions, ${s.totalConnections.toLocaleString()} total`, to: balancerPage,
         end: <Tag tone={serverStates[s.state].tone}>{serverStates[s.state].label}</Tag>,
       }))}
     />
@@ -963,13 +963,13 @@ export const kinds: Record<string, Kind> = {
   monitors: { title: "Monitors", about: "What you watch, and whether it answers", group: "Network", width: 4, height: 3, to: "/monitors", Body: Monitors },
 
   balancer: {
-    title: (c) => measures[measureOf(c)].title, about: "Requests, errors, response time or availability of each backend", group: "Load balancer", width: 6, height: 2, ranged: true, to: (_, r) => `/reports?view=load-balancer&range=${r}`,
-    options: [{ key: "of", label: "What to show", of: () => Object.entries(measures).map(([value, m]) => ({ value, label: m.short })) }, backendChoice], also: Object.keys(measures).map((of) => ({ of })), Body: Balancer,
+    title: (c) => measures[measureOf(c)].title, about: "Time series per backend", group: "Load balancer", width: 6, height: 2, ranged: true, to: (_, r) => `/reports?view=load-balancer&range=${r}`,
+    options: [{ key: "of", label: "Metric", of: () => Object.entries(measures).map(([value, m]) => ({ value, label: m.short })) }, backendChoice], also: Object.keys(measures).map((of) => ({ of })), Body: Balancer,
   },
-  servers: { title: "Load balancer servers", about: "How many are up, down, draining or off", group: "Load balancer", width: 3, height: 3, to: balancerPage, options: [backendChoice], Body: ServerRing },
-  "server-list": { title: "Server state", about: "Each server with its health check, those that are down first", group: "Load balancer", width: 4, height: 3, to: balancerPage, options: [backendChoice], Body: ServerList },
-  frontends: { title: "Load balancer frontends", about: "Each address and port that visitors reach", group: "Load balancer", width: 4, height: 3, to: balancerPage, Body: Frontends },
-  published: { title: "Load balancer backends", about: "Each backend with its traffic, queue and servers that are up", group: "Load balancer", width: 4, height: 3, to: balancerPage, Body: Published },
+  servers: { title: "Load balancer servers", about: "Count by status", group: "Load balancer", width: 3, height: 3, to: balancerPage, options: [backendChoice], Body: ServerRing },
+  "server-list": { title: "Backend server status", about: "Health check result per server, failed ones first", group: "Load balancer", width: 4, height: 3, to: balancerPage, options: [backendChoice], Body: ServerList },
+  frontends: { title: "Load balancer frontends", about: "Sessions and rate per bind address", group: "Load balancer", width: 4, height: 3, to: balancerPage, Body: Frontends },
+  published: { title: "Load balancer backends", about: "Sessions, queue and servers up per backend", group: "Load balancer", width: 4, height: 3, to: balancerPage, Body: Published },
 
   devices: { title: (c) => (byOf[c.options?.by ?? ""] ?? byOf.kind!).title, about: "How many of each are connected", group: "Devices", width: 4, height: 3, to: "/devices", options: [{ key: "by", label: "Count by", of: () => Object.entries(byOf).map(([value, b]) => ({ value, label: b.title.replace("Devices by ", "") })) }], also: Object.keys(byOf).map((by) => ({ by })), Body: DeviceRing },
   "new-devices": { title: "New devices", about: "Those seen for the first time", group: "Devices", width: 4, height: 3, to: "/devices", Body: NewDevices },

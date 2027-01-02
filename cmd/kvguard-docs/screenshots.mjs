@@ -109,14 +109,14 @@ async function start() {
   page = await context.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(`${home}/`);
-  await page.getByLabel("Setup code").waitFor();
+  await page.getByLabel("Setup code", { exact: true }).waitFor();
 }
 
 async function signIn() {
-  if (await page.getByLabel("Setup code").count()) {
-    await page.getByLabel("Setup code").fill(/setup code: (\w+)/.exec(said)[1]);
-    await page.getByLabel("New password for admin").fill(password);
-    await page.getByLabel("Repeat the password").fill(password);
+  if (await page.getByLabel("Setup code", { exact: true }).count()) {
+    await page.getByLabel("Setup code", { exact: true }).fill(/setup code: (\w+)/.exec(said)[1]);
+    await page.getByLabel("New password for admin", { exact: true }).fill(password);
+    await page.getByLabel("Repeat the password", { exact: true }).fill(password);
     await page.keyboard.press("Enter");
     await page.getByRole("link", { name: "Status", exact: true }).first().waitFor();
   }
@@ -270,12 +270,12 @@ const special = {
   /** Tabs of the dialog of a load balancer. */
   _health: (file) => balancer("Health checks", file),
   _tls: (file) => balancer("TLS and protocol", file),
-  _timeouts: (file) => balancer("Timeouts and errors", file),
+  _timeouts: (file) => balancer("Timeouts and retries", file),
   /** The dashboard that the page of its status makes. */
   async _balancer(file) {
     await open("load-balancers");
     await page.getByRole("button", { name: "Add as a dashboard" }).click();
-    await page.getByRole("heading", { name: "Server state" }).waitFor();
+    await page.getByRole("heading", { name: "Backend server status" }).waitFor();
     await page.waitForTimeout(300);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.waitForTimeout(200);

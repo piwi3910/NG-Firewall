@@ -49,7 +49,7 @@ function Live() {
       {error && <Notice tone="bad">{error.message}</Notice>}
       {s.data.enabled && !s.data.running && <Notice tone="bad">The bastion does not answer. Nobody can connect to it now.</Notice>}
       <Panel title="Connect">
-        <dl className="space-y-4 p-5 text-sm">
+        <dl className="space-y-4 p-4 text-sm">
           {s.data.enabled && <div>
             <dt className="text-soft">Choose from a list of servers, or go to one at once</dt>
             <dd className="mt-1 space-y-1 font-mono break-all">
@@ -115,7 +115,7 @@ function Recordings() {
   if (!list.data?.length) return list.error ? <Notice tone="bad">{list.error.message}</Notice> : null;
   return (
     <Panel title="Recordings">
-      <p className="px-5 py-4 text-sm text-soft">Play a downloaded file with asciinema. Opening one is noted in the audit record.</p>
+      <p className="px-4 py-4 text-sm text-soft">Play a downloaded file with asciinema. Opening one is noted in the audit record.</p>
       <Table sorts head={["User", "Server", "Command", "Started", "Length", "Size", ""]} empty="">
         {list.data.map((r) => (
           <tr key={r.id}>
@@ -144,7 +144,7 @@ export function Bastion() {
   return (
     <>
       <PageHead title="SSH bastion" about="A jump host to servers inside. People never see the password or key of a server." />
-      <div className="mb-10 space-y-5">
+      <div className="mb-4 space-y-4">
         <Feature
           title="SSH bastion"
           part="bastion"
@@ -163,6 +163,7 @@ export function Bastion() {
         <Section config={config} part={{ key: "bastion", title: "Settings", fields: settings }} />
       </div>
       <CollectionPage
+        part
         name="sshServers"
         minor
         noun="server"
@@ -178,7 +179,7 @@ export function Bastion() {
         ]}
         fields={serverFields}
       />
-      <div className="mt-10">
+      <div className="mt-4">
         {onFirewall && <Recordings />}
       </div>
     </>

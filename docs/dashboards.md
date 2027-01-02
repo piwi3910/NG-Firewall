@@ -47,6 +47,12 @@ dashboard for it with one button.
 - Ctrl K, or ⌘ K on a Mac, searches pages, settings, objects and devices. Before you type, it lists the
   pages you had open last.
 
+## Help
+
+A question mark stands next to most titles and settings. Point at it to read what the setting
+does, its default and its limits. Click it to keep the text open, for example to copy a value. In a form, F1 does the same for
+the input that you are in, and Esc closes the text. The link below each text opens the page of this documentation about it.
+
 ## Other firewalls, clusters and sites
 
 The name of the firewall above the menu opens a list of what is connected to it:

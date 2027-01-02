@@ -24,7 +24,7 @@ export function Company() {
   return (
     <>
       <PageHead title="Tenant restrictions" about="Allows Google, Microsoft, ChatGPT, Claude and Slack only with accounts of your company." />
-      <div className="space-y-6">
+      <div className="space-y-4">
         {used && !config.decryption?.enabled ? (
           <Notice tone="warn">
             <p>
