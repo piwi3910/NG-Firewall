@@ -13,6 +13,10 @@ made it and where its traffic goes, and you can use every device in policies.
     are connected there, and the minus hides them again. **Show all devices** does it for all at once.
     **By subnet** sorts the same devices by network instead.
 
+    Drag the map with the mouse or a finger to move around, from anywhere, also from a device. The mouse wheel and
+    a pinch zoom, and two fingers on a trackpad move the map. The buttons in its corner zoom too, and the last one
+    shows the whole map. With the keyboard, use the arrow keys, `+`, `-` and `0` after you select the map with Tab.
+
     Dots run along the
     lines where there is traffic, faster where there is more. Choose a device to follow it: the map keeps
     only the way of its traffic, and the panel beside it lists the apps and destinations, with
@@ -176,3 +180,13 @@ that were away for 30 days are forgotten.
 - **Report devices** (`report`) tells about each device that was never seen before, in the log and with
   [alerts](monitoring.md) about the event `device`.
 - **Do not look** (`disabled`) turns it off and forgets all devices. Objects by kind need it on.
+
+## Search the network
+
+```
+fw> find devices
+fw> find address 192.168.1.77
+```
+
+`find devices` looks for devices now, instead of in a while. `find address` asks the network who uses an address, also
+when that device never talked to the firewall.

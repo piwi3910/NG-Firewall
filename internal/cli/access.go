@@ -28,20 +28,6 @@ func (c *CLI) userNames(ws []string) []Option {
 	return out
 }
 
-func (c *CLI) tokenOptions(ws []string) []Option {
-	switch len(ws) {
-	case 0:
-		return c.userNames(nil)
-	case 1:
-		return []Option{{"<name>", "What the token is for"}}
-	}
-	var out []Option
-	for _, r := range roleNames {
-		out = append(out, Option{r, "Allow no more than this role"})
-	}
-	return append(out, Option{"<days>", "How long it works"})
-}
-
 func (c *CLI) session(ctx context.Context) (api.Session, error) {
 	var s api.Session
 	r, err := c.Client.GetSession(ctx)
@@ -144,44 +130,6 @@ func (c *CLI) twoFactor(ctx context.Context, ws []string) error {
 	return nil
 }
 
-func (c *CLI) token(ctx context.Context, ws []string) error {
-	const use = "use: token add <user> <name> [role] [days], or token delete <user> <name>"
-	op, err := conf.Pick(arg(ws, 0), []string{"add", "delete"})
-	if err != nil || len(ws) < 3 {
-		return errors.New(use)
-	}
-	user, name := ws[1], ws[2]
-	if op == "delete" {
-		r, err := c.Client.DeleteToken(ctx, user, name)
-		if err := read(r, err, nil); err != nil {
-			return err
-		}
-		fmt.Fprintln(c.Out, "The token no longer works")
-		return nil
-	}
-	req := api.TokenRequest{Name: name}
-	for _, w := range ws[3:] {
-		if n, err := strconv.Atoi(w); err == nil {
-			req.Days = &n
-		} else if slices.Contains(roleNames, w) {
-			role := api.Role(w)
-			req.Role = &role
-		} else {
-			return errors.New(use)
-		}
-	}
-	var t api.NewToken
-	r, err := c.Client.CreateToken(ctx, user, req)
-	if err := read(r, err, &t); err != nil {
-		return err
-	}
-	fmt.Fprintf(c.Out, "This is shown only once:\n\n  %s\n\n", t.Token)
-	if t.Expires != nil {
-		fmt.Fprintf(c.Out, "It works until %s\n", stamp(*t.Expires))
-	}
-	return nil
-}
-
 func when(t *time.Time) string {
 	if t == nil {
 		return "-"
@@ -209,11 +157,7 @@ func (c *CLI) showUsers(ctx context.Context) error {
 			}
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\t%s\n", u.Name, role, or(ptr(strings.Join(u.Groups, ", ")), "-"), second, u.Sessions, when(u.LastSignIn))
 			for _, t := range u.Tokens {
-				limit := ""
-				if t.Role != nil {
-					limit = string(*t.Role)
-				}
-				fmt.Fprintf(w, "  token %s\t%s\texpires %s\t\t\t%s\n", t.Name, limit, when(t.Expires), when(t.LastUsed))
+				fmt.Fprintf(w, "  API key %s\t%s\texpires %s\t\t\t%s\n", t.Name, keyLimits(t), when(t.Expires), when(t.LastUsed))
 			}
 		}
 	})
@@ -300,9 +244,16 @@ func (c *CLI) showDeviceTraffic(ctx context.Context, device string) error {
 	return nil
 }
 
-func (c *CLI) findDevices(ctx context.Context, ws []string) error {
-	if _, err := conf.Pick(arg(ws, 0), []string{"devices"}); err != nil {
+func (c *CLI) find(ctx context.Context, ws []string) error {
+	what, err := conf.Pick(arg(ws, 0), []string{"devices", "address", "telegram-chats"})
+	if err != nil {
 		return err
+	}
+	switch what {
+	case "address":
+		return c.findAddress(ctx, ws[1:])
+	case "telegram-chats":
+		return c.findTelegramChats(ctx, arg(ws, 1))
 	}
 	r, err := c.Client.SearchDevices(ctx)
 	if err := read(r, err, nil); err != nil {
@@ -337,7 +288,7 @@ func (c *CLI) showAudit(ctx context.Context, ws []string) error {
 		}
 		who := e.User
 		if e.Token != nil {
-			who += " (token " + *e.Token + ")"
+			who += " (API key " + *e.Token + ")"
 		}
 		fmt.Fprintf(c.Out, "%s  %s from %s: %s%s\n", stamp(e.Time), who, or(e.Address, "console"), e.Action, mark)
 		if e.Detail != nil {

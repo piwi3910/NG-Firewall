@@ -20,7 +20,7 @@ const Away = createContext<() => void>(() => {});
 /** Text from the outside service is only ever shown as text, never as links or pictures, which could carry data out. */
 const tones = { high: "bad", medium: "warn", low: "plain" } as const;
 
-const sensitive = { access: "who gets in", data: "where data of this firewall goes" } as const;
+export const sensitive = { access: "who gets in", data: "where data of this firewall goes" } as const;
 
 const Plain = ({ children }: { children: string }) => <p className="break-words whitespace-pre-wrap">{children}</p>;
 
@@ -67,9 +67,8 @@ function Apply({ conversation, title, proposal, onClose }: { conversation: strin
         )}
         <div>
           <Check checked={timed} onChange={(e) => setTimed(e.target.checked)}>
-            Go back by itself unless I confirm within 5 minutes
+            Roll back unless confirmed within 5 minutes
           </Check>
-          <p className="mt-1 pl-[26px] text-xs text-soft">Protects you if the change cuts off your own access.</p>
         </div>
         <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>Cancel</Button>
@@ -82,7 +81,7 @@ function Apply({ conversation, title, proposal, onClose }: { conversation: strin
   );
 }
 
-const Warnings = ({ list }: { list: string[] }) =>
+export const Warnings = ({ list }: { list: string[] }) =>
   list.length > 0 && (
     <Notice tone="warn">
       <p className="font-semibold">Look at this first</p>

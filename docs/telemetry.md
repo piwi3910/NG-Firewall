@@ -35,7 +35,7 @@ until you set it:
   HTTP in JSON.
 - **SNMP** is read-only. Version 3 users need SHA-256 and AES-128. A `community`
   turns on version 2c, which does not encrypt.
-- **Prometheus** can read `https://<firewall>/api/v1/metrics` with an API token of
+- **Prometheus** can read `https://<firewall>/api/v1/metrics` with an API key of
   the role `metrics`: `token add <user> prometheus metrics`. Features such as
   clusters, SD-WAN lines, mobile connections, the UPS, DNS filtering, decryption,
   threat blocking and the AI assistant have measurements while you use them. The
@@ -43,3 +43,14 @@ until you set it:
 
 A destination that is away never slows the firewall down. Entries wait in memory,
 up to a limit, and `show telemetry` counts what was lost.
+
+## More settings
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `open-telemetry authorization` | Value of the Authorization header, such as Bearer and a key |
+| `open-telemetry no-metrics` | Do not send measurements, only logs |
+| `snmp location` | Where this firewall is, for the SNMP system group |
+| `snmp contact` | Who looks after it |

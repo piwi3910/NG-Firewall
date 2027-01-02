@@ -176,6 +176,17 @@ you made yourself. What serves something else as well stays. Nothing is gone bef
     fw# delete virtual-machine desk
     ```
 
+## Disks, checksums and TPM
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `disk <name> size-gb` | Size of one more disk, 20 GB unless set. It can grow later, but not shrink |
+| `image-sha256` | SHA-256 of the file at `image`. The firewall refuses another file |
+| `installer-sha256` | The same for the file at `installer` |
+| `tpm` | A TPM 2.0, which Windows 11 asks for. It forgets its keys when the machine restarts, so do not encrypt a disk with it |
+
 ## What to know
 
 - A machine has one network card, with IPv4 from the firewall. With IPv6 in its network it makes its

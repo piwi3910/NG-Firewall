@@ -14,6 +14,8 @@ import { learned, RoutingTable } from "./routes";
 import { descriptionField, disabledField, nameColumn, nameField, names, offField, routeTunnels, tagOptions, tagWords, text } from "./collections";
 import { fixedObjects, monitors } from "../objects";
 import { live as onFirewall } from "../scope";
+import type { About } from "../help";
+import { texts } from "../texts/routing";
 
 /** Begins with the table of the first VRF, because the main one is on the page of static routes. */
 function VrfTables() {
@@ -26,7 +28,7 @@ export const Vrfs = () => (
     name="vrfs"
     noun="VRF"
     title="VRFs"
-    about="Separate routing tables, which may use the same addresses. Other interfaces share the main table."
+    about={texts.vrfs}
     empty="No VRFs. All interfaces share the main routing table."
     fresh={() => ({ name: "", interfaces: [] })}
     columns={[
@@ -35,22 +37,22 @@ export const Vrfs = () => (
       { head: "Static routes", cell: (i) => <Words of={((i.routes as Item[] | undefined) ?? []).map((r) => r.destination)} any="none" /> },
     ]}
     fields={[
-      { ...nameField, help: "Up to 15 letters, digits, dashes and underscores" },
+      { ...nameField, help: texts.upTo15Letters },
       descriptionField,
-      { key: "interfaces", label: "Interfaces", type: "list", only: true, options: names("interfaces") },
+      { key: "interfaces", label: "Interfaces", help: texts.interfaces, type: "list", only: true, options: names("interfaces") },
       {
         key: "routes",
-        label: "Static routes",
+        label: "Static routes", help: texts.routes,
         type: "items",
         fresh: { destination: "", gateway: "" },
         fields: [
-          { key: "destination", label: "Destination", placeholder: "10.20.0.0/16" },
-          { key: "gateway", label: "Gateway", net: {}, options: fixedObjects, placeholder: "192.168.1.2" },
-          { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions },
-          { key: "interface", label: "Or tunnel interface", type: "choice", none: "No tunnel", options: routeTunnels },
-          { key: "metric", label: "Metric", type: "number" },
-          { key: "monitor", label: "Monitor", type: "choice", none: "None", options: monitors },
-          { key: "backupGateway", label: "Backup gateway", net: {}, options: fixedObjects },
+          { key: "destination", label: "Destination", help: texts.destination, placeholder: "10.20.0.0/16" },
+          { key: "gateway", label: "Gateway", help: texts.gateway, net: {}, options: fixedObjects, placeholder: "192.168.1.2" },
+          { key: "tag", label: "Tag", help: texts.tag, type: "choice", none: "None", options: tagOptions },
+          { key: "interface", label: "Or tunnel interface", help: texts.interface, type: "choice", none: "No tunnel", options: routeTunnels },
+          { key: "metric", label: "Metric", help: texts.metric, type: "number" },
+          { key: "monitor", label: "Monitor", help: texts.monitor, type: "choice", none: "None", options: monitors },
+          { key: "backupGateway", label: "Backup gateway", help: texts.backupGateway, net: {}, options: fixedObjects },
           offField,
         ],
       },
@@ -64,24 +66,24 @@ export const Vrfs = () => (
 type Part = {
   key: string;
   title: string;
-  about: string;
+  about: About;
   settings: Field[];
   lists: { key: string; noun: string; keyField: string; columns: Column[]; fields: Field[]; empty: string }[];
 };
 
 const ports = names("interfaces");
-const port: Field = { key: "interface", label: "Interface", type: "choice", options: ports };
-const passive: Field = { key: "passive", label: "Passive interface", type: "check" };
-const bfd: Field = { key: "bfd", label: "BFD", type: "check", help: "The neighbor must have it on too" };
-const pointToPoint: Field = { key: "pointToPoint", label: "Point-to-point network", type: "check" };
-const secret = (help: string): Field => ({ key: "password", label: "Authentication key", type: "password", help });
+const port: Field = { key: "interface", label: "Interface", help: texts.interface2, type: "choice", options: ports };
+const passive: Field = { key: "passive", label: "Passive interface", help: texts.passive, type: "check" };
+const bfd: Field = { key: "bfd", label: "BFD", type: "check", help: texts.bfd };
+const pointToPoint: Field = { key: "pointToPoint", label: "Point-to-point network", help: texts.pointToPoint, type: "check" };
+const secret: Field = ({ key: "password", label: "Authentication key", type: "password", help: texts.password });
 const sources = (...protocols: string[]): Field => ({
   key: "redistribute",
   label: "Redistribute",
   type: "list",
   only: true,
   options: choices("connected", "static", ...protocols),
-  help: "Connected means the networks of the firewall itself",
+  help: texts.redistribute,
 });
 const onlyTagged: Field = {
   key: "redistributeTags",
@@ -90,9 +92,9 @@ const onlyTagged: Field = {
   only: true,
   options: tagOptions,
   show: (i) => Boolean((i.redistribute as string[] | undefined)?.length),
-  help: "Empty announces them all. The networks of the firewall itself have no tag",
+  help: texts.redistributeTags,
 };
-const defaultRoute: Field = { key: "defaultRoute", label: "Originate default route", type: "check" };
+const defaultRoute: Field = { key: "defaultRoute", label: "Originate default route", help: texts.defaultRoute, type: "check" };
 const flags = (...of: [string, string][]): Column => ({
   head: "Options",
   cell: (i) => (
@@ -109,13 +111,13 @@ const parts: Part[] = [
   {
     key: "bgp",
     title: "BGP",
-    about: "Between networks of different owners, or many sites",
+    about: texts.bgp,
     settings: [
-      { key: "as", label: "Local AS number (ASN)", type: "number", placeholder: "65001", help: "BGP is on when this is set. 64512 to 65534 are free for private use" },
-      { key: "networks", label: "Advertised networks", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "10.1.0.0/16", help: "Each is announced only while the firewall has a route to it" },
+      { key: "as", label: "Local AS number (ASN)", type: "number", placeholder: "65001", help: texts.as },
+      { key: "networks", label: "Advertised networks", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "10.1.0.0/16", help: texts.networks },
       sources("ospf", "isis", "rip"),
       onlyTagged,
-      { key: "maxPaths", label: "Maximum paths (ECMP)", type: "number", placeholder: "1" },
+      { key: "maxPaths", label: "Maximum paths (ECMP)", help: texts.maxPaths, type: "number", placeholder: "1" },
     ],
     lists: [
       {
@@ -131,23 +133,23 @@ const parts: Part[] = [
           flags(["password", "password"], ["bfd", "BFD"], ["defaultRoute", "default route"], ["evpn", "EVPN"]),
         ],
         fields: [
-          { key: "address", label: "Neighbor address", net: {}, placeholder: "192.0.2.1" },
+          { key: "address", label: "Neighbor address", help: texts.address, net: {}, placeholder: "192.0.2.1" },
           descriptionField,
-          { key: "as", label: "Local AS number (ASN)", type: "number" },
-          secret("TCP MD5 password"),
-          { key: "accept", label: "Import prefix list", type: "list", only: true, options: names("addresses"), help: "Empty accepts everything it announces" },
-          { key: "announce", label: "Export prefix list", type: "list", only: true, options: names("addresses"), help: "Empty announces all" },
-          { key: "tag", label: "Set tag on import", type: "choice", none: "No tag", options: tagOptions, help: "A community that stands for another tag comes first" },
-          { key: "acceptTags", label: "Import only tags", type: "list", only: true, options: tagOptions, help: "By the community of the tag" },
-          { key: "announceTags", label: "Export only tags", type: "list", only: true, options: tagOptions },
+          { key: "as", label: "Local AS number (ASN)", help: texts.as2, type: "number" },
+          secret,
+          { key: "accept", label: "Import prefix list", type: "list", only: true, options: names("addresses"), help: texts.accept },
+          { key: "announce", label: "Export prefix list", type: "list", only: true, options: names("addresses"), help: texts.announce },
+          { key: "tag", label: "Set tag on import", type: "choice", none: "No tag", options: tagOptions, help: texts.tag2 },
+          { key: "acceptTags", label: "Import only tags", type: "list", only: true, options: tagOptions, help: texts.acceptTags },
+          { key: "announceTags", label: "Export only tags", help: texts.announceTags, type: "list", only: true, options: tagOptions },
           defaultRoute,
           bfd,
-          { key: "source", label: "Update source", options: ports, help: "Interface or address of this firewall. Empty chooses by itself" },
-          { key: "multihop", label: "eBGP multihop (TTL)", type: "number", placeholder: "Directly connected" },
-          { key: "holdSeconds", label: "Hold time (seconds)", type: "number", placeholder: "180" },
-          { key: "nextHopSelf", label: "Next-hop self", type: "check" },
-          { key: "evpn", label: "L2VPN EVPN address family", type: "check", help: "For VXLAN interfaces with EVPN. Only in the main routing table" },
-          { key: "routeReflectorClient", label: "Route reflector client", type: "check" },
+          { key: "source", label: "Update source", options: ports, help: texts.source },
+          { key: "multihop", label: "eBGP multihop (TTL)", help: texts.multihop, type: "number", placeholder: "Directly connected" },
+          { key: "holdSeconds", label: "Hold time (seconds)", help: texts.holdSeconds, type: "number", placeholder: "180" },
+          { key: "nextHopSelf", label: "Next-hop self", help: texts.nextHopSelf, type: "check" },
+          { key: "evpn", label: "L2VPN EVPN address family", type: "check", help: texts.evpn },
+          { key: "routeReflectorClient", label: "Route reflector client", help: texts.routeReflectorClient, type: "check" },
           disabledField,
         ],
       },
@@ -156,8 +158,8 @@ const parts: Part[] = [
   {
     key: "ospf",
     title: "OSPF",
-    about: "Between the routers of one network",
-    settings: [{ key: "ipv6", label: "OSPFv3 (IPv6)", type: "check" }, sources("bgp", "isis", "rip"), onlyTagged, defaultRoute],
+    about: texts.ospf,
+    settings: [{ key: "ipv6", label: "OSPFv3 (IPv6)", help: texts.ipv6, type: "check" }, sources("bgp", "isis", "rip"), onlyTagged, defaultRoute],
     lists: [
       {
         key: "interfaces",
@@ -172,12 +174,12 @@ const parts: Part[] = [
         ],
         fields: [
           port,
-          { key: "area", label: "Area", placeholder: "0" },
+          { key: "area", label: "Area", help: texts.area, placeholder: "0" },
           passive,
-          secret("Up to 16 characters. Not together with IPv6"),
-          { key: "cost", label: "Cost", type: "number", placeholder: "From the speed of the link", help: "The lower sum wins" },
-          { key: "priority", label: "Priority", type: "number", placeholder: "1", help: "The highest leads on a shared network. 0 never does" },
-          { key: "helloSeconds", label: "Hello interval (seconds)", type: "number", placeholder: "10", help: "Must be the same on both sides" },
+          secret,
+          { key: "cost", label: "Cost", type: "number", placeholder: "From the speed of the link", help: texts.cost },
+          { key: "priority", label: "Priority", type: "number", placeholder: "1", help: texts.priority },
+          { key: "helloSeconds", label: "Hello interval (seconds)", type: "number", placeholder: "10", help: texts.helloSeconds },
           pointToPoint,
           bfd,
           disabledField,
@@ -193,8 +195,8 @@ const parts: Part[] = [
           { head: "Type", cell: text("type") },
         ],
         fields: [
-          { key: "area", label: "Area", placeholder: "5" },
-          { key: "type", label: "Type", type: "choice", options: choices("stub", "totally-stub", "nssa"), help: "stub hides routes from outside OSPF, totally-stub also those of other areas, nssa lets the area bring in its own" },
+          { key: "area", label: "Area", help: texts.area2, placeholder: "5" },
+          { key: "type", label: "Type", type: "choice", options: choices("stub", "totally-stub", "nssa"), help: texts.type },
         ],
       },
     ],
@@ -202,11 +204,11 @@ const parts: Part[] = [
   {
     key: "isis",
     title: "IS-IS",
-    about: "Between the routers of one large network",
+    about: texts.isIs,
     settings: [
-      { key: "area", label: "NET area address", placeholder: "49.0001" },
-      { key: "systemId", label: "System ID", placeholder: "From the router ID" },
-      { key: "level", label: "Level", type: "choice", none: "level-2", options: choices("level-1", "level-1-2") },
+      { key: "area", label: "NET area address", help: texts.area3, placeholder: "49.0001" },
+      { key: "systemId", label: "System ID", help: texts.systemId, placeholder: "From the router ID" },
+      { key: "level", label: "Level", help: texts.level, type: "choice", none: "level-2", options: choices("level-1", "level-1-2") },
       sources("bgp", "ospf", "rip"),
       onlyTagged,
       defaultRoute,
@@ -218,15 +220,15 @@ const parts: Part[] = [
         keyField: "interface",
         empty: "IS-IS is off. Add an interface to turn it on.",
         columns: [portColumn, { head: "Metric", cell: (i) => mono(i.metric) }, flags(["passive", "passive"], ["password", "password"], ["bfd", "BFD"], ["pointToPoint", "point to point"])],
-        fields: [port, passive, secret("TCP MD5 password"), { key: "metric", label: "Metric", type: "number", placeholder: "10", help: "The lower sum wins" }, pointToPoint, bfd, disabledField],
+        fields: [port, passive, secret, { key: "metric", label: "Metric", type: "number", placeholder: "10", help: texts.metric2 }, pointToPoint, bfd, disabledField],
       },
     ],
   },
   {
     key: "rip",
     title: "RIP",
-    about: "For old and very small devices",
-    settings: [{ key: "ipv6", label: "RIPng (IPv6)", type: "check" }, sources("bgp", "ospf", "isis"), onlyTagged, defaultRoute],
+    about: texts.rip,
+    settings: [{ key: "ipv6", label: "RIPng (IPv6)", help: texts.ipv6_2, type: "check" }, sources("bgp", "ospf", "isis"), onlyTagged, defaultRoute],
     lists: [
       {
         key: "interfaces",
@@ -234,16 +236,16 @@ const parts: Part[] = [
         keyField: "interface",
         empty: "RIP is off. Add an interface to turn it on.",
         columns: [portColumn, flags(["passive", "passive"], ["password", "password"])],
-        fields: [port, { ...passive, label: "Passive" }, secret("Up to 16 characters. Not together with IPv6"), disabledField],
+        fields: [port, { ...passive, label: "Passive" }, secret, disabledField],
       },
     ],
   },
 ];
 
 const general: Field[] = [
-  { key: "routerId", label: "Router ID", placeholder: "Automatic", help: "Identifies this router, written like an IPv4 address" },
-  { key: "bfd.intervalMs", label: "BFD interval (ms)", type: "number", placeholder: "300" },
-  { key: "bfd.multiplier", label: "BFD detect multiplier", type: "number", placeholder: "3" },
+  { key: "routerId", label: "Router ID", placeholder: "Automatic", help: texts.routerId },
+  { key: "bfd.intervalMs", label: "BFD interval (ms)", help: texts.bfdIntervalMs, type: "number", placeholder: "300" },
+  { key: "bfd.multiplier", label: "BFD detect multiplier", help: texts.bfdMultiplier, type: "number", placeholder: "3" },
 ];
 
 /** What is being edited: settings, or an entry of a list when keyField is set. */
@@ -336,7 +338,7 @@ export function Protocols() {
   if (asked) return dialog && createPortal(dialog, document.body);
   return (
     <>
-      <PageHead title="Routing protocols" about="Each routing table has its own settings.">
+      <PageHead title="Routing protocols" about={texts.routingProtocols}>
         <Button onClick={() => setOpen({ title: "General settings", fields: general.filter((f) => onFirewall || f.key !== "routerId"), item: routing })}>
           <Pencil size={16} /> General settings
         </Button>

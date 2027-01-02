@@ -103,6 +103,14 @@ All of it is listed in [Commands](reference/commands.md) and [Settings](referenc
 configuration` prints. The firewall loads it at every start. Only root can open it, because only root
 has a shell. Passwords in it are encrypted with `/var/lib/kvguard/secret.key`, which stays on the firewall.
 
+`show configuration` prints the running configuration, or a part of it. `show version` tells what one committed version
+changed:
+
+```
+fw> show configuration interface
+fw> show version 12
+```
+
 ### Make a copy
 
 On the page **History**, choose **Download backup** and give it a password of at least 10
@@ -113,7 +121,7 @@ firewall, also after a new installation. Without a password, only this firewall 
 
 From the command line, `backup <file>` does the same with `kvguard -connect` on your own computer.
 
-Not in the file: logs, recordings, API tokens, second factors, certificates from Let's Encrypt and the
+Not in the file: logs, recordings, API keys, second factors, certificates from Let's Encrypt and the
 data of containers and virtual machines.
 
 ### Store copies somewhere else by itself
@@ -229,6 +237,8 @@ Then sign in:
 When you take the access away in the account, or the service ends it, the copies fail and say that you
 have to sign in again.
 
+A destination of the type `s3` has a `bucket`.
+
 ### Use a copy
 
 On the page **History**, choose **Import**. It goes into the draft, so you see the differences before
@@ -258,13 +268,13 @@ Interfaces have the names of the machine they were made on. On other hardware, c
 
 ## From another program
 
-The API is described in [API](api.md). Make a token for the program:
+The API is described in [API](api.md). Make an [API key](api-access.md) for the program:
 
 === "Web interface"
 
-    **Your account**, at the bottom of the menu: enter a name under **API tokens** and choose **Create token**. It is shown only once.
+    **Your account**, at the bottom of the menu: choose **New API key** and enter a name. Turn off **Changes need approval** if the program commits by itself. The key is shown only once.
 
-    ![Make a token](images/gui/configuration/account~api-tokens.png)
+    ![Your API keys](images/gui/configuration/account~api-keys.png)
 
 === "Command line"
 

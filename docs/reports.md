@@ -56,6 +56,7 @@ page. Tell the people on your network that you do this, because the law may ask 
 | Attacks, Threats | What [intrusion prevention](intrusion-prevention.md) and [threat blocking](threat-blocking.md) found |
 | SSL inspection | What was [opened](decryption.md), what was not, and why |
 | Published services | Requests to your own servers, their answers and where visitors come from |
+| Load balancer | Requests, errors, response time and availability of the [backends](load-balancer.md#cards-and-reports) |
 
 Filters and sorting work [as in the log](monitoring.md#filter-and-sort), also with `and`, `or`, `not`
 and brackets. The fields are `device:`, `user:`, `site:`, `app:`, `category:`,
@@ -125,6 +126,27 @@ choose something else:
 
 To send it on other days, such as every first Monday, choose a [time range](time-ranges.md) under **Or when a time range
 begins** or with `reporting during`.
+
+## All reports on the command line
+
+```
+fw> show report devices
+fw> show report users
+fw> show report countries
+fw> show report ports
+fw> show report services
+fw> show report policies
+fw> show report inspection
+fw> show report attacks
+fw> show report threats
+```
+
+Each takes a period (`hour`, `day`, `week`, `month`, `quarter` or `year`) and a [search](monitoring.md#filter-and-sort).
+`test report` sends the report by email now.
+
+```
+fw> test report
+```
 
 ## Good to know
 

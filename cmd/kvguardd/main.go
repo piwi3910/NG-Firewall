@@ -49,6 +49,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/history"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/identity"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ips"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/kube"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/linetest"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/malware"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/mobile"
@@ -66,6 +67,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/server"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/servicelog"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/strong"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/system"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/telemetry"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/threats"
@@ -222,6 +224,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	names := &classify.Names{}
 	sites := websites.New(sys.Root+websites.Dir, o.lists)
 	updates := update.NewManager(sys.Services)
+	services := kube.New(filepath.Join(o.state, cluster.KubernetesFile))
 	shell := console.New(sys.Root, o.run, sys.Services)
 	words := server.NewKeywords()
 	usage := review.OpenUsage(filepath.Join(o.state, "policy-usage.json"))
@@ -230,10 +233,12 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	var err error
 	access := portal.New(o.run, visit, ssh)
-	e, err = engine.Open(o.state, sys, first, usage, mon, dog, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, access, isolated, trap, fast, proxy, shell, words)
+	e, err = engine.Open(o.state, sys, first, usage, mon, dog, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, access, isolated, trap, fast, proxy, shell, words, services)
 	if err != nil {
 		return err
 	}
+	services.Refill, services.View = e.Refill, e.View
+	e.OnRename(services.Rename)
 	ai.People = aigateway.Look(e.Identities().All, e.Objects().Resolve)
 	if err := os.MkdirAll(o.run, 0o755); err != nil {
 		return err
@@ -257,7 +262,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 				again(render.BastionUnit)
 			}
 		},
-		cluster.DecryptFile: func() { again(render.DecryptUnit) },
+		cluster.KubernetesFile: services.Reload,
+		cluster.DecryptFile:    func() { again(render.DecryptUnit) },
 	}
 	cen.Active, cen.Replicate, certificates.Active = clu.Leads, clu.Replicate, clu.Leads
 	if o.rulesOnly {
@@ -289,6 +295,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	tele.Owner = func(t telemetry.Tuple) telemetry.Owner {
 		return telemetry.Owner(decisions.About(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)}))
 	}
+	s.Kube = services
 	s.Hardware = hardware.New(sys.Services)
 	e.Lacks = func(c model.Config) []api.Problem {
 		// Without services, ports need not be real. The cards that are there still count.
@@ -322,7 +329,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Offsite.Leads = clu.Leads
 	s.Workloads = mods.UseBackups(filepath.Join(o.state, "workload-backups.json"), s.Offsite)
 	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
-	for _, f := range []func([]model.Renamed){s.Offsite.Renamed, s.Lines.Renamed, ssh.Renamed, s.RenamedDesks} {
+	for _, f := range []func([]model.Renamed){s.Offsite.Renamed, s.Lines.Renamed, ssh.Renamed, s.RenamedDesks, s.Controllers.Renamed} {
 		e.OnRename(f)
 	}
 	e.OnMove(mods.Renamed)
@@ -340,7 +347,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	decisions.Keyword, s.Keywords = words.Of, words
 	s.Mobile, s.Ups, s.Clock = mobile.New(mon.Down), ups.New(sys.Services), clock.New(sys.Services)
 	s.Mobile.Active = clu.Active
-	mon.Power, mon.Redial, mon.Change = s.Ups.Power, s.Mobile.Redial, s.Turned
+	mon.Power, mon.Redial, mon.Change, mon.Device = s.Ups.Power, s.Mobile.Redial, s.Turned, s.Controllers.Act
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
@@ -366,6 +373,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
 	s.Catalog = catalog.Open(filepath.Join(o.state, "catalogue.json"))
+	s.Helm = sys.Root + "/usr/lib/kvguard/kvguard-helm"
 	updates.Containers = s.ContainerUpdates
 	clu.Trial = updates.Trial
 	updates.Unconfirmed = func() bool {
@@ -408,7 +416,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
-	https, err := tls.Listen("tcp", o.listen, &tls.Config{
+	https, err := tls.Listen("tcp", o.listen, strong.Server(&tls.Config{
 		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 			if c := certificates.Web(); c != nil {
 				return c, nil
@@ -416,8 +424,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 			return own.Load(), nil
 		},
 		GetConfigForClient: proofs.Config,
-		MinVersion:         tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"},
-	})
+		NextProtos:         []string{"h2", "http/1.1"},
+	}))
 	if err != nil {
 		return err
 	}
@@ -504,7 +512,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go proxy.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	dog.Run(ctx, watchdog.Do{
-		Test: monitor.Test, Monitor: mon.Result, Actions: mon.Act, Switched: func(rule string) bool { return mon.SwitchedBy("watchdog", rule) },
+		Test: monitor.Test, Monitor: mon.Result, Actions: mon.Act, Switched: func(rule string) bool {
+			return mon.SwitchedBy("watchdog", rule) || s.Controllers.SwitchedBy("watchdog", rule)
+		},
 		Container: mods.State, Module: mods.ModuleState, RestartPod: mods.Restart, RestartModule: mods.RestartModule,
 		Interface: func(ctx context.Context, name string) error {
 			for _, i := range e.Here().Interfaces {

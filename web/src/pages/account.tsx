@@ -1,16 +1,15 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
-import { Link } from "react-router";
 import { renderSVG } from "uqr";
 import { type Config, home, take, useAction, useSession } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { Lines } from "../lines";
-import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, when } from "../ui";
-import { roles } from "./access";
+import { Button, Notice, PageHead, Panel } from "../ui";
+import { Keys } from "./apikeys";
+import { texts } from "../texts/account";
 
 const none = {} as Config;
-const codeField: Field = { key: "code", label: "One-time code (TOTP)", placeholder: "123456" };
+const codeField: Field = { key: "code", label: "One-time code (TOTP)", help: texts.code, placeholder: "123456" };
 
 function Password() {
   const [item, setItem] = useState<Item>({});
@@ -20,7 +19,7 @@ function Password() {
   const differ = item.new !== item.again;
   const fields: Field[] = [
     { key: "current", label: "Current password", type: "password" },
-    { key: "new", label: "New password", type: "password", help: "At least 10 characters" },
+    { key: "new", label: "New password", type: "password", help: texts.new },
     { key: "again", label: "Confirm new password", type: "password" },
   ];
   return (
@@ -131,77 +130,20 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
   );
 }
 
-function Tokens({ user }: { user: string }) {
-  const me = useMe(user);
-  const [item, setItem] = useState<Item>({});
-  const [made, setMade] = useState("");
-  const add = useAction(() =>
-    take(home.POST("/users/{name}/tokens", { params: { path: { name: user } }, body: { name: String(item.name ?? ""), role: (item.role as "viewer" | undefined) || undefined, days: (item.days as number | undefined) || undefined } })),
-  );
-  const drop = useAction((token: string) => take(home.DELETE("/users/{name}/tokens/{token}", { params: { path: { name: user, token } } })));
-  const fields: Field[] = [
-    { key: "name", label: "Name", placeholder: "backup-script" },
-    { key: "role", label: "Maximum role", type: "choice", none: "Same as your role", options: () => roles },
-    { key: "days", label: "Lifetime (days)", type: "number", placeholder: "Until you delete it" },
-  ];
-  return (
-    <Panel title="API tokens" actions={<Link to="/api-docs" className="text-sm text-link">API documentation</Link>}>
-      <Table head={["Name", "Role", "Expires", "Last used", ""]} empty="None. A token lets a program use the API as you.">
-        {(me.data?.tokens ?? []).map((t) => (
-          <tr key={t.name}>
-            <Cell>{t.name}</Cell>
-            <Cell>{t.role ?? "yours"}</Cell>
-            <Cell>{t.expires ? when(t.expires) : "never"}</Cell>
-            <Cell>{t.lastUsed ? when(t.lastUsed) : "—"}</Cell>
-            <Cell className="w-0 py-1">
-              <IconButton label={`Delete ${t.name}`} disabled={drop.isPending} onClick={() => drop.mutate(t.name)}>
-                <Trash2 size={16} />
-              </IconButton>
-            </Cell>
-          </tr>
-        ))}
-      </Table>
-      <form
-        className="@container space-y-4 border-t border-line p-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add.mutate(undefined, { onSuccess: (t) => (setMade(t.token), setItem({})) });
-        }}
-      >
-        {(add.error ?? drop.error) && <Notice tone="bad">{(add.error ?? drop.error)?.message}</Notice>}
-        {made && (
-          <Notice tone="good">
-            Copy the token now. It is not shown again.
-            <code data-private className="mt-1 block break-all">{made}</code>
-          </Notice>
-        )}
-        <Lines fields={fields}>
-          {(f) => <Input key={f.key} field={f} item={item} config={none} onChange={(v) => (setMade(""), setItem({ ...item, [f.key]: v }))} />}
-        </Lines>
-        <div className="flex justify-end">
-          <Button type="submit" disabled={!item.name || add.isPending}>
-            Create token
-          </Button>
-        </div>
-      </form>
-    </Panel>
-  );
-}
-
 const useMe = (user: string) => useQuery({ queryKey: ["users"], queryFn: () => take(home.GET("/users")), select: (all) => all.find((u) => u.name === user) });
 
 export function Account() {
   const session = useSession().data;
   const me = useMe(session?.username ?? "");
   if (!session) return null;
-  if (!session.account) return <PageHead title={session.username} about="You signed in through an outside service. Your password and second factor are managed there." />;
+  if (!session.account) return <PageHead title={session.username} about={texts.sessionUsername} />;
   return (
     <>
       <PageHead title="Your account" about={session.username} />
       <div className="space-y-4">
         {me.data?.password && <Password />}
         {me.data && me.data.password && <TwoFactor on={me.data.twoFactor} />}
-        <Tokens user={session.username} />
+        <Keys user={session.username} />
       </div>
     </>
   );

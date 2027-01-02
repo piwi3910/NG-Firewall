@@ -46,6 +46,32 @@ const blocked = ["deny", "reject", "block"];
 
 const talk = { id: "example", title: "Why does the guest network have no websites?", user: "admin", started: ago(4), busy: false, problems: 0, proposals: 1 };
 
+/** The load balancer at work. One of its servers is down and one drains. */
+function balancers() {
+  const server = (name, address, state, total, more = {}) => ({
+    name, entry: name, address, state, connections: 0, queued: 0, perSecond: 0, weight: state === "draining" ? 0 : 1, totalConnections: total, bytesIn: total * 2200, bytesOut: total * 142e3, errors: 0,
+    answers: { ok: Math.round(total * 0.95), redirect: Math.round(total * 0.03), clientError: Math.round(total * 0.02), serverError: 0 }, times: { queue: 0, connect: 1, response: 24, total: 61 }, failures: 0, changedSeconds: 3 * 86400, downSeconds: 0, checkMilliseconds: 4, ...more,
+  });
+  const servers = [
+    server("web1", "192.168.1.10:8080", "up", 10412, { connections: 14, perSecond: 41, maxConnections: 200 }),
+    server("web2", "192.168.1.11:8080", "up", 7818, { connections: 11, perSecond: 32, maxConnections: 200, times: { queue: 0, connect: 1, response: 31, total: 77 } }),
+    server("web3", "192.168.1.12:8080", "down", 2204, { failures: 2, errors: 9, changedSeconds: 1100, check: "Layer4 connection problem: Connection refused" }),
+    server("old", "192.168.1.9:8080", "draining", 1730, { connections: 2, changedSeconds: 5400 }),
+  ];
+  const mail = ["mx1", "mx2"].map((n, i) => ({ ...server(n, `192.168.1.${30 + i}:25`, "up", 420 - i * 9, { connections: 1, perSecond: 1 }), answers: undefined }));
+  const sum = (l, k) => l.reduce((a, x) => a + (x[k] ?? 0), 0);
+  const backend = (name, mode, of, more) => ({ name, pool: name, mode, up: true, servers: of, retries: 0, queued: 0, ...Object.fromEntries(["connections", "perSecond", "totalConnections", "bytesIn", "bytesOut", "errors"].map((k) => [k, sum(of, k)])), changedSeconds: 3 * 86400, downSeconds: 0, ...more });
+  const front = (zone, port, mode, service, more) => ({ zone, port, mode, services: [service], up: true, mostConnections: 96, maxConnections: 20000, bytesIn: 0, bytesOut: 0, denied: 0, errors: 0, ...more });
+  return {
+    running: true, uptimeSeconds: 3 * 86400, connections: 58, maxConnections: 20000,
+    frontends: [
+      front("outside", 443, "https", "shop", { connections: 27, perSecond: 9, requestsPerSecond: 73, totalConnections: 4120, totalRequests: 22164, bytesIn: 49e6, bytesOut: 3.1e9, denied: 12, errors: 3, answers: { ok: 21055, redirect: 665, clientError: 443, serverError: 1 } }),
+      front("outside", 25, "tcp", "mail", { connections: 2, perSecond: 2, totalConnections: 831, bytesIn: 1.8e6, bytesOut: 118e6, mostConnections: 8 }),
+    ],
+    backends: [backend("shop", "https", servers, { retries: 4, answers: { ok: 21055, redirect: 665, clientError: 443, serverError: 1 }, times: { queue: 0, connect: 1, response: 27, total: 68 } }), backend("mail", "tcp", mail, { times: { queue: 0, connect: 2, response: 0, total: 900 } })],
+  };
+}
+
 export const status = {
   "/assistant": { enabled: true, model: "example-model", withoutLogs: false, tokensToday: 18400, dailyTokens: 1000000, conversations: [talk] },
   "/assistant/conversations/example": {
@@ -96,12 +122,33 @@ export const status = {
       ],
       machine: { processor: wave(n, 6, 31, 2), memory: wave(n, 22, 24, 4), connections: wave(n, 310, 520, 5), temperature: wave(n, 46, 55, 2) },
       log: { allowed: wave(n, 18, 64, 6), blocked: wave(n, 1, 14, 7), alerts: wave(n, 0, 0.3, 8) },
+      published: [
+        { name: "shop", requests: wave(n, 24, 96, 2), errors: wave(n, 0, 0.6, 9), response: wave(n, 18, 42, 4), up: Array(n).fill(100).fill(66.7, 250) },
+        { name: "mail", requests: wave(n, 2, 11, 5), errors: wave(n, 0, 0.1, 3), response: wave(n, 1, 4, 6), up: Array(n).fill(100) },
+      ],
     };
   },
   "/status/controllers": () => {
     const port = (id, up, vlan, uplink) => ({ id: String(id), up, vlan, uplink });
     const networks = [{ name: "Default", vlan: 0 }, { name: "things", vlan: 20 }, { name: "cameras", vlan: 30 }];
+    // What can be turned on and off follows from the ports and Wi-Fi networks.
+    const whole = (s) => ({
+      readOnly: false, ...s,
+      equipment: s.equipment.map((e) => ({ canReboot: true, ...e })),
+      interfaces: [
+        ...(s.interfaces ?? []),
+        ...s.equipment.flatMap((e) => e.ports.map((p) => ({ id: `${e.mac}/${p.id}`, name: /^\d+$/.test(p.id) ? `Port ${p.id}` : p.id, kind: "port", equipment: e.mac, port: p.id, enabled: p.id !== "7", up: p.up, locked: p.uplink ? "It leads to this firewall or to other equipment, so turning it off could cut off a part of the network" : undefined }))),
+        ...s.wifi.map((w) => ({ id: `wifi/${w.id}`, name: w.name, kind: "wifi", wifi: w.id, enabled: w.enabled })),
+      ],
+    });
+    const router = "02:00:00:00:01:04";
     return [
+      { name: "mobile", type: "openwrt", state: "connected", product: "OpenWrt", version: "24.10.4", seen: ago(0), devices: 1, networks: [networks[0]], wifi: [],
+        equipment: [{ mac: router, name: "5g-router", model: "Example 5G CPE", kind: "switch", version: "24.10.4", up: true, ports: [port("lan1", true, 0, true), port("lan2", false, 0)] }],
+        interfaces: [
+          { id: "lan", name: "lan", kind: "network", equipment: router, enabled: true, up: true, locked: "This firewall reaches the device there, and could not turn it on again" },
+          { id: "wwan", name: "wwan", kind: "mobile", equipment: router, enabled: false, up: false, switchedBy: "watchdog main-line" },
+        ] },
       { name: "home", type: "unifi", state: "connected", product: "UniFi Network", version: "10.6.111", seen: ago(0), devices: 14, networks,
         equipment: [
           { mac: "02:00:00:00:01:01", name: "Cupboard", model: "USW-24-PoE", kind: "switch", address: "192.168.1.2", version: "7.2.123", up: true, ports: [port(1, true, 0, true), port(2, true, 0, true), port(3, true, 0), port(4, true, 30), port(5, false, 0), port(6, true, 20), port(7, false, 0), port(8, false, 0)] },
@@ -110,7 +157,7 @@ export const status = {
         wifi: [{ id: "a", name: "Home", vlan: 0, enabled: true }, { id: "b", name: "Things", vlan: 20, enabled: true }] },
       { name: "garage", type: "mikrotik", state: "connected", product: "RouterOS", version: "7.22", seen: ago(0), devices: 3, networks, wifi: [],
         equipment: [{ mac: "02:00:00:00:01:03", name: "garage", model: "CRS310-8G+2S+", kind: "switch", version: "7.22", up: true, ports: [port("ether1", true, 0, true), port("ether2", true, 0)] }] },
-    ];
+    ].map(whole);
   },
   "/status/virtual-machines": () => [
     { name: "debian", address: "192.168.60.2", hardwareAddress: "52:54:0a:31:7c:02", state: "running", screen: true, memoryBytes: 2.2e9, cpuPercent: 3.4, diskBytes: 1.9e9 },
@@ -456,9 +503,8 @@ export const status = {
       ],
     };
   },
-  "/status/published": [
-    { name: "shop", up: true, connections: 3, totalConnections: 18230, bytesIn: 41e6, bytesOut: 2.6e9, servers: [{ name: "web1", address: "192.168.1.10:8080", state: "up", connections: 3, totalConnections: 18230 }] },
-  ],
+  "/status/published": () => balancers().backends,
+  "/status/load-balancers": () => balancers(),
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
   "/status/antivirus": () => ({ active: true, ready: true, version: "1.4.3", signatures: "27860", signaturesFrom: ago(400), scanned: 48210, found: 2, stopped: 2, skipped: 14, failed: 0 }),
   "/status/proxy": () => ({
@@ -618,8 +664,71 @@ export const more = {
 const list = (name, title, entries, license, more = {}) => ({ name, title, used: true, entries, updated: ago(95), license, ...more });
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
+/** A short recording of a terminal. */
+export const cast = [
+  { version: 2, width: 100, height: 22 },
+  [0.2, "o", "root@nas:~# "],
+  [0.9, "o", "systemctl status nginx --no-pager\r\n"],
+  [1.2, "o", "\u001b[32m●\u001b[0m nginx.service - A high performance web server\r\n     Loaded: loaded (/lib/systemd/system/nginx.service; enabled)\r\n     Active: \u001b[32mactive (running)\u001b[0m since Mon 2026-06-01 08:12:44 UTC\r\n   Main PID: 812 (nginx)\r\n\r\nroot@nas:~# "],
+  [6, "o", "df -h /srv\r\nFilesystem      Size  Used Avail Use% Mounted on\r\n/dev/sda1       7.3T  4.1T  3.2T  57% /srv\r\nroot@nas:~# "],
+  [14, "o", "exit\r\n"],
+].map((x) => JSON.stringify(x)).join("\n") + "\n";
+
 export const inDoc = {
+  "ssh-bastion": {
+    "/status/bastion": () => ({
+      enabled: true, running: true,
+      publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOfTheBastionForServersInside00 kvguard-bastion",
+      authority: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleAuthorityOfTheBastionForServers kvguard-authority",
+      fingerprint: "SHA256:dGhpcyBpcyBvbmx5IGFuIGV4YW1wbGUgb2YgYSBrZXk",
+      requests: [{ id: "k3v9x2m7q4ab", user: "ann", address: "198.51.100.24", server: "billing", kind: "shell", asked: ago(1) }],
+      sessions: [
+        { id: "a", user: "ann", address: "198.51.100.24", server: "nas", kind: "shell", started: ago(12), recorded: true },
+        { id: "b", user: "ben", address: "203.0.113.90", server: "web", kind: "shell", started: ago(25), recorded: false, portal: true, until: ago(-35) },
+      ],
+      hostKeys: [],
+    }),
+    "/status/bastion/recordings": () => [
+      { id: "c", user: "ann", address: "198.51.100.24", server: "nas", started: ago(200), seconds: 14, size: 812 },
+      { id: "d", user: "ben", address: "203.0.113.90", server: "web", command: "apt list --upgradable", started: ago(1500), seconds: 3, size: 2210 },
+    ],
+  },
+  "api-access": {
+    "/status/api": { port: 443, zones: ["lab"], mcp: true, mcpPath: "/mcp", sections: [{ name: "policies", word: "policy" }, { name: "addresses", word: "address" }] },
+    "/users": () => {
+      const at = (days) => new Date(Date.now() + days * 864e5).toISOString();
+      return [
+        { name: "admin", role: "admin", groups: [], password: true, twoFactor: true, sessions: 1, tokens: [
+          { name: "claude-code", client: "https://claude.ai/oauth/claude-code-client-metadata", description: "Claude Code on my laptop", approval: true, requestsPerMinute: 300, expires: at(81), lastUsed: at(-0.01), lastAddress: "192.168.1.34", requests: 1204 },
+          { name: "terraform", role: "operator", sections: ["policies", "addresses"], sources: ["192.168.1.20"], requestsPerMinute: 300, expires: at(60), lastUsed: at(-0.4), lastAddress: "192.168.1.20", requests: 8311 },
+        ] },
+        { name: "monitoring", role: "viewer", groups: [], password: false, twoFactor: false, sessions: 0, tokens: [{ name: "prometheus", role: "metrics", sources: ["192.168.1.21"], expires: at(5), lastUsed: at(-0.001), lastAddress: "192.168.1.21", requests: 412770 }] },
+      ];
+    },
+    "/change-requests": () => [
+      { id: 4, state: "open", title: "Let the printer reach the lab", reason: "The scan folder moved to the server in the lab.", user: "admin", token: "claude-code", created: new Date(Date.now() - 6e5).toISOString(), commands: ["set zone lab access ping"], warnings: [], changes: [{ path: ["zones", "lab", "access"], kind: "added", after: "ping" }] },
+      { id: 3, state: "applied", title: "Name the networks of the lab", user: "admin", token: "terraform", created: new Date(Date.now() - 9e7).toISOString(), commands: [], warnings: [], changes: [{ path: ["zones", "lab", "description"], kind: "added", after: "Lab" }], decidedBy: "admin", decided: new Date(Date.now() - 8e7).toISOString(), version: 12 },
+    ],
+  },
   routing: { "/status/routes": routingTable },
+  kubernetes: {
+    "/status/kubernetes": () => {
+      const service = (namespace, name, port, ready) => ({ namespace, name, ports: [{ name: "http", port, ready, reach: ["node-port", "pod"] }] });
+      const route = (kind, name, host, service, more) => ({ kind, namespace: "shop", name, host, path: "/", service, accepted: true, reverseProxy: "cluster", addresses: ["198.51.100.10"], ...more });
+      return [
+        { name: "firewall", connected: true, services: [], routes: [] },
+        {
+          name: "home", connected: true, updated: ago(0), operator: "0.4.0",
+          services: [service("monitoring", "grafana", 3000, 1), service("shop", "api", 8080, 2), service("shop", "web", 80, 3)],
+          routes: [
+            route("Ingress", "shop", "shop.apps.example.com", "web"),
+            route("HTTPRoute", "api", "api.apps.example.com", "api"),
+            route("Ingress", "bank", "bank.example.net", "web", { accepted: false, reverseProxy: undefined, addresses: undefined, message: "The name is not among the host names that the reverse proxy on the firewall allows" }),
+          ],
+        },
+      ];
+    },
+  },
   "vm-backup": {
     "/status/modules": [
       { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import type { components } from "../schema";
 import { type Config, type Problem, client, drop, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
-import { Editor, ended, expiresField, type Field, Input, type Item, useNaming } from "../form";
+import { choices, Editor, ended, expiresField, type Field, Input, type Item, useNaming } from "../form";
 import { Words } from "../collection";
 import { Making } from "../making";
 import { OffNote, offRow, setOff, Turn } from "../turn";
@@ -17,6 +17,8 @@ import { propose } from "../propose";
 import { type Side, isVpn, moveToZone, readWireguard, sideOf } from "../tunnels";
 import { Trust } from "./certificates";
 import { PeerState, peerHeads, Traffic } from "./joined";
+import type { About } from "../help";
+import { texts } from "../texts/vpn";
 
 type Schemas = components["schemas"];
 type Interface = Schemas["Interface"];
@@ -37,17 +39,17 @@ const kinds: Record<Side, Partial<Record<Kind, string>>> = {
     site: "IPsec site-to-site (initiator)",
   },
 };
-const pages: Record<Side, { to: string; title: string; about: string; none: string }> = {
+const pages: Record<Side, { to: string; title: string; about: About; none: string }> = {
   servers: {
     to: "/vpn",
     title: "VPN servers",
-    about: "Phones, laptops and other firewalls connect to this one.",
+    about: texts.vpnServers,
     none: "No VPN servers yet.",
   },
   clients: {
     to: "/vpn-clients",
     title: "VPN clients",
-    about: "This firewall connects to another one or to a VPN provider.",
+    about: texts.vpnClients,
     none: "This firewall does not connect to a VPN yet.",
   },
 };
@@ -69,62 +71,85 @@ const outer = ["name", "description", "addresses", "mtu"];
 
 const shared = ["wireguard", "ipsec", "openvpn"];
 
+/** An OpenVPN client whose file was read. A new one gets all this from its file. */
+const connects = (i: Item) => is("ovpnClient")(i) && !i.fresh;
+const protects = (i: Item) => connects(i) && Boolean(i.keyProtection) && i.keyProtection !== "off";
+
 const tunnelFields: Field[] = [
-  { key: "name", label: "Name", help: "Up to 15 letters, digits and dashes, such as vpn0" },
+  { key: "name", label: "Name", help: texts.name },
   { key: "description", label: "Description" },
-  { key: "zone", label: "Zone", options: names("zones"), help: "Choose a zone or type a new name. Policies of this zone decide what the tunnel may reach" },
-  { key: "addresses", label: "Tunnel interface address", net: { take: "new", only: "ipv4" }, type: "list", placeholder: "10.8.0.1/24", help: "Devices get an address from the same network", show: serves },
-  { key: "addresses", label: "Tunnel interface address", type: "list", placeholder: "10.8.0.2/32", help: "The other side tells which one", show: (i) => is("wireguard")(i) && !serves(i) },
-  { key: "addresses", label: "Tunnel interface address", type: "list", placeholder: "10.255.0.1/30", help: "Usually not needed", show: is("site") },
-  { key: "addresses", label: "Tunnel interface address", type: "list", placeholder: "10.9.0.1/24", help: "Optional. It can be in the network for users", show: is("users") },
-  { key: "addresses", label: "Tunnel interface address", net: { take: "new" }, type: "list", placeholder: "10.10.0.1/24", help: "Devices get an address from the same network. Add one for IPv6 if they should have that too", show: is("ovpnServer") },
-  { key: "listenPort", label: "Listen port", type: "number", placeholder: "51820", help: "Others connect to this UDP port. Empty means this firewall only connects to others, and the tunnel is under VPN clients", show: is("wireguard") },
-  { key: "publicAddress", label: "Public endpoint (hostname or IP)", placeholder: "vpn.example.com", help: "Goes into the settings of new devices", show: serves },
-  { key: "clientNetworks", label: "Client routes (split tunneling)", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Used for new devices. Empty sends all their traffic through the tunnel", show: serves },
-  { key: "publicAddress", label: "Public endpoint (hostname or IP)", placeholder: "vpn.example.com", help: "Goes into the files of new devices", show: is("ovpnServer") },
+  { key: "zone", label: "Zone", options: names("zones"), help: texts.zone },
+  { key: "addresses", label: "Tunnel interface address", net: { take: "new", only: "ipv4" }, type: "list", placeholder: "10.8.0.1/24", help: texts.addresses, show: serves },
+  { key: "addresses", label: "Tunnel interface address", type: "list", placeholder: "10.8.0.2/32", help: texts.addresses2, show: (i) => is("wireguard")(i) && !serves(i) },
+  { key: "addresses", label: "Tunnel interface address", type: "list", placeholder: "10.255.0.1/30", help: texts.addresses3, show: is("site") },
+  { key: "addresses", label: "Tunnel interface address", type: "list", placeholder: "10.9.0.1/24", help: texts.addresses4, show: is("users") },
+  { key: "addresses", label: "Tunnel interface address", net: { take: "new" }, type: "list", placeholder: "10.10.0.1/24", help: texts.addresses5, show: is("ovpnServer") },
+  { key: "listenPort", label: "Listen port", type: "number", placeholder: "51820", help: texts.listenPort, show: is("wireguard") },
+  { key: "publicAddress", label: "Public endpoint (hostname or IP)", placeholder: "vpn.example.com", help: texts.publicAddress, show: serves },
+  { key: "clientNetworks", label: "Client routes (split tunneling)", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: texts.clientNetworks, show: serves },
+  { key: "publicAddress", label: "Public endpoint (hostname or IP)", placeholder: "vpn.example.com", help: texts.publicAddress2, show: is("ovpnServer") },
   {
     key: "signIn",
     label: "Client authentication",
     type: "choice",
     none: "Certificate and password",
     options: () => [{ value: "certificate", label: "Certificate only" }],
-    help: "With the password also comes the code of the second factor, for users who have one. Devices of nobody in particular only need their file",
+    help: texts.signIn,
     show: is("ovpnServer"),
   },
-  { key: "clientNetworks", label: "Client routes (split tunneling)", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Empty sends all their traffic through the tunnel", show: is("ovpnServer") },
-  { key: "serverName", label: "Public endpoint (hostname or IP)", placeholder: "vpn.example.com", help: "People enter this as the server", show: is("users") },
-  { key: "certificate", label: "Certificate", type: "choice", none: "Generated by the firewall", options: certificates, help: "With one from a public authority, devices need nothing installed. It must have the name above. Windows needs one with an RSA key", show: is("users") },
-  { key: "addressPool", label: "Client address pool (IPv4)", net: { take: "pool", only: "ipv4" }, placeholder: "10.9.0.0/24", help: "Each connection gets an address from it", show: is("users") },
-  { key: "addressPoolIpv6", label: "Client address pool (IPv6)", placeholder: "fd00:9::/64", help: "Each connection gets an address from it too. Empty means only IPv4", show: is("users") },
-  { key: "remoteAddress", label: "Remote gateway", options: fixedObjects, placeholder: "branch.example.com", help: "Empty means the other firewall connects to this one, and the tunnel is under VPN servers", show: is("site") },
-  { key: "remoteId", label: "Remote ID", help: "Optional when its address is an IP address", show: is("site") },
-  { key: "localId", label: "Local ID", placeholder: "Its address", show: is("site") },
-  { key: "presharedKey", label: "Pre-shared key (PSK)", type: "password", help: "The same on both firewalls", show: is("site") },
-  { key: "remoteNetworks", label: "Remote subnets", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: "Empty means all. Then add static routes into the tunnel", show: is("site") },
-  { key: "localNetworks", label: "Local subnets", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Empty means all", show: is("site") },
-  { key: "localNetworks", label: "Client routes (split tunneling)", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Empty sends all their traffic through the tunnel", show: is("users") },
-  { key: "clientDns", label: "Pushed DNS servers", net: {}, type: "list", options: fixedObjects, show: (i) => serves(i) || is("users")(i) },
-  { key: "clientDns", label: "Pushed DNS servers", net: {}, type: "list", options: fixedObjects, help: "Empty means this firewall, if its zone may use DNS here", show: is("ovpnServer"), more: true },
-  { key: "servers", label: "Remote server", type: "list", placeholder: "vpn.example.com:1194", help: "With several, the next one is tried when one does not answer", show: (i) => is("ovpnClient")(i) && !i.fresh },
-  { key: "username", label: "Username", help: "If the server asks for one", show: is("ovpnClient") },
-  { key: "password", label: "Password", type: "password", show: is("ovpnClient") },
-  { key: "remoteNetworks", label: "Remote subnets", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: "The firewall makes routes to them. For internet traffic, use a policy with this tunnel as the way out", show: is("ovpnClient") },
+  { key: "clientNetworks", label: "Client routes (split tunneling)", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: texts.clientNetworks2, show: is("ovpnServer") },
+  { key: "serverName", label: "Public endpoint (hostname or IP)", placeholder: "vpn.example.com", help: texts.serverName, show: is("users") },
+  { key: "certificate", label: "Certificate", type: "choice", none: "Generated by the firewall", options: certificates, help: texts.certificate, show: is("users") },
+  { key: "addressPool", label: "Client address pool (IPv4)", net: { take: "pool", only: "ipv4" }, placeholder: "10.9.0.0/24", help: texts.addressPool, show: is("users") },
+  { key: "addressPoolIpv6", label: "Client address pool (IPv6)", placeholder: "fd00:9::/64", help: texts.addressPoolIpv6, show: is("users") },
+  { key: "remoteAddress", label: "Remote gateway", options: fixedObjects, placeholder: "branch.example.com", help: texts.remoteAddress, show: is("site") },
+  { key: "remoteId", label: "Remote ID", help: texts.remoteId, show: is("site") },
+  { key: "localId", label: "Local ID", help: texts.localId, placeholder: "Its address", show: is("site") },
+  { key: "presharedKey", label: "Pre-shared key (PSK)", type: "password", help: texts.presharedKey, show: is("site") },
+  { key: "remoteNetworks", label: "Remote subnets", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: texts.remoteNetworks, show: is("site") },
+  { key: "localNetworks", label: "Local subnets", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: texts.localNetworks, show: is("site") },
+  { key: "localNetworks", label: "Client routes (split tunneling)", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: texts.localNetworks2, show: is("users") },
+  { key: "clientDns", label: "Pushed DNS servers", help: texts.clientDns, net: {}, type: "list", options: fixedObjects, show: (i) => serves(i) || is("users")(i) },
+  { key: "clientDns", label: "Pushed DNS servers", net: {}, type: "list", options: fixedObjects, help: texts.clientDns2, show: is("ovpnServer"), more: true },
+  { key: "servers", label: "Remote server", type: "list", placeholder: "vpn.example.com:1194", help: texts.servers, show: connects },
+  { key: "username", label: "Username", help: texts.username, show: is("ovpnClient") },
+  { key: "password", label: "Password", help: texts.password, type: "password", show: is("ovpnClient") },
+  { key: "remoteNetworks", label: "Remote subnets", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: texts.remoteNetworks2, show: is("ovpnClient") },
   {
     key: "protocol",
     label: "Protocol",
     type: "choice",
     none: "UDP",
     options: () => [{ value: "tcp", label: "TCP" }],
-    help: "TCP is slower, but gets through networks that only let a few ports through",
+    help: texts.protocol,
     show: (i) => is("ovpnServer")(i) || (is("ovpnClient")(i) && !i.fresh),
     more: true,
   },
-  { key: "port", label: "Listen port", type: "number", placeholder: "1194", help: "With TCP, not 22, 53, 80 or 443, which the firewall uses itself", show: is("ovpnServer"), more: true },
-  { key: "serverName", label: "Server certificate name (verify-x509-name)", help: "Empty accepts each server of its authority", show: (i) => is("ovpnClient")(i) && !i.fresh, more: true },
-  { key: "anyCertificate", label: "Skip server certificate EKU check (remote-cert-tls)", type: "check", help: "Only for old servers. Another client of that VPN could pretend to be the server", show: (i) => is("ovpnClient")(i) && !i.fresh, more: true },
+  { key: "port", label: "Listen port", type: "number", placeholder: "1194", help: texts.port, show: is("ovpnServer"), more: true },
+  { key: "serverName", label: "Server certificate name (verify-x509-name)", help: texts.serverName2, show: connects, more: true },
+  { key: "anyCertificate", label: "Skip server certificate EKU check (remote-cert-tls)", type: "check", help: texts.anyCertificate, show: connects, more: true },
+  {
+    key: "keyProtection",
+    label: "TLS control channel protection",
+    type: "choice",
+    none: "Off",
+    options: () => [
+      { value: "tls-auth", label: "tls-auth" },
+      { value: "tls-crypt", label: "tls-crypt" },
+      { value: "tls-crypt-v2", label: "tls-crypt-v2" },
+    ],
+    help: texts.keyProtection,
+    show: connects,
+    more: true,
+  },
+  { key: "sharedKey", label: "Static key", type: "file", placeholder: "-----BEGIN OpenVPN Static key V1-----", help: texts.sharedKey, show: protects, more: true },
+  { key: "keyDirection", label: "Key direction", type: "choice", none: "Bidirectional", options: () => [{ value: "0", label: "0" }, { value: "1", label: "1" }], help: texts.keyDirection, show: (i) => connects(i) && i.keyProtection === "tls-auth", more: true },
+  { key: "ciphers", label: "Data ciphers", type: "list", only: true, any: "AES-GCM and ChaCha20-Poly1305", options: choices("aes-256-gcm", "aes-128-gcm", "chacha20-poly1305", "aes-256-cbc", "aes-192-cbc", "aes-128-cbc"), help: texts.ciphers, show: connects, more: true },
+  { key: "digest", label: "HMAC digest", type: "choice", none: "SHA-1", options: () => ["sha256", "sha384", "sha512"].map((value) => ({ value, label: value.replace("sha", "SHA-") })), help: texts.digest, show: connects, more: true },
+  { key: "framing", label: "Compression framing", type: "check", help: texts.framing, show: connects, more: true },
   {
     key: "encryption",
-    label: "Cipher proposals",
+    label: "Cipher proposals", help: texts.encryption,
     type: "choice",
     none: "Recommended",
     options: () => [
@@ -142,34 +167,34 @@ const tunnelFields: Field[] = [
       { value: "required", label: "Required" },
       { value: "off", label: "Off" },
     ],
-    help: "Keeps traffic that somebody records today unreadable later",
+    help: texts.postQuantum,
     show: is("site", "users"),
   },
-  { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic", show: (i) => !is("ovpnClient")(i) || !i.fresh, more: true },
+  { key: "mtu", label: "MTU", help: texts.mtu, type: "number", placeholder: "Automatic", show: (i) => !is("ovpnClient")(i) || !i.fresh, more: true },
 ];
 
-const openvpnFile: Field = { key: "file", label: "OpenVPN profile (.ovpn)", type: "file", placeholder: "client\nremote vpn.example.com 1194\n…", help: "The .ovpn file. Programs that it wants to run never run here" };
+const openvpnFile: Field = { key: "file", label: "OpenVPN profile (.ovpn)", type: "file", placeholder: "client\nremote vpn.example.com 1194\n…", help: texts.file };
 
-const userField: Field = { key: "user", label: "User", type: "choice", none: "None", options: users, help: "Policies can name this user. A disabled user loses access" };
-const offField: Field = { key: "disabled", label: "Disabled", type: "check" };
+const userField: Field = { key: "user", label: "User", type: "choice", none: "None", options: users, help: texts.user };
+const offField: Field = { key: "disabled", label: "Disabled", help: texts.disabled, type: "check" };
 
 const peerFields: Field[] = [
   { key: "name", label: "Name" },
   { key: "description", label: "Description" },
-  { key: "publicKey", label: "Peer public key" },
-  { key: "networks", label: "Allowed IPs", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: "For a single device, its address in the tunnel, such as 10.8.0.2/32" },
-  { key: "endpoint", label: "Remote server", placeholder: "branch.example.com:51820", help: "Empty means the other side connects to this firewall" },
-  { key: "presharedKey", label: "Pre-shared key", type: "password", help: "Optional. The same on both sides" },
-  { key: "keepaliveSeconds", label: "Persistent keepalive (seconds)", type: "number", placeholder: "Off", help: "25 helps when a side is behind another router" },
+  { key: "publicKey", label: "Peer public key", help: texts.publicKey },
+  { key: "networks", label: "Allowed IPs", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: texts.networks },
+  { key: "endpoint", label: "Remote server", placeholder: "branch.example.com:51820", help: texts.endpoint },
+  { key: "presharedKey", label: "Pre-shared key", type: "password", help: texts.presharedKey2 },
+  { key: "keepaliveSeconds", label: "Persistent keepalive (seconds)", type: "number", placeholder: "Off", help: texts.keepaliveSeconds },
   userField,
   expiresField,
   offField,
 ];
 
 const clientFields: Field[] = [
-  { key: "name", label: "EAP username" },
+  { key: "name", label: "EAP username", help: texts.name2 },
   { key: "description", label: "Description" },
-  { key: "password", label: "EAP password", type: "password", help: "Empty makes a new one, but does not show it. Use Add device for that" },
+  { key: "password", label: "EAP password", type: "password", help: texts.password2 },
   userField,
   expiresField,
   offField,
@@ -179,8 +204,8 @@ const openvpnFields: Field[] = [
   { key: "name", label: "Name" },
   { key: "description", label: "Description" },
   userField,
-  { key: "addresses", label: "Tunnel address", type: "list", placeholder: "10.10.0.2", help: "From the network of the tunnel. It stays the same each time" },
-  { key: "networks", label: "Allowed IPs", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: "For another firewall or router. The firewall makes routes to them" },
+  { key: "addresses", label: "Tunnel address", type: "list", placeholder: "10.10.0.2", help: texts.addresses6 },
+  { key: "networks", label: "Allowed IPs", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: texts.networks2 },
   expiresField,
   offField,
 ];
@@ -234,11 +259,11 @@ function bring(c: Config, item: Item) {
 
 const isOpenvpn = (i: Item) => /^\s*(remote|client|<ca>)(\s|$)/m.test(String(i.file ?? ""));
 const fileFields: Field[] = [
-  { key: "file", label: "File", type: "file", placeholder: "[Interface]\nPrivateKey = …", help: "The .conf file of WireGuard or the .ovpn file of OpenVPN that the other side made for this firewall. DNS servers in it are not used" },
-  { key: "username", label: "Username", help: "If the server asks for one", show: isOpenvpn },
+  { key: "file", label: "File", type: "file", placeholder: "[Interface]\nPrivateKey = …", help: texts.file2 },
+  { key: "username", label: "Username", help: texts.username2, show: isOpenvpn },
   { key: "password", label: "Password", type: "password", show: isOpenvpn },
-  { key: "name", label: "Name", help: "Up to 15 letters, digits and dashes, such as vpn0" },
-  { key: "zone", label: "Zone", options: names("zones"), help: "Choose a zone or type a new name. Policies decide what goes to it. A provider belongs in a zone of its own" },
+  { key: "name", label: "Name", help: texts.name3 },
+  { key: "zone", label: "Zone", options: names("zones"), help: texts.zone2 },
 ];
 
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -302,7 +327,7 @@ function AddDevice({ tunnel, config, onClose }: { tunnel: Interface; config: Con
         }}
       >
         {add.error && <Notice tone="bad">{[add.error.message, ...((add.error as { problems?: Problem[] }).problems ?? []).map((p) => p.message)].join(". ")}</Notice>}
-        {naming.wrap({ key: "name", label: "Name", placeholder: "anna-phone", help: "Letters, digits, dashes and underscores" }, item, (f, shown) => (
+        {naming.wrap({ key: "name", label: "Name", placeholder: "anna-phone", help: texts.name4 }, item, (f, shown) => (
           <Input field={f} item={shown} config={config} onChange={(v) => setItem({ ...item, name: v })} />
         ))}
         <Input field={userField} item={item} config={config} onChange={(v) => setItem({ ...item, user: v })} />
@@ -375,7 +400,7 @@ export function Vpn({ side }: { side: Side }) {
       {open?.what === "tunnel" && (
         <Editor
           title={open.tunnel ? `Edit tunnel ${open.tunnel.name}` : "Add tunnel"}
-          fields={open.tunnel ? [...tunnelFields, { ...openvpnFile, label: "Replace OpenVPN profile", help: "Only when the server gave you another one. It replaces the keys and servers", show: is("ovpnClient"), more: true }] : [kind, { ...openvpnFile, show: is("ovpnClient") }, ...tunnelFields]}
+          fields={open.tunnel ? [...tunnelFields, { ...openvpnFile, label: "Replace OpenVPN profile", help: texts.onlyWhenTheServerGave, show: is("ovpnClient"), more: true }] : [kind, { ...openvpnFile, show: is("ovpnClient") }, ...tunnelFields]}
           initial={open.tunnel ? toForm(open.tunnel, config) : { name: "", kind: "wireguard", zone: "vpn", fresh: true, ...(side === "servers" ? { listenPort: 51820 } : {}) }}
           config={config}
           // The form is flat, so leave out the part of the path that names the type.

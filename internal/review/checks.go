@@ -22,11 +22,11 @@ const (
 // importance.
 var checks = []check{
 	{"management-from-internet", access, high, "The internet cannot reach the web interface or SSH of the firewall", (*reviewer).management},
-	{"service-from-internet", access, high, "The internet cannot use the DNS, time, SNMP and RADIUS services of the firewall", (*reviewer).services},
+	{"service-from-internet", access, high, "The internet cannot use the DNS, time, SNMP, RADIUS and API services of the firewall", (*reviewer).services},
 	{"two-factor", access, high, "Everyone who manages the firewall with a password also needs a second factor", (*reviewer).twoFactor},
 	{"portal-two-factor", access, high, "Everyone on the SSL VPN portal needs a second factor", (*reviewer).portalTwoFactor},
 	{"open-sign-in", access, high, "Outside sign-in services only let in your own people", (*reviewer).providers},
-	{"endless-token", access, medium, "Tokens that can change the firewall have an end date", (*reviewer).tokens},
+	{"endless-token", access, medium, "API keys that can change the firewall have an end date", (*reviewer).tokens},
 	{"long-session", access, low, "Who signs in has to do it again after a day", (*reviewer).sessions},
 	{"own-certificate", access, low, "The web interface has a certificate that browsers trust", (*reviewer).certificate},
 
@@ -42,6 +42,7 @@ var checks = []check{
 	{"no-attacker-blocking", protection, medium, "Who tries passwords from the internet is blocked", (*reviewer).attackers},
 	{"no-dns-filter", protection, low, "Names of malware and phishing sites are filtered", (*reviewer).dnsFilter},
 	{"plain-dns", protection, low, "Questions of the firewall about names are encrypted", (*reviewer).plainDNS},
+	{"weak-encryption", protection, medium, "Connections of the firewall use strong encryption", (*reviewer).encryption},
 	{"weak-snmp", protection, low, "SNMP is encrypted", (*reviewer).snmp},
 	{"open-routing", protection, medium, "Routers on the internet have to prove who they are", (*reviewer).bgp},
 
@@ -141,10 +142,11 @@ func (r *reviewer) addOutside(zone string, f found) {
 }
 
 func (r *reviewer) management() bool {
+	only := model.ApiZones(r.c)
 	for _, z := range r.internet {
 		var open []api.ZoneAccess
 		var by []reach
-		if x, ok := r.reaches(z, api.ServiceProtocolTcp, 443, api.ZoneAccessHttps); ok {
+		if x, ok := r.reaches(z, api.ServiceProtocolTcp, model.WebPort(r.c), api.ZoneAccessHttps); ok && !slices.Contains(only, z) {
 			open, by = append(open, api.ZoneAccessHttps), append(by, x)
 		}
 		if x, ok := r.reaches(z, api.ServiceProtocolTcp, 22, api.ZoneAccessSsh); ok {
@@ -159,6 +161,7 @@ func (r *reviewer) management() bool {
 }
 
 func (r *reviewer) services() bool {
+	only := model.ApiZones(r.c)
 	for _, z := range r.internet {
 		if x, ok := r.reaches(z, api.ServiceProtocolUdp, 53, api.ZoneAccessDns); ok {
 			r.opened(z, "dns-"+z, high, "The DNS service of the firewall is open to the internet",
@@ -167,6 +170,10 @@ func (r *reviewer) services() bool {
 		if x, ok := r.reaches(z, api.ServiceProtocolUdp, 123, api.ZoneAccessNtp); ok {
 			r.opened(z, "ntp-"+z, medium, "The time service of the firewall is open to the internet",
 				"Few networks need that, and every open service can be attacked.", []api.ZoneAccess{api.ZoneAccessNtp}, []reach{x})
+		}
+		if x, ok := r.reaches(z, api.ServiceProtocolTcp, model.WebPort(r.c), api.ZoneAccessApi); ok && slices.Contains(only, z) {
+			r.opened(z, "api-"+z, medium, "The API of the firewall is open to the internet",
+				"Nothing works there without an API key, but one that leaks is then enough from everywhere. Let programs in through a VPN, or limit each key to its source addresses.", []api.ZoneAccess{api.ZoneAccessApi}, []reach{x})
 		}
 		if s := snmp(r.c); s != nil && slices.Contains(model.List(s.Zones), z) && len(model.List(s.Sources)) == 0 {
 			r.addOutside(z, found{of: "snmp-" + z, importance: high, title: "Everyone on the internet can ask this firewall over SNMP",
@@ -244,13 +251,13 @@ func (r *reviewer) tokens() bool {
 			if role == nil || *role == "" {
 				role = u.Role
 			}
-			if model.RightsOf(role)&(model.Operate|model.Manage) == 0 {
+			if model.RightsOf(role)&(model.Operate|model.Manage) == 0 || model.Bool(t.Approval) {
 				continue
 			}
 			applies = true
 			if model.Str(t.Expires) == "" {
-				r.add(found{of: u.Name + "-" + safe(t.Name), importance: medium, title: "The token " + t.Name + " of " + u.Name + " never ends",
-					text: "Whoever finds it can change this firewall, also years from now. Make a new one with an end date and delete this one.", path: []string{"users", u.Name}})
+				r.add(found{of: u.Name + "-" + safe(t.Name), importance: medium, title: "The API key " + t.Name + " of " + u.Name + " never ends",
+					text: "Whoever finds it can change this firewall, also years from now. Give it an end date.", path: []string{"users", u.Name}})
 			}
 		}
 	}
@@ -584,6 +591,23 @@ func (r *reviewer) snmp() bool {
 		r.add(found{importance: low, title: "SNMP sends its password in the clear", text: "Version 2c has no encryption. Use a user of version 3 if your monitoring program can.", path: []string{"telemetry", "snmp", "community"}})
 	}
 	return s != nil
+}
+
+// encryption reports what is in the list of weak encryption, as far as no other
+// check does.
+func (r *reviewer) encryption() bool {
+	for _, w := range model.WeakEncryption(r.c) {
+		if w.Check == "" {
+			r.add(found{of: safe(w.ID()), importance: w.Importance, title: w.Title(), text: w.Better, path: w.Path})
+		}
+	}
+	for _, c := range model.List(r.c.Certificates) {
+		if why := model.WeakCertificate(model.Str(c.Chain)); why != "" {
+			r.add(found{of: "certificates.chain." + safe(c.Name), importance: medium, title: "Certificate " + c.Name + " is weak: " + why,
+				text: "Browsers refuse it, and it can be forged. Replace it with one that has an RSA key of at least 2048 bits or an elliptic curve, signed with SHA-256.", path: []string{"certificates", c.Name, "chain"}})
+		}
+	}
+	return true
 }
 
 func (r *reviewer) bgp() bool {

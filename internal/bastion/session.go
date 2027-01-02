@@ -18,6 +18,9 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
+// askEvery is how often a session that waits for approval asks again.
+const askEvery = 2 * time.Second
+
 // session is open traffic between a user and a server.
 type session struct {
 	Session
@@ -233,6 +236,61 @@ func (o oneByOne) Read(p []byte) (int, error) { return o.Reader.Read(p[:min(len(
 
 var errLeft = errors.New("the user chose no server")
 
+// hold follows the size of the window while the user thinks or waits, until done is
+// called. gone is closed when the user leaves.
+func (o *opening) hold(ch ssh.Channel, requests <-chan *ssh.Request) (gone <-chan struct{}, done func()) {
+	stop, stopped, left := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-stop:
+				return
+			case r, ok := <-requests:
+				if !ok {
+					_ = ch.Close()
+					close(left)
+					return
+				}
+				if r.Type == "window-change" {
+					_ = ssh.Unmarshal(r.Payload, &o.size)
+				}
+				answer(r, false)
+			}
+		}
+	}()
+	return left, func() { close(stop); <-stopped }
+}
+
+// admit asks the control service for the way to a server, and waits while an
+// administrator has to approve it.
+func (v *visit) admit(ch ssh.Channel, requests <-chan *ssh.Request, o *opening, q Connect) (Target, error) {
+	var t Target
+	if err := v.s.control.Ask("/connect", q, &t); err != nil || t.Waiting == "" {
+		return t, err
+	}
+	gone, done := o.hold(ch, requests)
+	defer done()
+	fmt.Fprintf(ch.Stderr(), "An administrator of the firewall has to approve this session. Waiting...\r\n")
+	q.Request = t.Waiting
+	for {
+		select {
+		case <-gone:
+			return t, errLeft
+		case <-time.After(askEvery):
+		}
+		t = Target{}
+		if err := v.s.control.Ask("/connect", q, &t); errors.Is(err, ErrNoAnswer) {
+			continue // it restarts, and then does not know the request any more
+		} else if err != nil {
+			return t, err
+		} else if t.Waiting == "" {
+			fmt.Fprintf(ch.Stderr(), "Approved.\r\n")
+			return t, nil
+		}
+	}
+}
+
 // choose asks the user for a server.
 func (v *visit) choose(ch ssh.Channel, requests <-chan *ssh.Request, o *opening) (string, error) {
 	var list []Choice
@@ -245,27 +303,8 @@ func (v *visit) choose(ch ssh.Channel, requests <-chan *ssh.Request, o *opening)
 	if !o.screen {
 		return "", fmt.Errorf("say which server you want, such as %s+%s@ in front of the address", v.User, list[0].Name)
 	}
-	// The window can change while the user thinks.
-	stop, stopped := make(chan struct{}), make(chan struct{})
-	go func() {
-		defer close(stopped)
-		for {
-			select {
-			case <-stop:
-				return
-			case r, ok := <-requests:
-				if !ok {
-					_ = ch.Close()
-					return
-				}
-				if r.Type == "window-change" {
-					_ = ssh.Unmarshal(r.Payload, &o.size)
-				}
-				answer(r, false)
-			}
-		}
-	}()
-	defer func() { close(stop); <-stopped }()
+	_, done := o.hold(ch, requests)
+	defer done()
 	t := term.NewTerminal(struct {
 		io.Reader
 		io.Writer
@@ -310,8 +349,8 @@ func (v *visit) serve(ch ssh.Channel, requests <-chan *ssh.Request, o *opening, 
 			return err
 		}
 	}
-	var t Target
-	if err := v.s.control.Ask("/connect", Connect{Ticket: v.Ticket, Server: server, Kind: kind, Command: command}, &t); err != nil {
+	t, err := v.admit(ch, requests, o, Connect{Ticket: v.Ticket, Server: server, Kind: kind, Command: command})
+	if err != nil {
 		return err
 	}
 	link, err := v.link(t)
@@ -325,6 +364,7 @@ func (v *visit) serve(ch ssh.Channel, requests <-chan *ssh.Request, o *opening, 
 	defer up.Close()
 	record := t.Record && kind != api.SshSessionKindFiles
 	x := v.open(t.Server, kind, command, record)
+	x.Until = t.Until
 	x.tell = ch.Stderr()
 	x.close = func() { _, _ = up.Close(), ch.Close() }
 	var out, in func([]byte) error
@@ -340,6 +380,10 @@ func (v *visit) serve(ch ssh.Channel, requests <-chan *ssh.Request, o *opening, 
 			// it is not, because it can be a password.
 			in = func(p []byte) error { return rec.data("i", p) }
 		}
+	}
+	if kind == api.SshSessionKindFiles {
+		files := newTransfers(x.Session)
+		in, out = files.fromUser, files.fromServer
 	}
 	defer v.s.begin(x)()
 
@@ -380,7 +424,13 @@ func (v *visit) serve(ch ssh.Channel, requests <-chan *ssh.Request, o *opening, 
 	}()
 	var wg sync.WaitGroup
 	wg.Go(func() { _, _ = io.Copy(tap{ch, x, out}, up) })
-	wg.Go(func() { _, _ = io.Copy(tap{ch.Stderr(), x, out}, up.Stderr()) })
+	wg.Go(func() {
+		out := out
+		if kind == api.SshSessionKindFiles {
+			out = nil // messages for the user, not SFTP
+		}
+		_, _ = io.Copy(tap{ch.Stderr(), x, out}, up.Stderr())
+	})
 	var exit *ssh.Request
 	for r := range upRequests {
 		if r.Type == "exit-status" || r.Type == "exit-signal" {

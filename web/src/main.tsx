@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, Braces, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, PanelsTopLeft, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2 } from "lucide-react";
+import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, Braces, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, PanelsTopLeft, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, ShipWheel, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2, GitPullRequestArrow, KeySquare } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
@@ -30,6 +30,7 @@ import { RadiusPage } from "./pages/radius";
 import { SslVpn } from "./pages/portal";
 import { Guests } from "./pages/guests";
 import { Notifications } from "./pages/notifications";
+import { Around } from "./diagram";
 import { Docs } from "./help";
 import { DashboardPage, NameDashboard } from "./pages/dashboard";
 import { Dns } from "./pages/dns";
@@ -57,6 +58,7 @@ import { AddressPlan } from "./pages/plan";
 import { Policies } from "./pages/policies";
 import { RuleSets, TimeRanges } from "./pages/rulesets";
 import { Certificates } from "./pages/certificates";
+import { KubernetesClusters } from "./pages/kubernetesclusters";
 import { ServerPools } from "./pages/publish";
 import { ReverseProxy } from "./pages/reverseproxy";
 import { Services } from "./pages/services";
@@ -67,6 +69,9 @@ import { Sdwan } from "./pages/sdwan";
 import { Switches } from "./pages/switches";
 import { TrafficTags } from "./pages/tags";
 import { SignIn } from "./pages/signin";
+import { ApiKeys } from "./pages/apikeys";
+import { ChangeRequests, Waiting } from "./pages/changerequests";
+import { backToConsent, Consent, consentPage, keepConsent } from "./pages/consent";
 import { System } from "./pages/system";
 import { TelemetryPage } from "./pages/telemetry";
 import { Blocked } from "./pages/blocked";
@@ -84,6 +89,7 @@ import { SecurityCheck } from "./pages/securitycheck";
 import { Ups } from "./pages/ups";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
 import { Vpn } from "./pages/vpn";
+import { LoadBalancerStatus } from "./pages/loadbalancer";
 import { ProxyServer } from "./pages/proxy";
 import { WebFilters } from "./pages/webfilters";
 import { WebFirewall } from "./pages/webfirewall";
@@ -94,7 +100,7 @@ import { Trail, useTrail } from "./trail";
 import { Button, PageHead } from "./ui";
 
 /** Items of the menu with several pages, which show as tabs. */
-const items = { "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA } satisfies Record<string, LucideIcon>;
+const items = { "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA, API: Braces, "Load balancer": Server } satisfies Record<string, LucideIcon>;
 
 const menu: { to: string; label: string; /** The page of the documentation about it, and its heading. Every question mark on the page leads there, unless it says a better place. */ doc: string; icon: LucideIcon; page: ReactNode; group?: string; /** The item of the menu that has this page as one of its tabs. The first one that is offered opens. */ item?: keyof typeof items; /** Its name on the tab, when that is shorter. */ tab?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
   { to: "/live", label: "Live traffic", doc: "monitoring#live-traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Traffic and logs", words: "connections sessions bandwidth who uses the line top talkers" },
@@ -112,7 +118,8 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/time-ranges", label: "Time ranges", doc: "time-ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "time window maintenance window schedule calendar dates every third friday month school days weekend office hours parental" },
   { to: "/tags", label: "Traffic tags", doc: "tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
   { to: "/shaping", label: "Traffic shaping", doc: "bandwidth", icon: Gauge, page: <Shaping />, share: true, of: ["bandwidths"], words: "qos quality of service bandwidth limit speed shaper priority dscp device" },
-  { to: "/server-pools", label: "Load balancer", doc: "published-services#several-servers", icon: Server, page: <ServerPools />, share: true, of: ["serverPools"], words: "server pools published services reverse proxy loadbalancer balancing health check website" },
+  { to: "/server-pools", label: "Load balancers", item: "Load balancer", icon: Server, page: <ServerPools />, doc: "load-balancer", share: true, of: ["serverPools"], words: "server pools published services reverse proxy loadbalancer balancing haproxy algorithm round robin least connections health check session persistence sticky cookie drain weight timeout queue website" },
+  { to: "/load-balancers", label: "Load balancer status", item: "Load balancer", tab: "Status", icon: ChartNoAxesColumn, page: <LoadBalancerStatus />, doc: "load-balancer#status-of-frontends-backends-and-servers", words: "haproxy stats statistics frontends backends servers up down drain maintenance queue sessions health monitor" },
   { to: "/reverse-proxy", label: "Reverse proxy", doc: "published-services", icon: Globe, page: <ReverseProxy />, share: true, of: ["reverseProxies"], words: "published websites services publish host names virtual host web server haproxy nginx traefik inbound https ssl offloading waf web application firewall load balancer certificate" },
   { to: "/web-firewall", label: "WAF profiles", doc: "web-firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "web firewall waf web application firewall reverse proxy owasp coraza sql injection" },
   { to: "/certificates", label: "Certificates", doc: "certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "authorities", "dnsAccounts"], words: "acme lets encrypt tls ssl dns accounts authority ca signing request csr pfx self-signed" },
@@ -162,6 +169,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/radius", label: "802.1X accounts", doc: "wifi-accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
   { to: "/catalog", label: "App catalogue", doc: "containers#app-catalogue", icon: Store, page: <Catalog />, needs: "modules", group: "Apps and modules", words: "docker containers install unifi os server home assistant virtual machines ubuntu debian fedora almalinux rocky linux" },
   { to: "/containers", label: "Containers", doc: "containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },
+  { to: "/kubernetes-clusters", label: "Kubernetes clusters", doc: "kubernetes", icon: ShipWheel, page: <KubernetesClusters />, of: ["kubernetesClusters"], words: "k8s k3s ingress gateway api httproute operator services pods cert-manager node port dynamic" },
   { to: "/virtual-machines", label: "Virtual machines", doc: "virtual-machines", icon: MonitorCog, page: <VirtualMachines />, share: true, of: ["virtualMachines"], needs: "virtual-machines", words: "vm kubevirt kvm qemu hypervisor ubuntu debian windows cloud image iso guest screen vnc console" },
   { to: "/workload-backup", label: "VM and pod backup", doc: "vm-backup", icon: ArchiveRestore, page: <WorkloadBackup />, manage: true, of: ["workloadBackup"], needs: "modules", words: "velero kopia kubernetes pods docker virtual machines data disks snapshot schedule destination restore nas smb nfs sftp s3 google drive" },
   { to: "/modules", label: "Modules", doc: "modules", icon: Puzzle, page: <Modules />, needs: "modules", words: "k3s memory optional features" },
@@ -179,17 +187,19 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/updates", label: "Updates", doc: "updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
   { to: "/backups", label: "Backups", doc: "configuration#store-copies-somewhere-else-by-itself", icon: Save, page: <Backups />, manage: true, share: true, of: ["backups"], words: "backup copy nas sftp ssh ftp ftps smb cifs samba windows share nfs webdav nextcloud s3 amazon google drive onedrive microsoft dropbox cloud off-site restore" },
   { to: "/history", label: "History", doc: "configuration#versions", icon: Clock, page: <History />, words: "versions undo rollback compare configuration backup restore" },
+  { to: "/change-requests", label: "Change requests", doc: "api-access#change-requests", icon: GitPullRequestArrow, page: <ChangeRequests />, words: "approval approve pending proposals workflow four eyes agent mcp review" },
   { to: "/time", label: "Time", doc: "time", icon: Clock4, page: <Time />, share: true, of: ["ntp", "timeSources", "ptpServers", "timeKeys"], words: "ntp ptp ieee 1588 precision time protocol grandmaster hardware timestamp time server clock gps gnss pps nts chrony stratum" },
   { to: "/drives", label: "Drives", doc: "drives", icon: HardDrive, page: <Drives />, needs: "mirror", words: "raid mirror disk ssd storage" },
   { to: "/ups", label: "UPS", doc: "mobile-power#a-ups-on-the-network", icon: BatteryCharging, page: <Ups />, words: "battery backup uninterruptible power supply nut snmp network card apc eaton" },
-  { to: "/api-docs", label: "API", doc: "api", icon: Braces, page: <ApiDocs />, words: "swagger openapi rest documentation reference endpoints requests json curl token automation developer integration postman" },
+  { to: "/api-docs", label: "API documentation", doc: "api", item: "API", tab: "Documentation", icon: Braces, page: <ApiDocs />, words: "swagger openapi rest documentation reference endpoints requests json curl token automation developer integration postman" },
+  { to: "/api-keys", label: "API keys", doc: "api-access", item: "API", icon: KeySquare, page: <ApiKeys />, of: ["api"], words: "api tokens rest mcp model context protocol ai agents automation terraform ansible bearer secret rotate oauth rate limit" },
   { to: "/assistant", label: "Assistant", doc: "assistant", icon: Sparkles, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai chat help llm model api key openai compatible chatgpt claude ollama endpoint" },
 ];
 
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups", "workloadBackup.destinations": "/workload-backup", reverseProxies: "/reverse-proxy",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups", "workloadBackup.destinations": "/workload-backup", reverseProxies: "/reverse-proxy", kubernetesClusters: "/kubernetes-clusters",
 };
 
 /** The lists whose entries have a dialog of their own that other dialogs can open, by page. */
@@ -200,7 +210,7 @@ const dialogs: Record<string, string> = {
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */
 const settingsOn: Record<string, string> = { system: "/dns", cluster: "/cluster", central: "/central", ups: "/ups" };
-const adminOnly = ["users", "groups", "signIn", "bastion", "sshServers", "portal", "portalApps", "assistant", "backups", "workloadBackup", "central", "cluster"];
+const adminOnly = ["api", "users", "groups", "signIn", "bastion", "sshServers", "portal", "portalApps", "assistant", "backups", "workloadBackup", "central", "cluster"];
 const tunnels = ["wireguard", "ipsec", "openvpn"];
 
 /** The page with a setting, and what its dialog needs to know. */
@@ -265,7 +275,7 @@ function Shell({ user }: { user: string }) {
     // Lines belong to one firewall.
     if (scope.kind === "shared" && (kind === "sdwan.lines" || !menu.some((m) => m.of?.includes(kind.split(".")[0]!)))) return null;
     const m = shown.find((m) => m.to === makers[kind]);
-    return m && <Docs value={m.doc}>{m.page}</Docs>;
+    return m && <Around value={null}><Docs value={m.doc}>{m.page}</Docs></Around>;
   };
   const place = (path: string[]): Setting | undefined => {
     const { to, kind, at, from } = pageOf(path);
@@ -274,7 +284,7 @@ function Shell({ user }: { user: string }) {
     if (!manage && adminOnly.includes(path[0]!)) return undefined;
     // These settings are only a part of their page.
     const part: Record<string, ReactNode> = { reporting: <ReportSettings />, networkTranslations: <NetworkTranslation />, nat64: <NetworkTranslation /> };
-    return m && { page: <Docs value={m.doc}>{part[path[0]!] ?? m.page}</Docs>, label: m.label, kind, at, from };
+    return m && { page: <Around value={null}><Docs value={m.doc}>{part[path[0]!] ?? m.page}</Docs></Around>, label: m.label, kind, at, from };
   };
   const leave = async () => {
     await take(home.DELETE("/session")).catch(() => {});
@@ -346,6 +356,7 @@ function Shell({ user }: { user: string }) {
           <div data-keeps-panels className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6">
             <div className="flex min-w-0 flex-1 basis-64 items-center gap-2">
               <Trail trail={trail} label={labelOf} />
+              <Waiting />
               <SearchButton onOpen={openFind} />
               {manage && (
                 <Button aria-label="Assistant" aria-expanded={assistant.shown} onClick={assistant.toggle}>
@@ -385,7 +396,7 @@ function Shell({ user }: { user: string }) {
                   <Docs value={m.doc}>
                     <PageTabs item={m.item} tabs={tabsOf(m.item)} favourites={kept} onFavourite={desk.loaded ? favour : undefined} />
                     {m.of && <Global of={m.of} />}
-                    {m.page}
+                    <Around value={{ page: m.to, open: shown.map((x) => x.to) }}>{m.page}</Around>
                   </Docs>
                 }
               />
@@ -422,7 +433,10 @@ function App() {
   const { look } = useRights();
   const { pathname } = useLocation();
   if (session.isPending) return null;
-  if (!session.data) return <SignIn />;
+  if (!session.data) {
+    keepConsent();
+    return <SignIn />;
+  }
   if (session.data.needsTwoFactor) {
     return (
       <main className="mx-auto max-w-xl space-y-5 p-5 md:p-8">
@@ -434,6 +448,8 @@ function App() {
       </main>
     );
   }
+  if (backToConsent()) return null;
+  if (pathname === consentPage) return <Consent />;
   if (pathname === terminalPage && look) return <TerminalWindow />;
   return <Shell user={session.data.username} />;
 }

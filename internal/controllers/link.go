@@ -24,6 +24,8 @@ type Equipment struct {
 	Port                               string // its own port there
 	Wireless                           bool   // connected to that over the air
 	Ports                              []Port
+	CanRestart                         bool
+	id                                 string // what the maker calls it, if that is not the hardware address
 }
 
 // Port is a port of a switch.
@@ -32,6 +34,25 @@ type Port struct {
 	Up       bool
 	VLAN     int // of devices that send no number. 0 is the network without one
 	Uplink   bool
+	// Leads is set if it is known that other equipment or the firewall is there.
+	Leads     bool
+	CanSwitch bool // on and off, which Enabled tells
+	Enabled   bool
+	NoVLAN    bool // it is not known
+	index     string
+}
+
+// Interface is what can be turned on and off. Those of ports and wireless
+// networks follow from these.
+type Interface struct {
+	ID, Name  string
+	Kind      api.ControllerInterfaceKind
+	Equipment string // the hardware address
+	Port      string // the ID of the port there
+	Wifi      string // the ID of the wireless network
+	Enabled   bool
+	Up        *bool
+	Locked    string // why it must stay on
 }
 
 // Client is a device that is connected to equipment.
@@ -60,6 +81,7 @@ type Network struct {
 type Wifi struct {
 	ID, Name string
 	VLAN     int
+	Fixed    bool // the VLAN cannot be changed
 	Enabled  bool
 }
 
@@ -71,6 +93,7 @@ type Facts struct {
 	Neighbours       []Neighbour
 	Networks         []Network
 	Wifi             []Wifi
+	Interfaces       []Interface
 	// Carried has lists of VLANs, such as 1,10-20 or all, that ports let
 	// through without knowing them as networks.
 	Carried []string
@@ -121,6 +144,10 @@ type Link interface {
 	SetWifi(ctx context.Context, f Facts, id string, vlan int) error
 	// Block keeps a device off the network, or lets it back.
 	Block(ctx context.Context, mac string, on bool) error
+	// Switch turns an interface on or off.
+	Switch(ctx context.Context, f Facts, i Interface, on bool) error
+	// Restart restarts a device. It returns when that has begun.
+	Restart(ctx context.Context, e Equipment) error
 	Close()
 }
 
@@ -168,23 +195,29 @@ func (f Facts) network(vlan int) *Network {
 	return nil
 }
 
-// port finds a port that may be changed.
-func (f Facts) port(equipment, id string) (*Equipment, *Port, error) {
+// at finds a port.
+func (f Facts) at(equipment, id string) (*Equipment, *Port, error) {
 	for i := range f.Equipment {
 		e := &f.Equipment[i]
-		if e.MAC != mac(equipment) {
+		if e.MAC != equipment && e.MAC != mac(equipment) {
 			continue
 		}
 		for j := range e.Ports {
 			if p := &e.Ports[j]; p.ID == id {
-				if p.Uplink {
-					return nil, nil, fmt.Errorf("port %s of %s leads to other equipment, so changing it could cut off a part of the network", id, e.Name)
-				}
 				return e, p, nil
 			}
 		}
 	}
 	return nil, nil, fmt.Errorf("there is no port %s on %s", id, equipment)
+}
+
+// port finds a port that may get another VLAN.
+func (f Facts) port(equipment, id string) (*Equipment, *Port, error) {
+	e, p, err := f.at(equipment, id)
+	if err == nil && p.Uplink {
+		return nil, nil, fmt.Errorf("port %s of %s leads to other equipment, so changing it could cut off a part of the network", id, e.Name)
+	}
+	return e, p, err
 }
 
 func vlanName(n int) string {

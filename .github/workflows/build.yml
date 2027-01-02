@@ -63,10 +63,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - uses: actions/setup-node@v7
         with: { node-version: 26, cache: npm, cache-dependency-path: web/package-lock.json }
+      # The list of what the web interface, command line or documentation still lack only gets shorter.
+      - name: Keep the list from before this pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          list=internal/cli/testdata/everywhere.yaml
+          if git show "HEAD^1:$list" > "$RUNNER_TEMP/before.yaml"; then echo "EVERYWHERE_BEFORE=$RUNNER_TEMP/before.yaml" >> "$GITHUB_ENV"; fi
       - run: make web test
       # Only tells when the file changed. The build does not depend on the site.
       - name: The real list of countries is readable
@@ -79,7 +86,7 @@ jobs:
         run: REAL_LISTS=yes go test -count=1 -v -run RealLists ./internal/websites
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
-      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd packaging/modules/platform/former-paths test/security/*.sh iso/*.sh test/iso/*.sh
+      - run: shellcheck operator/*.sh packaging/build-*.sh packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd packaging/modules/platform/former-paths test/security/*.sh iso/*.sh test/iso/*.sh
       - run: shellcheck -x iso/board/build.sh
       - uses: actions/upload-artifact@v7
         with:
@@ -108,6 +115,7 @@ jobs:
           gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
           packaging/build-mlkem.sh build/kvguard-mlkem.so
           CGO_ENABLED=0 go build -C dnsproof -o ../build/kvguard-dnsproof .
+          CGO_ENABLED=0 go build -C helm -o ../build/kvguard-helm .
           CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
           CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
           CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
@@ -137,7 +145,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
-      - run: sudo apt-get update -q && sudo apt-get install -y -q dnsmasq-base nftables
+      - run: sudo apt-get update -q && sudo apt-get install -y -q dnsmasq-base nftables haproxy
       - run: CGO_ENABLED=0 go build -o build/kvguardd ./cmd/kvguardd
       - name: Build the images
         run: |
@@ -145,10 +153,16 @@ jobs:
             docker build -q --platform linux/$arch -f operator/Dockerfile --build-arg VERSION="$VERSION" -t kvguard-operator:$arch .
             docker save kvguard-operator:$arch | gzip > build/kvguard-operator-$arch.tar.gz
           done
+      - name: Everything to install it, in one file
+        run: |
+          cp -r operator/deploy build/deploy
+          sed -i "s|newTag: .*|newTag: \"${VERSION//[+~]/-}\"|" build/deploy/kustomization.yaml
+          kubectl kustomize build/deploy > build/kvguard-operator.yaml
+          grep -F "image: ghcr.io/azrtydxb/kvguard-operator:${VERSION//[+~]/-}" build/kvguard-operator.yaml
       # It takes a minute. When something hangs, this shows what, before the job is over and its log is lost.
       - run: sudo timeout -s INT -k 30 480 python3 -u test/operator/run.py --kvguardd build/kvguardd --image kvguard-operator:amd64
       - uses: actions/upload-artifact@v7
-        with: { name: kvguard-operator, path: build/kvguard-operator-*.tar.gz, compression-level: 0, retention-days: 14 }
+        with: { name: kvguard-operator, path: "build/kvguard-operator-*.tar.gz\nbuild/kvguard-operator.yaml", compression-level: 0, retention-days: 14 }
 
   # The packages, and the signed update with them.
   packages:
@@ -396,6 +410,7 @@ jobs:
     needs: [plan, check, traffic, operator, packages, upgrade, install, emulated, stick, boards]
     concurrency: { group: versions }
     runs-on: ubuntu-24.04
+    outputs: { latest: "${{ steps.release.outputs.latest }}" }
     permissions: { contents: write, pull-requests: read }
     env:
       GH_TOKEN: ${{ github.token }}
@@ -407,7 +422,10 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/download-artifact@v8
         with: { pattern: 'kuvryn-guard-*', merge-multiple: true, path: files }
-      - run: |
+      - uses: actions/download-artifact@v8
+        with: { name: kvguard-operator, path: operator-files }
+      - id: release
+        run: |
           for arch in amd64 arm64; do
             cp files/kuvryn-guard-*-"$arch".update "files/kuvryn-guard-$arch.update"
             cp "files/kuvryn-guard-$arch.update" "files/ng-firewall-$arch.update" # where the first versions look
@@ -418,13 +436,42 @@ jobs:
           # Tags whose release is still being built do not count.
           latest=$({ gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft or .prerelease | not) | .tag_name'; echo "$GITHUB_REF_NAME"; } |
             { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1)
+          echo "latest=$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           packaging/changelog.py --print "$GITHUB_REF_NAME" >notes.md
           # GitHub answered with an error 500 at the end twice. gh takes back what it began then.
           for try in 1 2 3; do
-            if gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --notes-file notes.md "${media[@]}" files/{kuvryn-guard,ng-firewall}-{amd64,arm64}.update; then break; fi
+            if gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --notes-file notes.md "${media[@]}" files/{kuvryn-guard,ng-firewall}-{amd64,arm64}.update operator-files/kvguard-operator.yaml; then break; fi
             # The error can also come after the release is there.
             if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq 'if .isDraft or (.assets | length) < 2 then error("not complete") else "published" end'; then break; fi
             [ "$try" -lt 3 ] || exit 1
             sleep 30
           done
       - run: iso/publish.sh "$GITHUB_REF_NAME" "$GITHUB_REF_NAME" "$GITHUB_SHA" files
+
+  # The image of the Kubernetes operator, as it was tested. After the release, so that a
+  # problem with the registry does not keep an update from firewalls. It can run again.
+  operator-image:
+    if: github.ref_type == 'tag' && !cancelled() && needs.release.result == 'success'
+    needs: [plan, operator, release]
+    concurrency: { group: operator-image }
+    runs-on: ubuntu-24.04
+    permissions: { contents: read, packages: write }
+    env:
+      IMAGE: ghcr.io/azrtydxb/kvguard-operator
+      VERSION: ${{ needs.plan.outputs.version }}
+      LATEST: ${{ needs.release.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: kvguard-operator, path: files }
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env: { TOKEN: "${{ github.token }}" }
+      - run: operator/publish.sh files "$IMAGE" "$VERSION" "$LATEST"
+      # A cluster has no account at GitHub.
+      - name: Everybody can download it
+        run: |
+          docker logout ghcr.io
+          docker buildx imagetools inspect "$IMAGE:$VERSION" || {
+            echo "::error::The image is private. Make it public once at https://github.com/orgs/azrtydxb/packages/container/kvguard-operator/settings and run this job again"
+            exit 1
+          }

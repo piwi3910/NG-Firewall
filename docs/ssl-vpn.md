@@ -55,6 +55,9 @@ of the firewall. The portal is off until you turn it on, and uses no memory whil
     fw# set ssh-server web address 192.168.1.30 login root user staff portal record
     ```
 
+Recordings, [approval](ssh-bastion.md#approve-each-session), [time ranges](ssh-bastion.md#only-at-certain-times) and
+[certificates](ssh-bastion.md#ssh-certificates) of a server count on the portal too.
+
 An app without users is shown to nobody. Remote desktop (RDP) is not there yet. For Windows, use a
 [VPN](vpn.md).
 

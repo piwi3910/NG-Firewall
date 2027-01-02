@@ -10,6 +10,7 @@ import { descriptionField, nameColumn, nameField, offField } from "./collections
 import { Section } from "./system";
 import { sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
+import { texts } from "../texts/webfirewall";
 
 type Finding = NonNullable<Event["findings"]>[number];
 
@@ -23,10 +24,10 @@ export const exceptionFields: Field[] = [
 ];
 
 const asked: Field[] = [
-  { key: "name", label: "Exception name", help: "Letters, digits, dashes and underscores" },
-  { key: "rule", label: "Rule", type: "number", placeholder: "Every rule", help: "Empty means every rule" },
-  { key: "field", label: "Variable (parameter, cookie or header)", placeholder: "Every field", help: "Empty means the whole request" },
-  { key: "path", label: "Path prefix", placeholder: "Every path", help: "The smaller an exception is, the better the rest stays protected" },
+  { key: "name", label: "Exception name", help: texts.name },
+  { key: "rule", label: "Rule", type: "number", placeholder: "Every rule", help: texts.rule },
+  { key: "field", label: "Variable (parameter, cookie or header)", placeholder: "Every field", help: texts.field },
+  { key: "path", label: "Path prefix", placeholder: "Every path", help: texts.path },
   offField,
 ];
 
@@ -75,7 +76,7 @@ const Profiles = () => (
     name="webFirewall.profiles"
     noun="profile"
     title="WAF profiles"
-    about="Web application firewall for your websites. A policy turns it on."
+    about={texts.wafProfiles}
     empty="No profiles. Policies look for attacks in the usual way, without exceptions."
     fresh={() => ({ name: "" })}
     columns={[
@@ -88,9 +89,9 @@ const Profiles = () => (
     fields={[
       nameField,
       descriptionField,
-      { key: "level", label: "Paranoia level", type: "number", placeholder: "1, up to 4", help: "Each step finds more attacks, and also takes more normal requests for one" },
-      { key: "apps", label: "Application exclusion packages", type: "list", only: true, options: () => Object.entries(applications).map(([value, label]) => ({ value, label })), help: "Leaves alone what is normal for them" },
-      { key: "exceptions", label: "Exceptions", type: "items", fields: exceptionFields, fresh: { name: "" }, entry: "exception", help: "Normal requests that were taken for an attack. Allow, next to a suspicious request on this page, adds them for you" },
+      { key: "level", label: "Paranoia level", type: "number", placeholder: "1, up to 4", help: texts.level },
+      { key: "apps", label: "Application exclusion packages", type: "list", only: true, options: () => Object.entries(applications).map(([value, label]) => ({ value, label })), help: texts.apps },
+      { key: "exceptions", label: "Exceptions", type: "items", fields: exceptionFields, fresh: { name: "" }, entry: "exception", help: texts.exceptions },
     ]}
   />
 );
@@ -118,7 +119,7 @@ export function WebFirewall() {
       </div>
       <Panel
         title="WAF mode"
-        about="Start with Detect only. If no normal requests show up below after some days, change to Detect and block."
+        about={texts.wafMode}
         className="my-4"
       >
         {services.length === 0 ? (
@@ -173,7 +174,7 @@ export function WebFirewall() {
               </tr>
             ))}
           </Table>
-          {live.data?.rules && <p className="px-4 py-3 text-xs text-soft">OWASP Core Rule Set {live.data.rules}. New rules come with updates of the firewall.</p>}
+          {live.data?.rules && <p className="px-4 py-3 text-xs text-soft">OWASP Core Rule Set {live.data.rules}.</p>}
         </Panel>}
         <Section
           config={config}
@@ -183,7 +184,7 @@ export function WebFirewall() {
             fields: [
               {
                 key: "onFailure",
-                label: "When the inspection engine is unavailable",
+                label: "When the inspection engine is unavailable", help: texts.onFailure,
                 type: "choice",
                 none: "Fail open: pass uninspected",
                 options: () => [{ value: "deny", label: "Fail closed: reject requests to protected services" }],
@@ -193,7 +194,7 @@ export function WebFirewall() {
         />
       </div>
       {onFirewall && <div className="mt-4">
-        <Panel title="WAF events">
+        <Panel title="WAF events" about={{ doc: "web-firewall", text: "Requests that matched rules of the OWASP Core Rule Set, with the rule and the parameter. The values are never stored, as they can contain passwords." }}>
           <Table sorts head={["Time", "Result", "Request", "Matched rules"]} empty={events.isPending ? "Loading…" : "Nothing suspicious so far."}>
             {(events.data ?? []).map((e) => (
               <tr key={e.id}>
@@ -234,7 +235,6 @@ export function WebFirewall() {
             ))}
           </Table>
         </Panel>
-        <p className="mt-3 text-xs text-soft">Values are never kept, because they can be passwords.</p>
       </div>}
       {open && (
         <Editor

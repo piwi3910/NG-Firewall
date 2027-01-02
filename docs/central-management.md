@@ -77,3 +77,11 @@ without the server.
 
 The identity of a firewall and of a server is in `/var/lib/kvguard/central.key`.
 Keep a copy of the one of the server: without it every firewall has to join again.
+
+## Join on the command line
+
+On the firewall that the server should manage, type the code from `central invite`:
+
+```
+fw> central join CODE
+```

@@ -4,5 +4,5 @@ namespace: kvguard-operator
 resources: [namespace.yaml, crd.yaml, operator.yaml]
 images:
   - name: kvguard-operator
-    newName: kvguard-operator # where you put the image, such as registry.example.com/kvguard-operator
-    newTag: latest
+    newName: ghcr.io/azrtydxb/kvguard-operator # or where you put your own, such as registry.example.com/kvguard-operator
+    newTag: latest # kvguard-operator.yaml of a release has the version of that release

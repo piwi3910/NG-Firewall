@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -10,8 +11,9 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
-// aruba reads HPE Aruba Networking Central. Its settings come from profiles for
-// whole groups of devices, which are not for a firewall to change.
+// aruba reads HPE Aruba Networking Central, and restarts devices. Its settings
+// come from profiles for whole groups of devices, which are not for a firewall to
+// change. That includes turning a port off, which needs a profile of its own.
 type aruba struct {
 	*caller
 	site string
@@ -23,7 +25,6 @@ func openAruba(ctx context.Context, call *caller, c api.Controller) (Link, error
 	if err := call.token(ctx, arubaTokens, c); err != nil {
 		return nil, err
 	}
-	call.base += "/network-monitoring/v1"
 	return &aruba{call, model.Str(c.Site)}, nil
 }
 
@@ -42,7 +43,7 @@ func arubaAll[T any](ctx context.Context, a *aruba, path string) ([]T, error) {
 		if path == "/clients" && a.site != "" {
 			q.Set("site-name", a.site)
 		}
-		if err := a.do(ctx, http.MethodGet, path+"?"+q.Encode(), nil, &page); err != nil {
+		if err := a.do(ctx, http.MethodGet, "/network-monitoring/v1"+path+"?"+q.Encode(), nil, &page); err != nil {
 			return nil, err
 		}
 		out = append(out, page.Items...)
@@ -103,7 +104,7 @@ func (a *aruba) Facts(ctx context.Context) (Facts, error) {
 		if a.site != "" && !strings.EqualFold(d.Site, a.site) {
 			continue
 		}
-		e := Equipment{MAC: or(mac(d.MAC), d.Serial), Name: or(d.Name, d.Serial), Model: d.Model, Address: d.Address, Kind: kind(d.Type), Up: strings.EqualFold(d.Status, "online") || strings.EqualFold(d.Status, "up")}
+		e := Equipment{id: d.Serial, CanRestart: d.Serial != "", MAC: or(mac(d.MAC), d.Serial), Name: or(d.Name, d.Serial), Model: d.Model, Address: d.Address, Kind: kind(d.Type), Up: strings.EqualFold(d.Status, "online") || strings.EqualFold(d.Status, "up")}
 		at[d.Serial] = e.MAC
 		f.Equipment = append(f.Equipment, e)
 	}
@@ -114,7 +115,7 @@ func (a *aruba) Facts(ctx context.Context) (Facts, error) {
 		}
 		if at[c.Serial] == "" {
 			at[c.Serial] = c.Serial
-			f.Equipment = append(f.Equipment, Equipment{MAC: c.Serial, Name: or(c.To, c.Serial), Kind: kind(c.Kind), Up: true})
+			f.Equipment = append(f.Equipment, Equipment{id: c.Serial, CanRestart: true, MAC: c.Serial, Name: or(c.To, c.Serial), Kind: kind(c.Kind), Up: true})
 		}
 		x := Client{MAC: m, Name: c.Name, Address: c.IP, Equipment: at[c.Serial], Port: c.Port}
 		if c.How == "Wireless" {
@@ -134,3 +135,24 @@ func (a *aruba) SetPort(context.Context, Facts, string, string, int) error { ret
 func (a *aruba) SetWifi(context.Context, Facts, string, int) error { return ErrUnsupported }
 
 func (a *aruba) Block(context.Context, string, bool) error { return ErrUnsupported }
+
+func (a *aruba) Switch(context.Context, Facts, Interface, bool) error { return ErrUnsupported }
+
+func (a *aruba) Restart(ctx context.Context, e Equipment) error {
+	kinds := map[api.ControllerEquipmentKind][]string{
+		api.ControllerEquipmentKindAccessPoint: {"aps"}, api.ControllerEquipmentKindGateway: {"gateways"},
+		// Central does not say which of its two kinds of switches one is.
+		api.ControllerEquipmentKindSwitch: {"cx", "aos-s"},
+	}[e.Kind]
+	err := ErrUnsupported
+	for _, kind := range kinds {
+		err = a.do(ctx, http.MethodPost, "/network-troubleshooting/v1/"+kind+"/"+url.PathEscape(e.id)+"/reboot", map[string]any{}, nil)
+		if !refused(err, 400, 404) {
+			break
+		}
+	}
+	if refused(err, 401, 403) {
+		return errors.New("the client ID may not restart devices. Its role in Central needs rights for troubleshooting")
+	}
+	return err
+}

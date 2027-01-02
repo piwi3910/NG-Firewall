@@ -44,7 +44,7 @@ type Listener struct {
 
 // HTTP says whether requests are looked at without decrypting them.
 func (l Listener) HTTP() bool {
-	return len(l.Services) == 0 || l.Services[0].Mode == "http"
+	return l.Mode() == "http"
 }
 
 func (l Listener) key() string { return fmt.Sprintf("%s %s %d", l.Zone, l.Address, l.Port) }
@@ -213,8 +213,10 @@ func (l Listener) Challenged(c Config) bool {
 var managementPorts = map[api.ZoneAccess]int{"https": 443, "ssh": 22, "dns": 53}
 
 // Manages says whether the firewall itself answers on port for zone.
-func Manages(z api.Zone, port int) bool {
-	return z.Access != nil && slices.ContainsFunc(*z.Access, func(a api.ZoneAccess) bool { return managementPorts[a] == port })
+func Manages(c Config, z api.Zone, port int) bool {
+	return z.Access != nil && slices.ContainsFunc(*z.Access, func(a api.ZoneAccess) bool {
+		return managementPorts[a] == port || a == api.ZoneAccessApi && port == WebPort(c)
+	})
 }
 
 // Occupied says what already gets the IPv4 traffic from zone to a port of the firewall,
@@ -253,7 +255,7 @@ func Occupied(c Config, zone string, addr netip.Addr, protocol string, port int)
 		return "" // an address just for this
 	}
 	for _, z := range c.Zones {
-		if z.Name == zone && (tcp || port == 53) && Manages(z, port) {
+		if z.Name == zone && (tcp || port == 53) && Manages(c, z, port) {
 			return "the firewall itself"
 		}
 	}
@@ -532,7 +534,11 @@ func (v *checker) published() {
 			}
 		}
 		if decrypts {
-			ref(v, certs, "certificate", Str(s.Certificate), p("certificate"))
+			if s.Mode == "https" && !OfPortal(s.Name) {
+				v.certified(v.c, certs, Str(s.Certificate), List(s.Certificates), List(s.HostNames), p("certificate"))
+			} else {
+				ref(v, certs, "certificate", Str(s.Certificate), p("certificate"))
+			}
 		} else if Str(s.Certificate) != "" {
 			v.add(p("certificate"), "Only https and tls services use a certificate")
 		}
@@ -545,12 +551,14 @@ func (v *checker) published() {
 				v.add(p("hostNames"), "%q is not a host name", h)
 			} else if slices.ContainsFunc(hosts[:i], func(o string) bool { return strings.EqualFold(o, h) }) {
 				v.add(p("hostNames"), "%q is listed twice", h)
-			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !slices.ContainsFunc(CertificateNames(x), func(d string) bool { return covers(d, h) }) {
+			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !v.clusterNames(s) && !slices.ContainsFunc(ServiceCertificates(s), func(n string) bool {
+				return slices.ContainsFunc(CertificateNames(certs[n]), func(d string) bool { return covers(d, h) })
+			}) {
 				v.add(p("hostNames"), "%q is not in the certificate %s", h, x.Name)
 			}
 		}
 		if !web {
-			for f, set := range map[string]bool{"path": Str(s.Path) != "", "healthPath": Str(s.HealthPath) != "", "sticky": Bool(s.Sticky)} {
+			for f, set := range map[string]bool{"path": Str(s.Path) != "", "healthPath": Str(s.HealthPath) != "" && healthOf(PoolOf(s)) != api.ServerPoolHealthTypeHttp, "sticky": Bool(s.Sticky)} {
 				if set {
 					v.add(p(f), "Only https and http services have this setting")
 				}
@@ -565,10 +573,26 @@ func (v *checker) published() {
 		if t := s.ServerTls; t != nil && *t != "" && *t != "none" && !web && !decrypts {
 			v.add(p("serverTls"), "A %s service leaves encryption to the servers", s.Mode)
 		}
-		v.poolOf(poolOf(s), p)
+		if len(s.Servers) == 0 && slices.ContainsFunc(List(v.raw.PublishedServices), func(o api.PublishedService) bool { return o.Name == s.Name }) {
+			// Those that policies make can wait for a service in a Kubernetes cluster.
+			v.add(p("servers"), "Add a server")
+		}
+		v.poolOf(PoolOf(s), p)
+		v.poolFor(s, p)
 	}
+	v.webInterface(zones)
 	said := map[string]bool{}
 	for _, l := range Listeners(v.c) {
+		if l.HTTP3(v.c) {
+			if n := takesUDP(v.c, l); n != "" {
+				for _, s := range l.Services {
+					if w := WebsiteOf(v.c, s); Bool(w.Http3) && !said[w.Name+"http3"] {
+						said[w.Name+"http3"] = true
+						v.add(at("reverseProxies", w.Name, "http3"), "HTTP/3 needs UDP port %d from zone %s, which %s uses", l.Port, l.Zone, n)
+					}
+				}
+			}
+		}
 		v.listener(l, func(s api.PublishedService, f, format string, args ...any) {
 			msg := fmt.Sprintf(format, args...)
 			if k := s.Name + f + msg; !said[k] {
@@ -579,20 +603,85 @@ func (v *checker) published() {
 	}
 }
 
-// ownAddress keeps a service from taking the only address where a zone
-// manages the firewall.
+// ownAddress keeps a service from taking the last address where a zone manages
+// the firewall.
 func (v *checker) ownAddress(s api.PublishedService, a netip.Addr, zones map[string]api.Zone, path []string) {
 	for _, n := range s.From {
-		if !Manages(zones[n], s.Port) {
+		if i := v.lastAddress(zones[n], a, s.Port); i != "" {
+			v.add(path, "Zone %s needs port %d of %s to reach the firewall itself. Add another address to %s, or use another port", n, s.Port, a, i)
+		}
+	}
+}
+
+// lastAddress names the interface of z where the firewall itself would no longer
+// answer on port, because a and the addresses of other services and port forwards are
+// all it has. Where it has IPv4, an IPv6 address alone does not count as a way in.
+func (v *checker) lastAddress(z api.Zone, a netip.Addr, port int) string {
+	if !Manages(v.c, z, port) {
+		return ""
+	}
+	taken := map[netip.Addr]bool{a: true}
+	for _, s := range Published(v.c) {
+		if o, err := netip.ParseAddr(Str(s.Address)); err == nil && s.Port == port && slices.Contains(s.From, z.Name) {
+			taken[o] = true
+		}
+	}
+	for _, d := range v.c.DestinationNat {
+		if o, ok := oneAddress(Str(d.Address)); ok && v.takes(d, z, port) {
+			taken[o] = true
+		}
+	}
+	for _, i := range v.c.Interfaces {
+		if !slices.Contains(z.Interfaces, i.Name) || i.Mode == api.InterfaceModeDhcp {
+			continue // the address from DHCP is not known here
+		}
+		var all, four []netip.Addr
+		for _, x := range List(i.Addresses) {
+			if p, err := netip.ParsePrefix(x); err == nil {
+				if all = append(all, p.Addr()); p.Addr().Is4() {
+					four = append(four, p.Addr())
+				}
+			}
+		}
+		if len(four) > 0 && a.Is4() {
+			all = four
+		}
+		if slices.Contains(all, a) && !slices.ContainsFunc(all, func(o netip.Addr) bool { return !taken[o] }) {
+			return i.Name
+		}
+	}
+	return ""
+}
+
+// takes says whether a port forward gets all tcp traffic from z to port.
+func (v *checker) takes(d api.DestinationNat, z api.Zone, port int) bool {
+	return !Bool(d.Disabled) && d.From == z.Name && d.Protocol == "tcp" && Forwards(v.c, d, port) &&
+		len(List(d.Sources))+len(List(d.Users))+len(List(d.Tags))+len(List(d.Dscp))+len(List(d.During)) == 0
+}
+
+// webInterface keeps the web interface and API on their port where a zone may use them.
+// A port forward would take them away. Published services leave them alone, and
+// would never answer if all their visitors come to that same address.
+func (v *checker) webInterface(zones map[string]api.Zone) {
+	port := WebPort(v.c)
+	for _, d := range v.c.DestinationNat {
+		z := zones[d.From]
+		if !Manages(v.c, z, port) || !v.takes(d, z, port) {
 			continue
 		}
-		for _, i := range v.c.Interfaces {
-			as := List(i.Addresses)
-			if len(as) != 1 || !slices.Contains(zones[n].Interfaces, i.Name) {
-				continue
+		if Str(d.Address) == "" {
+			v.add(at("destinationNat", d.Name, "address"), "Zone %s needs port %d to reach the web interface. Enter another address of the firewall as destination, use another port, or remove https and api from the access of the zone", z.Name, port)
+		} else if a, ok := oneAddress(*d.Address); ok {
+			if i := v.lastAddress(z, a, port); i != "" {
+				v.add(at("destinationNat", d.Name, "address"), "Zone %s needs port %d of %s to reach the web interface. Add another address to %s, or use another port", z.Name, port, a, i)
 			}
-			if p, err := netip.ParsePrefix(as[0]); err == nil && p.Addr() == a {
-				v.add(path, "Zone %s needs port %d of %s to reach the firewall itself. Add another address to %s, or use another port", n, s.Port, a, i.Name)
+		}
+	}
+	internet := InternetZones(v.c)
+	for _, s := range Published(v.c) {
+		for _, n := range s.From {
+			if s.Port == port && Str(s.Address) == "" && Manages(v.c, zones[n], port) && slices.Contains(internet, n) {
+				v.add(at("publishedServices", s.Name, "from"), "Visitors from zone %s would get the web interface or API on port %d. Remove https and api from the access of the zone, or enter an address just for this", n, port)
 			}
 		}
 	}
@@ -622,7 +711,9 @@ func (v *checker) listener(l Listener, add func(s api.PublishedService, field, f
 			if len(l.Services) == 0 {
 				firstMode = "http"
 			}
-			if mode != firstMode {
+			// Which of these two it is shows in how the connection begins.
+			named := func(m api.PublishedServiceMode) bool { return m == "https" || m == "tls-passthrough" }
+			if mode != firstMode && !(named(mode) && named(firstMode)) {
 				add(s, "port", "Port %d from zone %s is already used by %s, which has another mode", l.Port, l.Zone, first.Name)
 				continue
 			}
@@ -645,18 +736,6 @@ func (v *checker) listener(l Listener, add func(s api.PublishedService, field, f
 	}
 }
 
-// poolOf returns the servers of a published service.
-func poolOf(s api.PublishedService) api.ServerPool {
-	pool := api.ServerPool{Name: s.Name, Servers: s.Servers, Sticky: s.Sticky, HealthPath: s.HealthPath, HealthSeconds: s.HealthSeconds}
-	if s.ServerTls != nil {
-		pool.ServerTls = ptr(api.ServerPoolServerTls(*s.ServerTls))
-	}
-	if s.Balance != nil {
-		pool.Balance = ptr(api.ServerPoolBalance(*s.Balance))
-	}
-	return pool
-}
-
 // poolOf checks how a pool shares the work, and its servers.
 func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
 	addrs := byName(v.c.Addresses, func(a api.Address) string { return a.Name })
@@ -668,15 +747,13 @@ func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
 			v.add(p("serverTls"), "%q is not a choice", *t)
 		}
 	}
-	if b := s.Balance; b != nil && *b != "" && !slices.Contains([]api.ServerPoolBalance{"round-robin", "least-connections", "source"}, *b) {
+	if b := s.Balance; b != nil && *b != "" && !b.Valid() {
 		v.add(p("balance"), "%q is not a way to choose", *b)
 	}
 	if n := s.HealthSeconds; n != nil && (*n < 1 || *n > 3600) {
 		v.add(p("healthSeconds"), "Check between every 1 and 3600 seconds")
 	}
-	if len(s.Servers) == 0 {
-		v.add(p("servers"), "Add a server")
-	}
+	v.poolSettings(s, p)
 	seen := map[string]bool{}
 	for _, x := range s.Servers {
 		sp := func(f string) []string { return p("servers", x.Name, f) }
@@ -697,6 +774,11 @@ func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
 		}
 		if x.Weight != nil && (*x.Weight < 1 || *x.Weight > 256) {
 			v.add(sp("weight"), "The weight must be between 1 and 256")
+		}
+		between(v, x.MaxConnections, 1, 100000, sp("maxConnections"))
+		between(v, x.Instances, 1, 64, sp("instances"))
+		if x.Instances != nil && (err == nil || object) {
+			v.add(sp("instances"), "Only a host name can stand for several servers this way. An address object adds all of its addresses by itself")
 		}
 	}
 }

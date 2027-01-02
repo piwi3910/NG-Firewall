@@ -30,7 +30,8 @@ they are the same on every computer.
 
 **New dashboard** in the menu makes an empty one. The menu at the top right of a dashboard renames,
 copies or deletes it, makes it the first page after signing in, or brings back the dashboards that
-the firewall came with.
+the firewall came with. The status of the [load balancer](load-balancer.md#cards-and-reports) makes a
+dashboard for it with one button.
 
 ![The dashboard Network](images/gui/dashboards/_network.png)
 
@@ -39,12 +40,24 @@ the firewall came with.
 - The menu on the left has one section open at a time. Looking into another one does not leave the page.
   The button at its bottom makes it slim, with only icons.
 - The moon or sun next to it changes between light and dark. Light is the default, and the browser remembers your choice.
-- **DNS filtering**, **AI gateway** and **DNS** have several pages, which stand as tabs above the page.
+- **DNS filtering**, **AI gateway**, **DNS** and **Load balancer** have several pages, which stand as tabs above the page.
 - The star next to a page adds it to **Favourites** at the top of the menu. With tabs, the star at their end adds the one that is
   open.
 - The arrows at the top go back and forward between pages, and say which page that is.
 - Ctrl K, or ⌘ K on a Mac, searches pages, settings, objects and devices. Before you type, it lists the
   pages you had open last.
+
+## Diagrams
+
+Many pages have a diagram below their title. It shows where the feature of the page stands, such as from route source to next hop, or
+from client to policy, reverse proxy and server. The box of the open page has a frame.
+
+- Numbers and states are those of this firewall, such as how many BGP neighbors or servers are up. What is off or not set up is pale.
+- Click a name to open its page.
+- **Hide diagram**, the button next to the title, takes it away, and **Show diagram** brings it back. Pages with the same diagram follow.
+  The browser remembers it.
+
+![The diagram of the routing protocols](images/gui/dashboards/routing.png)
 
 ## Help
 

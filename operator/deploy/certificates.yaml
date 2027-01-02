@@ -1,0 +1,25 @@
+# Optional. Lets the operator read the certificates that Ingresses and Gateways for the
+# firewall name, and send them there. Kubernetes cannot limit this to certificates, so the
+# operator can then read every secret of the cluster. To limit it to some namespaces, make
+# a RoleBinding to this ClusterRole in each of them instead of the ClusterRoleBinding.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kvguard-operator-certificates
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kvguard-operator-certificates
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kvguard-operator-certificates
+subjects:
+  - kind: ServiceAccount
+    name: kvguard-operator
+    namespace: kvguard-operator
