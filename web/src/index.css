@@ -62,7 +62,7 @@
 @font-face { font-family: "Geist Mono"; src: url("./azrty/fonts/geist-mono-latin.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 
 /* Height of the bar with the search. */
-:root { --bar: 50px; --assist: 0px; }
+:root { --bar: 50px; }
 
 /* One height for everything one clicks or types in, so that what stands next to each other always fits. Lists have
    less room, and compact is for rows of small controls. What opens on top of either has the usual height again. */
@@ -78,12 +78,7 @@
   @media (pointer: coarse) { --control: 40px; }
 }
 
-/* While the assistant is open on a wide screen, dialogs and the bar leave it its place on the right. The page does so from 1280 pixels on. */
-@media (min-width: 1024px) {
-  [data-assisted] { --assist: 420px; }
-  [data-assistant] { --assist: 0px; }
-}
-/* Its place inside a dialog must not move along when that slides in. */
+/* The place of the assistant inside a dialog must not move along when that slides in. */
 [data-assisted] dialog { animation-duration: 0s; }
 
 @layer components {

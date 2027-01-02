@@ -170,7 +170,7 @@ export function AiUsage() {
       .map((x) => ({ key: x.key, label: x.key || none, value: measure.of(x), text: measure.text(measure.of(x)), title: `${many(x.requests)} requests, ${many(x.inputTokens)} tokens in and ${many(x.outputTokens)} out, ${dollars(x.dollars)}` }));
   return (
     <>
-      <PageHead title="AI usage" about="What programs on your network asked AI services through the gateway, who did, and what it cost. Questions and answers are never stored.">
+      <PageHead title="AI usage" about="Questions and answers are never stored.">
         <GatewayState />
         <Choice
           label="Time"
@@ -240,7 +240,7 @@ export const AiProviders = () => (
   <CollectionPage
     name="aiGateway.providers"
     title="AI providers"
-    about="Services that answer, each with the key of your account there, and servers of your own. Programs on your network never see these keys."
+    about="Outside services with your key, or servers of your own. Programs never see the keys."
     noun="provider"
     empty="No providers. Add the service where you have an account, or a server of your own such as Ollama."
     fresh={() => ({ name: "", type: "anthropic" })}
@@ -349,7 +349,7 @@ export function AiModels() {
     <CollectionPage
       name="aiGateway.models"
       title="AI models"
-      about="Names that programs can ask for, and who answers. With several, the next one answers when the one before it fails."
+      about="Names that programs ask for. With several targets, the next one answers when one fails."
       noun="model"
       empty="No models. Add the ones that programs may ask for."
       fresh={() => ({ name: "", targets: ["/"] })}
@@ -387,7 +387,7 @@ export const AiProfiles = () => (
   <CollectionPage
     name="aiGateway.profiles"
     title="Who may use AI"
-    about="The first profile that fits decides which models somebody gets, and how much. Without one that fits, the gateway refuses."
+    about="The first match decides. Without a match, the gateway refuses."
     noun="profile"
     empty="No profiles, so nobody can use the gateway yet."
     ordered
@@ -482,7 +482,7 @@ export function Ai() {
   const on = Boolean(config.aiGateway?.enabled);
   return (
     <>
-      <PageHead title="AI gateway" about="One address on your network for AI services. You decide who may use which models and how much, and the keys stay on the firewall. It is for programs that use an API, not for chat websites. Fast LLM Proxy does the work.">
+      <PageHead title="AI gateway" about="One address for programs that use AI services by API. The keys stay on the firewall.">
         <GatewayState />
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
@@ -493,8 +493,8 @@ export function Ai() {
         part="aiGateway"
         value={on ? "on" : "off"}
         modes={[
-          { value: "off", label: "Off", about: "Programs speak to AI services on their own, as far as your policies allow it." },
-          { value: "on", label: "On", about: "Programs with the address of the gateway get answers through it. Together with Kubernetes it needs about 650 MB of memory." },
+          { value: "off", label: "Off", about: "Programs reach AI services directly, if your policies allow it." },
+          { value: "on", label: "On", about: "Programs can use the gateway. Needs about 650 MB of memory, with Kubernetes." },
         ]}
         modules={["platform", "ai-gateway"]}
         onChange={(c, v) => turn(c, "aiGateway", v === "on")}
@@ -508,7 +508,7 @@ export function Ai() {
           <div>
           <PolicyModes
             title="Programs that are not set up"
-            about="Policies can send requests here that programs make straight to Anthropic, OpenAI, Gemini, OpenRouter, Mistral, Groq, DeepSeek or xAI. The profiles then count for them. Each program pays with its own key."
+            about="Policies can redirect requests to known AI services here, so that the profiles count. Each program keeps its own key."
             value={(p) => p.ai ?? "none"}
             modes={[
               { value: "none", label: "Leave them" },

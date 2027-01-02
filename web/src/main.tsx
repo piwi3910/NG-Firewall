@@ -16,6 +16,7 @@ import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Asking } from "./asking";
 import { Fresh } from "./fresh";
 import { AssistantPanel } from "./assistant";
+import { Minimized, usePanel, usePageClick } from "./panels";
 import { AssistantSettings } from "./pages/assistant";
 import { Apps } from "./pages/apps";
 import { Addresses, Dhcp, Interfaces, NetworkTranslation, Routes, Zones } from "./pages/collections";
@@ -132,7 +133,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/ai-classes", label: "Prompt classes", item: "AI gateway", icon: Shapes, page: <AiClasses />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm classifier semantic routing topics kinds of questions code examples" },
   { to: "/ai-tools", label: "Tool servers", item: "AI gateway", icon: Wrench, page: <AiTools />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm mcp model context protocol tools agents claude code" },
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
-  { to: "/quarantine", label: "Quarantine", icon: OctagonX, page: <Quarantine />, share: true, of: ["quarantine"], words: "isolate infected device cut off attack compromised" },
+  { to: "/quarantine", label: "Quarantine", icon: OctagonX, page: <Quarantine />, share: true, of: ["quarantine"], words: "automated threat response isolate infected device cut off attack compromised" },
   { to: "/blocked", label: "Automatic blocks", icon: Ban, page: <Blocked />, share: true, of: ["blockAttackers"], words: "fail2ban brute force ban black hole block sender failed sign-ins flood port scan limit" },
   { to: "/decoy", label: "Decoy", icon: Radar, page: <Decoy />, share: true, of: ["decoy"], words: "honeypot trap scan port scanner canary" },
   { to: "/behaviour", label: "Unusual behaviour", icon: ScanEye, page: <Behaviour />, share: true, of: ["behaviour"], words: "anomaly detection ueba baseline abnormal new country exfiltration scan compromised camera iot" },
@@ -275,11 +276,11 @@ function Shell({ user }: { user: string }) {
     await take(home.DELETE("/session")).catch(() => {});
     await cache.resetQueries();
   };
-  const [asking, setAsking] = useState(false);
+  const assistant = usePanel();
   const [conversation, setConversation] = useState("");
   const { pathname } = useLocation();
-  const openAssistant = useCallback(() => setAsking(true), []);
-  const [typing, setTyping] = useState(false);
+  const terminal = usePanel();
+  usePageClick(assistant.minimize, terminal.minimize);
   const [finding, setFinding] = useState(false);
   const openFind = useCallback(() => setFinding(true), []);
   const name = scope.kind === "own" ? (status.data?.hostname ?? "Kuvryn Guard") : scope.name;
@@ -323,7 +324,7 @@ function Shell({ user }: { user: string }) {
   // A view of a page, which the search finds by its own name.
   if (look) places.push({ to: "/policies?view=addresses", label: "NAT", icon: ArrowLeftRight, group: "Policies and objects", words: "address translation nat snat dnat masquerade network translation nat64 dns64 nptv6 netmap prefix ipv6" });
   // Only the search has it. In the bar it is a button.
-  if (look) places.push({ to: terminalPage, label: "Terminal", icon: SquareTerminal, group: "Opens below the page", words: "cli console command line shell ssh commands", run: () => setTyping(true) });
+  if (look) places.push({ to: terminalPage, label: "Terminal", icon: SquareTerminal, group: "Opens over the page", words: "cli console command line shell ssh commands", run: terminal.open });
   return (
     <div className="min-h-dvh md:flex">
       <MainMenu
@@ -333,22 +334,24 @@ function Shell({ user }: { user: string }) {
       />
       <Makers value={maker}>
       <Places value={place}>
-      <Asking value={manage && !asking ? openAssistant : null}>
-      <div className="flex min-w-0 flex-1 flex-col md:min-h-dvh xl:pr-[var(--assist)]">
-        <Fresh keep={asking || typing} />
+      <Asking value={manage && !assistant.shown ? assistant.open : null}>
+      <div data-page className="flex min-w-0 flex-1 flex-col md:min-h-dvh">
+        <Fresh keep={assistant.state !== "closed" || terminal.state !== "closed"} />
         <ScopeBanner />
         {look && (
-          <div className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6 lg:max-xl:pr-[calc(24px+var(--assist))]">
+          <div data-keeps-panels className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6">
             <div className="flex min-w-0 flex-1 basis-64 items-center gap-2">
               <Trail trail={trail} label={labelOf} />
               <SearchButton onOpen={openFind} />
               {manage && (
-                <Button aria-label="Assistant" aria-expanded={asking} onClick={() => setAsking(!asking)}>
+                <Button aria-label="Assistant" aria-expanded={assistant.shown} onClick={assistant.toggle}>
                   <Sparkles size={15} aria-hidden /> <span className="max-md:hidden">Assistant</span>
+                  <Minimized panel={assistant} />
                 </Button>
               )}
-              <Button aria-label="Terminal" aria-expanded={typing} onClick={() => setTyping(!typing)}>
+              <Button aria-label="Terminal" aria-expanded={terminal.shown} onClick={terminal.toggle}>
                 <SquareTerminal size={15} aria-hidden /> <span className="max-md:hidden">Terminal</span>
+                <Minimized panel={terminal} />
               </Button>
             </div>
             <CommitBar />
@@ -400,9 +403,9 @@ function Shell({ user }: { user: string }) {
             <Route path="*" element={<PageHead title="Page not found" about="Choose a page from the menu." />} />
           </Pages>
         </main>
-        {typing && look && <TerminalPanel onClose={() => setTyping(false)} />}
+        {terminal.state !== "closed" && look && <TerminalPanel panel={terminal} beside={assistant.shown} />}
       </div>
-      {asking && manage && <AssistantPanel page={labelOf(pathname)} chosen={conversation} choose={setConversation} onClose={() => setAsking(false)} />}
+      {assistant.state !== "closed" && manage && <AssistantPanel panel={assistant} page={labelOf(pathname)} chosen={conversation} choose={setConversation} />}
       </Asking>
       </Places>
       </Makers>
