@@ -29,7 +29,7 @@ const kinds: Option[] = Object.entries({
   malware: "a device downloads a file with malware",
   attack: "a device sends an attack, one from outside got through, or something touches a decoy",
   behaviour: "a device does something unusual for it, such as a new country or a scan",
-  quarantine: "a device is cut off or released",
+  quarantine: "a device goes into quarantine or leaves it, or a quarantine rule alerts or waits for approval",
   commit: "a new configuration runs",
   fault: "a configuration could not be applied",
   backup: "a copy of the configuration could not be stored",

@@ -233,6 +233,8 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
     return i.object ? join([i.type === "remove-address" ? "remove" : "add", i.address && place(some(i.address), c), i.type === "remove-address" ? "from" : "to", i.object]) : "";
   },
   schedules: (i) => (list(i.actions).length ? join([few(i.actions), i.everyMinutes ? `every-${some(i.everyMinutes)}-min` : few(i.during) || daysIn(i.days), clock(i.time)]) : ""),
+  "quarantine.rules": (i) => (list(i.triggers).length ? join([few(i.triggers), i.action]) : ""),
+  "quarantine.overrides": (i, c) => (list(i.devices).length ? join([i.action, place(list(i.devices)[0]!, c), list(i.devices).length > 1 && "and-more"]) : ""),
   "watchdog.rules": (i, c) => {
     const looks = i.check === "module" ? i.module : i.check === "monitor" ? i.monitor : i.check === "container" ? i.container : server(i.target, c);
     if (!looks) return "";
@@ -353,7 +355,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
 const starts: Record<string, string> = {
   policies: "policy", addresses: "object", timeRanges: "time", standards: "standard", services: "service", zones: "zone", tags: "tag", tagging: "tagging",
   serverPools: "pool", "serverPools.servers": "server", "interfaces.ngrok.endpoints": "endpoint", reverseProxies: "site", "reverseProxies.routes": "route", "reverseProxies.accounts": "user", networkTranslations: "nat", vrfs: "vrf",
-  "sdwan.lines": "line", "sdwan.qualities": "quality", "sdwan.sites": "site", "sdwan.steering": "steering", monitors: "monitor", actions: "action", schedules: "schedule", "watchdog.rules": "watch",
+  "sdwan.lines": "line", "sdwan.qualities": "quality", "sdwan.sites": "site", "sdwan.steering": "steering", monitors: "monitor", actions: "action", schedules: "schedule", "watchdog.rules": "watch", "quarantine.rules": "rule", "quarantine.overrides": "override",
   subnets: "subnet", allocations: "address", timeSources: "time", bandwidths: "bandwidth", controllers: "controller", alerts: "channel", notificationRules: "rule",
   "workloadBackup.destinations": "backup", "workloadBackup.schedules": "backup", backups: "backup", "ips.sources": "source",
   "dnsFilter.lists": "list", "dnsFilter.groups": "group", "dnsFilter.rewrites": "rewrite", "dnsFilter.upstreams": "upstream", "dnsFilter.views": "view", "dnsFilter.keys": "key",

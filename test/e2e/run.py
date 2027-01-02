@@ -2292,6 +2292,7 @@ def xfrm_interface(name):
 def t_quarantine():
     "a device that attacks others is cut off, also in open connections, until somebody releases it"
     before = api("GET", "/config/running")
+    names = None
     echo()
     mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
     def talk():
@@ -2311,7 +2312,7 @@ def t_quarantine():
     def f(c):
         c["policies"][:0] = [{"name": "all-out", "from": "inside", "to": "outside", "action": "allow"}]
         c["addresses"].append({"name": "updates", "type": "static", "values": ["198.51.100.8"]})
-        c["quarantine"] = {"enabled": True, "zones": ["inside"], "allow": ["updates"]}
+        c["quarantine"] = {"enabled": True, "zones": ["inside"], "allow": ["updates"], "rules": [{"name": "attacks", "triggers": ["attack"], "action": "isolate"}]}
     commit(f)
     try:
         open_ = talk()
@@ -2339,9 +2340,39 @@ def t_quarantine():
         assert api("POST", "/status/quarantine", {"address": "192.168.1.10", "text": "Looks odd"})["reason"] == "manual"
         assert not reaches("lan", "203.0.113.1", 80)
         api("POST", "/status/quarantine", {"address": "203.0.113.1"}, want=(422,))
-        commit(lambda c: c["quarantine"].update(exceptions=["lan-host"]) or c["addresses"].append({"name": "lan-host", "type": "static", "values": ["192.168.1.10"]}))
-        wait(lambda: reaches("lan", "203.0.113.1", 80), "the exception", 10)
+        commit(lambda c: c["quarantine"].update(overrides=[{"name": "lan-host", "devices": ["192.168.1.10"], "action": "exempt", "reason": "test"}]))
+        wait(lambda: reaches("lan", "203.0.113.1", 80), "the override", 10)
+        o = api("GET", "/config/running")["quarantine"]["overrides"][0]
+        assert o["by"] and o["added"], o
+
+        # Restricted, it still has the internet and names, and nothing inside.
+        commit(lambda c: c["quarantine"].update(overrides=[], notice=True, noticeText="Call IT") or c["policies"].insert(0, {"name": "to-guest", "from": "inside", "to": "guest", "action": "allow"}))
+        for h in held(): api("DELETE", f"/status/quarantine/{h['id']}")
+        names = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
+        name = lambda: sh("dig +short +time=2 +tries=1 @192.168.1.1 nas.home.arpa", "lan", check=False)
+        wait(lambda: name().stdout.strip() == "192.168.1.10", "a DNS answer")
+        assert pings("lan", "192.168.20.10"), "no way to the guests"
+        api("POST", "/status/quarantine", {"address": "192.168.1.10", "action": "restrict"})
+        assert reaches("lan", "203.0.113.1", 80) and pings("lan", "203.0.113.1") and not pings("lan", "192.168.20.10"), "restricted"
+        assert name().stdout.strip() == "192.168.1.10", "no DNS for a restricted device"
+        why = lambda to: api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": to, "protocol": "tcp", "port": 80})["action"]
+        assert why("203.0.113.1") == "allow" and why("192.168.20.10") == "deny"
+
+        # Isolated, its user sees why there is no internet.
+        d = api("PATCH", f"/status/quarantine/{mac}", {"action": "isolate", "minutes": 5})
+        assert d["action"] == "isolate" and not pings("lan", "203.0.113.1"), d
+        wait(lambda: "Call IT" in sh("curl -s -m 3 http://203.0.113.1/", "lan", check=False).stdout, "the page for the user", 40)
+        assert name().stdout.strip() == "192.0.2.1", name()
+        assert not reaches("lan", "203.0.113.1", 5001) and not pings("lan", "192.168.20.10")
+        assert "Call IT" not in sh("curl -s -m 3 http://192.168.20.1:28068/", "guest", check=False).stdout, "others get the page"
+        h = api("GET", f"/status/quarantine-history?device={mac}")
+        assert h[0]["outcome"] == "active" and len(h) >= 2, h
+        api("DELETE", f"/status/quarantine/{mac}")
+        assert pings("lan", "192.168.20.10") and "Call IT" not in sh("curl -s -m 3 http://203.0.113.1/", "lan", check=False).stdout
+        p = api("GET", "/status/quarantine-preview")
+        assert any(x["device"] == mac and x["rule"] == "attacks" for x in p["devices"]), p
     finally:
+        if names: names.terminate()
         commit(lambda c: (c.clear(), c.update(before)))
     assert reaches("lan", "203.0.113.1", 80), "all is as before"
 
@@ -2349,11 +2380,18 @@ def t_quarantine():
 def t_decoy():
     "whoever connects to a decoy raises an alert, and goes into quarantine if that is chosen"
     before = api("GET", "/config/running")
+    # A device of its own, because quarantine leaves one alone for an hour after its release.
+    usual = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    def become(address):
+        sh(f"ip link set trunk address {address}", "lan")
+        sh("ip neigh flush to 192.168.1.10", "fw")
+        wait(lambda: pings("lan", "192.168.1.1"), "the device with its new address")
     trap = "192.168.1.250"
     alerts = lambda: [e for e in api("GET", "/status/alerts") if e["event"] == "attack" and trap in e["message"]]
     commit(lambda c: c.update(decoy={"enabled": True, "addresses": [trap]}))
     sh(f"ip addr add {trap}/32 dev lan0", "fw", check=False)  # networkd does this
     try:
+        become("02:00:00:00:de:01")
         assert pings("lan", trap)
         time.sleep(1)
         assert not alerts(), "a ping is no attack"
@@ -2386,13 +2424,14 @@ def t_decoy():
         assert not reaches("lan", trap, 53), "a service of the firewall shows on the decoy"
         assert reaches("lan", "192.168.1.1", 4443) and reaches("lan", "203.0.113.1", 80)
         assert reaches("guest", trap, 445), "from other zones too"
-        commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["inside"], "reasons": ["attack", "decoy"]}))
+        commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["inside"], "rules": [{"name": "honeypot", "triggers": ["decoy"], "action": "isolate"}]}))
         knock(445)
         wait(lambda: api("GET", "/status/quarantine")["devices"], "the quarantine")
-        assert not reaches("lan", "203.0.113.1", 80)
+        wait(lambda: not reaches("lan", "203.0.113.1", 80), "the device to be cut off")
     finally:
         commit(lambda c: (c.clear(), c.update(before)))
         sh(f"ip addr del {trap}/32 dev lan0", "fw", check=False)
+        become(usual)
     assert reaches("lan", "203.0.113.1", 80), "all is as before"
     wait(lambda: not sh("ss -Hltn sport = :28013", "fw").stdout, "the decoy to stop")
 

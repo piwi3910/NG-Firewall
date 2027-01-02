@@ -4308,6 +4308,71 @@ export interface paths {
         delete: operations["releaseFromQuarantine"];
         options?: never;
         head?: never;
+        /**
+         * Extend or change the quarantine of a device
+         * @description Works at once, without a commit. The time counts from now, so it can also get shorter.
+         */
+        patch: operations["changeQuarantine"];
+        trace?: never;
+    };
+    "/status/quarantine/{device}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the quarantine that a rule asks for
+         * @description The device is cut off at once. To decline, release it.
+         */
+        post: operations["approveQuarantine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/quarantine-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Earlier and current quarantines
+         * @description The last 90 days, up to 20 for each device, the latest first.
+         */
+        get: operations["getQuarantineHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/quarantine-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the rules in the draft would have done
+         * @description Plays the detections of the last 7 days through the rules, zones and overrides of the draft, also while
+         *     quarantine is off.
+         */
+        get: operations["previewQuarantine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -13151,7 +13216,8 @@ export interface components {
          *     power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
          *     threat is a device inside that tries to reach a dangerous address, malware is a file with malware that a device downloads, attack is one that intrusion
          *     prevention found in what a device inside sends or could not stop from outside, or a connection
-         *     to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is cut off or released,
+         *     to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is isolated or released, or one
+         *     for which a quarantine rule alerts or waits for approval,
          *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
          *     module is an optional feature that stops working, container is one of your containers that does,
          *     certificate is one that was received or could not be, signatures is a failed download for
@@ -13725,38 +13791,126 @@ export interface components {
             ports?: string[];
         };
         /**
-         * @description Cuts a device inside off for a while when it attacks others. It keeps its address, but reaches
-         *     nothing through the firewall, and nobody reaches it
+         * @description Cuts a device inside off for a while when rules find signs that it is compromised. It keeps its
+         *     address, but reaches nothing through the firewall, or only the internet
          */
         Quarantine: {
-            /** @description Put devices in quarantine */
+            /** @description Put devices in quarantine. Turning it on without rules adds the starter rules, and the internal zones if none are chosen */
             enabled?: boolean;
-            /** @description Zones whose devices can go into quarantine, such as the network of the staff */
+            /** @description Monitor only: the rules log and alert what they would do, and cut nobody off. Devices put there by hand are still cut off */
+            monitor?: boolean;
+            /** @description Zones whose devices can go into quarantine, such as the network of the staff. Leave out those with the internet */
             zones?: string[];
+            /** @description What puts a device in quarantine, and how. The first rule that matches and has reached its threshold decides */
+            rules?: components["schemas"]["QuarantineRule"][];
+            /** @description Devices for which rules do less, for a time or for good */
+            overrides?: components["schemas"]["QuarantineOverride"][];
             /**
-             * @description What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
-             *     device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
-             *     connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
-             *     volume are unusual behaviour, scan is contact with many devices or ports, and flood is going over
-             *     the limits of a policy. Empty means attack
+             * @description Only alert for what the network depends on: connected switches and access points, and the DNS, DHCP,
+             *     time, sign-in, log and backup servers that this configuration names. Empty means yes
              */
+            protectInfrastructure?: boolean;
+            /** @description Setting of earlier versions. It becomes a rule with these triggers */
             reasons?: ("attack" | "threat" | "decoy" | "dns" | "country" | "volume" | "scan" | "flood")[];
+            /**
+             * @description Setting of earlier versions. It becomes the severity of a rule
+             * @enum {string}
+             */
+            severity?: "critical" | "major" | "minor";
+            /** @description How long it lasts after the last detection */
+            minutes?: number;
+            /** @description Setting of earlier versions. It becomes an override for these address objects */
+            exceptions?: string[];
+            /** @description Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too */
+            allow?: string[];
+            /**
+             * @description Block every isolated device at your switches and access points too, so that it reaches nobody on its own
+             *     network either. It then can't reach what allow names or the web interface of the firewall
+             */
+            atSwitch?: boolean;
+            /** @description Show a page that says so in the browser of an isolated device, for addresses without TLS. Its DNS queries then get the address of this page */
+            notice?: boolean;
+            /** @description What the page says besides, such as whom to call */
+            noticeText?: string;
+        };
+        /**
+         * @description What was detected. Attack is an event of intrusion prevention in what the device sends, threat an
+         *     attempt to reach an address of a threat feed, malware an infected file that it transferred, decoy a connection to a
+         *     honeypot, dns a tunnel or generated names, scan contact with many devices or ports, flood going over
+         *     the limits of a policy, country and volume unusual behaviour, sign-in repeated failed sign-ins to the
+         *     firewall, and new-device a device that was never seen before
+         * @enum {string}
+         */
+        QuarantineTrigger: "attack" | "threat" | "malware" | "decoy" | "dns" | "scan" | "flood" | "country" | "volume" | "sign-in" | "new-device";
+        /**
+         * @description Alert only logs and alerts, restrict leaves the device the internet and nothing inside, isolate cuts it off at
+         *     the firewall, and disconnect also blocks it at connected switches and access points
+         * @enum {string}
+         */
+        QuarantineAction: "alert" | "restrict" | "isolate" | "disconnect";
+        QuarantineRule: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this rule without deleting it */
+            disabled?: boolean;
+            /** @description What counts for this rule. One of them is enough */
+            triggers: components["schemas"]["QuarantineTrigger"][];
             /**
              * @description Least severity of an attack that counts. Empty means major
              * @enum {string}
              */
             severity?: "critical" | "major" | "minor";
-            /** @description How long it lasts after the last attack. Empty means 60 */
+            /** @description Attacks only count in these categories of signatures, as the log shows them, such as "A Network Trojan was detected". A part of the name is enough. Empty means all */
+            categories?: string[];
+            /** @description Only devices in these zones. Empty means all zones of quarantine */
+            zones?: string[];
+            /** @description Only devices in these address objects. Empty means all */
+            devices?: string[];
+            /** @description Only devices of these users and groups. Empty means all */
+            users?: string[];
+            /** @description So many detections by one device are needed. Empty means 1 */
+            count?: number;
+            /** @description The time in which they have to happen. Empty means 60 */
+            withinMinutes?: number;
+            action: components["schemas"]["QuarantineAction"];
+            /** @description Ask an administrator first. The device goes on as usual until somebody approves */
+            approval?: boolean;
+            /** @description How long it lasts after the last detection. Empty means the time in the settings */
             minutes?: number;
-            /** @description Address objects with devices that never go into quarantine, such as servers you cannot miss */
-            exceptions?: string[];
-            /** @description Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too */
-            allow?: string[];
+            /** @description Double the time for each earlier quarantine in the last 30 days, up to a week. What somebody released does not count */
+            escalate?: boolean;
+        };
+        QuarantineOverride: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Skip this override without deleting it */
+            disabled?: boolean;
+            /** @description Address objects, IP addresses, networks or hardware addresses */
+            devices: string[];
+            /** @description Only for these rules. Empty means all */
+            rules?: string[];
             /**
-             * @description Block the device at your switches and access points too, so that it reaches nobody on its own
-             *     network either. It then can't reach what allow names or the web interface of the firewall
+             * @description Exempt means that the rules do not apply to the device, and nobody can put it in quarantine by hand if the override is for all rules. Alert means that they only alert
+             * @default exempt
+             * @enum {string}
              */
-            atSwitch?: boolean;
+            action: "exempt" | "alert";
+            /** @description Why */
+            reason?: string;
+            /**
+             * Format: date-time
+             * @description When it ends, such as 2027-03-01T00:00:00Z. Empty means never
+             */
+            until?: string;
+            /** @description Who added it. The firewall fills it in */
+            by?: string;
+            /**
+             * Format: date-time
+             * @description When it was added. The firewall fills it in
+             */
+            added?: string;
         };
         /**
          * @description Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
@@ -14071,8 +14225,36 @@ export interface components {
         };
         QuarantineStatus: {
             enabled: boolean;
+            /** @description The rules only log and alert */
+            monitor: boolean;
             /** @description Devices in quarantine, the latest first */
             devices: components["schemas"]["QuarantinedDevice"][];
+            /** @description Devices that a rule wants in quarantine, which need approval. A request ends after a day */
+            waiting: components["schemas"]["QuarantinedDevice"][];
+            /** @description What each rule in force did in the last 7 days */
+            rules: components["schemas"]["QuarantineRuleStatus"][];
+            /** @description Infrastructure for which rules only alert */
+            protected: components["schemas"]["ProtectedDevice"][];
+            /** @description The rules that quarantine begins with, to add them again */
+            starter: components["schemas"]["QuarantineRule"][];
+        };
+        QuarantineRuleStatus: {
+            name: string;
+            /** @description Detections that count for it */
+            matches: number;
+            /** @description Devices behind them */
+            devices: number;
+            /** Format: date-time */
+            last?: string;
+            /** @description Triggers that cannot happen now, because the feature behind them is off */
+            unavailable: components["schemas"]["QuarantineTrigger"][];
+        };
+        ProtectedDevice: {
+            /** @description IP address or hardware address */
+            address: string;
+            name: string;
+            /** @description What it does, such as DNS server */
+            role: string;
         };
         QuarantinedDevice: {
             /** @description Hardware address, or the IP address of a device behind another router */
@@ -14082,16 +14264,81 @@ export interface components {
             addresses: string[];
             interface?: string;
             hostname?: string;
-            /** @description What put it there: attack, threat, manual for a person, or another part of the firewall */
+            /** @description What put it there: a trigger of a rule, or manual for a person */
             reason: string;
+            /** @description The rule that put it there */
+            rule?: string;
+            action: components["schemas"]["QuarantineAction"];
             /** @description What happened */
             text: string;
-            /** @description Who put it there by hand */
+            /** @description Who put it there by hand or approved it */
             by?: string;
+            /** @description How often it was in quarantine before */
+            earlier?: number;
             /** Format: date-time */
             since: string;
             /** Format: date-time */
             until: string;
+        };
+        QuarantinePeriod: {
+            /** @description Hardware address, or the IP address of a device behind another router */
+            device: string;
+            hostname?: string;
+            addresses: string[];
+            /** @description A trigger of a rule, or manual for a person */
+            reason: string;
+            rule?: string;
+            action: components["schemas"]["QuarantineAction"];
+            /** @description What happened */
+            text: string;
+            /** @description Who put it there by hand or approved it */
+            by?: string;
+            /** Format: date-time */
+            since: string;
+            /**
+             * Format: date-time
+             * @description When it ended or will end
+             */
+            until: string;
+            /**
+             * @description How it ended. Declined and unanswered are requests for approval
+             * @enum {string}
+             */
+            outcome: "active" | "waiting" | "expired" | "released" | "declined" | "unanswered";
+            /** @description Who released it or declined */
+            endedBy?: string;
+        };
+        QuarantinePreview: {
+            /** @description What each rule in the draft matches, and which of its triggers are unavailable */
+            rules: components["schemas"]["QuarantineRuleStatus"][];
+            /**
+             * Format: date-time
+             * @description The detections that were looked at begin here
+             */
+            since: string;
+            /** @description Detections of devices in the zones of quarantine */
+            detections: number;
+            /** @description What the rules would have done, one entry for each device and rule */
+            devices: components["schemas"]["QuarantinePreviewDevice"][];
+        };
+        QuarantinePreviewDevice: {
+            /** @description Hardware address, or the IP address of a device behind another router */
+            device: string;
+            hostname?: string;
+            address: string;
+            rule: string;
+            action: components["schemas"]["QuarantineAction"];
+            /** @description Somebody would have been asked first */
+            approval: boolean;
+            /** @description Why it is only an alert although the rule does more: the override, or the role in the infrastructure */
+            limitedBy?: string;
+            reason: string;
+            /** @description The latest detection */
+            text: string;
+            /** Format: date-time */
+            first: string;
+            /** @description How often the rule would have acted */
+            times: number;
         };
         QuarantineRequest: {
             /** @description IP address or hardware address of the device */
@@ -14100,6 +14347,20 @@ export interface components {
             minutes?: number;
             /** @description Why */
             text?: string;
+            /**
+             * @description For a device inside. Restrict leaves it the internet, isolate cuts it off at the firewall, disconnect also blocks it at switches and access points. Empty means isolate
+             * @enum {string}
+             */
+            action?: "restrict" | "isolate" | "disconnect";
+        };
+        QuarantineChange: {
+            /** @description How long it lasts from now on. Empty leaves the time as it is */
+            minutes?: number;
+            /**
+             * @description Empty leaves it as it is
+             * @enum {string}
+             */
+            action?: "restrict" | "isolate" | "disconnect";
         };
         /**
          * @description Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
@@ -21267,6 +21528,103 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id in the list, or an address of the device */
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuarantineChange"];
+            };
+        };
+        responses: {
+            /** @description The device */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantinedDevice"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    approveQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id in the list of waiting devices */
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The device */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantinedDevice"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getQuarantineHistory: {
+        parameters: {
+            query?: {
+                /** @description Only this device, by its id or an address. Empty means all */
+                device?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantinePeriod"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantinePreview"];
+                };
             };
             default: components["responses"]["Error"];
         };
