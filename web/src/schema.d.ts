@@ -1143,6 +1143,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dhcp-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** DHCP options that every firewall knows by name */
+        get: operations["getDhcpOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/boot-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files that the TFTP server of the firewall has */
+        get: operations["getBootFiles"];
+        /**
+         * Upload a file for the TFTP server
+         * @description Works at once, without a commit. A file with the same name is replaced. Everybody in a network that the TFTP server serves can read it
+         */
+        put: operations["uploadBootFile"];
+        post?: never;
+        /** Delete a file of the TFTP server */
+        delete: operations["deleteBootFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/published": {
         parameters: {
             query?: never;
@@ -11279,6 +11318,35 @@ export interface components {
             /** @description What could not be checked, such as a firewall that is not connected */
             warnings: string[];
         };
+        KnownDhcpOption: {
+            /** @description The name that the configuration uses */
+            name: string;
+            title: string;
+            /** @enum {string} */
+            category: "network" | "time" | "boot" | "voice" | "wireless" | "services";
+            /** @description What the value is: addresses, host, text, domains, hex, vendor, flag, uint8, uint16, uint32, int32, routes, timezone, posix-timezone or unifi */
+            kind: string;
+            /** @description Number in DHCPv4 */
+            code?: number;
+            /** @description Number in DHCPv6 */
+            codeIpv6?: number;
+            example?: string;
+        };
+        BootFiles: {
+            files: components["schemas"]["BootFile"][];
+            /** @description Interfaces where the TFTP server answers in the running configuration */
+            interfaces: string[];
+        };
+        BootFile: {
+            name: string;
+            /**
+             * Format: int64
+             * @description In bytes
+             */
+            size: number;
+            /** Format: date-time */
+            changed: string;
+        };
         DhcpServer: {
             uuid?: components["schemas"]["Uuid"];
             /** @description Port to serve */
@@ -11303,24 +11371,56 @@ export interface components {
             ipv6: "automatic" | "assigned" | "both";
             /** @description How long a device keeps its address */
             leaseMinutes?: number;
-            /** @description IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall */
+            /** @description IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall, which firewall also stands for, next to others */
             dnsServers?: string[];
+            /** @description IPv4 address of the default gateway to hand out. Empty or firewall means this firewall. With none, devices get no default gateway */
+            gateway?: string;
+            /** @description IPv4 and IPv6 addresses of NTP servers to hand out, or firewall for this one. Empty means this firewall, if the zone has ntp access */
+            ntpServers?: string[];
+            /** @description Domain name that devices add to short names, such as example.com. Empty means the domain of the DNS settings */
+            domain?: string;
+            boot?: components["schemas"]["DhcpBoot"];
             /** @description Devices that always get the same address */
             reservations?: components["schemas"]["Reservation"][];
             /** @description Further DHCP options to hand out */
             options?: components["schemas"]["DhcpOption"][];
         };
+        /** @description Network boot (PXE and UEFI HTTP boot). Each device gets the file for its firmware */
+        DhcpBoot: {
+            /** @description IPv4 address of the TFTP server (next-server). Empty or firewall means the one of this firewall, which serves its boot files */
+            server?: string;
+            /** @description File for devices with a BIOS, such as undionly.kpxe */
+            bios?: string;
+            /** @description File for x86-64 devices with UEFI, such as ipxe.efi */
+            uefi?: string;
+            /** @description File for ARM64 devices with UEFI, such as ipxe-arm64.efi */
+            uefiArm64?: string;
+            /** @description URL of the file for x86-64 devices with UEFI HTTP boot, such as http://192.168.1.10/ipxe.efi */
+            httpUrl?: string;
+            /** @description URL of the file for ARM64 devices with UEFI HTTP boot */
+            httpUrlArm64?: string;
+            /** @description Script for devices that run iPXE already, as a file or a URL, such as http://192.168.1.10/menu.ipxe. Without it they would load iPXE again and again */
+            ipxe?: string;
+        };
         DhcpOption: {
             uuid?: components["schemas"]["Uuid"];
-            /** @description Option number, such as 66 for a TFTP server or 42 for time servers */
+            /** @description Name of a known option, such as tftp-server, or its number, such as 66. For a DHCPv6 option, v6- and its number. Known ones with a DHCPv6 counterpart are sent there too */
             code: string;
             /** @description Do not send this option, without deleting it */
             disabled?: boolean;
             /**
-             * @description Text, a number, addresses separated by commas, or bytes such as 01:04:00
+             * @description How to encode the value. Auto takes what the known option needs, and otherwise goes by what the value looks like
+             * @default auto
+             * @enum {string}
+             */
+            type: "auto" | "text" | "hex" | "addresses" | "uint8" | "uint16" | "uint32" | "int32" | "boolean";
+            /**
+             * @description Text, a number, on or off, addresses separated by commas, or bytes such as 01:04:00. With neither a value nor an address, the option is not sent, even if the firewall would do so by itself
              * @default
              */
             value: string;
+            /** @description Addresses for an option that takes them. Firewall stands for the address of this one in the network */
+            addresses?: string[];
             /** @description Send it also to devices that do not ask for it */
             always?: boolean;
         };
@@ -11349,6 +11449,8 @@ export interface components {
              * @default
              */
             address: string;
+            /** @description DHCP options for this device only, which win over those of the network, such as another router or dns-servers */
+            options?: components["schemas"]["DhcpOption"][];
             /** @description End of the IPv6 address to give it, such as ::10. Needs ipv6 assigned or both */
             hostPart?: string;
         };
@@ -15631,6 +15733,96 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Lease"][];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDhcpOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownDhcpOption"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBootFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Files */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BootFiles"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadBootFile: {
+        parameters: {
+            query: {
+                /** @description Name that devices ask for, such as ipxe.efi or pxelinux.cfg/default */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBootFile: {
+        parameters: {
+            query: {
+                /** @description Name of the file */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

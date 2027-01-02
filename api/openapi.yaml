@@ -1201,6 +1201,56 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Lease' }
         default: { $ref: '#/components/responses/Error' }
+  /dhcp-options:
+    get:
+      operationId: getDhcpOptions
+      tags: ["DHCP, DNS and IPAM"]
+      summary: DHCP options that every firewall knows by name
+      responses:
+        '200':
+          description: Options
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/KnownDhcpOption' }
+        default: { $ref: '#/components/responses/Error' }
+  /boot-files:
+    get:
+      operationId: getBootFiles
+      tags: ["DHCP, DNS and IPAM"]
+      summary: Files that the TFTP server of the firewall has
+      responses:
+        '200':
+          description: Files
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BootFiles' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: uploadBootFile
+      tags: ["DHCP, DNS and IPAM"]
+      summary: Upload a file for the TFTP server
+      description: Works at once, without a commit. A file with the same name is replaced. Everybody in a network that the TFTP server serves can read it
+      parameters:
+        - { name: name, in: query, required: true, schema: { type: string }, description: 'Name that devices ask for, such as ipxe.efi or pxelinux.cfg/default' }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '204': { description: Stored }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteBootFile
+      tags: ["DHCP, DNS and IPAM"]
+      summary: Delete a file of the TFTP server
+      parameters:
+        - { name: name, in: query, required: true, schema: { type: string }, description: Name of the file }
+      responses:
+        '204': { description: Deleted }
+        default: { $ref: '#/components/responses/Error' }
   /status/published:
     get:
       operationId: getPublishedStatus
@@ -10633,6 +10683,35 @@ components:
           type: array
           description: What could not be checked, such as a firewall that is not connected
           items: { type: string }
+    KnownDhcpOption:
+      type: object
+      required: [name, title, category, kind]
+      properties:
+        name: { type: string, description: The name that the configuration uses }
+        title: { type: string }
+        category: { type: string, enum: [network, time, boot, voice, wireless, services] }
+        kind: { type: string, description: 'What the value is: addresses, host, text, domains, hex, vendor, flag, uint8, uint16, uint32, int32, routes, timezone, posix-timezone or unifi' }
+        code: { type: integer, description: Number in DHCPv4 }
+        codeIpv6: { type: integer, description: Number in DHCPv6 }
+        example: { type: string }
+    BootFiles:
+      type: object
+      required: [files, interfaces]
+      properties:
+        files:
+          type: array
+          items: { $ref: '#/components/schemas/BootFile' }
+        interfaces:
+          type: array
+          description: Interfaces where the TFTP server answers in the running configuration
+          items: { type: string }
+    BootFile:
+      type: object
+      required: [name, size, changed]
+      properties:
+        name: { type: string }
+        size: { type: integer, format: int64, description: In bytes }
+        changed: { type: string, format: date-time }
     DhcpServer:
       type: object
       required: [interface, start, end]
@@ -10653,8 +10732,25 @@ components:
           x-cli-name: dns-server
           x-ref: [addresses]
           x-object: address
-          description: IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall
+          x-cli-values: [firewall]
+          description: IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall, which firewall also stands for, next to others
           items: { type: string }
+        gateway:
+          type: string
+          x-ref: [addresses]
+          x-object: address
+          x-cli-values: [firewall, none]
+          description: 'IPv4 address of the default gateway to hand out. Empty or firewall means this firewall. With none, devices get no default gateway'
+        ntpServers:
+          type: array
+          x-cli-name: ntp-server
+          x-ref: [addresses]
+          x-object: address
+          x-cli-values: [firewall]
+          description: 'IPv4 and IPv6 addresses of NTP servers to hand out, or firewall for this one. Empty means this firewall, if the zone has ntp access'
+          items: { type: string }
+        domain: { type: string, description: 'Domain name that devices add to short names, such as example.com. Empty means the domain of the DNS settings' }
+        boot: { $ref: '#/components/schemas/DhcpBoot' }
         reservations:
           type: array
           x-cli-name: reservation
@@ -10667,14 +10763,46 @@ components:
           x-cli-key: code
           description: Further DHCP options to hand out
           items: { $ref: '#/components/schemas/DhcpOption' }
+    DhcpBoot:
+      type: object
+      description: 'Network boot (PXE and UEFI HTTP boot). Each device gets the file for its firmware'
+      properties:
+        server:
+          type: string
+          x-ref: [addresses]
+          x-object: address
+          x-cli-values: [firewall]
+          description: 'IPv4 address of the TFTP server (next-server). Empty or firewall means the one of this firewall, which serves its boot files'
+        bios: { type: string, description: 'File for devices with a BIOS, such as undionly.kpxe' }
+        uefi: { type: string, description: 'File for x86-64 devices with UEFI, such as ipxe.efi' }
+        uefiArm64: { type: string, x-cli-name: uefi-arm64, description: 'File for ARM64 devices with UEFI, such as ipxe-arm64.efi' }
+        httpUrl: { type: string, x-cli-name: http-url, description: 'URL of the file for x86-64 devices with UEFI HTTP boot, such as http://192.168.1.10/ipxe.efi' }
+        httpUrlArm64: { type: string, x-cli-name: http-url-arm64, description: 'URL of the file for ARM64 devices with UEFI HTTP boot' }
+        ipxe: { type: string, description: 'Script for devices that run iPXE already, as a file or a URL, such as http://192.168.1.10/menu.ipxe. Without it they would load iPXE again and again' }
     DhcpOption:
       type: object
       required: [code, value]
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
-        code: { type: string, description: 'Option number, such as 66 for a TFTP server or 42 for time servers' }
+        code:
+          type: string
+          x-cli-values: [router, dns-servers, domain-name, domain-search, static-routes, interface-mtu, broadcast-address, default-ttl, ip-forwarding, arp-timeout, tcp-keepalive, ipv6-only, host-name, ntp-servers, time-servers, timezone, posix-timezone, time-offset, tftp-server, tftp-servers, boot-file, boot-file-url, root-path, vendor-class, pxelinux-config, pxelinux-prefix, sip-servers, provisioning-url, provisioning-url-159, phone-vlan, avaya-phones, unifi-controller, capwap-controllers, vendor-specific, wins-servers, netbios-node-type, log-servers, print-servers, smtp-servers, proxy-auto-config, captive-portal, nis-domain, nis-servers]
+          description: 'Name of a known option, such as tftp-server, or its number, such as 66. For a DHCPv6 option, v6- and its number. Known ones with a DHCPv6 counterpart are sent there too'
         disabled: { type: boolean, description: 'Do not send this option, without deleting it' }
-        value: { type: string, default: '', description: 'Text, a number, addresses separated by commas, or bytes such as 01:04:00' }
+        type:
+          type: string
+          enum: [auto, text, hex, addresses, uint8, uint16, uint32, int32, boolean]
+          default: auto
+          description: 'How to encode the value. Auto takes what the known option needs, and otherwise goes by what the value looks like'
+        value: { type: string, default: '', description: 'Text, a number, on or off, addresses separated by commas, or bytes such as 01:04:00. With neither a value nor an address, the option is not sent, even if the firewall would do so by itself' }
+        addresses:
+          type: array
+          x-cli-name: address
+          x-ref: [addresses]
+          x-object: address
+          x-cli-values: [firewall]
+          description: Addresses for an option that takes them. Firewall stands for the address of this one in the network
+          items: { type: string }
         always: { type: boolean, description: Send it also to devices that do not ask for it }
     DhcpRelay:
       type: object
@@ -10699,6 +10827,12 @@ components:
         disabled: { type: boolean, description: 'Skip this reservation without deleting it' }
         mac: { type: string, default: '', description: Hardware address of the device }
         address: { type: string, x-ref: [addresses], x-object: address, default: '', description: IPv4 address to give it }
+        options:
+          type: array
+          x-cli-name: option
+          x-cli-key: code
+          description: 'DHCP options for this device only, which win over those of the network, such as another router or dns-servers'
+          items: { $ref: '#/components/schemas/DhcpOption' }
         hostPart: { type: string, x-cli-name: host-part, description: 'End of the IPv6 address to give it, such as ::10. Needs ipv6 assigned or both' }
     Dns:
       type: object

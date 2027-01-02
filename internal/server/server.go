@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -78,6 +79,10 @@ const (
 
 // Server implements the API.
 type Server struct {
+	// BootFiles is the directory of the TFTP server.
+	BootFiles string
+	uploads   sync.Mutex // one file at a time
+
 	engine  *engine.Engine
 	certs   *certs.Manager
 	auth    *auth.Auth

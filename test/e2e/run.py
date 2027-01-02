@@ -5431,6 +5431,99 @@ def t_dhcpv6():
         commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
 
 
+DHCP_CLIENT = r"""
+import socket, struct, sys
+kind, dev, *more = sys.argv[1:]
+mac = bytes.fromhex(open(f'/sys/class/net/{dev}/address').read().strip().replace(':', ''))
+def show(raw, size):
+    i = 0
+    while i < len(raw) and raw[i] != (255 if size == 1 else -1):
+        if size == 1:
+            if raw[i] == 0: i += 1; continue
+            code, n, at = raw[i], raw[i + 1], i + 2
+        else:
+            (code, n), at = struct.unpack('!HH', raw[i:i + 4]), i + 4
+        print(code, raw[at:at + n].hex()); i = at + n
+if kind == '4':  # more: processor architecture, vendor class, user class
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, dev.encode()); s.bind(('', 68)); s.settimeout(8)
+    asks = bytes([1, 3, 6, 15, 42, 43, 66, 67, 119, 121])
+    o = b'\x35\x01\x01' + bytes([55, len(asks)]) + asks
+    if more: o += b'\x5d\x02' + struct.pack('!H', int(more[0])) + bytes([60, len(more[1])]) + more[1].encode()
+    if len(more) > 2: o += bytes([77, len(more[2])]) + more[2].encode()
+    s.sendto(struct.pack('!BBBBIHH16x16s192x', 1, 1, 6, 0, 7, 0, 0x8000, mac) + b'\x63\x82\x53\x63' + o + b'\xff', ('255.255.255.255', 67))
+    b = s.recv(2000)
+    print('address', socket.inet_ntoa(b[16:20])); print('server', socket.inet_ntoa(b[20:24])); show(b[240:], 1)
+elif kind == '6':
+    s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM); i = socket.if_nametoindex(dev)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('::', 546)); s.settimeout(8)
+    asks = struct.pack('!7H', 23, 24, 31, 42, 56, 59, 200)
+    s.sendto(b'\x0b\x00\x00\x07' + struct.pack('!HHHH', 1, 10, 3, 1) + mac + struct.pack('!HH', 6, len(asks)) + asks, ('ff02::1:2', 547, 0, i))
+    show(s.recv(2000)[4:], 2)
+else:  # a file with TFTP
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(3)
+    s.sendto(b'\0\1' + more[1].encode() + b'\0octet\0', (more[0], 69))
+    b, who = s.recvfrom(600); s.sendto(b'\0\4' + b[2:4], who)
+    print(b[1], b[4:].decode())
+"""
+
+
+def t_dhcp_options():
+    "devices get the DHCP options of their network and their own, and boot from the TFTP server of the firewall"
+    def ask(ns, *args):
+        r = sh(f"{sys.executable} -c {shlex.quote(DHCP_CLIENT)} {' '.join(args)}", ns, check=False)
+        return dict(l.split(" ", 1) for l in r.stdout.strip().splitlines()) or r.stderr[-300:]
+    mac = sh("cat /sys/class/net/v20/address", "guest").stdout.strip()
+    text = lambda s: s.encode().hex()
+    four = lambda *l: "".join(bytes(map(int, a.split("."))).hex() for a in l)
+    def f(c):
+        next(z for z in c["zones"] if "lan0" in z["interfaces"])["access"] = ["dns", "ntp", "ssh", "https", "ping"]
+        c["dhcp"] = [
+            {"interface": "lan0", "start": "192.168.1.100", "end": "192.168.1.150", "gateway": "192.168.1.3", "dnsServers": ["firewall", "9.9.9.9"], "ntpServers": ["firewall", "2001:db8::5"], "domain": "lab.example",
+             "boot": {"bios": "undionly.kpxe", "uefi": "boot/ipxe.efi", "httpUrl": "http://192.168.1.9/ipxe.efi", "ipxe": "http://192.168.1.9/menu.ipxe"},
+             "options": [{"code": "tftp-server", "value": "http://prov.example/p/boot?a=1,b"}, {"code": "unifi-controller", "value": "", "addresses": ["192.168.1.9"]},
+                         {"code": "domain-search", "value": "lab.example, example.com"}, {"code": "static-routes", "value": "10.20.0.0/16 via 192.168.1.2"},
+                         {"code": "224", "type": "text", "value": "1.2.3.4", "always": True}, {"code": "timezone", "value": "Europe/Brussels"}, {"code": "v6-200", "type": "hex", "value": "0102"}]},
+            {"interface": "guest20", "start": "192.168.20.100", "end": "192.168.20.150", "gateway": "none",
+             "options": [{"code": "66", "value": "one"}], "reservations": [{"name": "phone", "mac": mac, "address": "192.168.20.44", "options": [
+                 {"code": "router", "value": "", "addresses": ["192.168.20.7"]}, {"code": "tftp-server", "value": "two"}, {"code": "dns-servers", "value": "", "addresses": ["9.9.9.9"]}]}]}]
+    files = f"{tmp}/root/var/lib/kvguard-tftp"
+    p = None
+    try:
+        commit(f)
+        os.makedirs(f"{files}/boot", exist_ok=True)
+        open(f"{files}/boot/ipxe.efi", "w").write("firmware")
+        p = dnsmasq("fw", generated("dnsmasq.conf").replace("=/var/lib/kvguard-tftp", f"={files}"), "dnsmasq")
+        time.sleep(1)
+        got = ask("lan", "4", "trunk")
+        for code, want in {"3": four("192.168.1.3"), "6": four("192.168.1.1", "9.9.9.9"), "42": four("192.168.1.1"), "15": text("lab.example"), "66": text("http://prov.example/p/boot?a=1,b"), "43": "0104" + four("192.168.1.9"),
+                           "121": "00" + four("192.168.1.3") + "100a14" + four("192.168.1.2"), "224": text("1.2.3.4")}.items():
+            assert got.get(code, "").removesuffix("00" if code == "66" else "-") == want, (code, got)
+        assert "67" not in got and got["119"].startswith("036c6162076578616d706c6500"), got
+        for args, name, server in ((("0", "PXEClient"), "undionly.kpxe", "192.168.1.1"), (("7", "PXEClient"), "boot/ipxe.efi", "192.168.1.1"), (("16", "HTTPClient"), "http://192.168.1.9/ipxe.efi", ""), (("7", "PXEClient", "iPXE"), "http://192.168.1.9/menu.ipxe", "")):
+            got = ask("lan", "4", "trunk", *args)
+            assert bytes.fromhex(got["67"]).strip(b"\0").decode() == name and (not server or got["server"] == server), (args, got)
+            assert args[1] != "HTTPClient" or got["60"] == text("HTTPClient"), got
+        got = ask("guest", "4", "v20")
+        assert got["address"] == "192.168.20.44" and got["3"] == four("192.168.20.7") and got["6"] == four("9.9.9.9") and bytes.fromhex(got["66"]).strip(b"\0") == b"two", got
+        sh("ip link set v20 address 02:00:00:00:20:99", "guest")
+        got = ask("guest", "4", "v20")
+        assert got["address"] != "192.168.20.44" and "3" not in got and bytes.fromhex(got["66"]).strip(b"\0") == b"one", got
+        got = ask("lan", "6", "trunk")
+        own = ipaddress.ip_address("2001:db8:2::1").packed.hex()
+        other = ipaddress.ip_address("2001:db8::5").packed.hex()
+        assert got["23"] == own and got["31"] == own + other and own in got["56"] and other in got["56"] and got["42"] == text("Europe/Brussels") and got["200"] == "0102" and got["24"].startswith("036c6162"), got
+        assert ask("lan", "tftp", "trunk", "192.168.1.1", "boot/ipxe.efi") == {"3": "firmware"}
+        assert "5" in ask("lan", "tftp", "trunk", "192.168.1.1", "../../../../etc/passwd"), "a file outside of the directory"
+        assert "timed out" in ask("guest", "tftp", "v20", "192.168.20.1", "boot/ipxe.efi"), "TFTP where nothing needs it"
+    finally:
+        sh(f"ip link set v20 address {mac}", "guest", check=False)
+        if p:
+            p.terminate(); p.wait()
+        commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
+
+
 def t_own_dns():
     "the firewall itself can ask other DNS servers than the network, and still finds local names"
     other = dnsmasq("wan", "no-resolv\nbind-interfaces\nlisten-address=203.0.113.1\nno-hosts\naddress=/who.example/9.9.9.1", "for-network")

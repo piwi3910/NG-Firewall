@@ -59,6 +59,8 @@ var operational = []command{
 		leaf("evpn", "Networks shared with other sites, and where devices are"),
 		{word: "address-plan", help: "Subnets, how full they are and what does not fit together, or the addresses in one", args: (*CLI).subnetArg},
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		leaf("dhcp-options", "DHCP options that the firewall knows by name, with their numbers and an example"),
+		leaf("boot-files", "Files of the TFTP server, and where it answers"),
 		{word: "assistant", help: "Conversations with the assistant, or one of them", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "1 is the newest"}}
 		}},
@@ -225,6 +227,12 @@ var operational = []command{
 	{word: "ssh-request", help: "Approve or deny an SSH session that waits for it. See: show bastion", next: requestCommands},
 	{word: "save-recording", help: "Copy the recording of an SSH session to a file", args: func(_ *CLI, ws []string) []Option {
 		return [][]Option{{{"<recording>", "From show recordings"}}, {{"<file>", "New file"}}, nil}[min(len(ws), 2)]
+	}},
+	{word: "boot-file", help: "Files that devices get from the TFTP server of the firewall", next: []command{
+		{word: "add", help: "Store a file, or replace it. Works at once", args: func(_ *CLI, ws []string) []Option {
+			return [][]Option{{{"<file>", "File on this computer"}}, {{"<name>", "Name that devices ask for, such as boot/ipxe.efi. The one of the file if left out"}}, nil}[min(len(ws), 2)]
+		}},
+		{word: "delete", help: "Delete a file", args: (*CLI).bootFileNames},
 	}},
 	{word: "backup", help: "Save the running configuration as a file", args: func(_ *CLI, ws []string) []Option {
 		return [][]Option{{{"<file>", "New file"}}, nil}[min(len(ws), 1)]

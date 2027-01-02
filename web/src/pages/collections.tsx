@@ -21,6 +21,7 @@ import { live as onFirewall } from "../scope";
 import { isVpn, moveToZone, pageOfTunnel } from "../tunnels";
 import type { About } from "../help";
 import { texts } from "../texts/collections";
+import { BootFiles, bootFields, optionsField, orThisFirewall } from "../dhcp";
 
 /** Controllers of which the firewall only reads. */
 const readOnlyMakers = ["snmp", "aruba", "ruckus"];
@@ -709,11 +710,15 @@ export function Dhcp() {
           help: texts.ipv6,
         },
         { key: "leaseMinutes", label: "Lease time (minutes)", help: texts.leaseMinutes, type: "number", placeholder: "720" },
-        { key: "dnsServers", label: "DNS servers", type: "list", options: fixedObjects, help: texts.dnsServers },
+        { key: "gateway", label: "Default gateway", options: making((c) => [{ value: "none", label: "none  No default gateway" }, ...fixedObjects(c)], ...fixedObjects.makes!), net: { from: ofInterface, only: "ipv4" }, placeholder: "This firewall", help: texts.dhcpGateway },
+        { key: "dnsServers", label: "DNS servers", type: "list", options: orThisFirewall, placeholder: "This firewall", help: texts.dnsServers },
+        { key: "ntpServers", label: "NTP servers", type: "list", options: orThisFirewall, net: {}, placeholder: "This firewall, if it is an NTP server here", help: texts.ntpServers },
+        { key: "domain", label: "Domain name", placeholder: "From the DNS settings", help: texts.dhcpDomain },
         {
           key: "reservations",
           label: "Reservations",
           type: "items",
+          dense: true,
           help: texts.reservations,
           fields: [
             { key: "name", label: "Name" },
@@ -730,20 +735,11 @@ export function Dhcp() {
             { key: "address", label: "Address", options: fixedObjects, net: { from: ofInterface, free: true, only: "ipv4" } },
             { key: "hostPart", label: "IPv6 interface ID" },
             offField,
+            optionsField(false),
           ],
         },
-        {
-          key: "options",
-          label: "Custom DHCP options",
-          type: "items",
-          help: texts.options,
-          fields: [
-            { key: "code", label: "Option code" },
-            { key: "value", label: "Value" },
-            { key: "always", label: "Always send (force)", type: "check" },
-            offField,
-          ],
-        },
+        optionsField(true),
+        ...bootFields,
         disabledField,
       ]}
     >
@@ -759,6 +755,7 @@ export function Dhcp() {
           ))}
         </Table>
       </Panel>}
+      {onFirewall && <BootFiles />}
       <CollectionPage
         part
         name="dhcpRelay"
