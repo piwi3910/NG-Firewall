@@ -393,7 +393,7 @@ builds the update and tries it on an installed firewall. A changed installer is 
 
 All traffic tests and a whole installation run for each minor release (`2.1.0`), not for patches
 (`2.1.1`). Start them for any branch by hand with the workflow Build. A traffic test that takes over 30
-seconds goes in `LONG` in `test/e2e/run.py`.
+seconds goes in `LONG` in `test/e2e/run.py`. The spanning tree has tests of its own, `sudo make spanning-test`.
 
 Work on your own branch and keep it to one feature. In lists where several
 branches add a line, keep both lines when merging. Changes to the engine, the

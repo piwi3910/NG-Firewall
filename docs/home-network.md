@@ -197,6 +197,8 @@ loops and keeps one port of each closed, until the other path fails.
     2. Put ports with only end devices under **Edge ports** and **BPDU guard**.
     3. After the commit, **Spanning tree** on the same page shows the root bridge, and the role and state of each port.
 
+    ![Root bridge, and role and state of each port](images/gui/home-network/interfaces~spanning-tree.png)
+
 === "Command line"
 
     ```
