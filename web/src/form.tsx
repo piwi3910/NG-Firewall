@@ -188,7 +188,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
       {value.map((entry, i) => (
         <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"} ${nested ? "rounded-md border border-line p-3" : ""}`}>
           <div className={grid}>
-            {field.fields?.filter((f) => f.show?.(entry) ?? true).map((f) => ({ ...f, ...f.as?.(entry) })).map((f) => (
+            {field.fields?.filter((f) => f.show?.(flatten(entry, field.fields ?? [])) ?? true).map((f) => ({ ...f, ...f.as?.(flatten(entry, field.fields ?? [])) })).map((f) => (
               // The inputs of a line stand next to each other, however long the labels above and the words below are.
               <div key={f.key} className={nested ? (f.type === "items" ? "col-span-full min-w-0" : "min-w-0") : !many ? "min-w-24 flex-1" : f.type === "check" ? "row-span-2 min-w-0 self-center" : "row-span-2 grid min-w-0 grid-rows-subgrid pb-2 last:pb-0 [&>div]:contents"}>
                 <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v, ...f.then?.(v, e, around) }, field.fields ?? []) : e)))} />

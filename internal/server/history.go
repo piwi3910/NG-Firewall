@@ -75,6 +75,8 @@ const (
 type gauge struct {
 	at   time.Time
 	last map[string]float64
+	// servers belongs to the measurements of the load balancer.
+	servers balancing
 }
 
 // speeds returns the growth per second of each counter since the last call.
@@ -125,6 +127,8 @@ func (s *Server) measure(now time.Time, g *gauge) map[string]float64 {
 			counters[pastReceive+i.Name], counters[pastSend+i.Name] = n*8, float64(readInt(dir+"/tx_bytes"))*8
 		}
 	}
+	own := map[string]float64{}
+	s.measureServers(&g.servers, own, counters)
 	busy, total := processor()
 	counters["busy"], counters["total"] = busy, total
 	out := g.speeds(now, counters)
@@ -147,6 +151,7 @@ func (s *Server) measure(now time.Time, g *gauge) map[string]float64 {
 	if v, ok := warmth("/sys/class/hwmon"); ok {
 		out[pastTemperature] = v
 	}
+	maps.Copy(out, own)
 	maps.Copy(out, s.Hardware.Values())
 	return out
 }
@@ -234,12 +239,16 @@ func (s *Server) GetMeasurements(_ context.Context, r api.GetMeasurementsRequest
 	}
 	out := api.GetMeasurements200JSONResponse{
 		From: g.From, StepSeconds: int(g.Step.Seconds()), Interfaces: []api.InterfaceMeasurements{},
-		Machine: api.MachineMeasurements{Processor: of(pastProcessor), Memory: of(pastMemory), Connections: of(pastConnections), Temperature: of(pastTemperature)},
-		Log:     api.LogMeasurements{Allowed: of(pastAllowed), Blocked: of(pastBlocked), Alerts: of(pastAlerts)},
+		Machine:   api.MachineMeasurements{Processor: of(pastProcessor), Memory: of(pastMemory), Connections: of(pastConnections), Temperature: of(pastTemperature)},
+		Published: []api.PublishedMeasurements{},
+		Log:       api.LogMeasurements{Allowed: of(pastAllowed), Blocked: of(pastBlocked), Alerts: of(pastAlerts)},
 	}
 	for _, k := range slices.Sorted(maps.Keys(g.Values)) {
 		if name, ok := strings.CutPrefix(k, pastReceive); ok {
 			out.Interfaces = append(out.Interfaces, api.InterfaceMeasurements{Name: name, Receive: of(k), Send: of(pastSend + name)})
+		}
+		if name, ok := strings.CutPrefix(k, pastRequests); ok {
+			out.Published = append(out.Published, api.PublishedMeasurements{Name: name, Requests: of(k), Errors: of(pastErrors + name), Response: of(pastResponse + name), Up: of(pastServers + name)})
 		}
 	}
 	return out, nil

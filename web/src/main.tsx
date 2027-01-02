@@ -90,6 +90,7 @@ import { SecurityCheck } from "./pages/securitycheck";
 import { Ups } from "./pages/ups";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
 import { Vpn } from "./pages/vpn";
+import { LoadBalancerStatus } from "./pages/loadbalancer";
 import { ProxyServer } from "./pages/proxy";
 import { WebFilters } from "./pages/webfilters";
 import { WebFirewall } from "./pages/webfirewall";
@@ -100,7 +101,7 @@ import { Trail, useTrail } from "./trail";
 import { Button, PageHead } from "./ui";
 
 /** Items of the menu with several pages, which show as tabs. */
-const items = { "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA, API: Braces } satisfies Record<string, LucideIcon>;
+const items = { "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA, API: Braces, "Load balancer": Server } satisfies Record<string, LucideIcon>;
 
 const menu: { to: string; label: string; /** The page of the documentation about it, and its heading. Every question mark on the page leads there, unless it says a better place. */ doc: string; icon: LucideIcon; page: ReactNode; group?: string; /** The item of the menu that has this page as one of its tabs. The first one that is offered opens. */ item?: keyof typeof items; /** Its name on the tab, when that is shorter. */ tab?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
   { to: "/live", label: "Live traffic", doc: "monitoring#live-traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Traffic and logs", words: "connections sessions bandwidth who uses the line top talkers" },
@@ -118,7 +119,8 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/time-ranges", label: "Time ranges", doc: "time-ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "time window maintenance window schedule calendar dates every third friday month school days weekend office hours parental" },
   { to: "/tags", label: "Traffic tags", doc: "tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
   { to: "/shaping", label: "Traffic shaping", doc: "bandwidth", icon: Gauge, page: <Shaping />, share: true, of: ["bandwidths"], words: "qos quality of service bandwidth limit speed shaper priority dscp device" },
-  { to: "/server-pools", label: "Load balancer", doc: "published-services#several-servers", icon: Server, page: <ServerPools />, share: true, of: ["serverPools"], words: "server pools published services reverse proxy loadbalancer balancing health check website" },
+  { to: "/server-pools", label: "Load balancers", item: "Load balancer", icon: Server, page: <ServerPools />, doc: "load-balancer", share: true, of: ["serverPools"], words: "server pools published services reverse proxy loadbalancer balancing haproxy algorithm round robin least connections health check session persistence sticky cookie drain weight timeout queue website" },
+  { to: "/load-balancers", label: "Load balancer status", item: "Load balancer", tab: "Status", icon: ChartNoAxesColumn, page: <LoadBalancerStatus />, doc: "load-balancer#status-of-frontends-backends-and-servers", words: "haproxy stats statistics frontends backends servers up down drain maintenance queue sessions health monitor" },
   { to: "/reverse-proxy", label: "Reverse proxy", doc: "published-services", icon: Globe, page: <ReverseProxy />, share: true, of: ["reverseProxies"], words: "published websites services publish host names virtual host web server haproxy nginx traefik inbound https ssl offloading waf web application firewall load balancer certificate" },
   { to: "/web-firewall", label: "WAF profiles", doc: "web-firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "web firewall waf web application firewall reverse proxy owasp coraza sql injection" },
   { to: "/certificates", label: "Certificates", doc: "certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "authorities", "dnsAccounts"], words: "acme lets encrypt tls ssl dns accounts authority ca signing request csr pfx self-signed" },
