@@ -2,6 +2,7 @@ package objects
 
 import (
 	"cmp"
+	"fmt"
 	"net"
 	"net/netip"
 	"slices"
@@ -178,6 +179,8 @@ func origin(c model.Config, a api.Address, by string) string {
 		return "Routes with the tag " + list(a.Tags)
 	case api.AddressTypeCountry:
 		return "The list of networks by country of DB-IP"
+	case api.AddressTypeHoneypot:
+		return fmt.Sprintf("Senders that connected to the honeypot in the last %d hours", int(model.HitTime(a).Hours()))
 	case api.AddressTypeDevice:
 		if Recognises(a) {
 			return "Device detection, which recognises them on the network"

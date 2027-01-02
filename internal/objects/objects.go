@@ -83,7 +83,9 @@ type Manager struct {
 	// Users finds the addresses that users and groups have now.
 	Users func(c model.Config, names []string) []ipset.Range
 	// Found lists the devices that were recognised on the network.
-	Found     func() []Found
+	Found func() []Found
+	// Trapped lists the senders that connected to the honeypot in the last time.
+	Trapped   func(ctx context.Context, long time.Duration) []netip.Addr
 	countries sync.Mutex // the file with the addresses of countries
 	addresses func(name string) ([]netip.Prefix, error)
 	run       runner
@@ -235,6 +237,18 @@ func (m *Manager) Define(c model.Config) {
 	m.objects = keep
 	m.changes++
 	m.save()
+	m.mu.Unlock()
+	m.poke()
+}
+
+// Again fills the objects of a type now, instead of at the next time.
+func (m *Manager) Again(t api.AddressType) {
+	m.mu.Lock()
+	for _, a := range m.c.Addresses {
+		if l := m.objects[a.Name]; l != nil && a.Type == t {
+			l.next = time.Time{}
+		}
+	}
 	m.mu.Unlock()
 	m.poke()
 }
@@ -635,6 +649,14 @@ func (m *Manager) fetch(ctx context.Context, c model.Config, a api.Address, macs
 		return m.tagged(ctx, c, a)
 	case api.AddressTypeCountry:
 		return m.within(ctx, a)
+	case api.AddressTypeHoneypot:
+		var rs []ipset.Range
+		if m.Trapped != nil {
+			for _, x := range m.Trapped(ctx, model.HitTime(a)) {
+				rs = append(rs, ipset.Range{From: x, To: x})
+			}
+		}
+		return ipset.Merge(rs), nil
 	}
 	if a.Type == api.AddressTypeDns {
 		var rs []ipset.Range

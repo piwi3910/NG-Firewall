@@ -23,7 +23,7 @@ var ofEvent = map[string]api.LogPart{
 	"monitor": api.LogPartMonitors, "watchdog": api.LogPartWatchdog, "schedule": api.LogPartSchedules,
 	"power": api.LogPartUps, "time": api.LogPartTime, "storage": api.LogPartHardware, "hardware": api.LogPartHardware,
 	"threat": api.LogPartThreats, "malware": api.LogPartMalware, "attack": api.LogPartIps, "signatures": api.LogPartIps,
-	"behaviour": api.LogPartBehaviour, "quarantine": api.LogPartQuarantine, "sender": api.LogPartBlocks, "sign-in": api.LogPartBlocks,
+	"honeypot": api.LogPartDecoy, "behaviour": api.LogPartBehaviour, "quarantine": api.LogPartQuarantine, "sender": api.LogPartBlocks, "sign-in": api.LogPartBlocks,
 	"proxy-blocked": api.LogPartProxy, "guest": api.LogPartGuests, "device": api.LogPartDevices, "controller": api.LogPartSwitches,
 	"commit": api.LogPartConfiguration, "fault": api.LogPartConfiguration, "access": api.LogPartConfiguration, "api-key": api.LogPartConfiguration, "change-request": api.LogPartConfiguration,
 	"update": api.LogPartUpdates, "backup": api.LogPartBackups, "workload-backup-failed": api.LogPartWorkloadBackup, "workload-backup-works": api.LogPartWorkloadBackup,

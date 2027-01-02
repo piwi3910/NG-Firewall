@@ -4077,6 +4077,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/honeypot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who connected to the honeypot, where and what they tried */
+        get: operations["getHoneypot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/honeypot/{sender}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget a sender that connected to the honeypot
+         * @description It also leaves the address objects of the type honeypot, until it connects again.
+         */
+        delete: operations["forgetHoneypotSender"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/behaviour": {
         parameters: {
             query?: never;
@@ -6290,6 +6327,8 @@ export interface components {
             address?: string;
             /** @description Others connect to the device. Otherwise the device connects to others */
             incoming?: boolean;
+            /** @description Instead of a device, everyone who connected to the honeypot lately. Uses the first address object of the type honeypot, or makes one */
+            honeypot?: boolean;
             /** @description Commit it now. Otherwise it goes into the draft */
             apply?: boolean;
         };
@@ -9803,11 +9842,12 @@ export interface components {
              *     a list, dynamic is filled through the API while the firewall runs, interface follows the
              *     networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
              *     networks behind a zone, device and user follow the addresses that devices, users and groups
-             *     have now, tag follows the routes with a tag, country has the networks used in some countries
+             *     have now, tag follows the routes with a tag, country has the networks used in some countries,
+             *     honeypot has the senders that connected to the honeypot lately
              * @default static
              * @enum {string}
              */
-            type: "static" | "group" | "dns" | "feed" | "dynamic" | "interface" | "zone" | "device" | "user" | "tag" | "country";
+            type: "static" | "group" | "dns" | "feed" | "dynamic" | "interface" | "zone" | "device" | "user" | "tag" | "country" | "honeypot";
             /** @description Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names */
             values?: string[];
             /** @description Objects joined by a group */
@@ -9828,6 +9868,8 @@ export interface components {
             tags?: string[];
             /** @description Countries for a country object, by their two letters, such as BE. IP Geolocation by DB-IP (https://db-ip.com), updated every month */
             countries?: components["schemas"]["Country"][];
+            /** @description For a honeypot object: how many hours a sender stays in it after its last connection to the honeypot. Empty means 24 */
+            hitHours?: number;
             /** @description For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes */
             hostPart?: string;
             /** @description Address of a feed. One host, network or range per line */
@@ -12890,6 +12932,59 @@ export interface components {
             addresses?: string[];
             /** @description Interface that gets its own address from another router, for addresses in its network. Those of networks with a fixed address need none */
             interface?: string;
+            /**
+             * @description What the decoys seem to offer: ftp (21), ssh (22), telnet (23), http (80), https (443), smb (445),
+             *     mssql (1433), mysql (3306), rdp (3389), vnc (5900) and http-alt (8080). Empty means all of them
+             */
+            services?: ("ftp" | "ssh" | "telnet" | "http" | "https" | "smb" | "mssql" | "mysql" | "rdp" | "vnc" | "http-alt")[];
+            /** @description Address objects whose connections do not count, such as a vulnerability scanner. They raise no alert and are not recorded */
+            exceptions?: string[];
+        };
+        HoneypotStatus: {
+            enabled: boolean;
+            /** @description Whether the decoys take connections now */
+            answers: boolean;
+            /** @description Who connected in the last 30 days, the latest first */
+            senders: components["schemas"]["HoneypotSender"][];
+        };
+        HoneypotSender: {
+            /** @description Address of the last connection */
+            address: string;
+            /** @description Hardware address, unless the sender is behind another router */
+            mac?: string;
+            /** @description Name of the device */
+            name?: string;
+            /** @description Interface where it is */
+            interface?: string;
+            /** @description Zone of that interface */
+            zone?: string;
+            /** @description It is in quarantine now */
+            quarantined?: boolean;
+            /** Format: date-time */
+            first: string;
+            /** Format: date-time */
+            last: string;
+            /** @description Connections */
+            count: number;
+            /** @description Each service of each decoy that it connected to, the latest first */
+            hits: components["schemas"]["HoneypotHit"][];
+        };
+        HoneypotHit: {
+            /** @description Address of the sender */
+            address: string;
+            /** @description Address of the decoy */
+            decoy: string;
+            port: number;
+            /** @description What the port seems to offer, such as SSH */
+            service: string;
+            /** Format: date-time */
+            first: string;
+            /** Format: date-time */
+            last: string;
+            /** @description Connections */
+            count: number;
+            /** @description What the sender tried, such as user names, requests and its program. Passwords are never kept */
+            tried: string[];
         };
         /**
          * @description Learns what each device inside usually does, and raises an alert when it does something else. It
@@ -19709,6 +19804,49 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Released */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getHoneypot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoneypotStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    forgetHoneypotSender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Address or hardware address of the sender */
+                sender: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
             204: {
                 headers: {
                     [name: string]: unknown;

@@ -140,6 +140,7 @@ var operational = []command{
 		leaf("web-categories", "Categories of websites that web filters can block"),
 		leaf("blocked", "Senders on the internet that are blocked for a while"),
 		leaf("quarantine", "Devices that are cut off, and why"),
+		{word: "honeypot", help: "Who connected to the honeypot, or what one of them tried", args: honeypotSenders},
 		{word: "behaviour", help: "Devices that behave in another way than usual", next: []command{
 			leaf("devices", "What is usual for each device"),
 		}},
@@ -359,6 +360,9 @@ var operational = []command{
 	{word: "quarantine", help: "Cut a device off, or let it back", next: []command{
 		{word: "add", help: "Cut a device off now", args: quarantineArgs},
 		{word: "release", help: "Let a device back", args: quarantined},
+	}},
+	{word: "honeypot", help: "Who connected to the honeypot", next: []command{
+		{word: "forget", help: "Remove a sender from the list and from the address objects of the type honeypot", args: honeypotSenders},
 	}},
 	{word: "load-balancer", help: "Take a server out of a load balancer, or put it back", next: []command{
 		{word: "on", help: "The server gets traffic again", args: balancedServers},

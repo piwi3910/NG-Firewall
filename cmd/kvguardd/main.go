@@ -221,6 +221,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	isolated.Nft, isolated.Cut = system.Nft, diag.Cut
 	filter.Report = isolated.Asked
 	trap := decoy.New(isolated.Caught)
+	trap.Keep(o.state)
 	names := &classify.Names{}
 	sites := websites.New(sys.Root+websites.Dir, o.lists)
 	updates := update.NewManager(sys.Services)
@@ -246,7 +247,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	e.Identities().Keep(filepath.Join(o.run, "identities.json"))
 	cen.Attach(e)
 	clu.Attach(e)
-	clu.Central, clu.Certificates, clu.Monitors, clu.Guests, clu.Quarantine = cen, certificates, mon, guest, isolated
+	clu.Central, clu.Certificates, clu.Monitors, clu.Guests, clu.Quarantine, clu.Honeypot = cen, certificates, mon, guest, isolated, trap
 	mon.Active, wan.Leads, fast.Leads = clu.Active, clu.Leads, clu.Leads
 	again := func(unit string) {
 		if !sys.Services {
@@ -360,6 +361,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	access.Contents = e.Contents
 	s.UsePortal(access)
 	s.UseQuarantine(isolated)
+	s.UseHoneypot(trap)
+	trap.Note = func(name, text string) {
+		decisions.System(events.Event{Time: time.Now(), Kind: "honeypot", Name: name, Text: text})
+	}
 	isolated.Leads = clu.Leads
 	isolated.Note = func(kind, name, text string) {
 		decisions.System(events.Event{Time: time.Now(), Kind: kind, Name: name, Text: text})
