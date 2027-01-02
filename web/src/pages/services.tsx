@@ -28,7 +28,7 @@ export function Services() {
       name="services"
       noun="service"
       title="Services"
-      empty="No services of your own. The firewall already knows the ones below."
+      empty="No custom services."
       fresh={() => ({ name: "", protocol: "tcp" })}
       columns={[
         nameColumn,

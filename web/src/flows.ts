@@ -222,7 +222,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
       then("TLS"),
       { icon: Globe, name: "Reverse proxy", to: "/reverse-proxy", parts: [{ name: "Host and path" }, { name: "Certificates", to: "/certificates" }] },
       then("Decrypted"),
-      { icon: ShieldAlert, name: "WAF", to: "/web-firewall", parts: [count("Detect", using(c, (p) => p.webFirewall?.mode === "detect")), count("Block", using(c, (p) => p.webFirewall?.mode === "block"))] },
+      { icon: ShieldAlert, name: "WAF", to: "/web-firewall", parts: [count("Detect", using(c, (p) => p.webFirewall?.mode === "detect")), count("Prevent", using(c, (p) => p.webFirewall?.mode === "block"))] },
       then("HTTP"),
       { icon: Split, name: "Load balancer", to: "/server-pools", value: pools(c).length },
       then("Health check"),

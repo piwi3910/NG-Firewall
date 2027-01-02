@@ -6,7 +6,7 @@ enter each one once and use its name everywhere:
 === "Web interface"
 
     1. **Policies and objects › IPAM**: **Add subnet** for the whole network and for each part of it.
-    2. **Allocate** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add address** takes one you type.
+    2. **Allocate** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add reserved address** takes one you type.
     3. Use the names elsewhere, such as in a policy or in the address of an interface. Menus for address objects show them under
        **IPAM**, and add a new subnet or address without leaving the form.
 

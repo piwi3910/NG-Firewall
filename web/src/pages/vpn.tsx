@@ -39,18 +39,20 @@ const kinds: Record<Side, Partial<Record<Kind, string>>> = {
     site: "IPsec site-to-site (initiator)",
   },
 };
-const pages: Record<Side, { to: string; title: string; about: About; none: string }> = {
+const pages: Record<Side, { to: string; title: string; noun: string; about: About; none: string }> = {
   servers: {
     to: "/vpn",
     title: "VPN servers",
+    noun: "VPN server",
     about: texts.vpnServers,
     none: "No VPN servers yet.",
   },
   clients: {
     to: "/vpn-clients",
     title: "VPN clients",
+    noun: "VPN client",
     about: texts.vpnClients,
-    none: "This firewall does not connect to a VPN yet.",
+    none: "No VPN clients yet.",
   },
 };
 const titles: Record<Kind, string> = { wireguard: "WireGuard", site: "IPsec site-to-site", users: "IPsec remote access", ovpnServer: "OpenVPN", ovpnClient: "OpenVPN" };
@@ -399,7 +401,7 @@ export function Vpn({ side }: { side: Side }) {
     <>
       {open?.what === "tunnel" && (
         <Editor
-          title={open.tunnel ? `Edit tunnel ${open.tunnel.name}` : "Add tunnel"}
+          title={open.tunnel ? `Edit ${page.noun} ${open.tunnel.name}` : `Add ${page.noun}`}
           fields={open.tunnel ? [...tunnelFields, { ...openvpnFile, label: "Replace OpenVPN profile", help: texts.onlyWhenTheServerGave, show: is("ovpnClient"), more: true }] : [kind, { ...openvpnFile, show: is("ovpnClient") }, ...tunnelFields]}
           initial={open.tunnel ? toForm(open.tunnel, config) : { name: "", kind: "wireguard", zone: "vpn", fresh: true, ...(side === "servers" ? { listenPort: 51820 } : {}) }}
           config={config}
@@ -506,7 +508,7 @@ export function Vpn({ side }: { side: Side }) {
         )}
         {operate && (
           <Button look="main" onClick={() => setOpen({ what: "tunnel" })}>
-            <Plus size={16} /> Add tunnel
+            <Plus size={16} /> Add {page.noun}
           </Button>
         )}
       </PageHead>
@@ -595,7 +597,7 @@ export function Vpn({ side }: { side: Side }) {
                   </p>
                 )}
               </div>
-              <Table head={["Name", "State", "User", ...peerHeads(side === "clients" ? "Remote endpoint" : "Source address"), ...(row ? [""] : [])]} empty={side === "clients" ? "No server to connect to yet." : "Nobody can connect yet."}>
+              <Table head={["Name", "State", "User", ...peerHeads(side === "clients" ? "Remote endpoint" : "Source address"), ...(row ? [""] : [])]} empty={side === "clients" ? "No peers yet." : "No clients or peers yet."}>
                 {entries.map((e, n) => {
                   const name = String(e.name);
                   const s = single ? now?.peers[0] : now?.peers.find((p) => p.name === name);
@@ -665,14 +667,11 @@ export function Vpn({ side }: { side: Side }) {
           );
         })}
       </div>
-      <p className="mt-4 text-sm text-soft">
-        {elsewhere.length > 0 && (
-          <>
-            {elsewhere.map((i) => i.name).join(", ")}: see <Link className="text-link" to={pages[there].to}>{pages[there].title}</Link>.{" "}
-          </>
-        )}
-        Tailscale and Cloudflare tunnels are under <Link className="text-link" to="/interfaces">Interfaces</Link>.
-      </p>
+      {elsewhere.length > 0 && (
+        <p className="mt-4 text-sm text-soft">
+          {elsewhere.map((i) => i.name).join(", ")}: see <Link className="text-link" to={pages[there].to}>{pages[there].title}</Link>.
+        </p>
+      )}
       {open?.what === "device" && <AddDevice tunnel={open.tunnel} config={config} onClose={close} />}
       {dialogs}
     </>

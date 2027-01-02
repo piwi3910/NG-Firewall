@@ -7,7 +7,7 @@ steps: a **channel** says where messages go, and a **rule** says what to tell an
 
 === "Web interface"
 
-    **Alerts and automation › Notifications**: **Add channel**. **Send test** in the list tries it, also before
+    **Alerts and automation › Notifications**: **Add notification channel**. **Send test** in the list tries it, also before
     the commit.
 
     ![A channel for a phone](images/gui/notifications/notifications+phone.png)
@@ -53,7 +53,7 @@ become one message on a phone or in a chat.
 
 === "Web interface"
 
-    **Alerts and automation › Notifications**: **Add rule**. Choose events of the firewall, or write what to look
+    **Alerts and automation › Notifications**: **Add notification rule**. Choose events of the firewall, or write what to look
     for in the log. Below the search you see how many entries of the last day it finds.
 
     On the page **Log**, search until you see the right entries. **Create alert** makes a rule
@@ -95,7 +95,7 @@ Microsoft ends sending mail with a password (SMTP basic authentication) during 2
 
 === "Web interface"
 
-    **Alerts and automation › Notifications**: **Add channel**, and choose **Microsoft 365** under **Type**.
+    **Alerts and automation › Notifications**: **Add notification channel**, and choose **Microsoft 365** under **Type**.
 
     ![A channel for Microsoft 365](images/gui/notifications/notifications+office.png)
 
@@ -131,7 +131,7 @@ WhatsApp only accepts automatic messages from businesses, under conditions of Me
 
 === "Web interface"
 
-    **Alerts and automation › Notifications**: **Add channel**, and choose **WhatsApp Business** under **Type**.
+    **Alerts and automation › Notifications**: **Add notification channel**, and choose **WhatsApp Business** under **Type**.
 
     ![A channel for WhatsApp](images/gui/notifications/notifications+mobile.png)
 

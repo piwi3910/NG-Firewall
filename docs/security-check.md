@@ -64,6 +64,8 @@ internet. The check never proposes to close the last way to the web interface an
 | Turned off | It is turned off for more than 30 days |
 | Objects that nothing uses | Address objects, services and load balancers |
 
+**Traffic recommendations** on the same page come from the recorded traffic, see [Suggestions](reports.md#suggestions).
+
 A policy that blocks never counts as unused, because it can be right without ever matching. What is used once a
 year, such as the way in for an auditor, looks unused. Accept that with a reason.
 

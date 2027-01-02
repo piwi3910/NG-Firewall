@@ -12,7 +12,7 @@ import { openAt, sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 
 export const nameField: Field = { key: "name", label: "Name", placeholder: "Letters, digits, - and _" };
-export const descriptionField: Field = { key: "description", label: "Description" };
+export const descriptionField: Field = { key: "description", label: "Description", help: "Free text, such as the owner or a ticket number. It shows below the name in lists and has no effect." };
 export const nameColumn: Column = {
   head: "Name",
   cell: (i) => (
@@ -37,6 +37,9 @@ const named = (i: Item) => /[a-z]/i.test(String(i.address ?? "")) && /^[^:]*\.[^
 const isHttp = is("healthType", "http");
 const encrypted = is("serverTls", "verify", "no-verify");
 const seconds = (key: string, label: string, placeholder: string, help: string): Field => ({ key, label: `${label} (seconds)`, type: "number", placeholder, help });
+
+/** Help without a heading of its own leads to the one about its tab. */
+const about = (doc: string) => (f: Field): Field => ({ ...f, help: typeof f.help === "string" ? { text: f.help, doc } : f.help, ...(f.fields && { fields: f.fields.map(about(doc)) }) });
 
 /** The form of a load balancer. Its tabs keep it on one screen. */
 const poolFields = (servicesOf: (i: Item) => { name: string; namespace?: string; ports: { port: number; name?: string }[] }[]): Field[] => [
@@ -63,6 +66,7 @@ const poolFields = (servicesOf: (i: Item) => { name: string; namespace?: string;
       options: (c) => [...(c.containers ?? []), ...(c.virtualMachines ?? [])].map((x) => ({ value: x.name })),
       show: (i) => i.source === own,
       path: ["kubernetes", "container"],
+      help: { text: "Container or virtual machine of this firewall that gets the traffic. The load balancer uses its current address, also after a change. To share the traffic among several, use a static list.", doc: "kubernetes#containers-on-the-firewall" },
     },
     {
       key: "service",
@@ -99,9 +103,9 @@ const poolFields = (servicesOf: (i: Item) => { name: string; namespace?: string;
   ] satisfies Field[]),
   ...[
     {
-      key: "servers", label: "Backend servers", type: "items" as const, show: (i: Item) => !i.source, fresh: { name: "", address: "", port: 80 }, entry: "server",
+      key: "servers", label: "Backend servers", type: "items" as const, help: "Servers that share the traffic, each with a weight, connection limit and admin state of its own. An address object or a hostname can stand for several servers.", show: (i: Item) => !i.source, fresh: { name: "", address: "", port: 80 }, entry: "server",
       fields: [
-        { key: "name", label: "Name" },
+        { key: "name", label: "Name", help: "Name of the server in the live status, the logs and the health check alerts, unique within this load balancer. Example: `web1`." },
         {
           key: "address", label: "Address", options: addressObjects,
           help: { text: "IPv4 or IPv6 address, hostname or address object of the server.\n\n- An address object adds one backend server for each of its addresses.\n- A hostname is resolved continuously, so a DHCP or container address may change.\n\nExample: `192.168.1.10` or `web.example.com`.", doc: "load-balancer#share-traffic-among-servers" },
@@ -137,7 +141,7 @@ const poolFields = (servicesOf: (i: Item) => { name: string; namespace?: string;
     { key: "persistenceName", label: "Cookie or header name", placeholder: "JSESSIONID", show: is("persistence", "application-cookie", "header", "cookie"), help: "Name of the cookie or header that identifies the session. Required for Application cookie and HTTP header. For Cookie insert it is the name of the cookie that is added, and empty generates one. Example: `JSESSIONID` or `X-Session-Id`." },
     { key: "persistenceMinutes", label: "Persistence timeout (minutes)", type: "number" as const, placeholder: "30", show: (i: Item) => !!i.persistence, help: "Time without traffic after which the client may get another server, 1 to 43200 (30 days). Empty means 30. For Cookie insert, empty means until the browser closes." },
     { key: "allBackups", label: "Use all backup servers", type: "check" as const, show: (i: Item) => ((i.servers as Item[] | undefined) ?? []).filter((s) => s.backup).length > 1, help: "Distributes traffic among all backup servers when no regular server is up (`option allbackups`). Otherwise only the first backup server is used." },
-  ],
+  ].map((f) => about(f.key.startsWith("persistence") ? "load-balancer#session-persistence" : "load-balancer#share-traffic-among-servers")(f)),
   ...[
     {
       key: "healthType", label: "Health check type", type: "choice" as const, none: "TCP connect", options: some({ http: "HTTP", tls: "TLS handshake", smtp: "SMTP", mysql: "MySQL", postgresql: "PostgreSQL", redis: "Redis", ldap: "LDAP", none: "Disabled" }),
@@ -162,7 +166,7 @@ const poolFields = (servicesOf: (i: Item) => { name: string; namespace?: string;
       { key: "passiveChecks", label: "Passive health checks", type: "check" as const, help: "Also watches the real traffic (`observe`). After 10 consecutive errors, such as refused connections or 5xx responses, the server is marked down without waiting for the next check. The active checks bring it back." },
       { key: "closeWhenDown", label: "Close sessions on server down", type: "check" as const, help: "Terminates established sessions when the server is marked down (`on-marked-down shutdown-sessions`), so that clients reconnect to another one. Recommended for databases with a primary and a backup." },
     ].map((f) => ({ ...f, show: (i: Item) => i.healthType !== "none" })),
-  ].map((f) => ({ ...f, tab: "Health checks" })),
+  ].map((f) => about("load-balancer#health-checks")({ ...f, tab: "Health checks" })),
   ...[
     {
       key: "serverTls", label: "Backend TLS", type: "choice" as const, none: "Disabled", options: some({ verify: "TLS, verify certificate", "no-verify": "TLS, skip certificate verification" }),
@@ -173,7 +177,7 @@ const poolFields = (servicesOf: (i: Item) => { name: string; namespace?: string;
     { key: "serverAuthority", label: "CA certificate (PEM)", type: "file" as const, placeholder: "-----BEGIN CERTIFICATE-----", show: is("serverTls", "verify"), help: "CA certificates that may sign the server certificates, in PEM format. Several can follow each other. Empty trusts the public CAs of Debian. Use it for a private CA." },
     { key: "proxyProtocol", label: "PROXY protocol", type: "choice" as const, none: "Disabled", options: some({ v1: "Version 1 (text)", v2: "Version 2 (binary)" }), help: { text: "Sends the original client address and port to the server at the start of each connection, for TCP and HTTP. Without it, servers see the address of the firewall, and for HTTP also get the client address in `X-Forwarded-For`.\n\nThe server must be configured to accept it, such as `listen 80 proxy_protocol` in nginx. Otherwise every connection fails.", doc: "load-balancer#encryption-and-protocols" } },
     { key: "http2", label: "HTTP/2 to backend servers", type: "check" as const, help: "Negotiates HTTP/2 with ALPN when backend TLS is enabled, and falls back to HTTP/1.1. Without TLS it uses h2c with prior knowledge, so every server must support it. Required for gRPC." },
-  ].map((f) => ({ ...f, tab: "TLS and protocol" })),
+  ].map((f) => about("load-balancer#encryption-and-protocols")({ ...f, tab: "TLS and protocol" })),
   ...[
     seconds("connectTimeout", "Connect timeout", "5", "Time to establish the TCP connection to a server, 1 to 300. Empty means 5. Afterwards the connection is retried."),
     seconds("responseTimeout", "Server response timeout", "60", "Maximum time without data from the server while it processes a request, 1 to 86400. Empty means 60. Clients then get 504. Increase it for slow reports or long polling. Only for HTTP and HTTPS."),
@@ -183,7 +187,7 @@ const poolFields = (servicesOf: (i: Item) => { name: string; namespace?: string;
     { ...seconds("slowStart", "Slow start", "Disabled", "Time in which a server that is up again gets its full weight gradually, 1 to 3600. It protects servers with cold caches. Empty gives the full weight at once."), show: (i: Item) => i.healthType !== "none" },
     { key: "retryRequests", label: "Retry idempotent requests", type: "check" as const, help: "Sends GET, HEAD and OPTIONS requests to a server again after an empty response, a response timeout, or 502, 503 or 504 (layer 7 retry). Other methods are never repeated, because they could be executed twice. Only for HTTP and HTTPS." },
     { key: "errorPage", label: "Custom 503 page (HTML)", type: "file" as const, placeholder: "<h1>Maintenance</h1>", help: { text: "HTML that clients get with status 503 while no backend server is up, up to 16000 bytes. Images and styles must be inline or come from another website. Empty sends the default page. Only for HTTP and HTTPS.", doc: "load-balancer#timeouts-retries-and-error-page" } },
-  ].map((f) => ({ ...f, tab: "Timeouts and retries" })),
+  ].map((f) => about("load-balancer#timeouts-retries-and-error-page")({ ...f, tab: "Timeouts and retries" })),
 ];
 
 /** What older settings mean in the words of the form. */

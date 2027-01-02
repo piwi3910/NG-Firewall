@@ -12,7 +12,7 @@ it.
 
     1. **Remote access › SSH bastion**: choose **On**. Under **Settings**, choose the zones that may connect. **Save to draft**.
     2. **Users and devices › Users and groups**: edit the user and add the public key.
-    3. **Add server** on the page SSH bastion.
+    3. **Add SSH server** on the page SSH bastion.
 
     ![The page SSH bastion](images/gui/ssh-bastion/bastion.png)
 

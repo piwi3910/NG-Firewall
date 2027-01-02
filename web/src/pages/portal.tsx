@@ -121,7 +121,7 @@ export function SslVpn() {
         minor
         noun="application"
         title="Published applications"
-        empty="No apps yet."
+        empty="No applications yet."
         fresh={() => ({ name: "", address: "" })}
         columns={[
           nameColumn,

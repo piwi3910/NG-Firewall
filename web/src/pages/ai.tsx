@@ -244,7 +244,7 @@ export const AiProviders = () => (
     title="AI providers"
     about={texts.aiProviders}
     noun="provider"
-    empty="No providers. Add the service where you have an account, or a server of your own such as Ollama."
+    empty="No providers yet."
     fresh={() => ({ name: "", type: "anthropic" })}
     columns={[
       { head: "Name", cell: described },
@@ -353,7 +353,7 @@ export function AiModels() {
       title="AI models"
       about={texts.aiModels}
       noun="model"
-      empty="No models. Add the ones that programs may ask for."
+      empty="No models yet."
       fresh={() => ({ name: "", targets: ["/"] })}
       convert={{ in: targetsIn, out: targetsOut }}
       columns={[
@@ -390,8 +390,8 @@ export const AiProfiles = () => (
     name="aiGateway.profiles"
     title="Access profiles"
     about={texts.accessProfiles}
-    noun="profile"
-    empty="No profiles, so nobody can use the gateway yet."
+    noun="access profile"
+    empty="No access profiles, so the gateway refuses all requests."
     ordered
     fresh={() => ({ name: "" })}
     columns={[
