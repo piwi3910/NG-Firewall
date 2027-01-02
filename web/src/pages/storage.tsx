@@ -45,7 +45,7 @@ const fields: Field[] = [
   { key: "password", label: "CHAP secret", type: "password", help: texts.password, show: of("iscsi") },
   { key: "apiKey", label: "API key", type: "password", help: texts.apiKey, show: of("truenas") },
   { key: "smbUsername", label: "SMB user", help: texts.smbUsername, show: trueNasSmb },
-  { key: "smbPassword", label: "SMB password", type: "password", show: trueNasSmb },
+  { key: "smbPassword", label: "SMB password", type: "password", help: texts.smbPassword, show: trueNasSmb },
   { key: "encryption", label: "SMB encryption", type: "choice", none: "Required", options: () => [{ value: "off", label: "Off" }], help: texts.encryption, show: of("smb") },
   { key: "serverTls", label: "API certificate", type: "choice", none: "Validate", options: () => [{ value: "no-verify", label: "Do not validate" }], help: texts.serverTls, show: of("truenas") },
   { key: "certificate", label: "CA certificate (PEM)", type: "file", more: true, help: texts.certificate, show: of("truenas") },

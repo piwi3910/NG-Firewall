@@ -48,7 +48,7 @@ export const disksField: Field = {
     { ...profileField, none: undefined },
     { key: "folder", label: "Existing folder (NFS, SMB)", placeholder: "A new one", help: texts.folder },
     { key: "sizeGb", label: "Size (GB, TrueNAS)", type: "number", placeholder: "20", help: texts.sizeGb },
-    { key: "readOnly", label: "Read-only", type: "check" },
+    { key: "readOnly", label: "Read-only", type: "check", help: texts.readOnly },
   ],
   below: (item) => <StorageWarning profiles={((item.disks as Item[] | undefined) ?? []).map((d) => String(d.profile ?? ""))} />,
 };

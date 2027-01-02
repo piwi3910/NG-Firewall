@@ -19,6 +19,7 @@ export const texts = {
   apiKey: { doc: "storage#truenas", text: "API key from TrueNAS, at Credentials, Users, API Keys. It is stored on this firewall and never shown again." },
   protocol: { doc: "storage#truenas", text: "Protocol for the disks. Its service must run on TrueNAS. iSCSI and NVMe/TCP suit databases, NFS and SMB large files." },
   smbUsername: { doc: "storage#truenas", text: "TrueNAS user with SMB access, which the firewall mounts the shares with." },
+  smbPassword: { doc: "storage#truenas", text: "Password of that user. It is stored on this firewall and never shown again." },
   pool: { doc: "storage#truenas", text: "ZFS pool for the disks, such as `tank`." },
   dataset: { doc: "storage#truenas", text: "Existing dataset directly below the pool. The disks become children of it. Use a different one for each firewall, such as `kuvryn-guard`." },
   serverTls: { doc: "storage#truenas", text: "Whether the certificate of the TrueNAS API is validated. Without that, somebody on the path can read the API key." },
@@ -30,6 +31,7 @@ export const texts = {
   disks: { doc: "storage#add-a-disk", text: "Directories whose data is on a storage system, not on this firewall. Their data is not part of VM and pod backup." },
   path: { doc: "storage#add-a-disk", text: "Absolute path in the container, such as `/downloads`." },
   folder: { doc: "storage#add-a-disk", text: "Folder that exists in the share already, such as `media/films`, for files that other devices use too. Its content is never deleted. Empty creates a folder for this disk." },
+  readOnly: { doc: "storage#add-a-disk", text: "The container can read the disk, but not write to it. Off by default." },
   sizeGb: { doc: "storage#add-a-disk", text: "Quota or volume size on TrueNAS. The default is 20 GB. It can be enlarged later. Other types have no limit for each disk." },
   appDisks: { doc: "storage#add-a-disk", text: "Where the app keeps this directory: on this firewall, or on a storage system." },
 } satisfies Record<string, Topic>;

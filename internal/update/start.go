@@ -300,12 +300,12 @@ func look(ctx context.Context) (Before, error) {
 }
 
 // watched says whether a unit matters for the health of the firewall. Modules
-// report their own state. The Cloudflare Tunnel ends and starts again for as long
-// as Cloudflare does not answer or refuses the token, which says nothing about
-// the system.
+// report their own state. Programs that publish on a service of others end and
+// start again for as long as that does not answer or refuses them, which says
+// nothing about the system.
 func watched(unit string) bool {
 	switch unit {
-	case "kvguard-platform.service", "kvguard-containers.service", "kvguard-trial.service", "kvguard-cloudflared.service":
+	case "kvguard-platform.service", "kvguard-containers.service", "kvguard-trial.service", "kvguard-cloudflared.service", "kvguard-pangolin.service", "kvguard-ngrok.service":
 		return false
 	}
 	return strings.HasPrefix(unit, "kvguard") || slices.Contains([]string{"systemd-networkd.service", "chrony.service", "frr.service", "ssh.service"}, unit)

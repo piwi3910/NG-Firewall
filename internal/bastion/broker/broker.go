@@ -17,6 +17,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	osuser "os/user"
 	"path/filepath"
@@ -82,6 +83,10 @@ type lastReport struct {
 type Broker struct {
 	path, socket, recordings string
 
+	// MayReach asks the policies whether a user can reach an address. Set it before
+	// the engine starts.
+	MayReach func(user string, groups []string, from netip.Addr, to netip.AddrPort) (bool, error)
+
 	config func() model.Config
 	auth   *auth.Auth
 	audit  *audit.Log
@@ -94,6 +99,11 @@ type Broker struct {
 	ending  map[string]string // sessions to end, and why
 	waiting map[string]*request
 	granted map[grant]time.Time // until when
+	codes   map[string]*browser // users who sign in with a browser, by their ID
+	wrong   map[string]wrongCodes
+	joined  map[[2]string]bool // sessions and the administrators who type there
+
+	typed [2]chan typed // for the bastion, and for the portal
 }
 
 // New makes a broker that keeps its keys in stateDir, listens in runDir and
@@ -102,7 +112,8 @@ func New(stateDir, runDir, recordings string) *Broker {
 	return &Broker{
 		path: filepath.Join(stateDir, "bastion.json"), socket: filepath.Join(runDir, "bastion.sock"), recordings: recordings,
 		tickets: map[string]*ticket{}, ending: map[string]string{},
-		waiting: map[string]*request{}, granted: map[grant]time.Time{},
+		waiting: map[string]*request{}, granted: map[grant]time.Time{}, joined: map[[2]string]bool{}, codes: map[string]*browser{}, wrong: map[string]wrongCodes{},
+		typed: [2]chan typed{make(chan typed, 256), make(chan typed, 256)},
 	}
 }
 
@@ -142,6 +153,7 @@ func (b *Broker) Running(c model.Config) {
 		b.server, b.reports = nil, [2]lastReport{}
 		clear(b.tickets)
 		clear(b.waiting)
+		clear(b.codes)
 		return
 	}
 	if err := b.listen(); err != nil {
@@ -212,10 +224,12 @@ func (b *Broker) listen() error {
 	mux := http.NewServeMux()
 	Handle(mux, "/settings", b.settings)
 	Handle(mux, "/login", b.login)
+	Handle(mux, "/browser", b.browser)
 	Handle(mux, "/servers", b.servers)
 	Handle(mux, "/connect", b.connect)
 	Handle(mux, "/host-key", b.hostKey)
 	Handle(mux, "/report", b.report)
+	handle(mux, "/typed", b.typing)
 	var err error
 	b.server, err = Serve(b.socket, mux)
 	return err
@@ -247,13 +261,20 @@ func Serve(socket string, h http.Handler) (*http.Server, error) {
 // Handle answers the questions of a bastion.Client at path. An error that is no
 // *bastion.Refusal stays in the log.
 func Handle[Q, A any](mux *http.ServeMux, path string, f func(Q) (A, error)) {
+	handle(mux, path, func(_ context.Context, q Q) (A, error) { return f(q) })
+}
+
+// handle is for a question whose answer can take long. The context ends when the
+// service does not wait any more.
+func handle[Q, A any](mux *http.ServeMux, path string, f func(context.Context, Q) (A, error)) {
 	mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
 		var q Q
 		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		a, err := f(q)
+		_, _ = io.Copy(io.Discard, r.Body) // only then the server sees who leaves
+		a, err := f(r.Context(), q)
 		w.Header().Set("Content-Type", "application/json")
 		var no *bastion.Refusal
 		if errors.As(err, &no) {
@@ -448,6 +469,11 @@ func find(c model.Config, q bastion.Connect) (api.SshServer, bool) {
 	return api.SshServer{}, false
 }
 
+// onPortal reports whether the SSL VPN portal has this kind of session with a server.
+func onPortal(s api.SshServer, kind api.SshSessionKind) bool {
+	return kind == api.SshSessionKindShell || kind == api.SshSessionKindFiles && model.Bool(s.PortalFiles)
+}
+
 func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 	none := bastion.Target{}
 	t, err := b.visitor(q.Ticket)
@@ -463,7 +489,7 @@ func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 	// The same answer for both, so that nobody can find out what exists.
 	if ok && t.entitled(c, s) && !inTime(c, s) {
 		err = refuse("the server %s is not open to you at this time", s.Name)
-	} else if !ok || !t.may(c, s) || t.server != "" && q.Kind != api.SshSessionKindShell {
+	} else if !ok || !t.may(c, s) || t.server != "" && !onPortal(s, q.Kind) {
 		err = refuse("there is no server %s for you here", strconv.Quote(q.Server))
 	} else if q.Kind == api.SshSessionKindTunnel && !model.Bool(s.Tunnel) {
 		err = refuse("the server %s cannot be reached with ssh -J. Use %s+%s in front of the address of the firewall", s.Name, t.login.User, s.Name)
@@ -474,6 +500,10 @@ func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 	}
 	if t.server != "" {
 		detail += ", on the SSL VPN portal"
+	}
+	to := address(s)
+	if err == nil && model.Bool(s.FollowPolicies) {
+		to, err = b.allowed(t.login, t.addr, s)
 	}
 	var until *time.Time
 	if err == nil && model.Bool(s.Approval) {
@@ -490,7 +520,7 @@ func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 	if err != nil {
 		return none, err
 	}
-	out := bastion.Target{Server: s.Name, Address: address(s), Record: model.Bool(s.Record), Until: until}
+	out := bastion.Target{Server: s.Name, Address: to, Record: model.Bool(s.Record), Until: until}
 	if q.Kind == api.SshSessionKindTunnel {
 		return out, nil
 	}
@@ -576,6 +606,7 @@ func (b *Broker) report(q bastion.Report) (bastion.Orders, error) {
 	for _, s := range last.sessions {
 		if !slices.ContainsFunc(q.Sessions, func(n bastion.Session) bool { return n.Id == s.Id }) {
 			gone = append(gone, s)
+			b.left(s.Id)
 		}
 	}
 	last.sessions, last.at = q.Sessions, now

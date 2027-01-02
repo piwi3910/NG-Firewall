@@ -1,0 +1,35 @@
+[Unit]
+Description=ngrok agent of Kuvryn Guard
+After=kvguard-ngrok-net.service network.target
+Requires=kvguard-ngrok-net.service
+
+[Service]
+Type=exec
+# Everything the program does passes the policies.
+NetworkNamespacePath=/run/netns/kvguard-ngrok
+BindReadOnlyPaths=/etc/kvguard/generated/ngrok.resolv:/etc/resolv.conf
+LoadCredential=config.json:/etc/kvguard/generated/ngrok.json
+ExecStart=/usr/lib/kvguard/kvguard-ngrok -config ${CREDENTIALS_DIRECTORY}/config.json
+Restart=always
+RestartSec=5
+DynamicUser=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+SystemCallFilter=~@clock @cpu-emulation @debug @module @obsolete @raw-io @reboot @swap

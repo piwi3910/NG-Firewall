@@ -3,9 +3,11 @@ import type { Config } from "./api";
 type Item = Record<string, unknown>;
 
 /** What a list takes as a name, where that is not 31 letters, digits, - and _. */
-const limits: Record<string, number> = { interfaces: 15, vrfs: 15 };
+const limits: Record<string, number> = { interfaces: 15, vrfs: 15, "virtualMachines.disks": 16, "aiGateway.models": 128, projects: 20 };
 /** Names of containers also become names of hosts. */
-const strict = ["containers", "virtualMachines"];
+const strict = ["containers", "virtualMachines", "virtualMachines.disks", "containers.companions", "containers.sharedDirectories", "containers.hosts", "installedApps", "dhcp.reservations", "dns.hosts", "projects"];
+/** Names that something outside the firewall knows as well. They stay as they are, and get no number. */
+const exact = ["dns.encryptedForwarders", "dnsFilter.rpz", "dnsFilter.catalogs"];
 
 const some = (v: unknown): string => (v === undefined || v === null || v === false ? "" : String(v));
 const list = (v: unknown) => (Array.isArray(v) ? v.map(some).filter(Boolean) : []);
@@ -91,6 +93,17 @@ const numbered = (base: string, taken: string[]) => {
   return `${base}${n}`;
 };
 const namesOf = (l: { name: string }[] | undefined) => (l ?? []).map((x) => x.name);
+/** The device with this hardware address. */
+const byMac = (v: unknown, c: Config) => {
+  const plain = (m: string) => m.toLowerCase().replaceAll("-", ":");
+  return some(v) && c.devices?.find((d) => d.macs?.some((m) => plain(m) === plain(some(v))))?.name;
+};
+/** The next of some names, such as fw-2 after fw-1. */
+const after = (s: string) => (/\d$/.test(s) ? s.replace(/\d+$/, (n) => String(Number(n) + 1)) : `${s}-2`);
+/** The name of a program in an image, a chart or a file. */
+const program = (s: unknown) => word(some(s).split("@")[0]!.split("/").at(-1)!.split(":")[0]);
+const resolvers: Record<string, string> = { "9.9.9.9": "dns.quad9.net", "149.112.112.112": "dns.quad9.net", "1.1.1.1": "cloudflare-dns.com", "1.0.0.1": "cloudflare-dns.com", "8.8.8.8": "dns.google", "8.8.4.4": "dns.google", "94.140.14.14": "dns.adguard-dns.com", "94.140.15.15": "dns.adguard-dns.com" };
+const backup = (i: Item, c: Config) => join([i.type, i.bucket || (i.server || i.url ? server(i.server || i.url, c) : "")]);
 
 const countries = new Intl.DisplayNames(["en"], { type: "region" });
 const plural = (s: string) => (/(phone|tablet|computer|server|printer|tv|speaker|camera|console)$/.test(s) ? `${s}s` : s);
@@ -136,6 +149,8 @@ function address(i: Item, c: Config): string {
       return few(i.values, (v) => word(host(v)));
     case "feed":
       return word(i.catalog) || (i.url ? join(["list", host(some(i.url))]) : "");
+    case "honeypot":
+      return namesOf(c.addresses).includes("honeypot-senders") ? numbered("honeypot-senders-", namesOf(c.addresses)) : "honeypot-senders";
     case "dynamic":
       return numbered("dynamic", namesOf(c.addresses));
     case "interface":
@@ -156,12 +171,12 @@ function address(i: Item, c: Config): string {
   return "";
 }
 
-const tunnels: Record<string, string> = { bridge: "bridge", bond: "bond", pppoe: "pppoe", vxlan: "vxlan", geneve: "geneve", gre: "gre", ipip: "ipip", sit: "sit", "6rd": "sixrd", dslite: "dslite", "map-e": "mape", "map-t": "mapt", l2tp: "l2tp", wireguard: "vpn", tailscale: "tailscale", cloudflared: "cloudflare", users: "users" };
+const tunnels: Record<string, string> = { bridge: "bridge", bond: "bond", pppoe: "pppoe", vxlan: "vxlan", geneve: "geneve", gre: "gre", ipip: "ipip", sit: "sit", "6rd": "sixrd", dslite: "dslite", "map-e": "mape", "map-t": "mapt", l2tp: "l2tp", wireguard: "vpn", tailscale: "tailscale", zerotier: "zerotier", cloudflared: "cloudflare", pangolin: "pangolin", ngrok: "ngrok", users: "users" };
 
 /** The form for tunnels says kind, the one for interfaces says type. */
 function port(i: Item, c: Config): string {
   const kind = some(i.kind ?? i.type);
-  if (kind === "vlan") return i.vlanId ? `vlan${some(i.vlanId)}` : "";
+  if (kind === "vlan") return i.vlanId ? `vlan${some(i.vlanId)}` : numbered("vlan", namesOf(c.interfaces));
   const other = host(some(i.remoteAddress));
   if (kind === "site") return other && !isAddress(other) ? join(["to", other.split(".")[0]], limits.interfaces) : numbered("site", namesOf(c.interfaces));
   return tunnels[kind] ? numbered(tunnels[kind], namesOf(c.interfaces)) : "";
@@ -186,6 +201,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   policies: policy,
   addresses: address,
   interfaces: port,
+  "interfaces.ngrok.endpoints": (i, c) => (i.address ? join([server(i.address, c), ![80, 443].includes(Number(i.port || 80)) && i.port]) : ""),
   timeRanges: times,
   standards: (i) => (i.from || i.to ? join([i.from || "any", i.to && "to", i.to, "standard"]) : ""),
   ruleSets: (_, c) => numbered("rules", namesOf(c.ruleSets)),
@@ -224,8 +240,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   },
   subnets: (i, c) => (i.prefix ? place(some(i.prefix), c) : ""),
   allocations: (i, c) => {
-    const mac = some(i.mac).toLowerCase().replaceAll("-", ":");
-    const device = mac && c.devices?.find((d) => d.macs?.some((m) => m.toLowerCase().replaceAll("-", ":") === mac))?.name;
+    const device = byMac(i.mac, c);
     return i.use === "dhcp" || i.use === "reserved" ? join([i.use, i.address || i.subnet]) : word(device) || (i.address ? place(some(i.address), c) : "");
   },
   timeSources: (i, c) => (["server", "pool"].includes(some(i.type)) ? server(i.address, c) : i.type === "ptp" ? join(["ptp", i.interface]) : word(i.type)),
@@ -234,11 +249,11 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   // The address of a channel can be a secret, so it stays out of the name.
   alerts: (i) => word(i.type),
   notificationRules: (i) => (i.look === "log" || (i.log && !i.look) ? i.log ? join(["log", i.log]) : "" : list(i.events).length ? join([few(i.events), "to", few(i.to)]) : ""),
-  "workloadBackup.destinations": (i, c) => makers.backups!(i, c),
+  "workloadBackup.destinations": backup,
   storageProfiles: (i, c) => join([i.server ? server(i.server, c) : "", i.type]),
   // Two schedules with the same choice differ in when they run.
   "workloadBackup.schedules": (i) => join([few([...list(i.containers), ...list(i.virtualMachines)]) || "all", few(i.during) || daysIn(i.days) || "daily", clock(i.time)]),
-  backups: (i, c) => join([i.type, i.bucket || (i.server || i.url ? server(i.server || i.url, c) : "")]),
+  backups: backup,
   "ips.sources": (i) => (i.url ? word(host(some(i.url))) : ""),
   "dnsFilter.lists": (i) => (i.url ? join([i.kind, host(some(i.url))]) : ""),
   "dnsFilter.groups": (i, c) => (list(i.networks).length ? few(i.networks, (v) => place(v, c)) : ""),
@@ -260,8 +275,18 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   "aiGateway.toolServers": (i, c) => server(i.address, c),
   apps: (i) => few(i.domains, (v) => word(v.replace(/^\*\./, ""))),
   webFilters: (i) => (i.onlyAllowed ? join(["only", few(i.allow) || "allowed"]) : list(i.categories).length || list(i.block).length ? join(["no", few([...list(i.categories), ...list(i.block)])]) : ""),
+  tenantRestrictions: (i) => {
+    const services = Array.isArray(i.services) ? (i.services as Item[]) : [];
+    const domain = services.flatMap((s) => list(s.tenants)).find((t) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(t));
+    return domain ? join([word(domain.split(".").at(-2)!), "accounts"]) : services.length ? join([few(services.map((s) => s.service)), "accounts"]) : "";
+  },
   "webFirewall.profiles": (i) => join([few(i.apps), i.level && `level-${some(i.level)}`]),
-  containers: (i) => word(some(i.image).split("@")[0]!.split("/").at(-1)!.split(":")[0]),
+  "webFirewall.profiles.exceptions": (i) => (i.rule || i.field || i.path ? join(["allow", i.rule || i.field || i.path]) : ""),
+  containers: (i) => program(i.image),
+  "containers.companions": (i) => program(i.image),
+  "containers.sharedDirectories": (i) => word(some(i.path).split("/").filter(Boolean).at(-1)),
+  "containers.hosts": (i, c) => (i.address ? server(i.address, c) : ""),
+  "virtualMachines.disks": () => "",
   virtualMachines: (i) => word(some(i.image || i.installer).split(/[?#]/)[0]!.split("/").at(-1)!.replace(/\.[a-z0-9]{2,5}$/i, "")).split("-").slice(0, 2).join("-"),
   dnsAccounts: (i) => word(i.provider),
   authorities: (i) => (i.type === "own" ? "own-authority" : owner(i.directory || i.service)),
@@ -274,9 +299,74 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   portalApps: (i, c) => word(i.label) || server(i.address, c),
   radiusServers: (i, c) => server(i.address, c),
   radiusClients: (i, c) => server(i.address, c),
+  networkAccounts: (i) => (i.user ? join([i.user, "device"]) : i.vlan ? `vlan${some(i.vlan)}-device` : ""),
+  groups: (i) => few(i.external) || (i.role ? `${word(i.role)}s` : list(i.access).filter((a) => a !== "none").length ? join([few(list(i.access).filter((a) => a !== "none")), "users"]) : list(i.members).length ? join([few(i.members), list(i.members).length === 1 && "group"]) : ""),
+  // A public key ends with a comment, mostly the user and the computer it is from.
+  "users.sshKeys": (i) => {
+    const [type, , ...comment] = some(i.key).trim().split(/\s+/);
+    return word(comment.join(" ").split("@").at(-1)) || (/^(ssh|ecdsa|sk)-/.test(type!) ? join([type!.replace(/^(sk-)?ssh-|^(sk-)?ecdsa.*|@.*$/g, "") || "ecdsa", "key"]) : "");
+  },
+  // client is the program that asks for the key.
+  "users.tokens": (i) => word(i.client) || word(i.description) || (list(i.sections).length || i.role ? join([few(i.sections), i.role, "key"]) : ""),
+  "aiGateway.promptClasses": (i) => word(list(i.examples)[0]).split("-").slice(0, 3).join("-"),
+  kubernetesClusters: (i) => (i.zone ? join([i.zone, "cluster"]) : ""),
+  certificates: (i) => word(some(list(i.domains)[0]).replace(/^\*\./, "")) || ((i.source ?? i.challenge) === "upload" ? "uploaded" : ""),
+  "central.shared": (i) => (i.all ? "all-firewalls" : list(i.firewalls).length ? join([few(i.firewalls), "settings"]) : ""),
+  "central.firewalls": () => "",
+  // The first member is this firewall.
+  "cluster.members": (_, c) => word(c.cluster?.members?.length ? after(c.cluster.members[0]!.name) : c.system?.hostname),
+  "telemetry.snmp.users": () => "",
+  "reverseProxies.routes": (i) => {
+    const what = i.path ? word(i.path) : few(i.hostNames) || few(i.methods) || few(((i.headers ?? i.query) as Item[] | undefined)?.map((h) => h.name)) || few(i.sources) || (i.percent ? `${some(i.percent)}-percent` : "") || word(i.pool);
+    return what && join([i.action === "redirect" ? "redirect" : i.action === "respond" ? "answer" : "", what]);
+  },
+  "reverseProxies.accounts": () => "",
+  "serverPools.servers": (i, c) => server(i.address, c),
+  "dhcp.reservations": (i, c) => word(byMac(i.mac, c)) || (i.address ? place(some(i.address), c) : i.mac ? `device-${word(some(i.mac).slice(9).replace(/[:-]/g, ""))}` : ""),
+  "dns.hosts": (i, c) => (i.address || i.ipv6 ? place(some(i.address || i.ipv6), c) : ""),
+  // It must be the name in the certificate of the server.
+  "dns.encryptedForwarders": (i) => list(i.addresses).map((a) => resolvers[a]).find(Boolean) ?? "",
+  "dnsFilter.views": (i, c) => {
+    const base = list(i.cidrs).length ? few(i.cidrs, (v) => place(v, c)) : "inside";
+    const used = (c.dnsFilter?.hosted ?? []).map((h) => h.name);
+    let name = base;
+    for (let n = 2; used.includes(`view/${some(i.zone)}/${name}`); n++) name = `${base}-${n}`;
+    return name;
+  },
+  "dnsFilter.keys": () => "",
+  // Another server gives these zones their names, unless they are made here.
+  "dnsFilter.rpz": (i, c) => (i.source_type === "file" ? `rpz.${c.dns?.domain || "home.arpa"}` : ""),
+  "dnsFilter.catalogs": (i, c) => (i.role === "producer" ? `catalog.${c.dns?.domain || "home.arpa"}` : ""),
+  /** Files for Docker Compose and charts. */
+  projects: (i) => {
+    const text = some(i.text);
+    const service = /^services:[^\S\n]*(?:#.*)?\n(?:\s*(?:#.*)?\n)*[^\S\n]+["']?([\w.-]+)["']?:/m.exec(text)?.[1];
+    return program(some(i.archive).replace(/-v?\d[\w.+-]*\.tgz$/, "") || i.chart) || word(/^name:\s*["']?([\w.-]+)/m.exec(text)?.[1] ?? service);
+  },
+  installedApps: (i) => word(i.app),
   // Devices that connect to this firewall, or another firewall.
   vpnPeers: (i, c) => (i.who === "guest" ? "guest-phone" : i.who ? join([i.user, "phone"]) : i.endpoint ? server(i.endpoint, c) : i.user ? join([i.user, "device"]) : list(i.networks).length ? place(list(i.networks)[0]!, c) : ""),
 };
+
+/** What a name starts with while nothing is chosen that says more, followed by a number. */
+const starts: Record<string, string> = {
+  policies: "policy", addresses: "object", timeRanges: "time", standards: "standard", services: "service", zones: "zone", tags: "tag", tagging: "tagging",
+  serverPools: "pool", "serverPools.servers": "server", "interfaces.ngrok.endpoints": "endpoint", reverseProxies: "site", "reverseProxies.routes": "route", "reverseProxies.accounts": "user", networkTranslations: "nat", vrfs: "vrf",
+  "sdwan.lines": "line", "sdwan.qualities": "quality", "sdwan.sites": "site", monitors: "monitor", actions: "action", schedules: "schedule", "watchdog.rules": "watch",
+  subnets: "subnet", allocations: "address", timeSources: "time", bandwidths: "bandwidth", controllers: "controller", alerts: "channel", notificationRules: "rule",
+  "workloadBackup.destinations": "backup", storageProfiles: "nas", "workloadBackup.schedules": "backup", backups: "backup", "ips.sources": "source",
+  "dnsFilter.lists": "list", "dnsFilter.groups": "group", "dnsFilter.rewrites": "rewrite", "dnsFilter.upstreams": "upstream", "dnsFilter.views": "view", "dnsFilter.keys": "key",
+  "aiGateway.providers": "provider", "aiGateway.profiles": "profile", "aiGateway.rules": "rule", "aiGateway.promptClasses": "class", "aiGateway.toolServers": "tools",
+  apps: "app", webFilters: "filter", tenantRestrictions: "tenants", "webFirewall.profiles": "profile", "webFirewall.profiles.exceptions": "exception",
+  containers: "container", "containers.companions": "companion", "containers.sharedDirectories": "data", "containers.hosts": "host", virtualMachines: "machine", "virtualMachines.disks": "disk",
+  dnsAccounts: "account", authorities: "authority", certificates: "certificate", users: "user", "users.sshKeys": "key", "users.tokens": "key", groups: "group", devices: "device", networkAccounts: "account",
+  "signIn.providers": "provider", "telemetry.logServers": "log", "telemetry.flowCollectors": "flows", "telemetry.snmp.users": "monitor", sshServers: "server", portalApps: "app", radiusClients: "client", radiusServers: "radius",
+  vpnPeers: "device", kubernetesClusters: "cluster", "central.shared": "shared", "central.firewalls": "firewall", "cluster.members": "member",
+  "dhcp.reservations": "device", "dns.hosts": "host", projects: "project", installedApps: "app",
+};
+
+/** The lists that get a suggestion, for the test that looks for those without one. */
+export const suggested = Object.keys(makers);
 
 /** Names of other lists that mean something else in the same place. */
 function others(of: string, c: Config): string[] {
@@ -291,18 +381,21 @@ function others(of: string, c: Config): string[] {
 
 /**
  * A name for a new entry of a list, made from what is chosen in it. It is one that the
- * list takes and that is still free. Empty while there is nothing to go by.
+ * list takes and that is still free. While there is nothing to go by, it is a number, such
+ * as zone1. Empty only where the name has to be the one that something else has.
  */
 export function propose(of: string, item: Item, config: Config, taken: string[] = []): string {
-  const most = limits[of] ?? (of === "aiGateway.models" ? 128 : 31);
-  let base = makers[of]?.(item, config) || word(item.description);
+  const most = limits[of] ?? 31;
+  const used = new Set([...taken, ...others(of, config)]);
+  let base = makers[of]?.(item, config);
+  if (exact.includes(of)) return base && !used.has(base) ? base : "";
+  base ||= word(item.description);
   if (of !== "aiGateway.models") {
     base = join([base], most);
     if (/^[^a-z]/.test(base)) base = join([`n-${base}`], most);
     if (strict.includes(of)) base = base.replaceAll("_", "-").replace(/-+/g, "-");
   }
-  if (!base) return "";
-  const used = new Set([...taken, ...others(of, config)]);
+  if (!base) return starts[of] ? numbered(starts[of], [...used]) : "";
   for (let n = 1; ; n++) {
     const end = n > 1 ? `-${n}` : "";
     const name = end ? base.slice(0, most - end.length).replace(/[-_]+$/, "") + end : base;

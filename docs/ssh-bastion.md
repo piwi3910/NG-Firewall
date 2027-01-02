@@ -12,7 +12,7 @@ it.
 
     1. **Remote access › SSH bastion**: choose **On**. Under **Settings**, choose the zones that may connect. **Save to draft**.
     2. **Users and devices › Users and groups**: edit the user and add the public key.
-    3. **Add server** on the page SSH bastion.
+    3. **Add SSH server** on the page SSH bastion.
 
     ![The page SSH bastion](images/gui/ssh-bastion/bastion.png)
 
@@ -49,11 +49,30 @@ account on the server, or set a password for the server instead. [Certificates](
   `clear ssh-host-key nas`. To be safe from the start, set `host-key`.
 - Losing access ends open sessions within seconds, and so does
   `clear ssh-session`.
-- Users of LDAP and RADIUS can sign in with their password. Google and SAML
-  users need a user with an SSH key here.
+- Users of LDAP and RADIUS can sign in with their password. Users of Google and other services
+  [sign in with the browser](#sign-in-with-the-browser), or need a user with an SSH key here.
 - With `portal`, a server is also a terminal on the [SSL VPN portal](ssl-vpn.md).
 - The firewall itself connects to the servers, so policies between zones do not
-  apply to that part. The users of each server decide.
+  apply to that part. The users of each server decide, unless the server [follows the policies](#follow-the-policies).
+
+## Sign in with the browser
+
+While the [SSL VPN portal](ssl-vpn.md) is on, an SSH program can let its user sign in there. Users of Google, Microsoft and other
+services need no password or key on the firewall for it. Use the name of the account at that service:
+
+```
+$ ssh -p 2222 -l carl@example.com fw
+Password, or only Enter to sign in with your browser:
+Open https://vpn.example.com/?ssh in your browser, sign in, and enter this code: BKTR-WQZD
+Press Enter when that is done:
+```
+
+The portal shows from which address the SSH program connects, and asks before it lets it in.
+
+![An SSH program that wants to sign in](images/gui/ssh-bastion/_code.png)
+
+A code works once, for 5 minutes, and only for the user whose name the SSH program gave. The user needs **SSH bastion** under
+[Remote access](ssl-vpn.md#who-may-use-what), if that is set. Nobody asks you for such a code: whoever sends you one wants to use your account.
 
 ## Watch and play sessions
 
@@ -76,7 +95,11 @@ are in the same list.
     fw> save-recording 20270102-ann-nas session.cast
     ```
 
-Who watches, plays or copies a recording is in the audit record. What passes through with `ssh -J` is encrypted from the user to
+**Join** in the window of a live session with a screen lets an administrator type in it as well, to help or to step in. The user sees
+a line that says who joined, and so does the recording. The command line cannot do this. Users share their own terminals
+[on the portal](ssl-vpn.md#share-a-terminal).
+
+Who watches, joins, plays or copies a recording is in the audit record. What passes through with `ssh -J` is encrypted from the user to
 the server, so nobody can record it on the way.
 
 ## Approve each session
@@ -120,6 +143,26 @@ A server with [time ranges](time-ranges.md) is open to its users during these on
     fw# set time-range office period week start 08:00 end 18:00 day monday day tuesday day wednesday day thursday day friday
     fw# set ssh-server erp address 192.168.1.41 login root user ann during office
     ```
+
+## Follow the policies
+
+A server can also ask the [policies](policies.md). Then a session opens only if a policy allows SSH from the user's own address to the
+server, with its zones, users, time ranges and apps. So an address in a guest network, or one in quarantine, does not get
+further through the bastion than without it.
+
+=== "Web interface"
+
+    **Remote access › SSH bastion**: edit the server and choose **Enforce policies**.
+
+=== "Command line"
+
+    ```
+    fw# set ssh-server erp follow-policies
+    ```
+
+The firewall asks when a session opens. A change of the policies does not end sessions that are open. This counts for `ssh -J` and the
+SSL VPN portal too. Users on the internet then need a policy from that zone to the server,
+and users in the zone of the server one within that zone.
 
 ## SSH certificates
 

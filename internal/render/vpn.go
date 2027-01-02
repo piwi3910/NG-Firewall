@@ -100,7 +100,7 @@ func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 	for _, i := range c.Interfaces {
 		switch {
 		case i.Type == api.InterfaceTypeCloudflared:
-			own, program, ok := model.CloudflaredAddress(i)
+			own, program, ok := model.PublisherAddress(i)
 			if !ok {
 				continue
 			}
@@ -152,6 +152,10 @@ func vpnInput(c model.Config) []string {
 		switch i.Type {
 		case api.InterfaceTypeTailscale:
 			out = append(out, fmt.Sprintf("udp dport %d accept", model.TailscalePort))
+		case api.InterfaceTypeZerotier:
+			if rule := fmt.Sprintf("udp dport %d accept", model.ZerotierPort); !slices.Contains(out, rule) {
+				out = append(out, rule)
+			}
 		case api.InterfaceTypeWireguard:
 			if p := model.Wireguard(i).ListenPort; p != nil {
 				out = append(out, fmt.Sprintf("udp dport %d accept", *p))

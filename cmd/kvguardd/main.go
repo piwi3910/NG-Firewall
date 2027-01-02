@@ -48,6 +48,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/hardware"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/history"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/identity"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/incident"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ips"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/kube"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/linetest"
@@ -224,6 +225,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	isolated.Nft, isolated.Cut = system.Nft, diag.Cut
 	filter.Report = isolated.Asked
 	trap := decoy.New(isolated.Caught)
+	trap.Keep(o.state)
 	names := &classify.Names{}
 	sites := websites.New(sys.Root+websites.Dir, o.lists)
 	updates := update.NewManager(sys.Services)
@@ -249,7 +251,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	e.Identities().Keep(filepath.Join(o.run, "identities.json"))
 	cen.Attach(e)
 	clu.Attach(e)
-	clu.Central, clu.Certificates, clu.Monitors, clu.Guests, clu.Quarantine = cen, certificates, mon, guest, isolated
+	clu.Central, clu.Certificates, clu.Monitors, clu.Guests, clu.Quarantine, clu.Honeypot = cen, certificates, mon, guest, isolated, trap
 	mon.Active, wan.Leads, fast.Leads = clu.Active, clu.Leads, clu.Leads
 	again := func(unit string) {
 		if !sys.Services {
@@ -288,6 +290,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Central, s.Cluster = cen, clu
 	cen.API, cen.Uses = s.CentralHandler(), s.AddressUses
 	ssh.Use(e.Effective, s.Auth(), s.Audit())
+	ssh.MayReach = s.MayReach
 	decisions, err := traffic.Open(o.log)
 	if err != nil {
 		// A full or broken disk must not stop the firewall.
@@ -364,6 +367,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	access.Contents = e.Contents
 	s.UsePortal(access)
 	s.UseQuarantine(isolated)
+	s.UseHoneypot(trap)
+	trap.Note = func(name, text string) {
+		decisions.System(events.Event{Time: time.Now(), Kind: "honeypot", Name: name, Text: text})
+	}
 	isolated.Leads = clu.Leads
 	isolated.Note = func(kind, name, text string) {
 		decisions.System(events.Event{Time: time.Now(), Kind: kind, Name: name, Text: text})
@@ -371,6 +378,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	guest.Log = func(name, text string) {
 		decisions.System(events.Event{Time: time.Now(), Kind: "guest", Name: name, Text: text})
 	}
+	signatures.Behind = e.Objects().Behind
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
 	decisions.Threat = s.Threats.Seen
@@ -378,6 +386,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	s.UseIncidents(incident.New(o.state))
+	defer s.Incidents.Save()
 	s.Catalog = catalog.Open(filepath.Join(o.state, "catalogue.json"))
 	s.Helm = sys.Root + "/usr/lib/kvguard/kvguard-helm"
 	updates.Containers = s.ContainerUpdates
@@ -436,7 +446,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return err
 	}
 	said := servicelog.New(decisions, s.Audit())
-	said.Clean, said.Tell = helper.Cleaner, s.Alerts().Seen
+	said.Clean, said.Tell = helper.Cleaner, func(e api.Event) {
+		s.Alerts().Seen(e)
+		s.Incidents.Log(e)
+	}
 	s.VPN.Tell = said.VPN
 	if sys.Services {
 		go said.Run(ctx)
@@ -444,6 +457,15 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		said.Start(nil)
 	}
 	events.Subscribe(decisions.System)
+	// Monitors only publish an event when an action says so.
+	mon.Tell = func(kind, name, text string) {
+		s.Incidents.Event(events.Event{Time: time.Now(), Kind: kind, Name: name, Text: text})
+	}
+	events.Subscribe(func(e events.Event) {
+		if !strings.HasPrefix(e.Kind, "monitor-") {
+			s.Incidents.Event(e)
+		}
+	})
 	logStart(filepath.Join(o.state, "boot-id"), decisions.System)
 	if err := shell.Serve(ctx, s.Auth(), s.Handler(false)); err != nil {
 		slog.Error("users cannot sign in on the console and with SSH", "error", err)
@@ -455,6 +477,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		}
 	}
 	s.VPN.Vici = sys.Root + "/run/charon.vici"
+	s.VPN.Zerotier, s.VPN.ZerotierURL = sys.Root+"/var/lib/kvguard/zerotier", fmt.Sprintf("http://127.0.0.1:%d", model.ZerotierPort)
+	s.VPN.Pangolin = sys.Root + render.PangolinHealth
 	s.VPN.Tailscale = sys.Root + "/run/kvguard-tailscale/tailscaled.sock"
 	tunnels := openvpn.New(filepath.Join(o.state, "openvpn.json"), s.Auth(), e.Here, func(name string) string { return sys.Root + render.OpenvpnControl(name) })
 	tunnels.Tell = said.VPN
@@ -468,6 +492,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.FastPath = !sys.NoFastPath
 	go background(ctx, e, s, sys.Services, o.state)
 	go s.Hardware.Run(ctx)
+	go s.Incidents.Run(ctx.Done())
 	go s.Measure(ctx)
 	go s.WatchUse(ctx)
 	go s.RunReports(ctx, sys.Root+render.AppsSocket, sys.Root+render.ProxySocket)

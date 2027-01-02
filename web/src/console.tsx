@@ -1,15 +1,18 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { socketAt } from "./vnc";
 
+/** What the page can do with a terminal. */
+export type Handle = { send: (message: object) => void; size: (columns: number, rows: number) => void };
+
 /**
- * A terminal in the window of the browser, connected to a WebSocket. `onExit` runs when it ends by itself, `onText`
- * for what is not for the screen, and `trouble` shows that the connection is lost. The portal for users has it too, so
- * it knows nothing of the web interface.
+ * A terminal in the window of the browser, connected to a WebSocket. `onExit` runs when it ends by itself, `onOpen` each time it is connected, `onText`
+ * for a message that is not for the screen, and `trouble` shows that the connection is lost. The portal for users has it too, so
+ * it knows nothing of the web interface. The terminal of somebody else is `fixed`: it has their size.
  */
-export function Console({ address, onExit, onText, trouble }: { address: string; onExit: () => void; onText?: () => void; trouble: (text: string, again: () => void) => ReactNode }) {
+export function Console({ address, fixed = false, onExit, onOpen, onText, trouble }: { address: string; fixed?: boolean; onExit: () => void; onOpen?: (term: Handle) => void; onText?: (text: string, term: Handle) => void; trouble: (text: string, again: () => void) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  const latest = useRef({ onExit, onText });
-  latest.current = { onExit, onText };
+  const latest = useRef({ onExit, onOpen, onText });
+  latest.current = { onExit, onOpen, onText };
   const [lost, setLost] = useState("");
   const [round, setRound] = useState(0);
   useEffect(() => {
@@ -29,19 +32,30 @@ export function Console({ address, onExit, onText, trouble }: { address: string;
       const fit = new FitAddon();
       term.loadAddon(fit);
       term.open(at);
-      fit.fit();
+      // Letters get smaller until all columns of somebody else fit.
+      const shrink = () => (term.options.fontSize = Math.max(6, Math.min(13, Math.floor((at.clientWidth - 16) / term.cols / 0.61), Math.floor(at.clientHeight / term.rows / 1.25))));
+      const fill = () => (fixed ? shrink() : fit.fit());
+      fill();
       term.focus();
       const socket = new WebSocket(socketAt(address));
       socket.binaryType = "arraybuffer";
       const send = (data: string | Uint8Array<ArrayBuffer>) => socket.readyState === WebSocket.OPEN && socket.send(data);
-      const size = () => send(JSON.stringify({ cols: term.cols, rows: term.rows }));
+      const size = () => fixed || send(JSON.stringify({ cols: term.cols, rows: term.rows }));
+      const handle: Handle = {
+        send: (m) => send(JSON.stringify(m)),
+        size: (columns, rows) => {
+          term.resize(columns, rows);
+          shrink();
+        },
+      };
       let opened = false;
       socket.onopen = () => {
         opened = true;
         size();
+        latest.current.onOpen?.(handle);
       };
       socket.onmessage = (e: MessageEvent<ArrayBuffer | string>) => {
-        if (typeof e.data === "string") latest.current.onText?.();
+        if (typeof e.data === "string") latest.current.onText?.(e.data, handle);
         else term.write(new Uint8Array(e.data));
       };
       socket.onclose = (e) => {
@@ -67,7 +81,7 @@ export function Console({ address, onExit, onText, trouble }: { address: string;
         // Tab completes a word, so this is the way out without a mouse.
         return !(e.key === "Tab" && e.shiftKey);
       });
-      const resized = new ResizeObserver(() => at.clientHeight > 0 && fit.fit());
+      const resized = new ResizeObserver(() => at.clientHeight > 0 && fill());
       resized.observe(at);
       const themed = new MutationObserver(() => (term.options.theme = colors()));
       themed.observe(document.documentElement, { attributeFilter: ["data-theme"] });
@@ -83,7 +97,7 @@ export function Console({ address, onExit, onText, trouble }: { address: string;
       gone = true;
       end();
     };
-  }, [round, address]);
+  }, [round, address, fixed]);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {lost && <div className="p-2">{trouble(lost, () => setRound(round + 1))}</div>}

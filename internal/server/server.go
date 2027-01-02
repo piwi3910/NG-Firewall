@@ -34,6 +34,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/cluster"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/controllers"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ddns"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decoy"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/diag"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/discover"
@@ -43,6 +44,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/forward"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/guests"
 	hw "github.com/azrtydxb/Kuvryn-Guard/internal/hardware"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/incident"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/inuse"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ips"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/kube"
@@ -121,7 +123,8 @@ type Server struct {
 	// Radius knows who joined the network through the RADIUS server.
 	Radius *radius.Manager
 	// Traffic is the log of decisions and alerts.
-	Traffic *traffic.Log
+	Traffic      *traffic.Log
+	threatCenter threatCenter
 	// Reports counts all traffic for reports.
 	Reports *Reports
 	// Cut ends open connections and returns them, and Refuse keeps them from
@@ -136,6 +139,8 @@ type Server struct {
 	Usage *review.Usage
 	// Past remembers measurements for graphs.
 	Past *Past
+	// Incidents puts together what goes wrong.
+	Incidents *incident.Manager
 	// Kube knows the services in Kubernetes clusters.
 	Kube *kube.Manager
 	// Hardware watches the machine itself.
@@ -191,6 +196,8 @@ type Server struct {
 	Portal *portal.Broker
 	// Quarantine cuts off devices that attack others.
 	Quarantine *quarantine.Manager
+	// Honeypot remembers who connected to the decoys.
+	Honeypot *decoy.Manager
 	// Power restarts or stops the machine. Nil where that is not ours to do.
 	Power func(verb string) error
 	// OnSetup runs when a setup code may be needed or no longer needed.

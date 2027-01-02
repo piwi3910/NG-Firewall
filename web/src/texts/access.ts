@@ -17,7 +17,7 @@ export const texts = {
       "- `admin`: full access\n" +
       "- `operator`: read and write, except users, authentication and the SSH bastion\n" +
       "- `viewer`: read-only\n" +
-      "- `updater`: changes members of dynamic address objects only\n" +
+      "- `updater`: changes members of dynamic address objects and reports the state of Kubernetes clusters, nothing else\n" +
       "- `metrics`: reads metrics only\n" +
       "\n" +
       "Without a role the user cannot administer the firewall, but can still use a VPN, the portal or the bastion and match policies. One local administrator with a password always has to exist.",
@@ -145,11 +145,6 @@ export const texts = {
       "How long a sign-in stays valid, in hours. The default is 12. It applies to the web interface, the portal and pre-authentication.\n" +
       "\n" +
       "Somebody removed at an external identity provider stays signed in until then, so a shorter time revokes access sooner.",
-  },
-  url: { doc: "users", text: 
-      "External URL of this web interface, such as `https://fw.example.com`. OpenID Connect and SAML providers send the browser back to it, so the redirect URIs on this page are made from it.\n" +
-      "\n" +
-      "Google and Microsoft accept only HTTPS with a real domain name, not an IP address. The name has to resolve for the browser, not on the internet.",
   },
   visitorHost: { doc: "visitor-sign-in#one-sign-in-for-all-servers", text: 
       "Hostname of a shared sign-in page for published services, such as `login.example.com`. One sign-in then gives single sign-on to all services the visitor may use, and a provider needs only one redirect URI.\n" +

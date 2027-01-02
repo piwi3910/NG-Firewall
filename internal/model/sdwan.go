@@ -321,7 +321,7 @@ func (v *checker) sdwan() {
 		case i.Name == "":
 		case vrfOf[i.Name] != "":
 			v.add(p("interface"), "%s is in VRF %s. Lines work only in the main routing table", i.Name, vrfOf[i.Name])
-		case i.Type == api.InterfaceTypeTailscale || i.Type == api.InterfaceTypeCloudflared:
+		case Joined(i.Type) || Publisher(i.Type):
 			v.add(p("interface"), "%s cannot take traffic for other networks", i.Name)
 		case i.Type == api.InterfaceTypeMobile && Bool(Mobile(i).OnDemand):
 			v.add(p("interface"), "%s connects only on demand, and a line must always be connected to be measured. Turn off on-demand for it", i.Name)
@@ -447,7 +447,7 @@ func (v *checker) sdwanSites(s api.Sdwan) {
 			}
 		}
 	}
-	ports := map[int]bool{TailscalePort: true, 4500: true}
+	ports := map[int]bool{TailscalePort: true, ZerotierPort: true, 4500: true}
 	for _, i := range v.c.Interfaces {
 		if p := Wireguard(i).ListenPort; p != nil {
 			ports[*p] = true
