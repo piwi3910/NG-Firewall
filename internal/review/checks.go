@@ -63,7 +63,7 @@ type reach struct {
 // itself. Policies come first, then what the zone may use.
 func (r *reviewer) reaches(zone string, protocol api.ServiceProtocol, port int, service api.ZoneAccess) (reach, bool) {
 	for _, p := range r.policies {
-		if p.From != zone || p.To != model.Firewall || !model.PortsOf(r.c, model.List(p.Services)).Has(protocol, port) {
+		if p.From != zone || p.To != model.Firewall || !model.DecidesAbout(r.c, p, protocol, port) {
 			continue
 		}
 		some := r.narrowed(p)
@@ -144,7 +144,7 @@ func (r *reviewer) management() bool {
 	for _, z := range r.internet {
 		var open []api.ZoneAccess
 		var by []reach
-		if x, ok := r.reaches(z, api.ServiceProtocolTcp, 443, api.ZoneAccessHttps); ok {
+		if x, ok := r.reaches(z, api.ServiceProtocolTcp, model.WebPort(r.c), api.ZoneAccessHttps); ok {
 			open, by = append(open, api.ZoneAccessHttps), append(by, x)
 		}
 		if x, ok := r.reaches(z, api.ServiceProtocolTcp, 22, api.ZoneAccessSsh); ok {
@@ -197,7 +197,7 @@ func (r *reviewer) twoFactor() bool {
 			path: []string{"signIn", "requireTwoFactor"}, fix: "Ask everyone for a second factor",
 			do: func(c *model.Config) { c.SignIn.RequireTwoFactor = model.Ptr(true) }}
 		for _, z := range r.internet {
-			if _, open := r.reaches(z, api.ServiceProtocolTcp, 443, api.ZoneAccessHttps); open {
+			if _, open := r.reaches(z, api.ServiceProtocolTcp, model.WebPort(r.c), api.ZoneAccessHttps); open {
 				f.importance = high
 			}
 		}
@@ -525,7 +525,7 @@ func (r *reviewer) threats() bool {
 func (r *reviewer) attackers() bool {
 	asks := false // whether the internet gets to something that asks for a password
 	for _, z := range r.internet {
-		_, web := r.reaches(z, api.ServiceProtocolTcp, 443, api.ZoneAccessHttps)
+		_, web := r.reaches(z, api.ServiceProtocolTcp, model.WebPort(r.c), api.ZoneAccessHttps)
 		_, ssh := r.reaches(z, api.ServiceProtocolTcp, 22, api.ZoneAccessSsh)
 		b := r.c.Bastion
 		asks = asks || web || ssh || b != nil && model.Bool(b.Enabled) && slices.Contains(model.List(b.From), z)

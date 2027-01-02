@@ -221,6 +221,7 @@ func (e *Engine) readVersion(n int) (version, error) {
 		return v, ErrNoVersion
 	}
 	model.Modernize(&v.Config)
+	model.KeepWebPort(&v.Config)
 	model.Identify(&v.Config)
 	return v, err
 }

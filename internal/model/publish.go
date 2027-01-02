@@ -209,12 +209,14 @@ func (l Listener) Challenged(c Config) bool {
 	return l.Port == 443 && slices.Contains(authorityZones(c, 443), l.Zone)
 }
 
-// managementPorts are the ports the firewall itself uses, per access.
-var managementPorts = map[api.ZoneAccess]int{"https": 443, "ssh": 22, "dns": 53}
-
-// Manages says whether the firewall itself answers on port for zone.
-func Manages(z api.Zone, port int) bool {
-	return z.Access != nil && slices.ContainsFunc(*z.Access, func(a api.ZoneAccess) bool { return managementPorts[a] == port })
+// Manages says whether the firewall itself answers on port for zone z. c is an
+// effective configuration.
+func Manages(c Config, z api.Zone, port int) bool {
+	if port == WebPort(c) {
+		return ReachesWeb(c, z)
+	}
+	own := map[api.ZoneAccess]int{api.ZoneAccessSsh: 22, api.ZoneAccessDns: 53}
+	return slices.ContainsFunc(List(z.Access), func(a api.ZoneAccess) bool { return own[a] == port })
 }
 
 // Occupied says what already gets the IPv4 traffic from zone to a port of the firewall,
@@ -253,7 +255,7 @@ func Occupied(c Config, zone string, addr netip.Addr, protocol string, port int)
 		return "" // an address just for this
 	}
 	for _, z := range c.Zones {
-		if z.Name == zone && (tcp || port == 53) && Manages(z, port) {
+		if z.Name == zone && (tcp || port == 53) && Manages(c, z, port) {
 			return "the firewall itself"
 		}
 	}
@@ -573,7 +575,6 @@ func (v *checker) published() {
 		}
 		v.poolOf(poolOf(s), p)
 	}
-	v.webInterface(zones)
 	said := map[string]bool{}
 	for _, l := range Listeners(v.c) {
 		if l.HTTP3(v.c) {
@@ -610,7 +611,7 @@ func (v *checker) ownAddress(s api.PublishedService, a netip.Addr, zones map[str
 // answer on port, because a and the addresses of other services and port forwards are
 // all it has. Where it has IPv4, an IPv6 address alone does not count as a way in.
 func (v *checker) lastAddress(z api.Zone, a netip.Addr, port int) string {
-	if !Manages(z, port) {
+	if !Manages(v.c, z, port) {
 		return ""
 	}
 	taken := map[netip.Addr]bool{a: true}
@@ -650,34 +651,6 @@ func (v *checker) lastAddress(z api.Zone, a netip.Addr, port int) string {
 func (v *checker) takes(d api.DestinationNat, z api.Zone, port int) bool {
 	return !Bool(d.Disabled) && d.From == z.Name && d.Protocol == "tcp" && Forwards(v.c, d, port) &&
 		len(List(d.Sources))+len(List(d.Users))+len(List(d.Tags))+len(List(d.Dscp))+len(List(d.During)) == 0
-}
-
-// webInterface keeps the web interface and API on port 443 where a zone may use them.
-// A port forward would take them away. Published services leave them alone, and
-// would never answer if all their visitors come to that same address.
-func (v *checker) webInterface(zones map[string]api.Zone) {
-	const port = 443
-	for _, d := range v.c.DestinationNat {
-		z := zones[d.From]
-		if !Manages(z, port) || !v.takes(d, z, port) {
-			continue
-		}
-		if Str(d.Address) == "" {
-			v.add(at("destinationNat", d.Name, "address"), "Zone %s needs port %d to reach the web interface. Enter another address of the firewall as destination, use another port, or remove https from the access of the zone", z.Name, port)
-		} else if a, ok := oneAddress(*d.Address); ok {
-			if i := v.lastAddress(z, a, port); i != "" {
-				v.add(at("destinationNat", d.Name, "address"), "Zone %s needs port %d of %s to reach the web interface. Add another address to %s, or use another port", z.Name, port, a, i)
-			}
-		}
-	}
-	internet := InternetZones(v.c)
-	for _, s := range Published(v.c) {
-		for _, n := range s.From {
-			if s.Port == port && Str(s.Address) == "" && Manages(zones[n], port) && slices.Contains(internet, n) {
-				v.add(at("publishedServices", s.Name, "from"), "Visitors from zone %s would get the web interface on port %d. Remove https from the access of the zone, or enter an address just for this", n, port)
-			}
-		}
-	}
 }
 
 // listener checks that everything offered on one port can live together.

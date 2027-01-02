@@ -16188,6 +16188,9 @@ type System struct {
 
 	// Timezone Time zone for schedules and times on the console, such as Europe/Brussels. Empty means UTC
 	Timezone *string `json:"timezone,omitempty"`
+
+	// WebPort TCP port of the web interface and API. Empty means 4443. Port 443 of the firewall then only redirects there, as long as nothing else is published on it. With 443 here, the web interface keeps the own address of each interface, and published websites need another address
+	WebPort *int `json:"webPort,omitempty"`
 }
 
 // SystemKeyboard Layout of a keyboard at the firewall itself, by country, such as be, ch-fr or us-intl. Empty keeps the choice of the installer. The web interface and SSH use the keyboard of your own computer

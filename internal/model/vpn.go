@@ -274,7 +274,7 @@ func (v *checker) servers(list []string, path []string) {
 
 func (v *checker) vpn() {
 	ports := map[int]string{53: "DNS", 67: "DHCP", 123: "NTP"}
-	tcp := map[int]string{22: "SSH", 53: "DNS", 80: "the web interface", 443: "the web interface"}
+	tcp := map[int]string{22: "SSH", 53: "DNS", 80: "websites", WebPort(v.c): "the web interface"}
 	ids := map[uint32]string{}
 	users, tailscale, cloudflared := "", "", ""
 	for _, i := range v.c.Interfaces {

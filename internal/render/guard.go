@@ -145,8 +145,8 @@ func (n *nft) held(gs []model.Guarded) {
 	// A device keeps its address, and a mistake can be undone.
 	n.line("    udp dport { 67, 547 } accept")
 	for _, z := range n.c.Zones {
-		for _, p := range QuarantineOpen {
-			if len(z.Interfaces) > 0 && model.Manages(z, p) {
+		for _, p := range QuarantineOpen(n.c) {
+			if len(z.Interfaces) > 0 && model.Manages(n.c, z, p) {
 				n.line("    iifname %s tcp dport %d fib daddr type local accept", quoted(z.Interfaces), p)
 			}
 		}

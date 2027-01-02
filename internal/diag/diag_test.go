@@ -206,7 +206,8 @@ func TestPolicyWithPublishedServices(t *testing.T) {
 	}{
 		{"203.0.113.9", "203.0.113.2", 443, "allow", "olicy shop"},
 		{"192.168.1.5", "203.0.113.2", 443, "allow", "olicy shop"},
-		{"192.168.1.5", "192.168.1.1", 443, "allow", "may use https"},
+		{"192.168.1.5", "192.168.1.1", 443, "allow", "olicy shop"},
+		{"192.168.1.5", "192.168.1.1", 4443, "allow", "may use https"},
 		{"198.51.100.4", "203.0.113.2", 25, "allow", "olicy office"},
 		{"203.0.113.9", "203.0.113.2", 25, "deny", ""},
 		{"192.168.1.5", "203.0.113.2", 25, "deny", ""},
@@ -214,6 +215,24 @@ func TestPolicyWithPublishedServices(t *testing.T) {
 		got, err := Policy(c, objects.Contents{"partner": {r}}, System{Route: route}, Question{Source: netip.MustParseAddr(x.from), Destination: netip.MustParseAddr(x.to), Protocol: "tcp", Port: x.port})
 		if err != nil || got.Action != x.action || !strings.Contains(got.Reason, x.says) {
 			t.Errorf("%+v: %+v %v", x, got, err)
+		}
+	}
+}
+
+// Without anything published, port 443 leads to the web interface for those who may use it.
+func TestPolicyWithRedirectToWeb(t *testing.T) {
+	c := model.Effective(model.Config{
+		Interfaces: []api.Interface{{Name: "lan0", Addresses: &[]string{"192.168.1.1/24"}}, {Name: "wan0"}},
+		Zones:      []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}, Access: &[]api.ZoneAccess{"https"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+	})
+	sys := System{Route: func(a netip.Addr, _ string) (Hop, error) {
+		lan := strings.HasPrefix(a.String(), "192.168.1.")
+		return Hop{Interface: map[bool]string{true: "lan0", false: "wan0"}[lan], Local: a.String() == "192.168.1.1"}, nil
+	}}
+	for from, want := range map[string]string{"192.168.1.5": "allow", "203.0.113.9": "deny"} {
+		got, err := Policy(c, objects.Contents{}, sys, Question{Source: netip.MustParseAddr(from), Destination: netip.MustParseAddr("192.168.1.1"), Protocol: "tcp", Port: 443})
+		if err != nil || got.Action != want || strings.Contains(strings.Join(got.Steps, " "), "on port 4443") != (want == "allow") {
+			t.Errorf("%s: %+v %v", from, got, err)
 		}
 	}
 }
@@ -311,9 +330,9 @@ func TestPolicyWithUsers(t *testing.T) {
 }
 
 func TestCaptureNeverRecordsItself(t *testing.T) {
-	a := strings.Join(Capture{Interface: "lan0", Network: netip.MustParsePrefix("10.0.0.0/8"), Port: 53, Protocol: "udp", Packets: 5,
+	a := strings.Join(Capture{Interface: "lan0", Network: netip.MustParsePrefix("10.0.0.0/8"), Port: 53, Protocol: "udp", Packets: 5, Web: 4443,
 		Client: netip.MustParseAddr("192.168.1.5"), Local: netip.MustParseAddr("192.168.1.1")}.args(), " ")
-	if !strings.HasSuffix(a, "net 10.0.0.0/8 and port 53 and udp and not (tcp port 443 and host 192.168.1.5 and host 192.168.1.1)") {
+	if !strings.HasSuffix(a, "net 10.0.0.0/8 and port 53 and udp and not (tcp port 4443 and host 192.168.1.5 and host 192.168.1.1)") {
 		t.Error(a)
 	}
 }

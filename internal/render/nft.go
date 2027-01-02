@@ -354,11 +354,10 @@ func (n *nft) antiSpoof() {
 }
 
 var accessRules = map[api.ZoneAccess][]string{
-	api.ZoneAccessHttps: {fmt.Sprintf("tcp dport { 443, %d } accept", model.TrustPort)},
-	api.ZoneAccessSsh:   {"tcp dport 22 accept"},
-	api.ZoneAccessPing:  {"icmp type echo-request accept", "icmpv6 type echo-request accept"},
-	api.ZoneAccessDns:   {"meta l4proto { tcp, udp } th dport 53 accept"},
-	api.ZoneAccessNtp:   {"udp dport 123 accept"},
+	api.ZoneAccessSsh:  {"tcp dport 22 accept"},
+	api.ZoneAccessPing: {"icmp type echo-request accept", "icmpv6 type echo-request accept"},
+	api.ZoneAccessDns:  {"meta l4proto { tcp, udp } th dport 53 accept"},
+	api.ZoneAccessNtp:  {"udp dport 123 accept"},
 }
 
 func (n *nft) input(zones map[string]api.Zone) {
@@ -415,6 +414,9 @@ func (n *nft) input(zones map[string]api.Zone) {
 		if _, ok := zones[z.Name]; ok && z.Access != nil && len(*z.Access) > 0 {
 			n.line("  chain access_%s {", z.Name)
 			for _, a := range *z.Access {
+				if a == api.ZoneAccessHttps {
+					n.line("    tcp dport { %s, %d } accept", ports(webPorts(n.c)), model.TrustPort)
+				}
 				for _, r := range accessRules[a] {
 					n.line("    %s", r)
 				}
@@ -906,6 +908,7 @@ func (n *nft) nat(zones map[string]api.Zone) {
 		}
 	}
 	n.line("  }")
+	n.webRedirectHere()
 	n.line("  chain srcnat {")
 	n.line("    type nat hook postrouting priority srcnat; policy accept;")
 	if model.Accelerates(n.c) {

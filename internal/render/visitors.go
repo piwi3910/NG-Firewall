@@ -42,6 +42,10 @@ func VisitorService(name string) string {
 // in the name of a header as a -.
 func (h *proxyConf) noVisitors() {
 	h.line("    http-request del-header ^x[-_]forwarded[-_]user$ -m reg")
+	// Browsers send the cookie of the web interface to every port of its host
+	// name, and a website could use it to manage the firewall.
+	h.line(`    http-request replace-header Cookie (.*;\ *|)%s=[^;]*(;\ *|$)(.*) \1\3`, WebCookie)
+	h.line("    http-request del-header Cookie if { req.hdr(cookie) -m len 0 }")
 	if len(model.ForVisitors(h.c)) == 0 {
 		return
 	}
