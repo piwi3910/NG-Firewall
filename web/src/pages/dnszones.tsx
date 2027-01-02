@@ -206,27 +206,27 @@ function Records({ of, onClose }: { of: Hosted; onClose: () => void }) {
           >
             <label className="min-w-0 text-sm">
               <span className="mb-1.5 block text-ink-2">Name</span>
-              <input className="field py-2!" value={now.name} placeholder="@ for the zone itself" autoComplete="off" onChange={(e) => setNow({ ...now, name: e.target.value })} />
+              <input className="field" value={now.name} placeholder="@ for the zone itself" autoComplete="off" onChange={(e) => setNow({ ...now, name: e.target.value })} />
             </label>
             <label className="min-w-0 text-sm">
               <span className="mb-1.5 block text-ink-2">Type</span>
-              <Select className="py-2!" value={now.type} onChange={(type) => setNow({ ...now, type })} options={[...new Set([...recordTypes, now.type])].map((t) => ({ value: t }))} />
+              <Select value={now.type} onChange={(type) => setNow({ ...now, type })} options={[...new Set([...recordTypes, now.type])].map((t) => ({ value: t }))} />
             </label>
             <label className="min-w-0 text-sm">
               <span className="mb-1.5 block text-ink-2">Data</span>
-              <input className="field py-2!" value={now.data} placeholder={examples[now.type]} autoComplete="off" onChange={(e) => setNow({ ...now, data: e.target.value })} />
+              <input className="field" value={now.data} placeholder={examples[now.type]} autoComplete="off" onChange={(e) => setNow({ ...now, data: e.target.value })} />
             </label>
             <label className="min-w-0 text-sm">
               <span className="mb-1.5 block text-ink-2">TTL</span>
-              <input className="field py-2!" type="number" min={0} value={now.ttl ?? ""} placeholder={String(usual)} onChange={(e) => setNow({ ...now, ttl: e.target.value === "" ? undefined : Number(e.target.value) })} />
+              <input className="field" type="number" min={0} value={now.ttl ?? ""} placeholder={String(usual)} onChange={(e) => setNow({ ...now, ttl: e.target.value === "" ? undefined : Number(e.target.value) })} />
             </label>
             <Button type="submit" disabled={!ready}>
               {at < 0 ? "Add" : "Change"}
             </Button>
           </form>
         )}
-        <p className="text-xs text-soft">A name without a dot at its end is in {zone}. Seconds say how long others may remember the answer.</p>
-        {lines.length > 15 && <input aria-label="Search records" type="search" className="field max-w-sm py-1.5!" placeholder="Search the records" value={search} onChange={(e) => setSearch(e.target.value)} />}
+        <p className="text-xs text-soft">A name without a dot at its end is in {zone}. TTL is in seconds.</p>
+        {lines.length > 15 && <input aria-label="Search records" type="search" className="field max-w-sm" placeholder="Search records" value={search} onChange={(e) => setSearch(e.target.value)} />}
         <div className="overflow-hidden rounded-lg border border-line">
           <Table filtered head={["Name", "Type", "Data", "TTL", ""]} empty={search ? "Nothing matches." : "No records yet."}>
             {all.slice(0, most).map(({ i, r }) => (
@@ -507,7 +507,7 @@ export function DnsZones() {
             { head: "Records", cell: (h, s) => (s.kind === "secondary" ? <>from <Words of={((s.primaries ?? []) as Item[]).map((p) => String(p.address))} any="nobody" /></> : `${h.records?.length ?? "changed by other programs"}`) },
             {
               head: "Signed",
-              cell: (h, s) => (s.dnssec ? <Button look="quiet" className="py-1.5!" onClick={() => setSignatures(nameIn(h))}><KeyRound size={15} /> DS record</Button> : <span className="text-soft">no</span>),
+              cell: (h, s) => (s.dnssec ? <Button look="quiet" onClick={() => setSignatures(nameIn(h))}><KeyRound size={15} /> DS record</Button> : <span className="text-soft">no</span>),
             },
             { head: "State", cell: (h) => <Condition s={stateOf(zones, "zone", nameIn(h))} /> },
           ]}
@@ -517,7 +517,7 @@ export function DnsZones() {
               <Fetch name={nameIn(h)} zone={stateOf(zones, "zone", nameIn(h))} />
             ) : (
               h.records && (
-                <Button look="quiet" className="py-1.5! whitespace-nowrap" aria-label={`Records of ${nameIn(h)}`} onClick={() => setRecords(h)}>
+                <Button look="quiet" className="whitespace-nowrap" aria-label={`Records of ${nameIn(h)}`} onClick={() => setRecords(h)}>
                   <ListIcon size={15} /> Records
                 </Button>
               )
@@ -558,7 +558,7 @@ export function DnsZones() {
               { head: "State", cell: (h, s) => (s.active ? <Condition s={stateOf(zones, "zone", h.name.split("/")[1]!, h.name.split("/")[2])} /> : <Tag>off</Tag>) },
             ]}
             actions={(h) => (
-              <Button look="quiet" className="py-1.5! whitespace-nowrap" aria-label={`Records of ${nameIn(h)}`} onClick={() => setRecords(h)}>
+              <Button look="quiet" className="whitespace-nowrap" aria-label={`Records of ${nameIn(h)}`} onClick={() => setRecords(h)}>
                 <ListIcon size={15} /> Records
               </Button>
             )}

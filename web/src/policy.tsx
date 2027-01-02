@@ -598,7 +598,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
           void save();
         }}
       >
-        <div className={`${website ? "space-y-3" : "space-y-4"} [&_.field]:py-2`}>
+        <div className={website ? "space-y-3" : "space-y-4"}>
           {error && <Notice tone="bad">{error}</Notice>}
           {general.map((p) => (
             <Notice key={p.message} tone="bad">
@@ -804,7 +804,7 @@ export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose 
       onPointerDown={(e) => e.target === ref.current && latest.current === before.current && onClose()}
     >
       <form
-        className="space-y-3 p-4 [&_.field]:py-1.5"
+        className="space-y-3 p-4"
         onPointerDown={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
@@ -841,8 +841,8 @@ export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose 
           <button type="button" className="mr-auto text-sm text-link hover:underline" onClick={() => onMore(latest.current === before.current ? policy : tidy(latest.current))}>
             Everything…
           </button>
-          <Button className="py-1.5!" onClick={onClose}>Cancel</Button>
-          <Button look="main" className="py-1.5!" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button look="main" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>
             Save to draft
           </Button>
         </div>

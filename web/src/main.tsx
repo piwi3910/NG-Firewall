@@ -348,12 +348,12 @@ function Shell({ user }: { user: string }) {
               <Trail trail={trail} label={labelOf} />
               <SearchButton onOpen={openFind} />
               {manage && (
-                <Button className="py-2!" aria-label="Assistant" aria-expanded={assistant.shown} onClick={assistant.toggle}>
+                <Button aria-label="Assistant" aria-expanded={assistant.shown} onClick={assistant.toggle}>
                   <Sparkles size={15} aria-hidden /> <span className="max-md:hidden">Assistant</span>
                   <Minimized panel={assistant} />
                 </Button>
               )}
-              <Button className="py-2!" aria-label="Terminal" aria-expanded={terminal.shown} onClick={terminal.toggle}>
+              <Button aria-label="Terminal" aria-expanded={terminal.shown} onClick={terminal.toggle}>
                 <SquareTerminal size={15} aria-hidden /> <span className="max-md:hidden">Terminal</span>
                 <Minimized panel={terminal} />
               </Button>
