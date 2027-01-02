@@ -143,7 +143,7 @@ export function Bastion() {
   const { config } = draft.data;
   return (
     <>
-      <PageHead title="SSH bastion" about="A jump host: one place to sign in with SSH and go on to the servers inside. People use their own account of this firewall, and never see the password or key of a server." />
+      <PageHead title="SSH bastion" about="A jump host to servers inside. People never see the password or key of a server." />
       <div className="mb-10 space-y-5">
         <Feature
           title="SSH bastion"
@@ -167,7 +167,6 @@ export function Bastion() {
         minor
         noun="server"
         title="Servers"
-        about="What people can reach through the bastion."
         empty="No servers yet."
         fresh={() => ({ name: "", address: "" })}
         columns={[

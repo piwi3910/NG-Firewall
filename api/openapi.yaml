@@ -1765,6 +1765,7 @@ paths:
           schema: { type: string, maxLength: 1000 }
         - { name: sort, in: query, description: 'Field to sort by, with - in front for the largest first. The most traffic comes first unless you say otherwise', schema: { type: string, maxLength: 30 } }
         - { name: values, in: query, description: 'Count this many values of each field, for choosing a filter', schema: { type: integer, minimum: 0, maximum: 200, default: 0 } }
+        - { name: own, in: query, description: 'Also connections of the firewall with itself, such as between its services', schema: { type: boolean, default: true } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 200 } }
       responses:
         '200':
@@ -4613,6 +4614,7 @@ components:
       required: [total, connections]
       properties:
         total: { type: integer, description: 'Connections that match, also beyond the limit' }
+        own: { type: integer, description: 'Connections of the firewall with itself that match, also when they are left out' }
         connections:
           type: array
           items: { $ref: '#/components/schemas/Connection' }
@@ -4638,6 +4640,7 @@ components:
         bandwidth: { type: string, description: The bandwidth that a policy gave this connection }
         tag: { type: string, description: Tag of the connection }
         fastPath: { type: boolean, description: Handled by the kernel flow table }
+        own: { type: boolean, description: 'Both ends are the firewall itself, such as two of its services' }
         expiresSeconds: { type: integer }
     DeviceTraffic:
       type: object

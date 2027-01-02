@@ -40,7 +40,7 @@ const lists: List[] = [
   {
     key: "lines",
     title: "Internet lines",
-    about: "Lines of this firewall, measured all the time",
+    about: "Measured all the time",
     noun: "line",
     empty: "No lines. Add each internet connection of this firewall.",
     columns: [
@@ -64,7 +64,7 @@ const lists: List[] = [
   {
     key: "qualities",
     title: "Quality",
-    about: "What a kind of traffic needs. Policy routing in a policy uses these to choose a line",
+    about: "Policies choose a line by these",
     noun: "quality",
     empty: "No quality is asked for. Lines are used while they work at all.",
     columns: [
@@ -84,7 +84,7 @@ const lists: List[] = [
   {
     key: "sites",
     title: "Sites",
-    about: "All your locations with a firewall, this one too. Enter the same list on every firewall",
+    about: "Enter the same list on every firewall, with this one in it",
     noun: "site",
     empty: "No sites. Add this firewall and the others to connect them.",
     columns: [
@@ -260,7 +260,7 @@ export function Sdwan() {
   if (asked) return createPortal(dialogs, document.body);
   return (
     <>
-      <PageHead title="SD-WAN" about="Use several internet lines as one, and connect your sites over whichever line works best. Policy routing in a policy says which traffic needs which quality.">
+      <PageHead title="SD-WAN" about="Several internet lines as one, and sites connected over the best line.">
         <Button onClick={() => setOpen({ title: "SD-WAN settings", item: now })}>
           <Pencil size={16} /> Settings
         </Button>

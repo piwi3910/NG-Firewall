@@ -161,8 +161,8 @@ function Authorities() {
       name="authorities"
       noun="authority"
       title="More authorities"
-      about="For certificates that should come from elsewhere: another service, a server in your company, or this firewall itself."
-      empty="None yet. An own authority is handy for devices and names that only exist in your network."
+      about="Another service, a server in your company, or this firewall itself."
+      empty="None yet. An own authority suits names that only exist in your network."
       fresh={() => ({ name: "", type: "own" })}
       convert={{ in: (i) => (i.type === "acme" ? acmeIn(i) : i), out: (i) => (i.type === "acme" ? acmeOut(i) : i) }}
       columns={[
@@ -279,7 +279,7 @@ function Accounts() {
       name="dnsAccounts"
       noun="DNS account"
       title="DNS accounts"
-      about="Where your domains are managed, so that the firewall can prove them for certificates and keep dynamic DNS names up to date."
+      about="Used to prove domains for certificates, and for dynamic DNS."
       empty="None yet. You can also add one while adding a certificate."
       fresh={() => ({ name: "", provider: "cloudflare" })}
       convert={{ in: accountIn, out: accountOut(providers) }}
@@ -576,7 +576,7 @@ function Made() {
   if (!all.data?.length) return null;
   return (
     <Panel title="Made by the firewall" className="mt-10">
-      <p className="px-5 py-4 text-sm text-soft">These services have no certificate from the list above, so the firewall made one. Open the service to choose another.</p>
+      <p className="px-5 py-4 text-sm text-soft">For services without a certificate of their own. Open the service to choose another.</p>
       <Table head={["For", "Name in it", "Valid until", ""]} empty="">
         {all.data.map((x) => (
           <tr key={x.use}>
@@ -631,7 +631,6 @@ export function Certificates() {
         name="certificates"
         noun="certificate"
         title="Certificates"
-        about="All certificates in one place. Each service chooses the one it needs: websites, this web interface, VPN, Wi-Fi accounts, guest access and the time server."
         empty="No certificates yet. Add one, commit, and the firewall gets it within a minute or two."
         fresh={() => ({ name: "", domains: [], challenge: "http" })}
         adder={(x) => <AddCertificate {...x} />}

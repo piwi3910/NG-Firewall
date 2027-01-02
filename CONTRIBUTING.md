@@ -218,11 +218,15 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `lines.tsx`: lays out a grid of `Field`s, with checkboxes on lines of their own.
 - `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input of
   your own gets `className="field"`.
-  Long forms get columns by themselves. Give a rarely needed field `more: true`. A dialog
+  Long forms get columns by themselves. Give a rarely needed field `more: true`, and
+  the fields of a large entry a `tab`. A dialog
   should fit on a screen of 1440 by 780 pixels without scrolling.
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
-  to. `about` of a page says what it is, also in the words other firewalls use for it.
+  to.
+- Text: say nothing twice. `about` is one short line with what the title does not say, or is left out. The first list
+  of a page has no heading that repeats the title of the page. What needs more words goes in `docs/`. Words that other
+  firewalls use for a feature go in `words` of the page in `main.tsx`, where the search finds them.
 - `ports.tsx`: `PortIcon` for a port of the machine, drawn as copper, SFP, Wi-Fi or mobile. Its `kind` comes with the
   status of interfaces and of the hardware, next to `card`, its maker and model. `useCards` in `api.ts` looks that up by name.
 - `logs.tsx`: the switch between settings and their log, which `PageHead` shows. Add a page that writes to the log to

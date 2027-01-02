@@ -106,7 +106,7 @@ export function WebFilters() {
       name="webFilters"
       noun="web filter"
       title="Web filters"
-      about="Which websites people may visit. Name a filter in a policy that allows traffic, and it holds for the devices and times of that policy."
+      about="Choose a filter in a policy that allows traffic."
       empty="No web filters yet. Policies that allow traffic allow every website."
       fresh={() => ({ name: "" })}
       columns={[
