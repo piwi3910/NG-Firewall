@@ -15,6 +15,12 @@ func (v *checker) unified(c Config) {
 	c = withServices(withAddresses(c))
 	zones := byName(c.Zones, func(z api.Zone) string { return z.Name })
 	pools := keys(v, "serverPools", List(c.ServerPools), func(p api.ServerPool) string { return p.Name }, nameRE, nameRule)
+	c = withClusterProxies(c)
+	for _, p := range List(c.ServerPools) {
+		if Made(p.Name) {
+			pools[p.Name] = p
+		}
+	}
 	proxies := v.reverseProxies(c, pools)
 	keys(v, "standards", List(c.Standards), func(s api.Standard) string { return s.Name }, nameRE, nameRule)
 	keys(v, "networkTranslations", List(c.NetworkTranslations), func(s api.NetworkTranslation) string { return s.Name }, nameRE, nameRule)
@@ -32,7 +38,16 @@ func (v *checker) unified(c Config) {
 		}
 	}
 	for _, p := range List(c.ServerPools) {
-		v.poolOf(p, func(f ...string) []string { return append(at("serverPools", p.Name), f...) })
+		if Made(p.Name) {
+			continue
+		}
+		where := func(f ...string) []string { return append(at("serverPools", p.Name), f...) }
+		if p.Kubernetes != nil {
+			v.follows(p, where)
+		} else if len(p.Servers) == 0 {
+			v.add(where("servers"), "Add a server")
+		}
+		v.poolOf(p, where)
 	}
 	for _, s := range List(c.Standards) {
 		p := func(f ...string) []string { return append(at("standards", s.Name), f...) }

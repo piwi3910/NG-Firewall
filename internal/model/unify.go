@@ -349,6 +349,7 @@ func ServersZone(c Config, p api.Policy) string {
 	if p.To != "" || p.SendTo == nil {
 		return p.To
 	}
+	c = withClusterProxies(c)
 	p.SendTo = SentTo(c, p)
 	if a, ok := oneAddress(Str(p.SendTo.Address)); ok {
 		return ZoneOf(c, a)
@@ -357,6 +358,18 @@ func ServersZone(c Config, p api.Policy) string {
 	for _, pool := range List(c.ServerPools) {
 		if pool.Name != Str(p.SendTo.Pool) {
 			continue
+		}
+		if k := pool.Kubernetes; k != nil {
+			if Str(k.Container) == "" {
+				// Not from the servers, which come and go without a commit.
+				for _, x := range List(c.KubernetesClusters) {
+					if x.Name == Str(k.Cluster) {
+						return x.Zone
+					}
+				}
+				return ""
+			}
+			pool.Servers = followsOwn(c, *k)
 		}
 		for _, s := range pool.Servers {
 			a, ok := oneAddress(s.Address)
@@ -435,6 +448,7 @@ func PublishMode(s api.SendTo) api.PublishedServiceMode {
 // in the zone where the traffic comes in share one entry.
 func (l *lowering) publish(i int, p api.Policy) {
 	s := p.SendTo
+	followed := false
 	x := api.PublishedService{Name: p.Name, Description: p.Description, Disabled: p.Disabled, Log: p.Log, LogKeyword: p.LogKeyword, Sources: p.Sources, Guard: p.Guard,
 		Mode: PublishMode(*s), Certificate: s.Certificate, HostNames: s.HostNames, Path: s.Path, RedirectHttp: s.RedirectHttp, Servers: []api.PublishedServer{}}
 	if n := Str(s.ReverseProxy); n != "" {
@@ -447,6 +461,7 @@ func (l *lowering) publish(i int, p api.Policy) {
 		if pool.Name != Str(s.Pool) {
 			continue
 		}
+		followed = pool.Kubernetes != nil
 		x = WithPool(x, pool)
 	}
 	x = withCertificates(l.c, x)
@@ -465,7 +480,7 @@ func (l *lowering) publish(i int, p api.Policy) {
 	}
 	addrs, ok := firewallAddresses(l.objects, p)
 	ports := portsOf(l.c, List(p.Services), "tcp")
-	if !ok || len(ports) != 1 || len(x.Servers) == 0 {
+	if !ok || len(ports) != 1 || len(x.Servers) == 0 && !followed {
 		return
 	}
 	from, to, err := PortRange(ports[0])

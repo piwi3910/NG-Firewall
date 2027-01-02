@@ -94,7 +94,8 @@ func Forwards(c Config, r api.DestinationNat, port int) bool {
 }
 
 type checker struct {
-	c        Config
+	c        Config // what the features see
+	raw      Config // what people entered
 	problems []api.Problem
 }
 
@@ -176,6 +177,7 @@ var features = []func(v *checker){
 	(*checker).apps,
 	(*checker).webFilters,
 	(*checker).containers,
+	(*checker).kubernetes,
 	(*checker).machines,
 	(*checker).published,
 	(*checker).assistant,
@@ -228,7 +230,7 @@ func Validate(c Config) []api.Problem {
 
 // validate checks c, which is what the features see of raw.
 func validate(raw, c Config) []api.Problem {
-	v := &checker{c: c, problems: []api.Problem{}}
+	v := &checker{c: c, raw: raw, problems: []api.Problem{}}
 	v.names(raw)
 	if z := Str(c.System.Timezone); z != "" && !timezone(z) {
 		v.add(at("system", "timezone"), "%q is not a time zone, such as Europe/Brussels", z)

@@ -549,7 +549,7 @@ func (v *checker) published() {
 				v.add(p("hostNames"), "%q is not a host name", h)
 			} else if slices.ContainsFunc(hosts[:i], func(o string) bool { return strings.EqualFold(o, h) }) {
 				v.add(p("hostNames"), "%q is listed twice", h)
-			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !slices.ContainsFunc(ServiceCertificates(s), func(n string) bool {
+			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !v.clusterNames(s) && !slices.ContainsFunc(ServiceCertificates(s), func(n string) bool {
 				return slices.ContainsFunc(CertificateNames(certs[n]), func(d string) bool { return covers(d, h) })
 			}) {
 				v.add(p("hostNames"), "%q is not in the certificate %s", h, x.Name)
@@ -570,6 +570,10 @@ func (v *checker) published() {
 		}
 		if t := s.ServerTls; t != nil && *t != "" && *t != "none" && !web && !decrypts {
 			v.add(p("serverTls"), "A %s service leaves encryption to the servers", s.Mode)
+		}
+		if len(s.Servers) == 0 && slices.ContainsFunc(List(v.raw.PublishedServices), func(o api.PublishedService) bool { return o.Name == s.Name }) {
+			// Those that policies make can wait for a service in a Kubernetes cluster.
+			v.add(p("servers"), "Add a server")
 		}
 		v.poolOf(poolOf(s), p)
 	}
@@ -757,9 +761,6 @@ func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
 	}
 	if n := s.HealthSeconds; n != nil && (*n < 1 || *n > 3600) {
 		v.add(p("healthSeconds"), "Check between every 1 and 3600 seconds")
-	}
-	if len(s.Servers) == 0 {
-		v.add(p("servers"), "Add a server")
 	}
 	seen := map[string]bool{}
 	for _, x := range s.Servers {

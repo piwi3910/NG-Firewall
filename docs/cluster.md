@@ -94,3 +94,15 @@ Everything else follows the work:
   has the internet line.
 - **Bridges** of several ports always use [RSTP](home-network.md#spanning-tree), because both
   members join the same networks. The switches must not block it with BPDU guard.
+
+## Standby, and leaving the cluster
+
+```
+fw> cluster standby fw-2
+fw> cluster active fw-2
+fw> cluster remove fw-2
+fw> cluster leave
+```
+
+`active` lets a member on standby work again. `remove` takes a member out. `leave`, on the last member or on a removed
+one, ends the cluster there.

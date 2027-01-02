@@ -122,3 +122,8 @@ bandwidth of a policy both counted, and now the first policy does.
 
 `show bandwidths` tells how much went through and was dropped. `show connections` names the bandwidth of a
 connection, and `test policy` the one that a new connection would get.
+
+## Policies that remember the sender
+
+`add-source-to` of a policy puts the sender of its traffic in a dynamic address object, which other policies can limit or
+block. `add-source-minutes` is how long it stays there after its last connection, 60 minutes unless set.
