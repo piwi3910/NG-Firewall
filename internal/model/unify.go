@@ -451,6 +451,9 @@ func (l *lowering) publish(i int, p api.Policy) {
 	followed := false
 	x := api.PublishedService{Name: p.Name, Description: p.Description, Disabled: p.Disabled, Log: p.Log, LogKeyword: p.LogKeyword, Sources: p.Sources, Guard: p.Guard,
 		Mode: PublishMode(*s), Certificate: s.Certificate, HostNames: s.HostNames, Path: s.Path, RedirectHttp: s.RedirectHttp, Servers: []api.PublishedServer{}}
+	if n := Str(s.ReverseProxy); n != "" {
+		x.ReverseProxy, x.Certificates = s.ReverseProxy, WebsiteOf(l.c, api.PublishedService{ReverseProxy: s.ReverseProxy}).Certificates
+	}
 	if p.From != "" {
 		x.From = []string{p.From}
 	}
@@ -459,14 +462,9 @@ func (l *lowering) publish(i int, p api.Policy) {
 			continue
 		}
 		followed = pool.Kubernetes != nil
-		x.Servers, x.Sticky, x.HealthPath, x.HealthSeconds = pool.Servers, pool.Sticky, pool.HealthPath, pool.HealthSeconds
-		if pool.ServerTls != nil {
-			x.ServerTls = ptr(api.PublishedServiceServerTls(*pool.ServerTls))
-		}
-		if pool.Balance != nil {
-			x.Balance = ptr(api.PublishedServiceBalance(*pool.Balance))
-		}
+		x = WithPool(x, pool)
 	}
+	x = withCertificates(l.c, x)
 	if i := p.SignIn; i != nil && Bool(i.Enabled) {
 		x.SignIn, x.Users = i, p.Users
 	}

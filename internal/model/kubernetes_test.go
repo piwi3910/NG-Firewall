@@ -193,3 +193,38 @@ func TestClusterCertificatesCoverTheNames(t *testing.T) {
 		}
 	}
 }
+
+// A reverse proxy without a chosen certificate finds them by name, also for what the cluster adds.
+func TestClusterWebsitesFindCertificates(t *testing.T) {
+	c := withHome()
+	c.Certificates = &[]api.Certificate{{Name: "other", Challenge: "dns", Domains: []string{"*.example.net"}}, {Name: "shop", Challenge: "dns", Domains: []string{"shop.example.com"}}}
+	r := &(*c.ReverseProxies)[0]
+	r.Certificate, r.HostNames, r.CacheMegabytes = nil, &[]string{"*.example.net", "*.example.com"}, ptr(10)
+	about := func() bool {
+		return slices.ContainsFunc(Validate(c), func(p api.Problem) bool { return p.Path[0] == "reverseProxies" && p.Path[1] == "apps" })
+	}
+	if about() {
+		t.Errorf("one certificate to fall back on is not enough: %v", Validate(c))
+	}
+	cache := 0
+	for _, x := range List(FollowClusters(c, map[string]api.KubernetesContents{"home": homeContents()}).ReverseProxies) {
+		if !Made(x.Name) {
+			continue
+		}
+		want := "other"
+		if List(x.HostNames)[0] == "shop.example.com" {
+			want = "shop"
+		}
+		if Str(x.Certificate) != want {
+			t.Errorf("%s shows %q, want %q", x.Name, Str(x.Certificate), want)
+		}
+		cache += Int(x.CacheMegabytes)
+	}
+	if cache == 0 || cache > 10 {
+		t.Errorf("the caches have %d MB together", cache)
+	}
+	r.Mode = ptr(api.ReverseProxyModeTlsPassthrough)
+	if r.CacheMegabytes = nil; !about() {
+		t.Error("a cluster goes with tls-passthrough")
+	}
+}

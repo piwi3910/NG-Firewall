@@ -6614,6 +6614,25 @@ cat ca.pem >>roots.pem""")
         assert fetch("wan", "https://443/", "app.example.test", "203.0.113.2")[0] == 200
         assert seen_as("wan", "203.0.113.2", 2525) == "192.168.1.1", "tcp is not passed on"
 
+        # A reverse proxy with routes, a certificate that follows from the name, and HTTP/3.
+        def site(c):
+            c["reverseProxies"] = [{"name": "site", "pool": "web", "hostNames": ["tls.example.test"], "http3": True, "responseHeaders": [{"name": "X-Site", "value": "{host}"}], "routes": [
+                {"name": "api", "path": "/api", "pool": "first", "rewrite": "/v1"},
+                {"name": "off", "path": "/off", "action": "respond", "status": 503, "text": "Maintenance"}]}]
+            c["policies"].insert(0, {"name": "site", "from": "outside", "services": ["port-443"], "action": "allow", "sendTo": {"reverseProxy": "site"}})
+        commit(site)
+        proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
+        ask = lambda path: fetch("wan", "https://443" + path, "tls.example.test", "203.0.113.2")
+        got = [ask("/api/x?y") for _ in range(2)]
+        assert [(json.loads(x[2])["server"], json.loads(x[2])["path"]) for x in got] == [("one", "/v1/x?y")] * 2, got
+        assert got[0][1].get("X-Site", got[0][1].get("x-site")) == "tls.example.test", got
+        assert ask("/off")[0] == 503 and ask("/")[0] == 200
+        # A QUIC server answers a version that nobody has with the list of its own.
+        quic = "import socket,os\ns=socket.socket(type=socket.SOCK_DGRAM); s.settimeout(3); s.connect(('203.0.113.2',443))\ns.send(bytes([0xc0,0x1a,0x2a,0x3a,0x4a,8])+os.urandom(8)+bytes([8])+os.urandom(8)+bytes(1200)); b=s.recv(2000); print(b[1:5]==bytes(4) and bytes([0,0,0,1]) in b)"
+        r = subprocess.run(["ip", "netns", "exec", "wan", sys.executable, "-c", quic], capture_output=True, text=True)
+        assert r.stdout.strip() == "True", r
+        assert subprocess.run(["ip", "netns", "exec", "lan", sys.executable, "-c", quic.replace("203.0.113.2", "192.168.1.1")], capture_output=True).returncode, "HTTP/3 in another zone"
+
         # A server that fails is left out.
         seen = lambda: {json.loads(fetch("wan", "https://443/", "www.example.test", "203.0.113.2")[2])["server"] for _ in range(4)}
         assert seen() == {"one", "two"}

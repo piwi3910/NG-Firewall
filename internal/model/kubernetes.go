@@ -249,6 +249,16 @@ func withRoutes(c Config, k api.KubernetesCluster, in api.KubernetesContents) Co
 			}
 			name := r.Name
 			r.Name, r.Uuid, r.Cluster, r.Pool, r.Path = r.Name+"/"+routeName(Str(a.Host), a.Path), nil, nil, pool.Name, &a.Path
+			if (r.Mode == nil || *r.Mode == "" || *r.Mode == api.ReverseProxyModeHttps) && Str(r.Certificate) == "" && len(List(r.Certificates)) == 0 {
+				// Names that no certificate has get one that the reverse proxy falls back on.
+				found, missing := fitting(c, []string{Str(a.Host)})
+				if len(missing) > 0 {
+					found, _ = fitting(c, List(r.HostNames))
+				}
+				if len(found) > 0 {
+					r.Certificate = &found[0]
+				}
+			}
 			if Str(a.Host) != "" {
 				r.HostNames = &[]string{*a.Host}
 			}
@@ -267,6 +277,12 @@ func withRoutes(c Config, k api.KubernetesCluster, in api.KubernetesContents) Co
 	}
 	proxies := slices.Clone(List(c.ReverseProxies))
 	for _, l := range by {
+		for i := range l {
+			if n := l[i].CacheMegabytes; n != nil {
+				// Each of them has a cache, and a cluster must not use up the memory.
+				l[i].CacheMegabytes = ptr(max(1, *n/len(l)))
+			}
+		}
 		proxies = append(proxies, l...)
 	}
 	slices.SortStableFunc(proxies, func(a, b api.ReverseProxy) int { return cmp.Compare(b2i(Made(a.Name)), b2i(Made(b.Name))) })
@@ -580,8 +596,6 @@ func visitorsAt(c Config, policies []api.Policy) []string {
 // certificates of its own. The one of the firewall is then only for names without.
 // It need not have them all, and must not stop what a cluster asks for later.
 func (v *checker) clusterNames(s api.PublishedService) bool {
-	return slices.ContainsFunc(List(v.c.ReverseProxies), func(r api.ReverseProxy) bool {
-		return (Made(r.Name) || Str(r.Cluster) != "" && Bool(r.ClusterCertificates)) &&
-			Str(r.Certificate) == Str(s.Certificate) && slices.Equal(List(r.HostNames), List(s.HostNames))
-	})
+	r := WebsiteOf(v.c, s)
+	return Made(r.Name) || Str(r.Cluster) != "" && Bool(r.ClusterCertificates)
 }

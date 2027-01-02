@@ -4456,6 +4456,111 @@ func (e ProxyProtocol) Valid() bool {
 	}
 }
 
+// Defines values for ProxyRouteAction.
+const (
+	ProxyRouteActionProxy    ProxyRouteAction = "proxy"
+	ProxyRouteActionRedirect ProxyRouteAction = "redirect"
+	ProxyRouteActionRespond  ProxyRouteAction = "respond"
+)
+
+// Valid indicates whether the value is a known member of the ProxyRouteAction enum.
+func (e ProxyRouteAction) Valid() bool {
+	switch e {
+	case ProxyRouteActionProxy:
+		return true
+	case ProxyRouteActionRedirect:
+		return true
+	case ProxyRouteActionRespond:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProxyRouteMatch.
+const (
+	ProxyRouteMatchExact  ProxyRouteMatch = "exact"
+	ProxyRouteMatchPrefix ProxyRouteMatch = "prefix"
+	ProxyRouteMatchRegex  ProxyRouteMatch = "regex"
+)
+
+// Valid indicates whether the value is a known member of the ProxyRouteMatch enum.
+func (e ProxyRouteMatch) Valid() bool {
+	switch e {
+	case ProxyRouteMatchExact:
+		return true
+	case ProxyRouteMatchPrefix:
+		return true
+	case ProxyRouteMatchRegex:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProxyTlsClientCertificates.
+const (
+	ProxyTlsClientCertificatesOptional ProxyTlsClientCertificates = "optional"
+	ProxyTlsClientCertificatesRequired ProxyTlsClientCertificates = "required"
+)
+
+// Valid indicates whether the value is a known member of the ProxyTlsClientCertificates enum.
+func (e ProxyTlsClientCertificates) Valid() bool {
+	switch e {
+	case ProxyTlsClientCertificatesOptional:
+		return true
+	case ProxyTlsClientCertificatesRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProxyTlsMinimum.
+const (
+	ProxyTlsMinimumN12 ProxyTlsMinimum = "1.2"
+	ProxyTlsMinimumN13 ProxyTlsMinimum = "1.3"
+)
+
+// Valid indicates whether the value is a known member of the ProxyTlsMinimum enum.
+func (e ProxyTlsMinimum) Valid() bool {
+	switch e {
+	case ProxyTlsMinimumN12:
+		return true
+	case ProxyTlsMinimumN13:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProxyVisitorAddressFrom.
+const (
+	ProxyVisitorAddressFromCfConnectingIp ProxyVisitorAddressFrom = "cf-connecting-ip"
+	ProxyVisitorAddressFromProxyProtocol  ProxyVisitorAddressFrom = "proxy-protocol"
+	ProxyVisitorAddressFromTrueClientIp   ProxyVisitorAddressFrom = "true-client-ip"
+	ProxyVisitorAddressFromXForwardedFor  ProxyVisitorAddressFrom = "x-forwarded-for"
+	ProxyVisitorAddressFromXRealIp        ProxyVisitorAddressFrom = "x-real-ip"
+)
+
+// Valid indicates whether the value is a known member of the ProxyVisitorAddressFrom enum.
+func (e ProxyVisitorAddressFrom) Valid() bool {
+	switch e {
+	case ProxyVisitorAddressFromCfConnectingIp:
+		return true
+	case ProxyVisitorAddressFromProxyProtocol:
+		return true
+	case ProxyVisitorAddressFromTrueClientIp:
+		return true
+	case ProxyVisitorAddressFromXForwardedFor:
+		return true
+	case ProxyVisitorAddressFromXRealIp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PtpDelay.
 const (
 	PtpDelayEndToEnd   PtpDelay = "end-to-end"
@@ -4911,8 +5016,9 @@ func (e ReportingEvery) Valid() bool {
 
 // Defines values for ReverseProxyMode.
 const (
-	ReverseProxyModeHttp  ReverseProxyMode = "http"
-	ReverseProxyModeHttps ReverseProxyMode = "https"
+	ReverseProxyModeHttp           ReverseProxyMode = "http"
+	ReverseProxyModeHttps          ReverseProxyMode = "https"
+	ReverseProxyModeTlsPassthrough ReverseProxyMode = "tls-passthrough"
 )
 
 // Valid indicates whether the value is a known member of the ReverseProxyMode enum.
@@ -4921,6 +5027,8 @@ func (e ReverseProxyMode) Valid() bool {
 	case ReverseProxyModeHttp:
 		return true
 	case ReverseProxyModeHttps:
+		return true
+	case ReverseProxyModeTlsPassthrough:
 		return true
 	default:
 		return false
@@ -8649,6 +8757,18 @@ type Changelog struct {
 
 	// Version The version that runs
 	Version string `json:"version"`
+}
+
+// ClientCertificateRequest defines model for ClientCertificateRequest.
+type ClientCertificateRequest struct {
+	// Days How long it is valid
+	Days *int `json:"days,omitempty"`
+
+	// Name Name of the device or the person, such as laptop-anna
+	Name string `json:"name"`
+
+	// Password Asked for when the file is installed
+	Password string `json:"password"`
 }
 
 // CloudflaredSettings Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface
@@ -14022,6 +14142,20 @@ type ProviderRule struct {
 	PsidOffset *int `json:"psidOffset,omitempty"`
 }
 
+// ProxyAccount defines model for ProxyAccount.
+type ProxyAccount struct {
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Password Password. Reads return ********
+	Password string `json:"password"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
 // ProxyClient defines model for ProxyClient.
 type ProxyClient struct {
 	Address string    `json:"address"`
@@ -14031,6 +14165,46 @@ type ProxyClient struct {
 
 	// User Who signed in there
 	User *string `json:"user,omitempty"`
+}
+
+// ProxyHeader defines model for ProxyHeader.
+type ProxyHeader struct {
+	// Name Name of the header, such as X-Tenant
+	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Value What to set it to, in place of what was there. {client}, {host}, {path}, {uri}, {scheme} and {certificate} stand for what the request has, the last for the name in the certificate of the visitor. Empty removes the header
+	Value *string `json:"value,omitempty"`
+}
+
+// ProxyLimits How much a visitor may ask for. More requests get the status 429
+type ProxyLimits struct {
+	// BodyKilobytes Largest upload. Requests that do not say how much they send are refused then
+	BodyKilobytes *int `json:"bodyKilobytes,omitempty"`
+
+	// Requests Requests of one address. Visitors on the internet count by their /64 network with IPv6
+	Requests *int `json:"requests,omitempty"`
+
+	// Seconds Time in which they may ask for that many. Empty means 10
+	Seconds *int `json:"seconds,omitempty"`
+}
+
+// ProxyMatch defines model for ProxyMatch.
+type ProxyMatch struct {
+	// Name Name, such as X-Version
+	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Value Value it must have, where * stands for anything. Empty means that it is there
+	Value *string `json:"value,omitempty"`
 }
 
 // ProxyProtocol defines model for ProxyProtocol.
@@ -14046,6 +14220,80 @@ type ProxyProtocolStatus struct {
 	// Total Connections since the proxy started
 	Total int64 `json:"total"`
 }
+
+// ProxyRoute defines model for ProxyRoute.
+type ProxyRoute struct {
+	// Action What to do. proxy sends the request to servers, redirect sends the visitor to another address, and respond answers it here. Empty means proxy
+	Action *ProxyRouteAction `json:"action,omitempty"`
+
+	// ContentType Respond - kind of text, such as text/html. Empty means text/plain
+	ContentType *string `json:"contentType,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this route
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Headers Only requests with all of these headers
+	Headers *[]ProxyMatch `json:"headers,omitempty"`
+
+	// HostHeader Proxy - host name that the servers see. Empty means that of the reverse proxy
+	HostHeader *string `json:"hostHeader,omitempty"`
+
+	// HostNames Only for these host names. Empty means all of the reverse proxy
+	HostNames *[]string `json:"hostNames,omitempty"`
+
+	// Limits How much a visitor may ask for. More requests get the status 429
+	Limits *ProxyLimits `json:"limits,omitempty"`
+
+	// Location Redirect - address to send the visitor to. {host}, {path} and {query} stand for those of the request, and {uri} for path and query
+	Location *string `json:"location,omitempty"`
+
+	// Match How to compare the path. prefix means it and everything below, regex is a regular expression. Empty means prefix
+	Match *ProxyRouteMatch `json:"match,omitempty"`
+
+	// Methods Only requests with these methods, such as POST. Empty means all
+	Methods *[]string `json:"methods,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Path Path to compare with, such as /api. Empty means all
+	Path *string `json:"path,omitempty"`
+
+	// Percent Only this share of the requests that fit, such as to try a new version. Empty means all
+	Percent *int `json:"percent,omitempty"`
+
+	// Pool Proxy - servers for these requests. Empty means those of the reverse proxy
+	Pool *string `json:"pool,omitempty"`
+
+	// Query Only requests with all of these parameters after the question mark
+	Query *[]ProxyMatch `json:"query,omitempty"`
+
+	// Rewrite Proxy - path to put in place of the one above, such as / to leave it out. With regex, \1 is the first group
+	Rewrite *string `json:"rewrite,omitempty"`
+
+	// Sources Only visitors from these address objects. Empty means any
+	Sources *[]string `json:"sources,omitempty"`
+
+	// Status Redirect - 301, 302, 303, 307 or 308, empty means 302. Respond - status of the answer, empty means 200
+	Status *int `json:"status,omitempty"`
+
+	// Text Respond - what the answer says
+	Text *string `json:"text,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// ProxyRouteAction What to do. proxy sends the request to servers, redirect sends the visitor to another address, and respond answers it here. Empty means proxy
+type ProxyRouteAction string
+
+// ProxyRouteMatch How to compare the path. prefix means it and everything below, regex is a regular expression. Empty means prefix
+type ProxyRouteMatch string
 
 // ProxyServer A proxy that devices are set to use, for web pages, FTP and everything that speaks SOCKS.
 // Connections through it meet the same policies as direct ones, with their web filters, apps,
@@ -14109,6 +14357,48 @@ type ProxyServerStatus struct {
 	// Running The proxy answers
 	Running bool `json:"running"`
 }
+
+// ProxyTls Encryption between visitors and the firewall, for https
+type ProxyTls struct {
+	// ClientAuthorities Own authorities of this firewall that sign the certificates of visitors
+	ClientAuthorities *[]string `json:"clientAuthorities,omitempty"`
+
+	// ClientAuthorityCertificates Certificates of other authorities that sign those of visitors, as PEM text
+	ClientAuthorityCertificates *string `json:"clientAuthorityCertificates,omitempty"`
+
+	// ClientCertificates Whether visitors show a certificate of their own (mutual TLS). Empty does not ask for one
+	ClientCertificates *ProxyTlsClientCertificates `json:"clientCertificates,omitempty"`
+
+	// HstsDays Tell browsers to only use https for this many days (HSTS). Empty says nothing
+	HstsDays *int `json:"hstsDays,omitempty"`
+
+	// HstsPreload Allow browsers to have this name on their built-in HSTS list. Needs 365 days and the names below
+	HstsPreload *bool `json:"hstsPreload,omitempty"`
+
+	// HstsSubdomains HSTS also counts for all names below
+	HstsSubdomains *bool `json:"hstsSubdomains,omitempty"`
+
+	// Minimum Oldest version of TLS. Empty means 1.2
+	Minimum *ProxyTlsMinimum `json:"minimum,omitempty"`
+}
+
+// ProxyTlsClientCertificates Whether visitors show a certificate of their own (mutual TLS). Empty does not ask for one
+type ProxyTlsClientCertificates string
+
+// ProxyTlsMinimum Oldest version of TLS. Empty means 1.2
+type ProxyTlsMinimum string
+
+// ProxyVisitorAddress Where the address of the visitor is when another proxy, such as Cloudflare, is in front of this firewall. Logs, limits, the web firewall and the servers then see that one
+type ProxyVisitorAddress struct {
+	// From Header with the address, or the PROXY protocol in front of the connection. That one counts for all websites on the same port
+	From *ProxyVisitorAddressFrom `json:"from,omitempty"`
+
+	// Trusted Address objects of the proxies to believe. Nobody else can claim another address
+	Trusted *[]string `json:"trusted,omitempty"`
+}
+
+// ProxyVisitorAddressFrom Header with the address, or the PROXY protocol in front of the connection. That one counts for all websites on the same port
+type ProxyVisitorAddressFrom string
 
 // PtpAbility defines model for PtpAbility.
 type PtpAbility struct {
@@ -14280,6 +14570,9 @@ type PublishedService struct {
 	// Certificate Certificate to show
 	Certificate *string `json:"certificate,omitempty"`
 
+	// Certificates Set by policies
+	Certificates *[]string `json:"certificates,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -14327,6 +14620,9 @@ type PublishedService struct {
 
 	// RedirectHttp Also listen on port 80 and send visitors to https
 	RedirectHttp *bool `json:"redirectHttp,omitempty"`
+
+	// ReverseProxy Set by policies
+	ReverseProxy *string `json:"reverseProxy,omitempty"`
 
 	// ServerTls Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
 	ServerTls *PublishedServiceServerTls `json:"serverTls,omitempty"`
@@ -14766,8 +15062,20 @@ type RestorePreview struct {
 
 // ReverseProxy defines model for ReverseProxy.
 type ReverseProxy struct {
-	// Certificate Certificate to show
+	// Accounts Names and passwords that browsers ask for (basic authentication). For users of the firewall, use sign-in in the policy
+	Accounts *[]ProxyAccount `json:"accounts,omitempty"`
+
+	// CacheMegabytes Memory to keep answers in that the servers allow to keep. Empty means no cache
+	CacheMegabytes *int `json:"cacheMegabytes,omitempty"`
+
+	// CacheSeconds How long to keep an answer at most. Empty means 60
+	CacheSeconds *int `json:"cacheSeconds,omitempty"`
+
+	// Certificate Certificate to show, for https. Empty chooses by host name among all certificates
 	Certificate *string `json:"certificate,omitempty"`
+
+	// Certificates More certificates, for other host names or with another kind of key. The name that the visitor asks for (SNI) decides
+	Certificates *[]string `json:"certificates,omitempty"`
 
 	// Cluster Instead of a pool: answer for the Ingresses and HTTPRoutes of this Kubernetes cluster. They add names and paths by themselves, only within the host names here, and never a name that something else on the firewall answers to
 	Cluster *string `json:"cluster,omitempty"`
@@ -14775,13 +15083,27 @@ type ReverseProxy struct {
 	// ClusterCertificates Show the certificates that the Ingresses and Gateways of the cluster name, such as those of cert-manager. Other names get the certificate here
 	ClusterCertificates *bool `json:"clusterCertificates,omitempty"`
 
+	// Compression Compress text in answers with gzip
+	Compression *bool `json:"compression,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
+
+	// HostHeader Host name that the servers see. Empty keeps the one of the visitor
+	HostHeader *string `json:"hostHeader,omitempty"`
 
 	// HostNames Names it answers to, such as www.example.com or *.example.com. Empty means any
 	HostNames *[]string `json:"hostNames,omitempty"`
 
-	// Mode What visitors use. Empty means https
+	// Http3 Also offer HTTP/3 (QUIC), on the same port with UDP. Counts for all websites on that port
+	Http3 *bool `json:"http3,omitempty"`
+
+	// Limits How much a visitor may ask for. More requests get the status 429
+	Limits *ProxyLimits `json:"limits,omitempty"`
+
+	// Mode What visitors use. https removes the encryption here (TLS offload), http has none, and
+	// tls-passthrough chooses by the host name of the connection (SNI) and leaves the encryption to
+	// the servers. https and tls-passthrough can share a port. Empty means https
 	Mode *ReverseProxyMode `json:"mode,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -14796,13 +15118,33 @@ type ReverseProxy struct {
 	// RedirectHttp Also listen on port 80 and send visitors to https
 	RedirectHttp *bool `json:"redirectHttp,omitempty"`
 
+	// RequestHeaders Headers to set or remove before a request goes to the servers
+	RequestHeaders *[]ProxyHeader `json:"requestHeaders,omitempty"`
+
+	// ResponseHeaders Headers to set or remove before an answer goes to the visitor
+	ResponseHeaders *[]ProxyHeader `json:"responseHeaders,omitempty"`
+
+	// Routes What to do with some of the requests, by path, method, header and more. The first route that fits counts, and without one the request goes to the pool above
+	Routes *[]ProxyRoute `json:"routes,omitempty"`
+
+	// SecurityHeaders Add X-Content-Type-Options, X-Frame-Options and Referrer-Policy to answers that lack them
+	SecurityHeaders *bool `json:"securityHeaders,omitempty"`
+
+	// Tls Encryption between visitors and the firewall, for https
+	Tls *ProxyTls `json:"tls,omitempty"`
+
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
 	// Leave it out for a new entry.
 	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// VisitorAddress Where the address of the visitor is when another proxy, such as Cloudflare, is in front of this firewall. Logs, limits, the web firewall and the servers then see that one
+	VisitorAddress *ProxyVisitorAddress `json:"visitorAddress,omitempty"`
 }
 
-// ReverseProxyMode What visitors use. Empty means https
+// ReverseProxyMode What visitors use. https removes the encryption here (TLS offload), http has none, and
+// tls-passthrough chooses by the host name of the connection (SNI) and leaves the encryption to
+// the servers. https and tls-passthrough can share a port. Empty means https
 type ReverseProxyMode string
 
 // Rip RIP version 2, on as soon as it has an interface
@@ -15366,7 +15708,7 @@ type SendTo struct {
 	// Address Inside IPv4 or IPv6 address to forward to
 	Address *string `json:"address,omitempty"`
 
-	// Certificate Certificate to show
+	// Certificate Certificate to show, for https and tls. Empty with the mode https chooses by host name among all certificates
 	Certificate *string `json:"certificate,omitempty"`
 
 	// HostNames Names it answers to, such as www.example.com or *.example.com. Empty means any
@@ -18722,6 +19064,9 @@ type ContinueConversationJSONRequestBody = Question
 // ApplyProposalJSONRequestBody defines body for ApplyProposal for application/json ContentType.
 type ApplyProposalJSONRequestBody = ApplyRequest
 
+// MakeClientCertificateJSONRequestBody defines body for MakeClientCertificate for application/json ContentType.
+type MakeClientCertificateJSONRequestBody = ClientCertificateRequest
+
 // InviteFirewallJSONRequestBody defines body for InviteFirewall for application/json ContentType.
 type InviteFirewallJSONRequestBody = CentralInvitation
 
@@ -19058,6 +19403,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /authorities (the `GetAuthorities` operationId).
 	GetAuthorities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MakeClientCertificateWithBody Make a certificate for a device, signed by an own authority
+	//
+	// For websites that ask visitors for a certificate. The firewall does not keep it, nor its key.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /authorities/{name}/client-certificate (the `MakeClientCertificate` operationId).
+	MakeClientCertificateWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MakeClientCertificate Make a certificate for a device, signed by an own authority
+	//
+	// For websites that ask visitors for a certificate. The firewall does not keep it, nor its key.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /authorities/{name}/client-certificate (the `MakeClientCertificate` operationId).
+	MakeClientCertificate(ctx context.Context, name string, body MakeClientCertificateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DownloadAuthority The certificate of an own authority, as a file for a device that has to trust it
 	//
@@ -21284,6 +21647,44 @@ func (c *Client) GetAudit(ctx context.Context, params *GetAuditParams, reqEditor
 // Corresponds with GET /authorities (the `GetAuthorities` operationId).
 func (c *Client) GetAuthorities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAuthoritiesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MakeClientCertificateWithBody Make a certificate for a device, signed by an own authority
+//
+// For websites that ask visitors for a certificate. The firewall does not keep it, nor its key.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /authorities/{name}/client-certificate (the `MakeClientCertificate` operationId).
+func (c *Client) MakeClientCertificateWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMakeClientCertificateRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MakeClientCertificate Make a certificate for a device, signed by an own authority
+//
+// For websites that ask visitors for a certificate. The firewall does not keep it, nor its key.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /authorities/{name}/client-certificate (the `MakeClientCertificate` operationId).
+func (c *Client) MakeClientCertificate(ctx context.Context, name string, body MakeClientCertificateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMakeClientCertificateRequest(c.Server, name, body)
 	if err != nil {
 		return nil, err
 	}
@@ -26502,6 +26903,53 @@ func NewGetAuthoritiesRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewMakeClientCertificateRequest calls the generic MakeClientCertificate builder with application/json body
+func NewMakeClientCertificateRequest(server string, name string, body MakeClientCertificateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMakeClientCertificateRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewMakeClientCertificateRequestWithBody constructs an http.Request for the MakeClientCertificate method, with any body, and a specified content type
+func NewMakeClientCertificateRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/authorities/" + pathParam0 + "/client-certificate"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -34966,6 +35414,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /authorities (the `GetAuthorities` operationId).
 	GetAuthoritiesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuthoritiesResponse, error)
 
+	// MakeClientCertificateWithBodyWithResponse Make a certificate for a device, signed by an own authority
+	//
+	// For websites that ask visitors for a certificate. The firewall does not keep it, nor its key.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /authorities/{name}/client-certificate (the `MakeClientCertificate` operationId).
+	MakeClientCertificateWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MakeClientCertificateResponse, error)
+
+	// MakeClientCertificateWithResponse Make a certificate for a device, signed by an own authority
+	//
+	// For websites that ask visitors for a certificate. The firewall does not keep it, nor its key.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /authorities/{name}/client-certificate (the `MakeClientCertificate` operationId).
+	MakeClientCertificateWithResponse(ctx context.Context, name string, body MakeClientCertificateJSONRequestBody, reqEditors ...RequestEditorFn) (*MakeClientCertificateResponse, error)
+
 	// DownloadAuthorityWithResponse The certificate of an own authority, as a file for a device that has to trust it
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -37810,6 +38276,47 @@ func (r GetAuthoritiesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAuthoritiesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MakeClientCertificateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r MakeClientCertificateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MakeClientCertificateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MakeClientCertificateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MakeClientCertificateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MakeClientCertificateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -48283,6 +48790,36 @@ func (c *ClientWithResponses) GetAuthoritiesWithResponse(ctx context.Context, re
 	return ParseGetAuthoritiesResponse(rsp)
 }
 
+// MakeClientCertificateWithBodyWithResponse Make a certificate for a device, signed by an own authority
+//
+// For websites that ask visitors for a certificate. The firewall does not keep it, nor its key.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /authorities/{name}/client-certificate (the `MakeClientCertificate` operationId).
+func (c *ClientWithResponses) MakeClientCertificateWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MakeClientCertificateResponse, error) {
+	rsp, err := c.MakeClientCertificateWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMakeClientCertificateResponse(rsp)
+}
+
+// MakeClientCertificateWithResponse Make a certificate for a device, signed by an own authority
+//
+// For websites that ask visitors for a certificate. The firewall does not keep it, nor its key.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /authorities/{name}/client-certificate (the `MakeClientCertificate` operationId).
+func (c *ClientWithResponses) MakeClientCertificateWithResponse(ctx context.Context, name string, body MakeClientCertificateJSONRequestBody, reqEditors ...RequestEditorFn) (*MakeClientCertificateResponse, error) {
+	rsp, err := c.MakeClientCertificate(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMakeClientCertificateResponse(rsp)
+}
+
 // DownloadAuthorityWithResponse The certificate of an own authority, as a file for a device that has to trust it
 //
 // Returns a wrapper object for the known response body format(s).
@@ -52620,6 +53157,32 @@ func ParseGetAuthoritiesResponse(rsp *http.Response) (*GetAuthoritiesResponse, e
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMakeClientCertificateResponse parses an HTTP response from a MakeClientCertificateWithResponse call
+func ParseMakeClientCertificateResponse(rsp *http.Response) (*MakeClientCertificateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MakeClientCertificateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -59780,6 +60343,9 @@ type ServerInterface interface {
 	// GetAuthorities Own authorities in the draft
 	// (GET /authorities)
 	GetAuthorities(w http.ResponseWriter, r *http.Request)
+	// MakeClientCertificate Make a certificate for a device, signed by an own authority
+	// (POST /authorities/{name}/client-certificate)
+	MakeClientCertificate(w http.ResponseWriter, r *http.Request, name string)
 	// DownloadAuthority The certificate of an own authority, as a file for a device that has to trust it
 	// (GET /authorities/{name}/{format})
 	DownloadAuthority(w http.ResponseWriter, r *http.Request, name string, format DownloadAuthorityParamsFormat)
@@ -60730,6 +61296,32 @@ func (siw *ServerInterfaceWrapper) GetAuthorities(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAuthorities(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeClientCertificate operation middleware
+func (siw *ServerInterfaceWrapper) MakeClientCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeClientCertificate(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -65760,6 +66352,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/read", wrapper.ReadCertificateFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/authorities", wrapper.GetAuthorities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/authorities/{name}/{format}", wrapper.DownloadAuthority)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/authorities/{name}/client-certificate", wrapper.MakeClientCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/controllers", wrapper.GetControllers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controllers/{name}/scan", wrapper.ScanController)
@@ -66337,6 +66930,52 @@ type GetAuthoritiesdefaultJSONResponse struct {
 }
 
 func (response GetAuthoritiesdefaultJSONResponse) VisitGetAuthoritiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeClientCertificateRequestObject struct {
+	Name string `json:"name"`
+	Body *MakeClientCertificateJSONRequestBody
+}
+
+type MakeClientCertificateResponseObject interface {
+	VisitMakeClientCertificateResponse(w http.ResponseWriter) error
+}
+
+type MakeClientCertificate200ApplicationxPkcs12Response struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response MakeClientCertificate200ApplicationxPkcs12Response) VisitMakeClientCertificateResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-pkcs12")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type MakeClientCertificatedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response MakeClientCertificatedefaultJSONResponse) VisitMakeClientCertificateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -74855,6 +75494,9 @@ type StrictServerInterface interface {
 	// GetAuthorities Own authorities in the draft
 	// (GET /authorities)
 	GetAuthorities(ctx context.Context, request GetAuthoritiesRequestObject) (GetAuthoritiesResponseObject, error)
+	// MakeClientCertificate Make a certificate for a device, signed by an own authority
+	// (POST /authorities/{name}/client-certificate)
+	MakeClientCertificate(ctx context.Context, request MakeClientCertificateRequestObject) (MakeClientCertificateResponseObject, error)
 	// DownloadAuthority The certificate of an own authority, as a file for a device that has to trust it
 	// (GET /authorities/{name}/{format})
 	DownloadAuthority(ctx context.Context, request DownloadAuthorityRequestObject) (DownloadAuthorityResponseObject, error)
@@ -75854,6 +76496,39 @@ func (sh *strictHandler) GetAuthorities(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAuthoritiesResponseObject); ok {
 		if err := validResponse.VisitGetAuthoritiesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MakeClientCertificate operation middleware
+func (sh *strictHandler) MakeClientCertificate(w http.ResponseWriter, r *http.Request, name string) {
+	var request MakeClientCertificateRequestObject
+
+	request.Name = name
+
+	var body MakeClientCertificateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MakeClientCertificate(ctx, request.(MakeClientCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MakeClientCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MakeClientCertificateResponseObject); ok {
+		if err := validResponse.VisitMakeClientCertificateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

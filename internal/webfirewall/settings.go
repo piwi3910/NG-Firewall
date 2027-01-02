@@ -16,6 +16,8 @@ import (
 const (
 	HeaderService = "X-Ngfw-Service"
 	HeaderSource  = "X-Ngfw-Source"
+	// HeaderRoute is only for the proxy, which finds the servers by it afterwards.
+	HeaderRoute = "X-Ngfw-Route"
 )
 
 // Settings is the configuration file of the program.

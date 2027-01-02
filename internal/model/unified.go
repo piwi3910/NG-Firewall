@@ -422,7 +422,7 @@ func entered(c Config, path []string) []string {
 			}
 			return append(append(place(name), "webFirewall"), rest[1:]...)
 		}
-		if p.SendTo != nil && Str(p.SendTo.ReverseProxy) != "" && slices.Contains([]string{"mode", "certificate", "hostNames", "path", "redirectHttp"}, field) {
+		if p.SendTo != nil && Str(p.SendTo.ReverseProxy) != "" && slices.Contains([]string{"mode", "certificate", "certificates", "hostNames", "path", "redirectHttp"}, field) {
 			return append(at("reverseProxies", *p.SendTo.ReverseProxy), rest...)
 		}
 		return under(place(name), "sendTo", "mode", "certificate", "hostNames", "path", "redirectHttp")

@@ -136,6 +136,10 @@ may use and who may visit them. After that, the people who work with the cluster
     fw# set policy cluster-websites web-firewall mode detect
     ```
 
+The other settings of the reverse proxy, such as routes, headers, limits and HTTP/3, count for every website of the
+cluster. A cache is divided among them. **TLS passthrough** needs a [load balancer that follows the
+service](#services-behind-a-load-balancer) instead, because Ingresses also choose by path.
+
 In the cluster, an Ingress names the class `kuvryn-guard`:
 
 ```yaml
