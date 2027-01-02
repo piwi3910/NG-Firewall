@@ -175,4 +175,4 @@ system, and the same profile with another name does not find them.
 - In a [cluster](cluster.md), both firewalls would write to the same LUN, so iSCSI and NVMe over TCP are refused there, also on TrueNAS. With
   NFS and SMB, give each firewall a share or folder of its own.
 - NFS, iSCSI and NVMe over TCP have no [encryption](encryption.md). Use a network of its own for storage, or SMB.
-- NFS, SMB, iSCSI and NVMe over TCP were tested against Linux servers. TrueNAS was tested against a simulated one.
+- NFS, SMB, iSCSI and NVMe over TCP were tested against Linux servers. TrueNAS was tested against a simulated one, with NFS.

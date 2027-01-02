@@ -86,6 +86,13 @@ func (w *worker) connect(p api.StorageProfile) error {
 	return mountDevice(dev, w.base(), w.id)
 }
 
+var (
+	// patienceNFS gives programs an error after about a minute without an answer.
+	patienceNFS = []string{"softerr", "timeo=150", "retrans=3"}
+	// shareSMB also leaves who may do what to the server, which only knows one user.
+	shareSMB = []string{"noperm", "uid=0", "gid=0", "file_mode=0777", "dir_mode=0777", "mfsymlinks", "soft", "echo_interval=15"}
+)
+
 // mountShare mounts a share of NFS or SMB. All of its options give up after about two
 // minutes, so a NAS that is away cannot block a program for ever.
 func mountShare(p api.StorageProfile, at, run, id string, readOnly bool) error {
@@ -100,7 +107,8 @@ func mountShare(p api.StorageProfile, at, run, id string, readOnly bool) error {
 	var source, kind string
 	if p.Type == api.StorageProfileTypeNfs {
 		kind, source = "nfs", host+":"+model.Str(p.Share)
-		options = append(options, "vers="+nfsVersion(p), "proto=tcp", "softerr", "timeo=150", "retrans=3", "retry=0")
+		options = append(options, "vers="+nfsVersion(p), "proto=tcp", "retry=0")
+		options = append(options, patienceNFS...)
 		if nfsVersion(p) == "3" {
 			options = append(options, "nolock")
 		}
@@ -120,7 +128,8 @@ func mountShare(p api.StorageProfile, at, run, id string, readOnly bool) error {
 		}
 		defer os.Remove(secrets)
 		// The server decides what its user may do. Linux has only one owner to show.
-		options = append(options, "credentials="+secrets, "noperm", "uid=0", "gid=0", "file_mode=0777", "dir_mode=0777", "mfsymlinks", "soft", "echo_interval=15")
+		options = append(options, "credentials="+secrets)
+		options = append(options, shareSMB...)
 		if encrypted(p) {
 			options = append(options, "seal")
 		}

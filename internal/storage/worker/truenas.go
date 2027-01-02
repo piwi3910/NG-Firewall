@@ -214,8 +214,14 @@ func (w *worker) keepVolumes(l index) error {
 
 func capability(p api.StorageProfile) *csi.VolumeCapability {
 	m := &csi.VolumeCapability_MountVolume{}
-	if t := protocol(p); t == api.StorageProfileProtocolIscsi || t == api.StorageProfileProtocolNvmeTcp {
+	switch protocol(p) {
+	case api.StorageProfileProtocolIscsi, api.StorageProfileProtocolNvmeTcp:
 		m.FsType = "ext4"
+	case api.StorageProfileProtocolSmb:
+		m.MountFlags = shareSMB
+	default:
+		// The driver would wait for a NAS that is away for ever.
+		m.MountFlags = patienceNFS
 	}
 	return &csi.VolumeCapability{AccessType: &csi.VolumeCapability_Mount{Mount: m}, AccessMode: &csi.VolumeCapability_AccessMode{Mode: csi.VolumeCapability_AccessMode_SINGLE_NODE_WRITER}}
 }
