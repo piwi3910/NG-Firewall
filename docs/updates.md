@@ -201,9 +201,34 @@ Then the firewall checks that everything that worked before works again, as afte
 not, the version before is installed again, also without a restart, and an alert tells you why. The same
 happens at the next start if the power goes in the middle.
 
+### The other partition
+
 The other partition is the backup. It has an earlier version that worked, for the case that the running
 system is damaged. When it is five updates or a week behind, the next update first copies the running
-version there.
+version there. To do that now:
+
+=== "Web interface"
+
+    1. **System › Updates**, below **Boot partitions**: **Synchronize**.
+    2. Read which version is replaced, and confirm with **Synchronize**.
+
+    ![Synchronize the other partition](images/gui/updates/updates!synchronize.png)
+
+=== "Command line"
+
+    ```
+    fw> update synchronize
+    fw> show updates
+    ```
+
+- The version that was there is gone, so you can no longer go back to it. A problem that the running version
+  has is then on both partitions.
+- Traffic goes on, and nothing restarts. The progress is on the page Updates and in `show updates`.
+- The firewall compares the programs and the kernel of the copy with the running ones, and tries the
+  configuration with it. Only then can the copy be started. If the power goes in the middle, the partition counts as
+  empty, and the running version starts as always. Synchronize again then.
+- It is refused during an update, while the running version is on trial, and while a commit waits for its
+  confirmation. A version that is installed and waits for a restart is never replaced: switch to it first.
 
 ### Updates that need a restart
 

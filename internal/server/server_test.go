@@ -189,7 +189,8 @@ func TestUpdatesNeedAnAdministrator(t *testing.T) {
 	local.do("POST", "/drives/remove", "", `{"drive":"sdb"}`, 422)
 	local.do("POST", "/updates/start", "", `{"system":"b"}`, 409)
 	local.do("POST", "/updates/install", "", `{"source":"uploaded"}`, 409)
-	if needs["UploadUpdate"] != model.Manage || needs["InstallUpdate"] != model.Manage || needs["StartSystem"] != model.Manage || needs["MirrorDrive"] != model.Manage || needs["RemoveDrive"] != model.Manage {
+	local.do("POST", "/updates/synchronize", "", "", 409)
+	if needs["UploadUpdate"] != model.Manage || needs["InstallUpdate"] != model.Manage || needs["StartSystem"] != model.Manage || needs["SynchronizeSystem"] != model.Manage || needs["MirrorDrive"] != model.Manage || needs["RemoveDrive"] != model.Manage {
 		t.Error("others than administrators can change the software")
 	}
 }

@@ -397,6 +397,19 @@ func (m *Manager) busyUnit() bool {
 	return s == "active" || s == "activating" || s == "deactivating"
 }
 
+// job returns how far the work is. Work that was killed cannot say so itself.
+func (m *Manager) job() Job {
+	j := readJob(jobFile)
+	if j.Step == "" || j.Error != "" || j.Step == StepRestart || m.busyUnit() {
+		return j
+	}
+	// It may have ended since the first look.
+	if j = readJob(jobFile); j.Step != "" && j.Error == "" && j.Step != StepRestart {
+		j.Error = "the work was interrupted"
+	}
+	return j
+}
+
 // Busy says whether an update is being downloaded or installed.
 func (m *Manager) Busy() bool { return m.system != "" && m.busy() }
 
@@ -567,6 +580,30 @@ func (m *Manager) Start(name string) error {
 	return m.work("start", name)
 }
 
+// Synchronize makes the other system a copy of the running one.
+func (m *Manager) Synchronize() error {
+	if m.system == "" {
+		return ErrUnsupported
+	}
+	if m.Unconfirmed() {
+		return errors.New("confirm the last commit first. The copy would keep a configuration that may be undone")
+	}
+	if m.busy() {
+		return ErrBusy
+	}
+	s, err := readState()
+	if err != nil {
+		return err
+	}
+	if err := s.maySynchronize(m.system); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.download = nil
+	return m.work("synchronize")
+}
+
 // work runs the program that does the work as a unit of its own. Traffic comes
 // first, so it only gets what is left of the processor and the disk.
 func (m *Manager) work(args ...string) error {
@@ -664,7 +701,7 @@ func (m *Manager) Status() api.UpdateStatus {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	j := readJob(jobFile)
+	j := m.job()
 	if m.download != nil {
 		j = *m.download
 	}

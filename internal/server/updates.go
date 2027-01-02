@@ -91,6 +91,13 @@ func (s *Server) StartSystem(ctx context.Context, r api.StartSystemRequestObject
 	return api.StartSystem202Response{}, nil
 }
 
+func (s *Server) SynchronizeSystem(context.Context, api.SynchronizeSystemRequestObject) (api.SynchronizeSystemResponseObject, error) {
+	if err := s.Updates.Synchronize(); err != nil {
+		return nil, updateError(err)
+	}
+	return api.SynchronizeSystem202Response{}, nil
+}
+
 func (s *Server) GetDrives(context.Context, api.GetDrivesRequestObject) (api.GetDrivesResponseObject, error) {
 	st, err := s.Updates.Drives()
 	if err != nil {
