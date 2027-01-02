@@ -4,6 +4,22 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.6.0](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.6.0), 2027-01-02
+
+Quarantine gets rules that decide which events cut a device off, for how long and whether you approve it first. Domain lists are objects that the proxy, web filters, DNS filter, SSL inspection and malware scanning share. Containers and virtual machines can use USB and Bluetooth devices of the firewall and keep their disks on a NAS. Bridges speak RSTP, so that a loop no longer stops the network, and the other boot partition can be brought up to date at any time.
+
+Good to know. Turning quarantine on for the first time adds starter rules to the draft, and `set quarantine reason` became `set quarantine rule NAME trigger`. Existing bridges stay without a spanning tree until you turn it on, and new ones made in the web interface get RSTP. Storage profiles were tested with storage servers in a lab, not yet with a real NAS.
+
+- Quarantine rules with thresholds, approval, overrides, a preview and a history ([#283](https://github.com/azrtydxb/Kuvryn-Guard/pull/283))
+- Domain lists as objects, for the proxy, web filters, DNS filtering, SSL inspection and malware scanning ([#285](https://github.com/azrtydxb/Kuvryn-Guard/pull/285))
+- USB and Bluetooth devices for containers and virtual machines ([#274](https://github.com/azrtydxb/Kuvryn-Guard/pull/274))
+- Storage profiles: disks of containers, apps and virtual machines on a NAS with NFS, SMB, iSCSI, NVMe over TCP or TrueNAS ([#278](https://github.com/azrtydxb/Kuvryn-Guard/pull/278))
+- RSTP and STP on bridges, with BPDU guard, root guard and the state of each port ([#246](https://github.com/azrtydxb/Kuvryn-Guard/pull/246))
+- Synchronize the other boot partition with the running version at any time ([#271](https://github.com/azrtydxb/Kuvryn-Guard/pull/271))
+- The log says what the cleanup of deleted containers and virtual machines freed ([#287](https://github.com/azrtydxb/Kuvryn-Guard/pull/287))
+- No false warnings about services open to the internet when only the settings of a network card change ([#290](https://github.com/azrtydxb/Kuvryn-Guard/pull/290))
+- Docs: UniFi OS Server replaces the older UniFi Network app ([#289](https://github.com/azrtydxb/Kuvryn-Guard/pull/289))
+
 ## [0.5.0](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.5.0), 2027-01-02
 
 The web interface and the API get a port of their own, 4443, so that 80 and 443 are free for published services, the SSL VPN portal and OpenVPN. Each threat feed has its own action, direction and zones, single addresses and domains can be allowed or blocked with a reason and an end, and a lookup tells which feed has an address. SD-WAN steers traffic by traffic tags and traffic shapers and keeps its priority in the tunnels between sites. The page Hardware shows what the network cards and processor accelerate, and each port has settings for MTU, flow control and XDP.
