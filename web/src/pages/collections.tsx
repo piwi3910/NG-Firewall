@@ -308,7 +308,7 @@ export function Interfaces() {
           key: "ngrok.endpoints",
           label: "Endpoints",
           type: "items",
-          entry: "endpoint",
+          of: "interfaces.ngrok.endpoints",
           fresh: { protocol: "http" },
           show: is("ngrok"),
           help: texts.ngrokEndpoints,

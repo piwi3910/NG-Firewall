@@ -24,12 +24,14 @@ const without = {
   "containers.companions.environment": "the program decides the name",
   "dns.domains": "a domain",
   "dnsFilter.categories": "a fixed list",
+  "ips.categories": "a category of the signatures",
   "dnsFilter.options": "a fixed list",
   "dnsFilter.hosted": "a domain, or one of dnsFilter.views, keys, rpz and catalogs",
   "dnsAccounts.settings": "the provider decides the name",
 };
 /** Names in lists of a form that are not ours to choose. file and the key of the list. */
 const given = {
+  "pages/ips.tsx categories": "a category of the signatures",
   "pages/modules.tsx environment": "the program decides the name",
   "pages/dns.tsx domains": "a domain",
   "website.tsx headers": "the name of an HTTP header",

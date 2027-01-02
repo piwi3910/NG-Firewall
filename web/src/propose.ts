@@ -201,6 +201,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   policies: policy,
   addresses: address,
   interfaces: port,
+  "interfaces.ngrok.endpoints": (i, c) => (i.address ? join([server(i.address, c), ![80, 443].includes(Number(i.port || 80)) && i.port]) : ""),
   timeRanges: times,
   standards: (i) => (i.from || i.to ? join([i.from || "any", i.to && "to", i.to, "standard"]) : ""),
   ruleSets: (_, c) => numbered("rules", namesOf(c.ruleSets)),
@@ -344,7 +345,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
 /** What a name starts with while nothing is chosen that says more, followed by a number. */
 const starts: Record<string, string> = {
   policies: "policy", addresses: "object", timeRanges: "time", standards: "standard", services: "service", zones: "zone", tags: "tag", tagging: "tagging",
-  serverPools: "pool", "serverPools.servers": "server", reverseProxies: "site", "reverseProxies.routes": "route", "reverseProxies.accounts": "user", networkTranslations: "nat", vrfs: "vrf",
+  serverPools: "pool", "serverPools.servers": "server", "interfaces.ngrok.endpoints": "endpoint", reverseProxies: "site", "reverseProxies.routes": "route", "reverseProxies.accounts": "user", networkTranslations: "nat", vrfs: "vrf",
   "sdwan.lines": "line", "sdwan.qualities": "quality", "sdwan.sites": "site", monitors: "monitor", actions: "action", schedules: "schedule", "watchdog.rules": "watch",
   subnets: "subnet", allocations: "address", timeSources: "time", bandwidths: "bandwidth", controllers: "controller", alerts: "channel", notificationRules: "rule",
   "workloadBackup.destinations": "backup", "workloadBackup.schedules": "backup", backups: "backup", "ips.sources": "source",
