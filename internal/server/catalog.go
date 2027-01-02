@@ -272,7 +272,7 @@ func (s *Server) ApplyKubernetesFile(ctx context.Context, r api.ApplyKubernetesF
 		if err != nil {
 			return nil, fail(http.StatusUnprocessableEntity, "%s", sentence(err.Error()))
 		}
-		q.Text, q.Name, chart = &a.Text, &a.Name, &catalog.Chart{Name: a.Chart, Version: a.Version}
+		q.Text, q.Name, chart = &a.Text, &a.Name, &catalog.Chart{Name: a.Chart, Version: a.Version, Again: a.Again}
 	}
 	around := s.around(ctx)
 	var done catalog.Offered

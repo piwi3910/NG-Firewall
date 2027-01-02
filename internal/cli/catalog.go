@@ -245,14 +245,31 @@ func (c *CLI) beside(q *api.KubernetesFile, at string) error {
 		files = append(files, api.NamedFile{Name: filepath.ToSlash(name), Text: string(b)})
 		return nil
 	}
-	for _, name := range compose.Wanted(model.Str(q.Text), model.Str(q.Values)) {
+	wanted, maybe := compose.Wanted(model.Str(q.Text), model.Str(q.Values))
+	for _, name := range wanted {
 		if name = filepath.Clean(name); filepath.IsLocal(name) {
 			if err := add(name); err != nil {
 				return err
 			}
 		}
 	}
-	if files != nil {
+	// A directory with a few small texts has the configuration of a program. All others
+	// have its data, which does not belong in the configuration of a firewall.
+	for _, name := range maybe {
+		if name = filepath.Clean(name); name == "." || !filepath.IsLocal(name) {
+			continue
+		}
+		before := len(files)
+		err := add(name)
+		size := 0
+		for _, f := range files[before:] {
+			size += len(f.Text)
+		}
+		if err != nil || len(files)-before > 20 || size > 200000 {
+			files = files[:before]
+		}
+	}
+	if len(files) > 0 {
 		q.Files = &files
 		var l []string
 		for _, f := range files {

@@ -60,15 +60,15 @@ const environment: Field = {
 };
 
 // What the files for Docker Compose and Kubernetes can say, and few others need.
-const command: Field = { key: "command", label: "Command", type: "list", help: "Overrides the entrypoint of the image" };
-const workingDirectory: Field = { key: "workingDirectory", label: "Working directory", placeholder: "As the image says" };
-const group: Field = { key: "group", label: "Group ID (GID)", type: "number", placeholder: "As the image says" };
-const readOnly: Field = { key: "readOnly", label: "Read-only root file system", type: "check", help: "Only its volumes are writable" };
+const command: Field = { key: "command", label: "Command", type: "list", help: "Program to start, with its first arguments, one on each line, such as `/bin/sh` and `-c`. It overrides the entrypoint of the image. Empty: the entrypoint of the image" };
+const workingDirectory: Field = { key: "workingDirectory", label: "Working directory", placeholder: "As the image says", help: "Absolute path in which the program starts, such as `/app`. Empty: WORKDIR of the image" };
+const group: Field = { key: "group", label: "Group ID (GID)", type: "number", placeholder: "As the image says", help: "Primary group of the process, 0 to 65535. Empty: the group of the image. The pod has a user namespace, so 0 has no rights on the firewall" };
+const readOnly: Field = { key: "readOnly", label: "Read-only root file system", type: "check", help: "Mounts the file system of the image read-only. Only the persistent and shared volumes stay writable. Off by default" };
 const files: Field = {
   key: "files",
   label: "Config files",
   type: "items",
-  help: "Mounted read-only. The content is stored as a secret",
+  help: "Files mounted read-only into the container, such as `/etc/nginx/nginx.conf`. Up to 1 MB each. The content is stored as a secret and is never shown again. A file that begins with #! is executable. A change restarts the pod",
   fields: [
     { key: "path", label: "Mount path", placeholder: "/etc/nginx/nginx.conf" },
     { key: "text", label: "Content", type: "file" },
@@ -78,7 +78,7 @@ const sharedDirectories: Field = {
   key: "sharedDirectories",
   label: "Shared volumes",
   type: "items",
-  help: "Persistent. Containers of the pod that use the same name share the volume",
+  help: "Persistent volumes that several containers of this pod mount. The same name is the same volume. Subpath mounts only a directory in it, such as `uploads`. The data stays on this firewall when the pod is replaced",
   fields: [
     { key: "path", label: "Mount path", placeholder: "/data" },
     { key: "name", label: "Name", placeholder: "data" },
@@ -91,7 +91,7 @@ const hosts: Field = {
   label: "Host aliases",
   type: "items",
   more: true,
-  help: "Hostnames that only this pod resolves",
+  help: "Entries in /etc/hosts of this pod: a hostname such as `db` and its IPv4 address or address object. Other devices do not resolve them",
   fields: [
     { key: "name", label: "Hostname", placeholder: "db" },
     { key: "address", label: "Address", options: fixedObjects, placeholder: "192.168.50.11" },
@@ -172,7 +172,7 @@ export function Containers() {
             { key: "user", label: "User ID (UID)", type: "number", placeholder: "As the image says" },
             { key: "volumes", label: "Persistent volumes", type: "list", placeholder: "/data/db" },
             { key: "arguments", label: "Command arguments", type: "list" },
-            { key: "once", label: "Init container", type: "check", help: "Runs to completion before the next ones start" },
+            { key: "once", label: "Init container", type: "check", help: "Runs to completion before the following sidecar containers and the main container start, such as a database migration. Off: it keeps running" },
             ...rare,
             environment,
           ],

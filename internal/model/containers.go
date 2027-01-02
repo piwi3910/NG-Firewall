@@ -204,6 +204,9 @@ func (v *checker) program(x api.ContainerCompanion, p func(f ...string) []string
 			v.add(p("environment", e.Name), "%q is not a valid name or is used twice", e.Name)
 		}
 		seen[e.Name] = true
+		if strings.Contains(e.Value, "\x00") {
+			v.add(p("environment", e.Name), "A value cannot have a zero byte")
+		}
 	}
 	taken := map[string]bool{}
 	for _, d := range List(x.Volumes) {
@@ -235,6 +238,9 @@ func (v *checker) program(x api.ContainerCompanion, p func(f ...string) []string
 		if len(f.Text) > maxContainerFile {
 			v.add(p("files", f.Path, "text"), "A file can have up to 1 MB")
 		}
+		if strings.Contains(f.Text, "\x00") {
+			v.add(p("files", f.Path, "text"), "Only text can be here, and this has a zero byte")
+		}
 	}
 	for name, l := range map[string][]string{"command": List(x.Command), "arguments": List(x.Arguments)} {
 		if slices.ContainsFunc(l, func(s string) bool { return strings.Contains(s, "\x00") }) || name == "command" && len(l) > 0 && l[0] == "" {
@@ -252,4 +258,20 @@ func (v *checker) program(x api.ContainerCompanion, p func(f ...string) []string
 	if x.MemoryMb != nil && (*x.MemoryMb < 16 || *x.MemoryMb > 1<<20) {
 		v.add(p("memoryMb"), "Use at least 16 MB")
 	}
+}
+
+func namesOnly(l *[]api.ContainerSetting) *[]api.ContainerSetting {
+	out := slices.Clone(List(l))
+	for i := range out {
+		out[i].Value = ""
+	}
+	return &out
+}
+
+func pathsOnly(l *[]api.ContainerFile) *[]api.ContainerFile {
+	out := slices.Clone(List(l))
+	for i := range out {
+		out[i].Text = ""
+	}
+	return &out
 }

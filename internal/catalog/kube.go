@@ -903,12 +903,70 @@ type Offered struct {
 }
 
 // Chart is what a Helm chart became: a file for Kubernetes.
-type Chart struct{ Name, Version string }
+type Chart struct {
+	Name, Version string
+	Again         string // the file of a second time, if the chart makes up passwords
+}
+
+// passwords puts back what the chart made up when it was used first, because the data of
+// its programs still has that. What differs between two times is made up.
+func (k *kube) passwords(c *model.Config, again string) {
+	if again == "" {
+		return
+	}
+	k2 := newKube(again)
+	k2.from, k2.project = k.from, k.project
+	k2.read()
+	for n, p := range k.pods {
+		i := slices.IndexFunc(model.Containers(*c), func(x api.Container) bool { return x.Name == p.container.Name && ownerOf(x.Description) == p.owner() })
+		j := slices.IndexFunc(k2.pods, func(y kubePod) bool { return y.container.Name == p.container.Name })
+		if i < 0 || j < 0 {
+			continue
+		}
+		had, other, x := model.Containers(*c)[i], k2.pods[j].container, &k.pods[n].container
+		keepSettings(x.Environment, other.Environment, had.Environment)
+		keepFiles(x.Files, other.Files, had.Files)
+		for m := range model.List(x.Companions) {
+			y := &(*x.Companions)[m]
+			same := func(z api.ContainerCompanion) bool { return z.Name == y.Name }
+			i, j := slices.IndexFunc(model.Companions(had), same), slices.IndexFunc(model.Companions(other), same)
+			if i < 0 || j < 0 {
+				continue
+			}
+			keepSettings(y.Environment, model.Companions(other)[j].Environment, model.Companions(had)[i].Environment)
+			keepFiles(y.Files, model.Companions(other)[j].Files, model.Companions(had)[i].Files)
+		}
+	}
+}
+
+func keepSettings(now, again, had *[]api.ContainerSetting) {
+	for i, x := range model.List(now) {
+		same := func(y api.ContainerSetting) bool { return y.Name == x.Name }
+		a, h := slices.IndexFunc(model.List(again), same), slices.IndexFunc(model.List(had), same)
+		if a >= 0 && h >= 0 && (*again)[a].Value != x.Value {
+			(*now)[i].Value = (*had)[h].Value
+		}
+	}
+}
+
+func keepFiles(now, again, had *[]api.ContainerFile) {
+	for i, x := range model.List(now) {
+		same := func(y api.ContainerFile) bool { return y.Path == x.Path }
+		a, h := slices.IndexFunc(model.List(again), same), slices.IndexFunc(model.List(had), same)
+		if a >= 0 && h >= 0 && (*again)[a].Text != x.Text {
+			(*now)[i].Text = (*had)[h].Text
+		}
+	}
+}
+
+func newKube(text string) *kube {
+	return &kube{text: text, from: fromFile, values: map[string]map[string]string{}, claims: map[string]string{}, at: map[string]bool{}}
+}
 
 // Apply puts what the file in r describes into c, or takes it out. For a Helm chart, that
 // is the file that the chart made.
 func Apply(c *model.Config, r api.KubernetesFile, chart *Chart, s Surroundings) (Offered, error) {
-	k := &kube{text: model.Str(r.Text), from: fromFile, values: map[string]map[string]string{}, claims: map[string]string{}, at: map[string]bool{}}
+	k := newKube(model.Str(r.Text))
 	out := Offered{}
 	switch {
 	case chart != nil:
@@ -946,6 +1004,9 @@ func Apply(c *model.Config, r api.KubernetesFile, chart *Chart, s Surroundings) 
 		return out, fmt.Errorf("%s is not a bridge with a fixed address", iface)
 	}
 	k.orphans(c)
+	if chart != nil {
+		k.passwords(c, chart.Again)
+	}
 	k.containers(c, iface)
 	if err := k.err(); err != nil {
 		return out, err

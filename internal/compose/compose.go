@@ -79,6 +79,7 @@ type reader struct {
 	values map[string]string
 	files  map[string]string
 	wanted []string    // files that it asked for
+	maybe  []string    // directories that programs also write to
 	links  [][2]string // a service and one more name for it
 	top    object
 }
@@ -105,7 +106,11 @@ func Read(text, values string, files map[string]string) Project {
 }
 
 // Wanted lists the files that text names, as it names them. They are beside it.
-func Wanted(text, values string) []string { return read(text, values, nil).wanted }
+// In those of maybe, programs can also keep their data.
+func Wanted(text, values string) (wanted, maybe []string) {
+	r := read(text, values, nil)
+	return r.wanted, r.maybe
+}
 
 func read(text, values string, files map[string]string) *reader {
 	r := &reader{values: map[string]string{}, files: map[string]string{}}
@@ -567,7 +572,9 @@ func (r *reader) bind(s *Service, m Mount) {
 		r.problem("%s: add the files in %s, which it finds in %s", s.Name, m.Source, m.Target)
 		return
 	}
-	r.tell("%s of %s is kept on this firewall, and is empty at first. Files that you have in %s are not copied.", m.Target, s.Name, m.Source)
+	if once(&r.maybe, m.Source); inside == 0 {
+		r.tell("%s of %s is kept on this firewall, and is empty at first. Files in %s are only copied if you add that directory to the import.", m.Target, s.Name, m.Source)
+	}
 	m.Source = "directory " + source
 	s.Mounts = append(s.Mounts, m)
 }
@@ -636,12 +643,19 @@ func (r *reader) file(name string) (string, bool) {
 	return text, ok
 }
 
-// adopt uses a file that came without its directory, as from a browser, for source.
+// adopt uses a file or directory that came without what it is in, as from a browser, for
+// source.
 func (r *reader) adopt(source string) {
-	if _, ok := r.files[source]; ok || !strings.Contains(source, "/") {
+	base := path.Base(source)
+	if source == base || base == ".." {
 		return
 	}
-	if text, ok := r.files[path.Base(source)]; ok {
+	if text, ok := r.files[base]; ok && r.files[source] == "" {
 		r.files[source] = text
+	}
+	for _, n := range keys(r.files) {
+		if rest, ok := strings.CutPrefix(n, base+"/"); ok && r.files[source+"/"+rest] == "" {
+			r.files[source+"/"+rest] = r.files[n]
+		}
 	}
 }

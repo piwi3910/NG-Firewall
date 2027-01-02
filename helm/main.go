@@ -39,7 +39,10 @@ type request struct {
 }
 
 type answer struct {
-	Text           string // the file for Kubernetes
+	Text string // the file for Kubernetes
+	// Again is Text of a second time, if that is different. Charts make up passwords, and
+	// this shows which they are.
+	Again          string `json:",omitempty"`
 	Chart, Version string
 	Name           string
 	Error          string `json:",omitempty"`
@@ -86,6 +89,22 @@ func run(in io.Reader, home string) (answer, error) {
 	} else if at, err = fetch(do, q, home); err != nil {
 		return answer{}, err
 	}
+	a, err := render(do, q, at, values)
+	if err != nil {
+		return answer{}, err
+	}
+	// The first time changes the values.
+	if values, err = common.ReadValues([]byte(q.Values)); err != nil {
+		return answer{}, err
+	}
+	b, err := render(do, q, at, values)
+	if err == nil && a.Text != b.Text {
+		a.Again = b.Text
+	}
+	return a, err
+}
+
+func render(do *action.Install, q request, at string, values common.Values) (answer, error) {
 	loaded, err := loader.Load(at)
 	if err != nil {
 		return answer{}, fmt.Errorf("this is no chart: %w", err)

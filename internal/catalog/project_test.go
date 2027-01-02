@@ -184,7 +184,7 @@ spec: { containers: [{ name: t, image: t }] }
 func TestChart(t *testing.T) {
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
 	before := model.Clone(c)
-	chart := &Chart{"graph", "1.2.3"}
+	chart := &Chart{Name: "graph", Version: "1.2.3"}
 	r := api.KubernetesFile{Name: model.Ptr("rel"), Text: model.Ptr(strings.Replace(chartFile, "%s", "ClusterIP", 1)), From: &[]string{"inside"}}
 	out, err := Apply(&c, r, chart, around())
 	if err != nil || len(model.Validate(c)) > 0 {
@@ -202,10 +202,42 @@ func TestChart(t *testing.T) {
 		t.Errorf("%+v", first)
 	}
 	r.Text = model.Ptr(strings.Replace(chartFile, "%s", "LoadBalancer", 1))
-	if out, err = Apply(&c, r, &Chart{"graph", "1.3.0"}, around()); err != nil || len(out.Offered) != 1 || len(model.Validate(c)) > 0 {
+	if out, err = Apply(&c, r, &Chart{Name: "graph", Version: "1.3.0"}, around()); err != nil || len(out.Offered) != 1 || len(model.Validate(c)) > 0 {
 		t.Errorf("%+v %v", out, err)
 	}
 	if err := Remove(&c, "rel"); err != nil || len(model.Diff(before, c)) > 0 {
 		t.Errorf("%v %+v", err, model.Diff(before, c))
 	}
+}
+
+// Charts make up passwords each time. The data of their programs knows the first ones.
+func TestChartKeepsPasswords(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	text := func(pass, mode string) string {
+		return "kind: Secret\nmetadata: { name: s }\nstringData: { pass: " + pass + ", conf: 'p " + pass + "' }\n---\n" +
+			"kind: Pod\nmetadata: { name: db }\nspec: { volumes: [{ name: s, secret: { secretName: s } }], containers: [" +
+			"{ name: db, image: x, env: [{ name: MODE, value: " + mode + " }, { name: PASS, valueFrom: { secretKeyRef: { name: s, key: pass } } }], volumeMounts: [{ name: s, mountPath: /s }] }," +
+			"{ name: more, image: y, env: [{ name: PASS, valueFrom: { secretKeyRef: { name: s, key: pass } } }] }] }"
+	}
+	use := func(first, second, mode string) {
+		t.Helper()
+		r := api.KubernetesFile{Text: model.Ptr(text(first, mode)), Name: model.Ptr("db")}
+		if _, err := Apply(&c, r, &Chart{Name: "db", Version: "1", Again: text(second, mode)}, around()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	is := func(pass, mode string) {
+		t.Helper()
+		x := containerOf(t, c, "db")
+		i := slices.IndexFunc(*x.Files, func(f api.ContainerFile) bool { return f.Path == "/s/conf" })
+		if setting(x.Environment, "PASS") != pass || setting(x.Environment, "MODE") != mode || (*x.Files)[i].Text != "p "+pass || setting((*x.Companions)[0].Environment, "PASS") != pass {
+			t.Errorf("%+v", x)
+		}
+	}
+	use("one", "two", "a")
+	is("one", "a")
+	use("three", "four", "b")
+	is("one", "b")
+	use("chosen", "chosen", "b") // the values name it now
+	is("chosen", "b")
 }

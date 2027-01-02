@@ -89,6 +89,16 @@ func TestFilesWithoutDirectory(t *testing.T) {
 	}
 }
 
+// A program can write to this directory, and finds the files that came with it there.
+func TestDirectoryWithFiles(t *testing.T) {
+	for _, n := range []string{"conf/prom/a/n.conf", "prom/a/n.conf"} {
+		p := Read("services: { a: { image: x, volumes: ['./conf/prom:/etc/prom'] } }", "", map[string]string{n: "hi"})
+		if len(p.Problems)+len(p.Notes) > 0 || !slices.Equal(p.Services[0].Files, []File{{"/etc/prom/a/n.conf", "hi"}}) || len(p.Services[0].Mounts) != 1 {
+			t.Errorf("%s: %+v", n, p)
+		}
+	}
+}
+
 func TestVariables(t *testing.T) {
 	r := &reader{values: map[string]string{"A": "a", "E": ""}}
 	value := func(k string) (string, bool) { s, ok := r.values[k]; return s, ok }
@@ -107,8 +117,8 @@ func TestVariables(t *testing.T) {
 }
 
 func TestWanted(t *testing.T) {
-	got := Wanted("services: { a: { image: x, env_file: [a.env], volumes: ['./n.conf:/n.conf', './web:/web:ro', './data:/data'] } }", "")
-	if want := []string{"a.env", "./n.conf", "./web"}; !slices.Equal(got, want) {
-		t.Errorf("%q", got)
+	got, maybe := Wanted("services: { a: { image: x, env_file: [a.env], volumes: ['./n.conf:/n.conf', './web:/web:ro', './data:/data'] } }", "")
+	if want := []string{"a.env", "./n.conf", "./web"}; !slices.Equal(got, want) || !slices.Equal(maybe, []string{"./data"}) {
+		t.Errorf("%q %q", got, maybe)
 	}
 }

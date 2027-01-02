@@ -30,6 +30,7 @@ type Request struct {
 // Result is what the chart became.
 type Result struct {
 	Text           string // the file for Kubernetes
+	Again          string // the same of a second time, if the chart makes up passwords
 	Chart, Version string
 	Name           string
 	Error          string
@@ -46,6 +47,9 @@ var limits = []string{"--as=4294967296", "--cpu=60", "--fsize=134217728", "--nof
 
 // Render asks program for the file that a chart makes.
 func Render(ctx context.Context, program string, q Request) (Result, error) {
+	if _, err := os.Stat(program); err != nil {
+		return Result{}, errors.New("the program for Helm charts is not installed")
+	}
 	ctx, cancel := context.WithTimeout(ctx, atMost)
 	defer cancel()
 	q.KubeVersion = KubeVersion
@@ -80,8 +84,6 @@ func Render(ctx context.Context, program string, q Request) (Result, error) {
 	err = cmd.Run()
 	var r Result
 	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return r, errors.New("the program for Helm charts is not installed")
 	case ctx.Err() != nil:
 		return r, errors.New("the chart takes too long")
 	case out.over:
