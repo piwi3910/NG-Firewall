@@ -13,7 +13,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
 )
 
-const updateUsage = "use: update check, update install [<file> | held | base-os | module <name> | container <name>] [complete] [restart], update start <version | a | b>, update signatures, update app-catalog or update dns-list <list>"
+const updateUsage = "use: update check, update install [<file> | held | base-os | module <name> | container <name>] [complete] [restart], update start <version | a | b>, update synchronize, update signatures, update app-catalog or update dns-list <list>"
 
 func (c *CLI) updates(ctx context.Context) (api.UpdateStatus, error) {
 	var s api.UpdateStatus
@@ -45,6 +45,9 @@ func (c *CLI) printUpdates(s api.UpdateStatus) {
 			}
 			x := s.Systems[i]
 			state := string(x.State)
+			if x.State == api.InstalledSystemStatePrevious && slices.ContainsFunc(s.Systems, func(y api.InstalledSystem) bool { return y.Name != x.Name && y.Version == x.Version }) {
+				state = "standby"
+			}
 			if x.Reason != nil && x.State == api.InstalledSystemStateReady {
 				state += ", needs a restart: " + *x.Reason
 			}
@@ -52,7 +55,9 @@ func (c *CLI) printUpdates(s api.UpdateStatus) {
 		}
 	})
 	if j := s.Job; j != nil {
-		if j.Error != nil {
+		if j.Error != nil && j.Step == api.UpdateStatusJobStepSynchronizing {
+			fmt.Fprintf(c.Out, "\nThe other partition was not synchronized: %s\n", *j.Error)
+		} else if j.Error != nil {
 			fmt.Fprintf(c.Out, "\nThe update failed while %s: %s\n", j.Step, *j.Error)
 		} else {
 			fmt.Fprintf(c.Out, "\nNow %s, %d%%\n", j.Step, j.Percent)
@@ -145,7 +150,7 @@ func installWith(p api.UpdatePart) string {
 }
 
 func (c *CLI) update(ctx context.Context, ws []string) error {
-	op, err := conf.Pick(arg(ws, 0), []string{"check", "install", "start", "signatures", "app-catalog", "dns-list"})
+	op, err := conf.Pick(arg(ws, 0), []string{"check", "install", "start", "synchronize", "signatures", "app-catalog", "dns-list"})
 	if err != nil {
 		return errors.New(updateUsage)
 	}
@@ -171,6 +176,8 @@ func (c *CLI) update(ctx context.Context, ws []string) error {
 		return c.installUpdate(ctx, ws[1:])
 	case "start":
 		return c.startSystem(ctx, arg(ws, 1))
+	case "synchronize":
+		return c.synchronizeSystem(ctx)
 	}
 	return nil
 }
@@ -290,6 +297,30 @@ func (c *CLI) startSystem(ctx context.Context, version string) error {
 	return errors.New("name an installed version or its partition from show updates")
 }
 
+func (c *CLI) synchronizeSystem(ctx context.Context) error {
+	s, err := c.updates(ctx)
+	if err != nil {
+		return err
+	}
+	r, err := c.Client.SynchronizeSystem(ctx)
+	if err := read(r, err, nil); err != nil {
+		return err
+	}
+	var running, other api.InstalledSystem
+	for _, x := range s.Systems {
+		if x.State == api.InstalledSystemStateRunning {
+			running = x
+		} else {
+			other = x
+		}
+	}
+	fmt.Fprintf(c.Out, "Version %s is being copied to the other partition. Traffic goes on. Follow it with: show updates\n", running.Version)
+	if other.Version != "" && other.Version != running.Version {
+		fmt.Fprintf(c.Out, "Version %s on partition %s is replaced, so you can no longer go back to it\n", other.Version, strings.ToUpper(other.Name))
+	}
+	return nil
+}
+
 // otherVersions offers what update start accepts.
 func (c *CLI) otherVersions(ws []string) []Option {
 	if len(ws) > 0 {
@@ -311,6 +342,7 @@ var updateCommands = []command{
 		return []Option{{"<file>", "An update file on this machine. Without it, the newer version found online"}, {"base-os", "Newer parts of Debian, on the other partition"}, {"module", "A module, by its name"}, {"container", "A newer image for a container, in the draft"}, {"held", "The version with security fixes that your channel leaves out"}, {"complete", "Also newer parts of Debian, which need a restart"}, {"restart", "If it needs a restart, do that when it is installed"}}
 	}},
 	{word: "start", help: "Restart into another installed version, also to go back", args: (*CLI).otherVersions},
+	leaf("synchronize", "Copy the running version to the other partition, which replaces the version there"),
 	leaf("signatures", "Download signatures of intrusion prevention"),
 	leaf("app-catalog", "Fetch the newest app catalogue now"),
 	{word: "dns-list", help: "Download a list of the DNS filter now", args: func(*CLI, []string) []Option {

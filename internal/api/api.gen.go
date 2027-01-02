@@ -8028,11 +8028,12 @@ func (e UpdatePartKind) Valid() bool {
 
 // Defines values for UpdateStatusJobStep.
 const (
-	UpdateStatusJobStepBackingUp   UpdateStatusJobStep = "backing-up"
-	UpdateStatusJobStepChecking    UpdateStatusJobStep = "checking"
-	UpdateStatusJobStepDownloading UpdateStatusJobStep = "downloading"
-	UpdateStatusJobStepInstalling  UpdateStatusJobStep = "installing"
-	UpdateStatusJobStepRestarting  UpdateStatusJobStep = "restarting"
+	UpdateStatusJobStepBackingUp     UpdateStatusJobStep = "backing-up"
+	UpdateStatusJobStepChecking      UpdateStatusJobStep = "checking"
+	UpdateStatusJobStepDownloading   UpdateStatusJobStep = "downloading"
+	UpdateStatusJobStepInstalling    UpdateStatusJobStep = "installing"
+	UpdateStatusJobStepRestarting    UpdateStatusJobStep = "restarting"
+	UpdateStatusJobStepSynchronizing UpdateStatusJobStep = "synchronizing"
 )
 
 // Valid indicates whether the value is a known member of the UpdateStatusJobStep enum.
@@ -8047,6 +8048,8 @@ func (e UpdateStatusJobStep) Valid() bool {
 	case UpdateStatusJobStepInstalling:
 		return true
 	case UpdateStatusJobStepRestarting:
+		return true
+	case UpdateStatusJobStepSynchronizing:
 		return true
 	default:
 		return false
@@ -26883,6 +26886,16 @@ type ClientInterface interface {
 	// Corresponds with POST /updates/start (the `StartSystem` operationId).
 	StartSystem(ctx context.Context, body StartSystemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SynchronizeSystem Copy the running version to the other partition
+	//
+	// Replaces the version on the other partition, so the firewall can no longer go back to that one. Traffic goes on.
+	// The copy can be started once it is complete and checked. Refused while an update is being installed, while the
+	// running version is on trial, while a commit waits for its confirmation, and while a version on the other
+	// partition waits for a restart. The job in the status of updates shows the progress
+	//
+	// Corresponds with POST /updates/synchronize (the `SynchronizeSystem` operationId).
+	SynchronizeSystem(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetUsers Users with their effective role, tokens and sign-ins
 	//
 	// Administrators see everyone, others only themselves.
@@ -32890,6 +32903,26 @@ func (c *Client) StartSystemWithBody(ctx context.Context, contentType string, bo
 // Corresponds with POST /updates/start (the `StartSystem` operationId).
 func (c *Client) StartSystem(ctx context.Context, body StartSystemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartSystemRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SynchronizeSystem Copy the running version to the other partition
+//
+// Replaces the version on the other partition, so the firewall can no longer go back to that one. Traffic goes on.
+// The copy can be started once it is complete and checked. Refused while an update is being installed, while the
+// running version is on trial, while a commit waits for its confirmation, and while a version on the other
+// partition waits for a restart. The job in the status of updates shows the progress
+//
+// Corresponds with POST /updates/synchronize (the `SynchronizeSystem` operationId).
+func (c *Client) SynchronizeSystem(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSynchronizeSystemRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -43649,6 +43682,33 @@ func NewStartSystemRequestWithBody(server string, contentType string, body io.Re
 	return req, nil
 }
 
+// NewSynchronizeSystemRequest constructs an http.Request for the SynchronizeSystem method
+func NewSynchronizeSystemRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/synchronize"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetUsersRequest constructs an http.Request for the GetUsers method
 func NewGetUsersRequest(server string) (*http.Request, error) {
 	var err error
@@ -47302,6 +47362,18 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /updates/start (the `StartSystem` operationId).
 	StartSystemWithResponse(ctx context.Context, body StartSystemJSONRequestBody, reqEditors ...RequestEditorFn) (*StartSystemResponse, error)
+
+	// SynchronizeSystemWithResponse Copy the running version to the other partition
+	//
+	// Replaces the version on the other partition, so the firewall can no longer go back to that one. Traffic goes on.
+	// The copy can be started once it is complete and checked. Refused while an update is being installed, while the
+	// running version is on trial, while a commit waits for its confirmation, and while a version on the other
+	// partition waits for a restart. The job in the status of updates shows the progress
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/synchronize (the `SynchronizeSystem` operationId).
+	SynchronizeSystemWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SynchronizeSystemResponse, error)
 
 	// GetUsersWithResponse Users with their effective role, tokens and sign-ins
 	//
@@ -59901,6 +59973,47 @@ func (r StartSystemResponse) ContentType() string {
 	return ""
 }
 
+type SynchronizeSystemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SynchronizeSystemResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SynchronizeSystemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SynchronizeSystemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SynchronizeSystemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SynchronizeSystemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetUsersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -65585,6 +65698,24 @@ func (c *ClientWithResponses) StartSystemWithResponse(ctx context.Context, body 
 		return nil, err
 	}
 	return ParseStartSystemResponse(rsp)
+}
+
+// SynchronizeSystemWithResponse Copy the running version to the other partition
+//
+// Replaces the version on the other partition, so the firewall can no longer go back to that one. Traffic goes on.
+// The copy can be started once it is complete and checked. Refused while an update is being installed, while the
+// running version is on trial, while a commit waits for its confirmation, and while a version on the other
+// partition waits for a restart. The job in the status of updates shows the progress
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/synchronize (the `SynchronizeSystem` operationId).
+func (c *ClientWithResponses) SynchronizeSystemWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SynchronizeSystemResponse, error) {
+	rsp, err := c.SynchronizeSystem(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSynchronizeSystemResponse(rsp)
 }
 
 // GetUsersWithResponse Users with their effective role, tokens and sign-ins
@@ -74552,6 +74683,35 @@ func ParseStartSystemResponse(rsp *http.Response) (*StartSystemResponse, error) 
 	return response, nil
 }
 
+// ParseSynchronizeSystemResponse parses an HTTP response from a SynchronizeSystemWithResponse call
+func ParseSynchronizeSystemResponse(rsp *http.Response) (*SynchronizeSystemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SynchronizeSystemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetUsersResponse parses an HTTP response from a GetUsersWithResponse call
 func ParseGetUsersResponse(rsp *http.Response) (*GetUsersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -75944,6 +76104,9 @@ type ServerInterface interface {
 	// StartSystem Restart the firewall into another installed version
 	// (POST /updates/start)
 	StartSystem(w http.ResponseWriter, r *http.Request)
+	// SynchronizeSystem Copy the running version to the other partition
+	// (POST /updates/synchronize)
+	SynchronizeSystem(w http.ResponseWriter, r *http.Request)
 	// GetUsers Users with their effective role, tokens and sign-ins
 	// (GET /users)
 	GetUsers(w http.ResponseWriter, r *http.Request)
@@ -82019,6 +82182,20 @@ func (siw *ServerInterfaceWrapper) StartSystem(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// SynchronizeSystem operation middleware
+func (siw *ServerInterfaceWrapper) SynchronizeSystem(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SynchronizeSystem(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetUsers operation middleware
 func (siw *ServerInterfaceWrapper) GetUsers(w http.ResponseWriter, r *http.Request) {
 
@@ -82796,6 +82973,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/check", wrapper.CheckUpdates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/install", wrapper.InstallUpdate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/start", wrapper.StartSystem)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/synchronize", wrapper.SynchronizeSystem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events", wrapper.GetEvents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events/summary", wrapper.GetEventSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics", wrapper.GetMetrics)
@@ -93100,6 +93278,38 @@ func (response StartSystemdefaultJSONResponse) VisitStartSystemResponse(w http.R
 	return err
 }
 
+type SynchronizeSystemRequestObject struct {
+}
+
+type SynchronizeSystemResponseObject interface {
+	VisitSynchronizeSystemResponse(w http.ResponseWriter) error
+}
+
+type SynchronizeSystem202Response struct {
+}
+
+func (response SynchronizeSystem202Response) VisitSynchronizeSystemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type SynchronizeSystemdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SynchronizeSystemdefaultJSONResponse) VisitSynchronizeSystemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetUsersRequestObject struct {
 }
 
@@ -94610,6 +94820,9 @@ type StrictServerInterface interface {
 	// StartSystem Restart the firewall into another installed version
 	// (POST /updates/start)
 	StartSystem(ctx context.Context, request StartSystemRequestObject) (StartSystemResponseObject, error)
+	// SynchronizeSystem Copy the running version to the other partition
+	// (POST /updates/synchronize)
+	SynchronizeSystem(ctx context.Context, request SynchronizeSystemRequestObject) (SynchronizeSystemResponseObject, error)
 	// GetUsers Users with their effective role, tokens and sign-ins
 	// (GET /users)
 	GetUsers(ctx context.Context, request GetUsersRequestObject) (GetUsersResponseObject, error)
@@ -101768,6 +101981,30 @@ func (sh *strictHandler) StartSystem(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StartSystemResponseObject); ok {
 		if err := validResponse.VisitStartSystemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SynchronizeSystem operation middleware
+func (sh *strictHandler) SynchronizeSystem(w http.ResponseWriter, r *http.Request) {
+	var request SynchronizeSystemRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SynchronizeSystem(ctx, request.(SynchronizeSystemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SynchronizeSystem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SynchronizeSystemResponseObject); ok {
+		if err := validResponse.VisitSynchronizeSystemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
