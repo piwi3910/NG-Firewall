@@ -16,8 +16,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"golang.org/x/crypto/argon2"
 	"golang.org/x/sys/unix"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
@@ -40,11 +42,29 @@ func block(t api.StorageProfileType) bool {
 // which one that is, to let go of it.
 func connection(p api.StorageProfile) string {
 	if block(p.Type) {
-		b, _ := json.Marshal([]any{p.Type, model.Str(p.Server), model.Str(p.Target), lunOf(p), digest(model.Str(p.Username), model.Str(p.Password))})
+		b, _ := json.Marshal([]any{p.Type, model.Str(p.Server), model.Str(p.Target), lunOf(p), digest(model.Str(p.Username), sealed(p))})
 		return string(b)
 	}
-	return digest(string(p.Type), model.Str(p.Server), model.Str(p.Share), nfsVersion(p), model.Str(p.Username), model.Str(p.Password), fmt.Sprint(encrypted(p)))
+	return digest(string(p.Type), model.Str(p.Server), model.Str(p.Share), nfsVersion(p), model.Str(p.Username), sealed(p), fmt.Sprint(encrypted(p)))
 }
+
+// sealed tells one password from another. It gets into a file, so guessing what it was
+// made from has to be slow. That is why each one is only made once.
+func sealed(p api.StorageProfile) string {
+	type made struct{ salt, password string }
+	x := made{strings.Join([]string{string(p.Type), model.Str(p.Server), model.Str(p.Username)}, "\x00"), model.Str(p.Password)}
+	if x.password == "" {
+		return ""
+	}
+	if s, ok := seals.Load(x); ok {
+		return s.(string)
+	}
+	s := fmt.Sprintf("%x", argon2.IDKey([]byte(x.password), []byte(x.salt), 1, 64<<10, 2, 16))
+	seals.Store(x, s)
+	return s
+}
+
+var seals sync.Map
 
 func digest(l ...string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(l, "\x00"))))[:16]

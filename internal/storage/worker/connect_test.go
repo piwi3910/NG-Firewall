@@ -90,3 +90,15 @@ func TestDisksAreFoundAgain(t *testing.T) {
 		}
 	}
 }
+
+func TestANewPasswordConnectsAgain(t *testing.T) {
+	p := func(kind api.StorageProfileType, password string) string {
+		server, user := "192.0.2.5", "u"
+		return connection(api.StorageProfile{Type: kind, Server: &server, Username: &user, Password: &password})
+	}
+	for _, kind := range []api.StorageProfileType{api.StorageProfileTypeSmb, api.StorageProfileTypeIscsi} {
+		if p(kind, "one") != p(kind, "one") || p(kind, "one") == p(kind, "two") || p(kind, "") == p(kind, "one") {
+			t.Errorf("%s does not tell passwords apart", kind)
+		}
+	}
+}
