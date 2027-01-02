@@ -8,7 +8,7 @@ Log4Shell. It is a part of that policy, needs no module, and works for `https` a
 
 === "Web interface"
 
-    **Policies and objects › Policies**: open the policy of the website, and add **Web firewall (WAF)**. It starts with **Detect only**. In a policy without a reverse proxy, this adds the reverse proxy too.
+    **Policies and objects › Policies**: open the policy of the website, and add **Web application firewall (WAF)**. It starts in the mode **Detect**. In a policy without a reverse proxy, this adds the reverse proxy too.
 
     ![The policy of a website with its web firewall](images/gui/web-firewall/policies=shop.png)
 
