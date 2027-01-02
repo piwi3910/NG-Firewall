@@ -3054,6 +3054,19 @@ paths:
       responses:
         '202': { description: Started }
         default: { $ref: '#/components/responses/Error' }
+  /updates/synchronize:
+    post:
+      operationId: synchronizeSystem
+      tags: [Updates]
+      summary: Copy the running version to the other partition
+      description: |
+        Replaces the version on the other partition, so the firewall can no longer go back to that one. Traffic goes on.
+        The copy can be started once it is complete and checked. Refused while an update is being installed, while the
+        running version is on trial, while a commit waits for its confirmation, and while a version on the other
+        partition waits for a restart. The job in the status of updates shows the progress
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
   /events:
     get:
       operationId: getEvents
@@ -7949,7 +7962,7 @@ components:
           type: object
           required: [step, percent]
           properties:
-            step: { type: string, enum: [downloading, backing-up, installing, checking, restarting] }
+            step: { type: string, enum: [downloading, backing-up, installing, checking, restarting, synchronizing] }
             percent: { type: integer }
             error: { type: string, description: The work ended with this error }
         waiting:
@@ -14370,7 +14383,7 @@ components:
           x-cli-key: path
           description: 'Directories on a storage profile, such as a NAS, in place of a volume on the firewall'
           items: { $ref: '#/components/schemas/ContainerDisk' }
-        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means half of the memory of the firewall }
         hostDevices:
           type: array
           x-cli-name: host-device
@@ -14432,7 +14445,7 @@ components:
           x-cli-key: path
           description: 'Directories on a storage profile, such as a NAS, in place of a volume on the firewall'
           items: { $ref: '#/components/schemas/ContainerDisk' }
-        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means half of the memory of the firewall }
         hostDevices:
           type: array
           x-cli-name: host-device
@@ -14522,6 +14535,7 @@ components:
         app: { type: string, description: App of the catalogue that this machine was made for. Set by installing the app }
         interface: { type: string, x-ref: [interfaces], default: '', description: 'Interface whose network the machine joins, as a device with an address of its own: a port, a VLAN, a bond or a bridge. A bridge without members keeps it apart from other devices' }
         address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the interface, or the name of one in IPAM. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in IPAM. Where a router gives the firewall its address, only you know which are free, so auto does not work' }
+        otherAddresses: { type: boolean, x-cli-name: other-addresses, description: 'Let the machine send from other IP addresses than its own, as a router, a cluster with addresses of its own or a VPN gateway does. It can then also pose as another device in its network, so only allow it for a system that you trust' }
         cpus: { type: integer, minimum: 1, maximum: 64, default: 2, description: Processors }
         memoryMb: { type: integer, minimum: 256, maximum: 1048576, default: 2048, x-cli-name: memory-mb, description: 'Memory. It is taken from the firewall while the machine runs, and about 250 MB more' }
         diskGb: { type: integer, minimum: 1, maximum: 65536, default: 20, x-cli-name: disk-gb, description: 'Size of its disk. It can become larger later, but not smaller' }

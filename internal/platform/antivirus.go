@@ -42,7 +42,7 @@ func antivirus(image string) object {
 	container := func(name, memory string, command ...string) object {
 		return object{
 			"name": name, "image": image, "imagePullPolicy": "Never", "command": command,
-			"resources": object{"requests": object{"memory": memory, "cpu": "10m"}},
+			"resources": object{"requests": object{"memory": memory, "cpu": "50m"}},
 			"securityContext": object{
 				"readOnlyRootFilesystem":   true,
 				"allowPrivilegeEscalation": false,
@@ -61,7 +61,7 @@ func antivirus(image string) object {
 		"hostNetwork":                   true,
 		"automountServiceAccountToken":  false,
 		"enableServiceLinks":            false,
-		"priorityClassName":             "kvguard-module",
+		"priorityClassName":             modulePriority,
 		"tolerations":                   always,
 		"terminationGracePeriodSeconds": 10,
 		"securityContext":               object{"runAsNonRoot": true, "runAsUser": antivirusUser, "runAsGroup": antivirusUser},

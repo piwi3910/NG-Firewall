@@ -1,6 +1,8 @@
 [Unit]
 Description=Kubernetes for the modules and containers of Kuvryn Guard
 After=systemd-networkd.service
+# Without its disk, everything would land next to the system.
+RequiresMountsFor=/var/lib/kvguard-platform /var/lib/kvguard-volumes
 ConditionPathExists=/etc/kvguard/generated/k3s.yaml
 
 [Service]
@@ -13,6 +15,7 @@ Environment=PATH=/usr/lib/kvguard/platform:/usr/bin
 # work when idle, and little lost, since it only starts and watches containers.
 Environment=GOGC=40 GOMAXPROCS=2
 ExecStartPre=/usr/lib/kvguard/platform/former-paths
+ExecStartPre=/usr/lib/kvguard/platform/reserve
 ExecStart=/usr/lib/kvguard/platform/k3s server --config /etc/kvguard/generated/k3s.yaml
 ExecStopPost=/usr/lib/kvguard/platform/stop-containerd
 Restart=always

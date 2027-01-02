@@ -274,7 +274,7 @@ func (r root) live(ctx context.Context, s State, m Manifest, p plan) (err error)
 	waits := s.ready(r.system) != nil
 	if !waits && m.Module == "" && s.backupDue(other(r.system), time.Now()) {
 		_ = Job{Step: StepBackup}.save()
-		if err := r.backup(&s); err != nil {
+		if err := r.backup(&s, func(n int) { _ = Job{Step: StepBackup, Percent: n}.save() }); err != nil {
 			return fmt.Errorf("the backup on the other partition: %w", err)
 		}
 	}
@@ -534,18 +534,36 @@ func (s *State) backupDue(name string, now time.Time) bool {
 
 // backup makes the other system a copy of the running one, which has proven
 // itself. It is what runs before the update, so it is always one version behind.
-func (r root) backup(s *State) error {
+func (r root) backup(s *State, progress func(int)) error {
 	name := other(r.system)
 	x := s.find(r.system)
 	if x == nil {
 		return errors.New("the running version is not in the list")
 	}
 	c := *x
-	if err := r.copySystem(s, name); err != nil {
+	if err := r.copySystem(s, name, func(n int) { progress(n * 80 / 100) }); err != nil {
 		return err
 	}
+	progress(80)
+	// It is not in the list yet, so nobody can start it until all of this worked.
 	if err := r.within(name, func(at string) error {
-		return inside{[]string{"chroot", at}, []string{"SYSTEMD_OFFLINE=1"}, func(int) {}}.run(Command, "entry")
+		// Mounted anew, so this reads what is on the disk.
+		from, unmount, err := bindTemporarily("/")
+		if err != nil {
+			return err
+		}
+		if err := errors.Join(unlike(from, at, "usr", "boot"), unmount()); err != nil {
+			return err
+		}
+		progress(95)
+		in := inside{[]string{"chroot", at}, []string{"SYSTEMD_OFFLINE=1"}, func(int) {}}
+		if err := in.run(Command, "entry"); err != nil {
+			return err
+		}
+		if err := in.run("/usr/sbin/kvguardd", "-check", "-state", "/run/configuration"); err != nil {
+			return fmt.Errorf("the copy cannot use the configuration of this firewall: %w", err)
+		}
+		return nil
 	}); err != nil {
 		return err
 	}
@@ -557,6 +575,39 @@ func (r root) backup(s *State) error {
 	s.Patches = 0
 	unix.Sync()
 	return errors.Join(s.save(), writeMenu(r, s.Systems))
+}
+
+// Synchronize brings the other system to the version of the running one now,
+// instead of before a later update.
+func Synchronize() error {
+	report := func(n int) { _ = Job{Step: StepSynchronize, Percent: n}.save() }
+	report(0)
+	r, s, err := ready()
+	if err != nil {
+		return err
+	}
+	if r.Mirror != nil && r.Mirror.First != nil {
+		return errors.New("the drives are still being mirrored. Try again later")
+	}
+	if err := s.maySynchronize(r.system); err != nil {
+		return err
+	}
+	// The copy shows the directory of the packages, which is there only during an update.
+	if err := os.MkdirAll(packagesDir(), 0o755); err != nil {
+		return err
+	}
+	defer os.RemoveAll(packagesDir())
+	return r.backup(&s, report)
+}
+
+func (s *State) maySynchronize(running string) error {
+	if s.Trial != nil || s.Live != nil {
+		return errors.New("the running version has not proven itself yet. Try again in a few minutes")
+	}
+	if x := s.ready(running); x != nil {
+		return fmt.Errorf("version %s on partition %s waits for a restart and would be lost. Switch to it first", x.Version, strings.ToUpper(x.Name))
+	}
+	return nil
 }
 
 // service is a unit that runs.

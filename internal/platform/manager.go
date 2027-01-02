@@ -81,10 +81,14 @@ type Manager struct {
 	reach      *client      // the same as client, for those who do not wait for Run
 	entered    model.Config // as people see it
 	held       map[string]bool
-	steps      int // that Run took
+	paused     map[string]paused // see spill
+	steps      int               // that Run took
 	backups    *Backups
 	cleaning   cleaning
 	deleting   sync.WaitGroup
+
+	// more is run like a module, for tests.
+	more []object
 
 	// Gone hears the hardware addresses of virtual machines that were deleted for good.
 	Gone func(addresses []string)
@@ -106,7 +110,14 @@ type Manager struct {
 	devices *devices
 	// plugged is what Wire did at each port, and unplugged why it failed last.
 	plugged   map[string]string
+	fenced    map[string]string // the same for fenceAll
 	unplugged string
+	room      room
+	writers   map[string]string // the pods of the user by their uid, for spill
+	spilled   time.Time         // when spill last ended one
+	unlimited string            // why limit failed last
+	answered  time.Time         // when Kubernetes last did
+	revived   time.Time         // when it was last started again
 	// velero is also set while it is not known whether it is there.
 	velero bool
 	// stored is how the disks on storage profiles are.
@@ -119,9 +130,9 @@ type Manager struct {
 // New creates a manager. When enabled is false, it only remembers what it was
 // told, for tests without systemd.
 func New(enabled bool) *Manager {
-	m := &Manager{enabled: enabled, plugged: map[string]string{}, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
+	m := &Manager{enabled: enabled, plugged: map[string]string{}, fenced: map[string]string{}, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
 		modules: map[string]api.ModuleStatus{}, containers: map[string]api.ContainerStatus{}, images: map[string]bool{},
-		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, Log: func(string, string, string) {}, machines: map[string]api.VirtualMachineStatus{}, velero: true, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}}
+		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, Log: func(string, string, string) {}, machines: map[string]api.VirtualMachineStatus{}, velero: true, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}, room: room{from: "/var/log"}}
 	m.virtual.disks.Done, m.devices = m.poke, newDevices()
 	return m
 }
@@ -204,7 +215,7 @@ func (m *Manager) Local() {}
 // Running is part of engine.Follower.
 func (m *Manager) Running(c model.Config) {
 	m.mu.Lock()
-	m.config, m.since = c, time.Now()
+	m.config, m.since, m.paused = c, time.Now(), nil
 	m.mu.Unlock()
 	m.poke()
 }
@@ -233,6 +244,7 @@ func (m *Manager) Run(ctx context.Context) {
 		return
 	}
 	go emptyTrash(render.VolumesDir)
+	go commitReleased(ctx, render.VolumesDir)
 	t := time.NewTicker(tick)
 	defer t.Stop()
 	for {
@@ -257,7 +269,7 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 		if m.client != nil {
 			m.reconnect(ctx, c)
 		}
-		m.client, m.applied, m.used, m.images = nil, "", nil, map[string]bool{}
+		m.client, m.applied, m.used, m.images, m.answered = nil, "", nil, map[string]bool{}, time.Time{}
 		m.virtual.disks.Keep(nil)
 		m.devices.keep(ctx, c)
 		m.virtual.installed, m.virtual.applied, m.velero = true, "", true
@@ -269,9 +281,11 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 		return
 	}
 	m.reconnect(ctx, c)
+	m.limit(ctx)
 	m.readStored(ctx, c)
 	m.devices.keep(ctx, c)
 	pods, err := m.reconcile(ctx, c)
+	m.revive(ctx, err)
 	m.mu.Lock()
 	m.reach = m.client
 	m.mu.Unlock()
@@ -290,11 +304,11 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 // again.
 func (m *Manager) reconnect(ctx context.Context, c model.Config) {
 	places := render.Attachments(c)
-	if err := Wire(ctx, places, m.plugged); err == nil {
+	if err := errors.Join(fenceAll(ctx, places, m.fenced), Wire(ctx, places, m.plugged)); err == nil {
 		m.unplugged = ""
 	} else if err.Error() != m.unplugged {
 		m.unplugged = err.Error()
-		slog.Warn("cannot connect virtual machines to a port", "error", err)
+		slog.Warn("cannot connect apps to a port", "error", err)
 	}
 	for p, a := range places {
 		if a.Bridge == "" {
@@ -316,12 +330,16 @@ func (m *Manager) reconnect(ctx context.Context, c model.Config) {
 	}
 }
 
-var errStarting = errors.New("Kubernetes is starting")
+var (
+	errStarting = errors.New("Kubernetes is starting")
+	// errFiles is while the files of this configuration are not there yet.
+	errFiles = fmt.Errorf("%w", errStarting)
+)
 
 // reconcile makes Kubernetes match c and returns the pods of each namespace.
 func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]pod, error) {
 	if b, _ := os.ReadFile(render.NetworksFile); string(b) != render.ContainerNetworks(c) {
-		return nil, errStarting // the files of this configuration come first
+		return nil, errFiles
 	}
 	if m.client == nil {
 		cl, err := newClient(filepath.Join(render.PlatformDir, "admin.yaml"))
@@ -357,6 +375,7 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 	if b := m.backups; model.BacksUpWorkloads(c) && b != nil {
 		want = append(want, velero(c, images[backupModule], b.state.Key)...)
 	}
+	want = append(want, m.more...)
 	b, err := json.Marshal(want)
 	if err != nil {
 		return nil, err
@@ -375,6 +394,12 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 	for _, ns := range []string{SystemNamespace, UserNamespace} {
 		if pods[ns], err = m.client.pods(ctx, ns); err != nil {
 			return nil, err
+		}
+	}
+	m.writers = map[string]string{}
+	for _, p := range pods[UserNamespace] {
+		if strings.HasSuffix(p.Metadata.Name, "-0") { // and not a virtual machine
+			m.writers[p.Metadata.UID] = p.Metadata.Name
 		}
 	}
 	// StatefulSets leave it to us to replace what is out of date.
@@ -503,6 +528,9 @@ func (m *Manager) measure(ctx context.Context) {
 // condition turns the state of a pod into ours.
 func condition(p pod) (state api.ModuleState, message string, restarts int) {
 	state = api.ModuleStateStarting
+	if p.Status.Phase == "Failed" && p.Status.Message != "" {
+		return api.ModuleStateFault, p.Status.Message, 0 // such as for what it wrote outside its volumes
+	}
 	for _, c := range p.Status.Conditions {
 		if c.Type == "PodScheduled" && c.Status == "False" {
 			if strings.Contains(c.Message, deviceplugin.Domain) {
@@ -735,6 +763,13 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 	}
 
 	for _, x := range model.Containers(c) {
+		m.mu.Lock()
+		why := m.whyPaused(x.Name)
+		m.mu.Unlock()
+		if why != "" {
+			containers[x.Name] = api.ContainerStatus{State: api.ModuleStateFault, Message: &why}
+			continue
+		}
 		if model.Bool(x.Disabled) {
 			continue
 		}

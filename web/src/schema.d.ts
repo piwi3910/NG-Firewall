@@ -3234,6 +3234,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/updates/synchronize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy the running version to the other partition
+         * @description Replaces the version on the other partition, so the firewall can no longer go back to that one. Traffic goes on.
+         *     The copy can be started once it is complete and checked. Refused while an update is being installed, while the
+         *     running version is on trial, while a commit waits for its confirmation, and while a version on the other
+         *     partition waits for a restart. The job in the status of updates shows the progress
+         */
+        post: operations["synchronizeSystem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -9042,7 +9065,7 @@ export interface components {
             checkError?: string;
             job?: {
                 /** @enum {string} */
-                step: "downloading" | "backing-up" | "installing" | "checking" | "restarting";
+                step: "downloading" | "backing-up" | "installing" | "checking" | "restarting" | "synchronizing";
                 percent: number;
                 /** @description The work ended with this error */
                 error?: string;
@@ -15310,7 +15333,7 @@ export interface components {
             sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Directories on a storage profile, such as a NAS, in place of a volume on the firewall */
             disks?: components["schemas"]["ContainerDisk"][];
-            /** @description Most memory it may use. Empty means no limit */
+            /** @description Most memory it may use. Empty means half of the memory of the firewall */
             memoryMb?: number;
             /** @description Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little */
             hostDevices?: components["schemas"]["ContainerDevice"][];
@@ -15350,7 +15373,7 @@ export interface components {
             sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Directories on a storage profile, such as a NAS, in place of a volume on the firewall */
             disks?: components["schemas"]["ContainerDisk"][];
-            /** @description Most memory it may use. Empty means no limit */
+            /** @description Most memory it may use. Empty means half of the memory of the firewall */
             memoryMb?: number;
             /** @description Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little */
             hostDevices?: components["schemas"]["ContainerDevice"][];
@@ -15474,6 +15497,8 @@ export interface components {
              * @default
              */
             address: string;
+            /** @description Let the machine send from other IP addresses than its own, as a router, a cluster with addresses of its own or a VPN gateway does. It can then also pose as another device in its network, so only allow it for a system that you trust */
+            otherAddresses?: boolean;
             /**
              * @description Processors
              * @default 2
@@ -20478,6 +20503,25 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    synchronizeSystem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Started */
             202: {

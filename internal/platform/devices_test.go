@@ -138,7 +138,7 @@ func TestGpuForSeveral(t *testing.T) {
 		t.Error("the other one takes it away")
 	}
 	b, _ := json.Marshal(workloads(c, nil, nil, d.stamp))
-	if n := strings.Count(string(b), `"limits":{"kvguard.local/gpu":"1"}`); n != 2 {
+	if n := strings.Count(string(b), `"kvguard.local/gpu":"1"`); n != 2 {
 		t.Errorf("%d containers have it", n)
 	}
 	if strings.Contains(string(b), "/run/dbus") {
@@ -161,7 +161,7 @@ func TestDevicesInContainers(t *testing.T) {
 		t.Error("the container is not replaced once when the stick comes")
 	}
 	b, _ := json.Marshal(workloads(c, nil, nil, d.stamp))
-	if s := string(b); !strings.Contains(s, `"limits":{"kvguard.local/zigbee":"1"}`) || strings.Contains(s, `"privileged":true`) {
+	if s := string(b); !strings.Contains(s, `"kvguard.local/zigbee":"1"`) || strings.Contains(s, `"privileged":true`) {
 		t.Error(s)
 	} else if !strings.Contains(s, `{"mountPath":"/run/dbus","name":"volume-0","readOnly":true}`) || !strings.Contains(s, `"value":"unix:path=/run/dbus/system_bus_socket"`) {
 		t.Errorf("no Bluetooth: %s", s)

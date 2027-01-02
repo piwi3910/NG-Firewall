@@ -448,7 +448,7 @@ func (r root) makeMirror(disk string, sizes map[string]int64, progress func(int)
 		if err != nil {
 			return err
 		}
-		return fill(device, "ngfw-"+name, n.Systems[name].FS, from, func(dir string) error { return n.adapt(dir, name, r.Systems[name].FS) })
+		return fill(device, "ngfw-"+name, n.Systems[name].FS, from, nil, func(dir string) error { return n.adapt(dir, name, r.Systems[name].FS) })
 	}
 	from, unmount, err := bindTemporarily("/")
 	if err != nil {
@@ -545,7 +545,7 @@ func (n *newMirror) start(r root, s State, trial bool) error {
 	if trial {
 		env[envTrial] = r.system
 	}
-	err = fill(device, "kvguard-config", n.config, configDir, func(dir string) error {
+	err = fill(device, "kvguard-config", n.config, configDir, nil, func(dir string) error {
 		grub := filepath.Join(dir, "boot/grub")
 		return errors.Join(store.WriteJSON(filepath.Join(dir, "boot/disk.json"), n.layout), writeMenuIn(grub, n.root, s.Systems))
 	})

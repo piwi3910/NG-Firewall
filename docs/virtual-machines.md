@@ -33,7 +33,7 @@ try at once. Without virtual machines nothing of KubeVirt is on the firewall, an
 - Where a router gives the firewall its address, only you know which are free: enter one that the router gives to
   nobody else. Gateway and DNS are then those that the router names.
 - **To keep a machine apart** from your other devices, add an interface with the type **Bridge**, a fixed address and no members, put
-  it in a zone of its own, and choose it as the network. Policies then decide who reaches the machine.
+  it in a zone of its own, and choose it as the network. Policies then decide who reaches the machine, also from other machines and containers there.
 - A Wi-Fi network that the firewall itself joins as a client can't hold machines, unless it uses four addresses.
 
 **Change the network or the address** at any time. The machine restarts at the commit and keeps its disks. IPAM, address objects
@@ -52,10 +52,28 @@ and policies for the machine follow:
     fw# commit
     ```
 
+### Routers and clusters in a machine
+
+The firewall drops what a machine sends from another address than its own, so it can't pose as another device. A virtual router, a VPN
+gateway, or a cluster with addresses of its own (MetalLB, VRRP) needs more. Allow it only for a system that you trust: it can then
+take over the address of any device in its network. The [security check](security-check.md) lists such machines.
+
+=== "Web interface"
+
+    **Apps and modules › Virtual machines**: open the machine, and turn on **More settings › Allow other source addresses**.
+
+=== "Command line"
+
+    ```
+    fw# set virtual-machine debian other-addresses
+    ```
+
+Also then, a machine can't be a DHCP server or an IPv6 router for its network.
+
 ## Ready-made systems
 
 The [app catalogue](containers.md#app-catalogue) has Ubuntu, Debian, Fedora, AlmaLinux and Rocky Linux, so you need no
-address of an image. It also has Home Assistant OS, and UniFi OS Server, Ubiquiti's newer controller, which only
+address of an image. It also has Home Assistant OS, and UniFi OS Server, Ubiquiti's current controller, which only
 runs on a whole system.
 
 === "Web interface"
@@ -81,8 +99,8 @@ runs on a whole system.
 - **UniFi OS Server** installs itself at the first start, which takes a few minutes, and then opens at
   `https://` and its address, as a UniFi console does. Port 11443, which Ubiquiti gives the server, works as well. Its
   virtual machine has Ubuntu in it. Put it into the network of your UniFi devices, so that they find it. It takes 4 GB of memory, which Ubiquiti advises for up to 100 UniFi devices. By
-  installing it you agree to Ubiquiti's terms. **UniFi Network**, also in the catalogue, is the older one and needs less
-  memory. To move, make a backup there and restore it in the new one.
+  installing it you agree to Ubiquiti's terms. **UniFi Network (legacy)**, also in the catalogue, is the older one and stays
+  at version 10.6. To move, make a backup there and restore it in the new one.
 - **Home Assistant OS** has the add-ons that the smaller app **Home Assistant** lacks. It asks for no user here: open
   port 8123 after some minutes and make one. It can have [USB sticks of the firewall](host-devices.md#virtual-machines).
 

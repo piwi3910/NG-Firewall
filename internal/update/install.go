@@ -98,12 +98,12 @@ func (r root) prepareBeside(s *State, name string) (debian []Package, err error)
 	if x := s.ready(r.system); x != nil {
 		return x.Debian, nil
 	}
-	return nil, r.copySystem(s, name)
+	return nil, r.copySystem(s, name, nil)
 }
 
 // copySystem fills the other partition with a copy of the running system, which
 // cannot start before adapt.
-func (r root) copySystem(s *State, name string) (err error) {
+func (r root) copySystem(s *State, name string, progress func(int)) (err error) {
 	if _, ok := r.Systems[name]; !ok {
 		return errors.New("the disk is too small for a second system. Updates need a disk of 16 GB")
 	}
@@ -117,7 +117,7 @@ func (r root) copySystem(s *State, name string) (err error) {
 	if err := forget(r, s); err != nil {
 		return err
 	}
-	if err := r.makeCopy(name); err != nil {
+	if err := r.makeCopy(name, progress); err != nil {
 		return err
 	}
 	return r.copyOwn(disk, name)
