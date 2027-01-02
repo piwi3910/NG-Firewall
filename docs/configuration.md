@@ -68,11 +68,13 @@ the web interface warns if that has uncommitted changes, and the command line re
 
 ## The command line
 
-In the web interface, **Terminal** at the top opens the command line below the page, without a second
-sign-in. It stays open while you look at other pages, and they show what you change in it. Drag its
+In the web interface, **Terminal** at the top opens the command line over the lower part
+of the page, without a second sign-in. It stays open while you choose other pages in the menu, and they
+show what you change in it. A click on the page minimizes it. It stays connected, and **Terminal** brings
+it back. Drag its
 upper edge to make it larger, or open it in a window of its own.
 
-![The terminal below a page](images/gui/configuration/_terminal.png)
+![The terminal over a page](images/gui/configuration/_terminal.png)
 
 Or sign in as `admin` or another [user of the firewall](users.md), at the machine or with `ssh`.
 
