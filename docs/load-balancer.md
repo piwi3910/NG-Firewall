@@ -118,7 +118,7 @@ every connection.
 
 === "Web interface"
 
-    ![Timeouts and errors](images/gui/load-balancer/_timeouts.png)
+    ![Timeouts and retries](images/gui/load-balancer/_timeouts.png)
 
 === "Command line"
 
@@ -141,7 +141,7 @@ another try of anything else could order twice.
 === "Web interface"
 
     **Policies and objects › Load balancer › Status** shows each frontend, which is a port that visitors reach, and each backend with
-    its servers: state, connections, queue, errors, answers and response time.
+    its servers: status, sessions, queue, errors, 4xx and 5xx responses and response time.
 
     ![The status](images/gui/load-balancer/load-balancers.png)
 

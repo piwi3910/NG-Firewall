@@ -138,14 +138,14 @@ function Backends({ of }: { of: Backend[] }) {
                 <span>RX {bytes(b.bytesIn)}, TX {bytes(b.bytesOut)}</span>
               </span>
             </header>
-            <Table head={["Server", ...(operate && b.pool ? ["Administrative state"] : []), "Status", "Weight", "Sessions", "Queue", "Total", "Errors", "4xx / 5xx", "Response time", "Failures"]} empty="DNS has no address for the servers.">
+            <Table head={["Server", ...(operate && b.pool ? ["Admin state"] : []), "Status", "Sessions", "Queue", "Total", "Errors", "4xx / 5xx", "Response"]} empty="DNS has no address for the servers.">
               {b.servers.map((s) => {
                 const state = serverStates[s.state];
                 return (
                   <tr key={s.name}>
                     <Cell>
                       <span className="font-medium">{s.name}</span> {s.backup && <Tag>Backup</Tag>}
-                      <p className="font-mono text-xs text-soft">{s.address}</p>
+                      <p className="text-xs text-soft"><span className="font-mono">{s.address}</span>, weight {n(s.weight)}</p>
                     </Cell>
                     {operate && b.pool && (
                       <Cell className="w-0 whitespace-nowrap">
@@ -160,15 +160,14 @@ function Backends({ of }: { of: Backend[] }) {
                         {s.changedSeconds !== undefined && <span className="text-xs text-soft">{duration(s.changedSeconds)}</span>}
                       </span>
                       {s.check && <p className="mt-0.5 min-w-40 text-xs text-bad">{s.check}</p>}
+                      {!!s.failures && <p className="mt-0.5 text-xs text-soft">{n(s.failures)} {s.failures === 1 ? "transition" : "transitions"} to down</p>}
                     </Cell>
-                    <Num>{n(s.weight)}</Num>
                     <Num>{n(s.connections)}{s.maxConnections ? <span className="text-soft"> of {n(s.maxConnections)}</span> : ""}</Num>
                     <Num>{n(s.queued)}</Num>
                     <Num>{n(s.totalConnections)}</Num>
                     <Num bad={!!s.errors}>{n(s.errors)}</Num>
                     <Cell><Answers of={s.answers} /></Cell>
                     <Num>{answerTime(s)}</Num>
-                    <Num>{n(s.failures)}</Num>
                   </tr>
                 );
               })}
