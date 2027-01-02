@@ -6,16 +6,17 @@ import { certificates, ports } from "../objects";
 import type { components } from "../schema";
 import { Button, Dialog, Notice, Panel } from "../ui";
 import { names } from "./collections";
+import { texts } from "../texts/kubernetes";
 
 type Result = components["schemas"]["KubernetesResult"];
 
 const fields: Field[] = [
-  { key: "text", label: "File", type: "file", placeholder: "apiVersion: apps/v1\nkind: Deployment\n...", help: "In YAML. It can have several parts with --- between them" },
-  { key: "from", label: "Who may use what it offers", type: "list", only: true, options: names("zones"), help: "Zones that reach its services of the type LoadBalancer and its ingresses. A policy is added for each" },
-  { key: "certificate", label: "Certificate", type: "choice", none: "The one with the name of the ingress", options: certificates, help: "For its ingresses" },
+  { key: "text", label: "File", type: "file", placeholder: "apiVersion: apps/v1\nkind: Deployment\n...", help: texts.text },
+  { key: "from", label: "Who may use what it offers", type: "list", only: true, options: names("zones"), help: texts.from },
+  { key: "certificate", label: "Certificate", type: "choice", none: "The one with the name of the ingress", options: certificates, help: texts.certificate },
   {
     key: "interface",
-    label: "Bridge",
+    label: "Bridge", help: texts.interface,
     type: "choice",
     none: "The network for apps",
     options: making((c) => ports(c, c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static")), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
@@ -108,9 +109,9 @@ export function KubernetesFile() {
   const { operate } = useRights();
   const [open, setOpen] = useState(false);
   return (
-    <Panel title="Kubernetes file">
+    <Panel title="Kubernetes file" about={{ doc: "containers#kubernetes-files", text: "Applies a Kubernetes manifest. Services of the type LoadBalancer use the load balancer of this firewall, and Ingresses its reverse proxy." }}>
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-        <p className="max-w-prose text-soft">Its services use the load balancer of this firewall, and its ingresses the reverse proxy.</p>
+        <span />
         {operate && <Button onClick={() => setOpen(true)}>Import Kubernetes file</Button>}
       </div>
       {open && <Apply onClose={() => setOpen(false)} />}

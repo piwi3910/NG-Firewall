@@ -252,6 +252,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   an example value. `{ text, doc }` links to the part of the documentation about it, such as `doc: "vpn#tunnels"`. Without `doc` the link
   goes to the `doc` of the page in `main.tsx`, which every page has. `web/test/help.test.mjs` fails when a page or heading does
   not exist. Only what somebody has to know at that moment stays visible: states, errors, and what a button is about to break.
+  The texts of a page stand together in `web/src/texts/PAGE.ts`, and the page uses them as `texts.NAME`. Name options in them
+  exactly as their labels do, and change both together.
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
   to.
