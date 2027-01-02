@@ -31,7 +31,7 @@ func TestEveryUnitHasAPart(t *testing.T) {
 func TestEventsHaveAPart(t *testing.T) {
 	for event, want := range map[string]api.LogPart{
 		"link-down": "interfaces", "sdwan-line-up": "sdwan", "power-battery-down": "ups", "sign-in": "blocks", "sender-over": "blocks",
-		"ssh-host-key": "bastion", "shared-configuration-refused": "central", "update-done": "updates", "fault-over": "configuration", "guest": "guests",
+		"ssh-host-key": "bastion", "ssh-request": "bastion", "shared-configuration-refused": "central", "update-done": "updates", "fault-over": "configuration", "guest": "guests",
 		"something-new": "firewall",
 	} {
 		if got := partOf(api.Event{Kind: api.EventKindSystem, Event: &event}); got != want {

@@ -142,17 +142,52 @@ func volumeDir(all []string, d string) string {
 // container. No volume has a colon in its name.
 func companionDir(name string) string { return "companion:" + name }
 
-// program describes one container of a pod. Its volumes are in dir, and are added
-// to volumes.
-func program(x api.ContainerCompanion, dir string, volumes *[]object) object {
+// sharedDir is where a pod keeps a directory that several of its containers use.
+func sharedDir(name string) string { return "shared:" + name }
+
+// volumePath is the directory on the firewall for the volume d of x. dir has the data
+// of the pod, whose main container is called pod.
+func volumePath(x api.ContainerCompanion, pod, dir, d string) string {
+	if x.Name != pod {
+		dir = path.Join(dir, companionDir(x.Name))
+	}
+	return path.Join(dir, volumeDir(model.List(x.Volumes), d))
+}
+
+// program describes one container of a pod. dir has the data of the pod, and what it
+// uses of the firewall is added to volumes.
+func program(x api.ContainerCompanion, pod, dir string, volumes *[]object) object {
 	env, mounts := []object{}, []object{}
 	for _, e := range model.List(x.Environment) {
 		env = append(env, object{"name": e.Name, "value": e.Value})
 	}
-	for _, d := range model.List(x.Volumes) {
+	volume := func(at, kind string) string {
+		for _, v := range *volumes {
+			if v["hostPath"].(object)["path"] == at {
+				return v["name"].(string)
+			}
+		}
 		name := fmt.Sprintf("volume-%d", len(*volumes))
-		*volumes = append(*volumes, object{"name": name, "hostPath": object{"path": path.Join(dir, volumeDir(model.List(x.Volumes), d)), "type": "DirectoryOrCreate"}})
-		mounts = append(mounts, object{"name": name, "mountPath": d})
+		*volumes = append(*volumes, object{"name": name, "hostPath": object{"path": at, "type": kind}})
+		return name
+	}
+	for _, d := range model.List(x.Volumes) {
+		mounts = append(mounts, object{"name": volume(volumePath(x, pod, dir, d), "DirectoryOrCreate"), "mountPath": d})
+	}
+	for _, d := range model.List(x.SharedDirectories) {
+		m := object{"name": volume(path.Join(dir, sharedDir(d.Name)), "DirectoryOrCreate"), "mountPath": d.Path}
+		if s := model.Str(d.Directory); s != "" {
+			// Kubernetes looks that no link in there leads out of the directory. In a path
+			// of ours, a container could put one to the files of the firewall.
+			m["subPath"] = s
+		}
+		if model.Bool(d.ReadOnly) {
+			m["readOnly"] = true
+		}
+		mounts = append(mounts, m)
+	}
+	for _, f := range model.List(x.Files) {
+		mounts = append(mounts, object{"name": volume(path.Join(containerFiles, pod, fileName(f)), "File"), "mountPath": f.Path, "readOnly": true})
 	}
 	security := object{
 		"privileged":     false,
@@ -163,6 +198,12 @@ func program(x api.ContainerCompanion, dir string, volumes *[]object) object {
 	if x.User != nil {
 		security["runAsUser"] = *x.User
 	}
+	if x.Group != nil {
+		security["runAsGroup"] = *x.Group
+	}
+	if model.Bool(x.ReadOnly) {
+		security["readOnlyRootFilesystem"] = true
+	}
 	container := object{
 		"name":            x.Name,
 		"image":           x.Image,
@@ -170,13 +211,19 @@ func program(x api.ContainerCompanion, dir string, volumes *[]object) object {
 		"volumeMounts":    mounts,
 		"securityContext": security,
 	}
-	if l := model.List(x.Arguments); len(l) > 0 {
-		// Kubernetes replaces $(NAME) in arguments, others do not.
-		args := make([]string, len(l))
-		for i, a := range l {
-			args[i] = strings.ReplaceAll(a, "$(", "$$(")
+	for key, l := range map[string][]string{"command": model.List(x.Command), "args": model.List(x.Arguments)} {
+		if len(l) == 0 {
+			continue
 		}
-		container["args"] = args
+		// Kubernetes replaces $(NAME) in them, others do not.
+		parts := make([]string, len(l))
+		for i, a := range l {
+			parts[i] = strings.ReplaceAll(a, "$(", "$$(")
+		}
+		container[key] = parts
+	}
+	if d := model.Str(x.WorkingDirectory); d != "" {
+		container["workingDir"] = d
 	}
 	if x.MemoryMb != nil {
 		m := fmt.Sprintf("%dMi", *x.MemoryMb)
@@ -191,7 +238,7 @@ func program(x api.ContainerCompanion, dir string, volumes *[]object) object {
 func userContainer(c model.Config, x api.Container) object {
 	volumes := []object{}
 	dir := path.Join(render.VolumesDir, x.Name)
-	container := program(api.ContainerCompanion{Name: x.Name, Image: x.Image, User: x.User, Environment: x.Environment, Volumes: x.Volumes, Arguments: x.Arguments, MemoryMb: x.MemoryMb}, dir, &volumes)
+	container := program(model.MainProgram(x), x.Name, dir, &volumes)
 	gateway := ""
 	where := ""
 	if n, ok := model.ContainerNetwork(c, x); ok {
@@ -207,8 +254,10 @@ func userContainer(c model.Config, x api.Container) object {
 	// waits for it, and stops after the container that uses it.
 	first := []object{}
 	for _, y := range model.Companions(x) {
-		p := program(y, path.Join(dir, companionDir(y.Name)), &volumes)
-		p["restartPolicy"] = "Always"
+		p := program(y, x.Name, dir, &volumes)
+		if !model.Bool(y.Once) {
+			p["restartPolicy"] = "Always"
+		}
 		first = append(first, p)
 	}
 	if a, err := netip.ParseAddrPort(model.Str(x.WaitFor)); err == nil {
@@ -217,13 +266,7 @@ func userContainer(c model.Config, x api.Container) object {
 			"securityContext": object{"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": object{"drop": []string{"ALL"}}},
 		})
 	}
-	return workload("StatefulSet", x.Name, UserNamespace, where, object{
-		"serviceName": x.Name,
-		// The manager removes a pod that is out of date. Kubernetes itself would
-		// wait forever for a pod that never became ready.
-		"updateStrategy":      object{"type": "OnDelete"},
-		"podManagementPolicy": "Parallel",
-	}, object{
+	pod := object{
 		"hostUsers": false,
 		// Lets programs ping without raw sockets.
 		"securityContext":              object{"sysctls": []object{{"name": "net.ipv4.ping_group_range", "value": "0 65535"}}},
@@ -235,7 +278,31 @@ func userContainer(c model.Config, x api.Container) object {
 		"initContainers":               first,
 		"containers":                   []object{container},
 		"volumes":                      volumes,
-	})
+	}
+	if l := hostAliases(x); len(l) > 0 {
+		pod["hostAliases"] = l
+	}
+	return workload("StatefulSet", x.Name, UserNamespace, where, object{
+		"serviceName": x.Name,
+		// The manager removes a pod that is out of date. Kubernetes itself would
+		// wait forever for a pod that never became ready.
+		"updateStrategy":      object{"type": "OnDelete"},
+		"podManagementPolicy": "Parallel",
+	}, pod)
+}
+
+// hostAliases are the names that only this pod knows, by their address.
+func hostAliases(x api.Container) []object {
+	var out []object
+	for _, h := range model.List(x.Hosts) {
+		i := slices.IndexFunc(out, func(o object) bool { return o["ip"] == h.Address })
+		if i < 0 {
+			out = append(out, object{"ip": h.Address, "hostnames": []string{h.Name}})
+			continue
+		}
+		out[i]["hostnames"] = append(out[i]["hostnames"].([]string), h.Name)
+	}
+	return out
 }
 
 // workloads lists what has to run for c. image finds the image of a module.

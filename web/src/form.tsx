@@ -1,4 +1,4 @@
-import { Plus, Upload, X } from "lucide-react";
+import { Info, Plus, TriangleAlert, Upload, X } from "lucide-react";
 import { Lines, wholeLine } from "./lines";
 import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -11,12 +11,16 @@ import { offers, useNetworks, type Wants } from "./networks";
 import { Picker, PortState, Suggest } from "./picker";
 import { propose } from "./propose";
 import { scope } from "./scope";
+import { weakness } from "./weak";
 import { Button, Check, Choice, Dialog, IconButton, Notice } from "./ui";
 
 export type Item = Record<string, unknown>;
 
 /** Whether inputs belong to an entry of a list. Such entries are shared as a whole. */
 const InEntry = createContext(false);
+
+/** The part of the configuration that inputs are in, such as backups or telemetry.snmp. Inputs then warn about weak encryption. */
+export const PartOf = createContext("");
 
 /** The entry that holds the list of entries an input is in. */
 const Around = createContext<Item>({});
@@ -178,7 +182,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
       {value.map((entry, i) => (
         <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"} ${nested ? "rounded-md border border-line p-3" : ""}`}>
           <div className={grid}>
-            {field.fields?.map((f) => (
+            {field.fields?.filter((f) => f.show?.(flatten(entry, field.fields ?? [])) ?? true).map((f) => (
               // The inputs of a line stand next to each other, however long the labels above and the words below are.
               <div key={f.key} className={nested ? (f.type === "items" ? "col-span-full min-w-0" : "min-w-0") : !many ? "min-w-24 flex-1" : f.type === "check" ? "row-span-2 min-w-0 self-center" : "row-span-2 grid min-w-0 grid-rows-subgrid pb-2 last:pb-0 [&>div]:contents"}>
                 <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v, ...f.then?.(v, e, around) }, field.fields ?? []) : e)))} />
@@ -217,6 +221,8 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
   const named = field.options?.(config, item, around) ?? [];
   const options = net ? offers(net, networks, known.unused, named, config) : named;
   const invalid = problems.length > 0;
+  const part = useContext(PartOf);
+  const weak = part ? weakness(`${part}.${field.key}`, value, item, config) : undefined;
   const common = { id, disabled, "aria-invalid": invalid, "aria-describedby": `${id}-help`, className: "field" };
   const help = (
     <div id={`${id}-help`}>
@@ -225,6 +231,12 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
           {p}
         </p>
       ))}
+      {weak && (
+        <p className="mt-1.5 flex gap-1.5 text-xs text-ink-2">
+          {weak.note ? <Info size={14} aria-hidden className="mt-px shrink-0 text-soft" /> : <TriangleAlert size={14} aria-hidden className="mt-px shrink-0 text-warn" />}
+          <span className="min-w-0">{weak.text}</span>
+        </p>
+      )}
       {field.help && <span className="sr-only">{plain(field.help)}</span>}
     </div>
   );
@@ -284,9 +296,11 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
     case "items":
       input = (
         <InEntry value={true}>
-          <Around value={item}>
-            <Items field={field} value={(value as Item[]) ?? []} onChange={onChange} config={config} />
-          </Around>
+          <PartOf value={part && `${part}.${field.key}`}>
+            <Around value={item}>
+              <Items field={field} value={(value as Item[]) ?? []} onChange={onChange} config={config} />
+            </Around>
+          </PartOf>
         </InEntry>
       );
       break;
@@ -614,6 +628,7 @@ export function Editor({ title, action = "Save to draft", fields, initial, store
         }}
       >
         <InEntry value={Boolean(keyField)}>
+          <PartOf value={of ?? (keyField ? path.slice(0, -1) : path).join(".")}>
           <div className="space-y-4">
             {error && <Notice tone="bad">{error}</Notice>}
             {tabs.length > 1 && <Choice label="Settings" value={now} options={tabs.map((t) => ({ value: t, label: wrong(t) ? `${t} (!)` : t }))} onChange={setTab} />}
@@ -639,6 +654,7 @@ export function Editor({ title, action = "Save to draft", fields, initial, store
               </details>
             )}
           </div>
+          </PartOf>
         </InEntry>
         {children && <div className="mt-4">{children}</div>}
         <div className="sticky bottom-0 z-10 -mx-6 mt-4 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">

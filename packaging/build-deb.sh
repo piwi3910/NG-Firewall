@@ -34,6 +34,8 @@ install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza/v3)/LICEN
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza-coreruleset/crs/v4)/LICENSE" "$root/usr/share/doc/kvguard/owasp-crs.txt"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C dnsproof build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-dnsproof" .
 install -Dm644 "$(go -C dnsproof list -m -f '{{.Dir}}' github.com/go-acme/lego/v5)/LICENSE" "$root/usr/share/doc/kvguard/lego.txt"
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C helm build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-helm" .
+install -Dm644 "$(go -C helm list -m -f '{{.Dir}}' helm.sh/helm/v4)/LICENSE" "$root/usr/share/doc/kvguard/helm.txt"
 # What a firewall has no use for stays out.
 omit=
 for t in ace appconnectors aws bird capture cli clientupdate cloud completion debugportmapper doctor drive kube \

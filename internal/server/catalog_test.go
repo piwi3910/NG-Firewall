@@ -1,6 +1,8 @@
 package server
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -106,4 +108,47 @@ func TestContainersTakeTheirPoliciesAlong(t *testing.T) {
 	if d := model.Diff(empty, s.engine.RawDraft()); len(d) > 0 {
 		t.Errorf("left: %+v", d)
 	}
+}
+
+// Files of other people become settings like all others, and their secrets stay secret.
+func TestComposeAndHelm(t *testing.T) {
+	s, net, _, admin := ready(t)
+	body := func(v map[string]any) string { return jsonOf(t, v) }
+	a := net.do("POST", "/kubernetes-files", admin, body(map[string]any{
+		"name": "shop", "values": "PASS=not for everyone", "firewallAddress": true, "from": []string{},
+		"text":  "services:\n  web:\n    image: nginx:1.29\n    environment: { P: $PASS }\n    volumes: ['./nginx.conf:/etc/nginx/nginx.conf:ro']\n",
+		"files": []any{map[string]any{"name": "./nginx.conf", "text": "also secret"}},
+	}), 200)
+	if j := jsonOf(t, a); strings.Contains(j, "not for everyone") || strings.Contains(j, "also secret") || !strings.Contains(j, `"name":"shop"`) {
+		t.Errorf("%s", j)
+	}
+	x := model.Containers(s.engine.RawDraft())
+	if len(x) != 1 || model.List(x[0].Environment)[0].Value != "not for everyone" || model.List(x[0].Files)[0].Text != "also secret" {
+		t.Fatalf("%+v", x)
+	}
+	// Saving what was read keeps what is masked.
+	got := net.do("GET", "/config/draft", admin, "", 200)
+	if strings.Contains(jsonOf(t, got), "also secret") {
+		t.Error("the draft shows the file")
+	}
+	net.do("DELETE", "/installed-apps/shop", admin, "", 200)
+	if x := model.Containers(s.engine.RawDraft()); len(x) != 0 {
+		t.Errorf("%d are left", len(x))
+	}
+
+	// The program for charts is not there, and then one that answers.
+	net.do("POST", "/kubernetes-files", admin, `{"chart":"oci://example.com/web"}`, 422)
+	s.Helm = filepath.Join(t.TempDir(), "helm")
+	for d := filepath.Dir(s.Helm); d != os.TempDir() && d != "/"; d = filepath.Dir(d) {
+		if err := os.Chmod(d, 0o755); err != nil { //nolint:gosec // the program runs as nobody
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(s.Helm, []byte("#!/bin/sh\nprintf %s '"+`{"Name":"web","Chart":"web","Version":"1.2.3","Text":"kind: Pod\nmetadata: { name: web }\nspec: { containers: [{ name: web, image: nginx:1.29 }] }"}`+"'\n"), 0o755); err != nil { //nolint:gosec // a program
+		t.Fatal(err)
+	}
+	if a := net.do("POST", "/kubernetes-files", admin, `{"chart":"oci://example.com/web"}`, 200); !strings.Contains(jsonOf(t, a), `"name":"web"`) {
+		t.Errorf("%s", jsonOf(t, a))
+	}
+	net.do("POST", "/kubernetes-files", admin, `{}`, 422)
 }

@@ -19,8 +19,10 @@ import (
 const (
 	ProxyUnit = "kvguard-proxy.service"
 	ProxyFile = GeneratedDir + "/haproxy.cfg"
+	// ProxyFiles starts the names of all other files that the proxy reads.
+	ProxyFiles = GeneratedDir + "/haproxy-"
 	// ProxySources starts the names of files with the contents of objects.
-	ProxySources = GeneratedDir + "/haproxy-sources-"
+	ProxySources = ProxyFiles + "sources-"
 	ProxySocket  = "/run/kvguard-proxy/stats.sock"
 	// ProxyRing has every request for the reports, also those that are not logged.
 	ProxyRing = "requests"
@@ -101,7 +103,7 @@ func (n *nft) proxyRedirects() []string {
 			m += fmt.Sprintf("ip daddr %s ", l.Address)
 		case l.Address.IsValid():
 			m += fmt.Sprintf("ip6 daddr %s ", l.Address)
-		case model.Manages(z, l.Port):
+		case model.Manages(c, z, l.Port):
 			// On the address where this zone manages the firewall, the
 			// firewall itself keeps answering.
 			m += "fib daddr type local fib daddr . iif type != local "
@@ -142,7 +144,7 @@ func (n *nft) proxyRedirects() []string {
 				continue
 			}
 			own := ""
-			if model.Manages(z, x.port) {
+			if model.Manages(c, z, x.port) {
 				// The web interface answers the authority itself.
 				own = "fib daddr . iif type != local "
 			}
@@ -252,6 +254,26 @@ func proxy(r *Rendered, c model.Config, contents objects.Contents) {
 	if h.quiet = "silent"; model.Reports(c) {
 		ring, h.quiet = "\n    log ring@"+ProxyRing+" format raw daemon debug", "debug"
 	}
+	// A route can send its requests to a load balancer of its own.
+	all := []api.PublishedService{}
+	for _, s := range services {
+		all = append(all, s)
+		for _, x := range model.RoutesOf(c, s) {
+			if !ownBackend(x) {
+				continue
+			}
+			t := s
+			if pool, ok := model.PoolNamed(c, model.Str(x.Pool)); ok {
+				t = model.WithPool(s, pool)
+			}
+			t.Name = s.Name + "::" + x.Name
+			all = append(all, t)
+		}
+	}
+	local := ""
+	if h.remembers(all) {
+		local = "\n    localpeer " + proxyPeer
+	}
 	// The OpenSSL of Debian does HTTP/3 without early data.
 	more := ""
 	if slices.ContainsFunc(model.Listeners(c), func(l model.Listener) bool { return l.HTTP3(c) }) {
@@ -268,7 +290,7 @@ func proxy(r *Rendered, c model.Config, contents objects.Contents) {
     group haproxy
     chroot /var/lib/haproxy
     maxconn 10000
-    hard-stop-after 30m
+    hard-stop-after 30m%s
     ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets
     ssl-default-bind-ciphers %s
     ssl-default-server-options ssl-min-ver TLSv1.2%s
@@ -291,10 +313,11 @@ defaults
 resolvers firewall
     nameserver local 127.0.0.1:53
     accepted_payload_size 1232
-    hold valid 30s`, ring, ProxySocket, ciphers, more)
+    hold valid 30s`, ring, ProxySocket, local, ciphers, more)
 	if ring != "" {
 		h.line("\nring %s\n    format raw\n    maxlen 2000\n    size 1048576", ProxyRing)
 	}
+	h.peers(all)
 	challenge, tlsChallenge := false, false
 	for _, l := range model.Listeners(c) {
 		h.listener(l)
@@ -307,19 +330,8 @@ resolvers firewall
 	if challenge {
 		h.line("\nbackend challenge\n    mode http\n    server firewall 127.0.0.1:%d", model.ChallengePort)
 	}
-	for _, s := range services {
+	for _, s := range all {
 		h.backend(s)
-		for _, x := range model.RoutesOf(c, s) {
-			if !ownBackend(x) {
-				continue
-			}
-			t := s
-			if pool, ok := model.PoolNamed(c, model.Str(x.Pool)); ok {
-				t = model.WithPool(s, pool)
-			}
-			t.Name = s.Name + "::" + x.Name
-			h.backend(t)
-		}
 	}
 	h.inspection()
 	h.visitorPage()
@@ -615,96 +627,6 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 		h.line("    use_backend %%[var(txn.route)] if { var(txn.route) -m str %s }", strings.Join(on, " "))
 	}
 	h.line("    use_backend %s%%[var(txn.svc),regsub(/,:)]", ProxyBackend)
-}
-
-func (h *proxyConf) backend(s api.PublishedService) {
-	h.line("\nbackend %s", BackendOf(s.Name))
-	web := s.Mode == "https" || s.Mode == "http"
-	if web {
-		h.line("    mode http")
-	}
-	balance := "roundrobin"
-	if s.Balance != nil {
-		switch *s.Balance {
-		case "least-connections":
-			balance = "leastconn"
-		case "source":
-			balance = "source\n    hash-type consistent"
-		}
-	}
-	h.line("    balance %s", balance)
-	sticky := web && model.Bool(s.Sticky)
-	if sticky {
-		secure := ""
-		if s.Mode == "https" {
-			secure = " secure"
-		}
-		h.line("    cookie kvguard-%s insert indirect nocache httponly%s", strings.NewReplacer("/", "-", ":", "-").Replace(s.Name), secure)
-	}
-	// Names to use where a health check has no visitor to take one from.
-	checkName := ""
-	for _, n := range model.List(s.HostNames) {
-		if !strings.HasPrefix(n, "*") {
-			checkName = n
-			break
-		}
-	}
-	if p := model.Str(s.HealthPath); web && p != "" {
-		host := cmp.Or(checkName, "localhost")
-		h.line("    option httpchk")
-		h.line("    http-check send meth GET uri %s ver HTTP/1.1 hdr Host %s hdr User-Agent kuvryn-guard", p, host)
-		h.line("    http-check expect status 200-399")
-	}
-	tls := ""
-	if s.ServerTls != nil {
-		switch *s.ServerTls {
-		case "verify":
-			tls = " ssl verify required ca-file /etc/ssl/certs/ca-certificates.crt"
-		case "no-verify":
-			tls = " ssl verify none"
-		}
-	}
-	every := 5
-	if s.HealthSeconds != nil {
-		every = *s.HealthSeconds
-	}
-	h.websiteBackend(s)
-	opened := h.portalBackend(s)
-	for _, x := range s.Servers {
-		for _, t := range h.targets(x) {
-			if opened && !h.portalServer(s, x, &t) {
-				continue
-			}
-			line := fmt.Sprintf("    server %s %s check inter %ds fall 3 rise 2 weight %d", t.name, t.address, every, cmp.Or(model.Int(x.Weight), 1))
-			if t.address == anyAddress {
-				line = "    server " + t.name + " " + anyAddress // found for each request, so there is nothing to check
-			}
-			if model.Bool(x.Backup) {
-				line += " backup"
-			}
-			if model.Bool(x.Disabled) {
-				line += " disabled"
-			}
-			if sticky {
-				line += " cookie " + t.name
-			}
-			if tls != "" {
-				line += tls
-				sni, check := "ssl_fc_sni", checkName
-				if web {
-					sni = "req.hdr(host),field(1,:)"
-				}
-				if t.host != "" {
-					sni, check = "str("+t.host+")", t.host
-				}
-				line += " sni " + sni
-				if check != "" {
-					line += " check-sni " + check
-				}
-			}
-			h.line("%s", line)
-		}
-	}
 }
 
 type target struct{ name, address, host string }

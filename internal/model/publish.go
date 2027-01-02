@@ -213,8 +213,10 @@ func (l Listener) Challenged(c Config) bool {
 var managementPorts = map[api.ZoneAccess]int{"https": 443, "ssh": 22, "dns": 53}
 
 // Manages says whether the firewall itself answers on port for zone.
-func Manages(z api.Zone, port int) bool {
-	return z.Access != nil && slices.ContainsFunc(*z.Access, func(a api.ZoneAccess) bool { return managementPorts[a] == port })
+func Manages(c Config, z api.Zone, port int) bool {
+	return z.Access != nil && slices.ContainsFunc(*z.Access, func(a api.ZoneAccess) bool {
+		return managementPorts[a] == port || a == api.ZoneAccessApi && port == WebPort(c)
+	})
 }
 
 // Occupied says what already gets the IPv4 traffic from zone to a port of the firewall,
@@ -253,7 +255,7 @@ func Occupied(c Config, zone string, addr netip.Addr, protocol string, port int)
 		return "" // an address just for this
 	}
 	for _, z := range c.Zones {
-		if z.Name == zone && (tcp || port == 53) && Manages(z, port) {
+		if z.Name == zone && (tcp || port == 53) && Manages(c, z, port) {
 			return "the firewall itself"
 		}
 	}
@@ -556,7 +558,7 @@ func (v *checker) published() {
 			}
 		}
 		if !web {
-			for f, set := range map[string]bool{"path": Str(s.Path) != "", "healthPath": Str(s.HealthPath) != "", "sticky": Bool(s.Sticky)} {
+			for f, set := range map[string]bool{"path": Str(s.Path) != "", "healthPath": Str(s.HealthPath) != "" && healthOf(PoolOf(s)) != api.ServerPoolHealthTypeHttp, "sticky": Bool(s.Sticky)} {
 				if set {
 					v.add(p(f), "Only https and http services have this setting")
 				}
@@ -575,7 +577,8 @@ func (v *checker) published() {
 			// Those that policies make can wait for a service in a Kubernetes cluster.
 			v.add(p("servers"), "Add a server")
 		}
-		v.poolOf(poolOf(s), p)
+		v.poolOf(PoolOf(s), p)
+		v.poolFor(s, p)
 	}
 	v.webInterface(zones)
 	said := map[string]bool{}
@@ -614,7 +617,7 @@ func (v *checker) ownAddress(s api.PublishedService, a netip.Addr, zones map[str
 // answer on port, because a and the addresses of other services and port forwards are
 // all it has. Where it has IPv4, an IPv6 address alone does not count as a way in.
 func (v *checker) lastAddress(z api.Zone, a netip.Addr, port int) string {
-	if !Manages(z, port) {
+	if !Manages(v.c, z, port) {
 		return ""
 	}
 	taken := map[netip.Addr]bool{a: true}
@@ -656,18 +659,18 @@ func (v *checker) takes(d api.DestinationNat, z api.Zone, port int) bool {
 		len(List(d.Sources))+len(List(d.Users))+len(List(d.Tags))+len(List(d.Dscp))+len(List(d.During)) == 0
 }
 
-// webInterface keeps the web interface and API on port 443 where a zone may use them.
+// webInterface keeps the web interface and API on their port where a zone may use them.
 // A port forward would take them away. Published services leave them alone, and
 // would never answer if all their visitors come to that same address.
 func (v *checker) webInterface(zones map[string]api.Zone) {
-	const port = 443
+	port := WebPort(v.c)
 	for _, d := range v.c.DestinationNat {
 		z := zones[d.From]
-		if !Manages(z, port) || !v.takes(d, z, port) {
+		if !Manages(v.c, z, port) || !v.takes(d, z, port) {
 			continue
 		}
 		if Str(d.Address) == "" {
-			v.add(at("destinationNat", d.Name, "address"), "Zone %s needs port %d to reach the web interface. Enter another address of the firewall as destination, use another port, or remove https from the access of the zone", z.Name, port)
+			v.add(at("destinationNat", d.Name, "address"), "Zone %s needs port %d to reach the web interface. Enter another address of the firewall as destination, use another port, or remove https and api from the access of the zone", z.Name, port)
 		} else if a, ok := oneAddress(*d.Address); ok {
 			if i := v.lastAddress(z, a, port); i != "" {
 				v.add(at("destinationNat", d.Name, "address"), "Zone %s needs port %d of %s to reach the web interface. Add another address to %s, or use another port", z.Name, port, a, i)
@@ -677,8 +680,8 @@ func (v *checker) webInterface(zones map[string]api.Zone) {
 	internet := InternetZones(v.c)
 	for _, s := range Published(v.c) {
 		for _, n := range s.From {
-			if s.Port == port && Str(s.Address) == "" && Manages(zones[n], port) && slices.Contains(internet, n) {
-				v.add(at("publishedServices", s.Name, "from"), "Visitors from zone %s would get the web interface on port %d. Remove https from the access of the zone, or enter an address just for this", n, port)
+			if s.Port == port && Str(s.Address) == "" && Manages(v.c, zones[n], port) && slices.Contains(internet, n) {
+				v.add(at("publishedServices", s.Name, "from"), "Visitors from zone %s would get the web interface or API on port %d. Remove https and api from the access of the zone, or enter an address just for this", n, port)
 			}
 		}
 	}
@@ -733,18 +736,6 @@ func (v *checker) listener(l Listener, add func(s api.PublishedService, field, f
 	}
 }
 
-// poolOf returns the servers of a published service.
-func poolOf(s api.PublishedService) api.ServerPool {
-	pool := api.ServerPool{Name: s.Name, Servers: s.Servers, Sticky: s.Sticky, HealthPath: s.HealthPath, HealthSeconds: s.HealthSeconds}
-	if s.ServerTls != nil {
-		pool.ServerTls = ptr(api.ServerPoolServerTls(*s.ServerTls))
-	}
-	if s.Balance != nil {
-		pool.Balance = ptr(api.ServerPoolBalance(*s.Balance))
-	}
-	return pool
-}
-
 // poolOf checks how a pool shares the work, and its servers.
 func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
 	addrs := byName(v.c.Addresses, func(a api.Address) string { return a.Name })
@@ -756,12 +747,13 @@ func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
 			v.add(p("serverTls"), "%q is not a choice", *t)
 		}
 	}
-	if b := s.Balance; b != nil && *b != "" && !slices.Contains([]api.ServerPoolBalance{"round-robin", "least-connections", "source"}, *b) {
+	if b := s.Balance; b != nil && *b != "" && !b.Valid() {
 		v.add(p("balance"), "%q is not a way to choose", *b)
 	}
 	if n := s.HealthSeconds; n != nil && (*n < 1 || *n > 3600) {
 		v.add(p("healthSeconds"), "Check between every 1 and 3600 seconds")
 	}
+	v.poolSettings(s, p)
 	seen := map[string]bool{}
 	for _, x := range s.Servers {
 		sp := func(f string) []string { return p("servers", x.Name, f) }
@@ -782,6 +774,11 @@ func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
 		}
 		if x.Weight != nil && (*x.Weight < 1 || *x.Weight > 256) {
 			v.add(sp("weight"), "The weight must be between 1 and 256")
+		}
+		between(v, x.MaxConnections, 1, 100000, sp("maxConnections"))
+		between(v, x.Instances, 1, 64, sp("instances"))
+		if x.Instances != nil && (err == nil || object) {
+			v.add(sp("instances"), "Only a host name can stand for several servers this way. An address object adds all of its addresses by itself")
 		}
 	}
 }

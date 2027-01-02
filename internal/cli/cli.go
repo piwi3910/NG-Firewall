@@ -121,9 +121,11 @@ func (c *CLI) edit(ctx context.Context, change func(conf.Tree) error) error {
 	if err != nil {
 		return err
 	}
+	before := model.WeakIn(t)
 	if err := change(t); err != nil {
 		return err
 	}
+	after := model.WeakIn(t)
 	cfg, err := conf.FromTree(t)
 	if err != nil {
 		return err
@@ -134,6 +136,15 @@ func (c *CLI) edit(ctx context.Context, change func(conf.Tree) error) error {
 		return err
 	}
 	c.along(model.Diff(cfg, d.Config))
+	for _, w := range after {
+		if !slices.ContainsFunc(before, func(b model.Weakness) bool { return b.ID() == w.ID() && b.Says == w.Says }) {
+			word := "Warning"
+			if w.Note {
+				word = "Note"
+			}
+			fmt.Fprintf(c.Out, "%s: %s. %s\n", word, w.Title(), w.Better)
+		}
+	}
 	return c.keep(d)
 }
 
@@ -211,6 +222,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		fmt.Fprintf(c.Out, "%s now has %d entries\n", st.Name, st.Count)
 	case "clear":
 		return c.clear(ctx, ws[1:])
+	case "ssh-request":
+		return c.decideSSH(ctx, ws[1:])
 	case "save-recording":
 		return c.saveRecording(ctx, ws[1:])
 	case "test":
@@ -270,10 +283,14 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "change-request":
+		return c.changeRequest(ctx, ws[1:])
 	case "behaviour":
 		return c.behaviour(ctx, ws[1:])
 	case "quarantine":
 		return c.quarantine(ctx, ws[1:])
+	case "load-balancer":
+		return c.turnServer(ctx, ws[1:])
 	case "block":
 		return c.block(ctx, ws[1:])
 	case "unblock":
@@ -749,10 +766,16 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.dnsProviders(ctx, arg(ws, 1))
 	case "dynamic-dns-services":
 		return c.dynamicDNSServices(ctx, arg(ws, 1))
+	case "load-balancers":
+		return c.loadBalancers(ctx)
 	case "published-services":
 		return c.published(ctx)
 	case "users":
 		return c.showUsers(ctx)
+	case "change-requests":
+		return c.changeRequests(ctx)
+	case "api":
+		return c.showAPI(ctx)
 	case "devices":
 		return c.showDevices(ctx, arg(ws, 1))
 	case "device-traffic":
