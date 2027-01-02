@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, PanelsTopLeft, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2 } from "lucide-react";
+import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, Braces, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, PanelsTopLeft, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2 } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
@@ -18,6 +18,7 @@ import { Fresh } from "./fresh";
 import { AssistantPanel } from "./assistant";
 import { Minimized, usePanel, usePageClick } from "./panels";
 import { AssistantSettings } from "./pages/assistant";
+import { ApiDocs } from "./pages/apidocs";
 import { Apps } from "./pages/apps";
 import { Addresses, Dhcp, Interfaces, NetworkTranslation, Routes, Zones } from "./pages/collections";
 import { Central } from "./pages/central";
@@ -180,6 +181,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/time", label: "Time", icon: Clock4, page: <Time />, share: true, of: ["ntp", "timeSources", "ptpServers", "timeKeys"], words: "ntp ptp ieee 1588 precision time protocol grandmaster hardware timestamp time server clock gps gnss pps nts chrony stratum" },
   { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, needs: "mirror", words: "raid mirror disk ssd storage" },
   { to: "/ups", label: "UPS", icon: BatteryCharging, page: <Ups />, words: "battery backup uninterruptible power supply nut snmp network card apc eaton" },
+  { to: "/api-docs", label: "API", icon: Braces, page: <ApiDocs />, words: "swagger openapi rest documentation reference endpoints requests json curl token automation developer integration postman" },
   { to: "/assistant", label: "Assistant", icon: Sparkles, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai chat help llm model api key openai compatible chatgpt claude ollama endpoint" },
 ];
 
@@ -344,12 +346,12 @@ function Shell({ user }: { user: string }) {
               <Trail trail={trail} label={labelOf} />
               <SearchButton onOpen={openFind} />
               {manage && (
-                <Button className="py-2!" aria-label="Assistant" aria-expanded={assistant.shown} onClick={assistant.toggle}>
+                <Button aria-label="Assistant" aria-expanded={assistant.shown} onClick={assistant.toggle}>
                   <Sparkles size={15} aria-hidden /> <span className="max-md:hidden">Assistant</span>
                   <Minimized panel={assistant} />
                 </Button>
               )}
-              <Button className="py-2!" aria-label="Terminal" aria-expanded={terminal.shown} onClick={terminal.toggle}>
+              <Button aria-label="Terminal" aria-expanded={terminal.shown} onClick={terminal.toggle}>
                 <SquareTerminal size={15} aria-hidden /> <span className="max-md:hidden">Terminal</span>
                 <Minimized panel={terminal} />
               </Button>

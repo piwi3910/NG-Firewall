@@ -6,7 +6,7 @@ import { Uses } from "./collection";
 import { type Field, flatten, Input, type Item, unflatten, same, useNaming } from "./form";
 import { Making, making } from "./making";
 import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
-import { descriptionField, disabledField, nameField, names, priorities, tagOptions } from "./pages/collections";
+import { descriptionField, nameField, names, priorities, tagOptions } from "./pages/collections";
 import { appChoices, useApps } from "./pages/apps";
 import { sdwanHubs, sdwanLines, sdwanQualities } from "./pages/sdwan";
 import { serviceOptions } from "./services";
@@ -21,11 +21,11 @@ const has = (i: Item, key: string) => Object.entries(i).some(([k, v]) => (k === 
 const list = (v: unknown) => (v as string[] | undefined) ?? [];
 
 export const prefer = {
-  order: "the first line in the list",
-  latency: "the shortest delay",
-  jitter: "the steadiest delay",
-  loss: "the least loss",
-  share: "divide connections over all",
+  order: "priority order",
+  latency: "lowest latency",
+  jitter: "lowest jitter",
+  loss: "lowest packet loss",
+  share: "weighted load balancing",
 };
 const steered = (i: Item) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] && (list(i["wayOut.lines"]).length > 0 || !!i["wayOut.site"]);
 
@@ -41,40 +41,40 @@ export const bandwidths = making((c) => (c.bandwidths ?? []).map((b) => ({ value
 export const senderFields: Field[] = [
   {
     key: "sender.use",
-    label: "Source address becomes",
+    label: "Source NAT type",
     type: "choice",
-    none: "As between these zones",
+    none: "Zone default",
     options: () => [
-      { value: "outgoing", label: "The address of the outgoing interface (masquerade)" },
-      { value: "address", label: "Another address" },
-      { value: "keep", label: "Unchanged, no source NAT" },
+      { value: "outgoing", label: "Masquerade (interface address)" },
+      { value: "address", label: "Static address" },
+      { value: "keep", label: "No source NAT" },
     ],
   },
-  { key: "sender.address", label: "Address", net: { take: "own" }, options: fixedObjects, placeholder: "203.0.113.20", show: (i) => i["sender.use"] === "address" },
-  { key: "sender.ipv6", label: "Also for IPv6", type: "check", show: (i) => i["sender.use"] === "outgoing", help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
+  { key: "sender.address", label: "Translated source address", net: { take: "own" }, options: fixedObjects, placeholder: "203.0.113.20", show: (i) => i["sender.use"] === "address" },
+  { key: "sender.ipv6", label: "Masquerade IPv6 (NAT66)", type: "check", show: (i) => i["sender.use"] === "outgoing", help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
 ];
 export const wayOutFields: Field[] = [
-  { key: "wayOut.normal", label: "Follow the routing table, as an exception", type: "check", show: (i) => !steered(i) && !i["wayOut.gateway"] && !i["wayOut.interface"] },
-  { key: "wayOut.lines", label: "SD-WAN lines", type: "list", only: true, options: sdwanLines, show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] },
-  { key: "wayOut.interface", label: "Or through interface", type: "choice", none: "None", options: names("interfaces"), show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !steered(i) },
-  { key: "wayOut.gateway", label: "Or to gateway", net: {}, options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i["wayOut.normal"] && !i["wayOut.interface"] && !steered(i) },
-  { key: "wayOut.site", label: "Through an SD-WAN hub", type: "choice", none: "No, directly", options: sdwanHubs, show: (i) => steered(i) },
-  { key: "wayOut.prefer", label: "Prefer", type: "choice", none: prefer.order, options: () => Object.entries(prefer).filter(([value]) => value !== "order").map(([value, label]) => ({ value, label })), show: steered },
-  { key: "wayOut.quality", label: "Needed quality", type: "choice", none: "Any line that works", options: sdwanQualities, show: steered },
-  { key: "wayOut.strict", label: "Drop the traffic while this way is down", type: "check", show: (i) => !i["wayOut.normal"] && has(i, "wayOut"), help: "Otherwise it follows the routing table meanwhile" },
+  { key: "wayOut.normal", label: "Main routing table (exception)", type: "check", show: (i) => !steered(i) && !i["wayOut.gateway"] && !i["wayOut.interface"] },
+  { key: "wayOut.lines", label: "SD-WAN members", type: "list", only: true, options: sdwanLines, show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] },
+  { key: "wayOut.interface", label: "Outgoing interface", type: "choice", none: "None", options: names("interfaces"), show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !steered(i) },
+  { key: "wayOut.gateway", label: "Next hop", net: {}, options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i["wayOut.normal"] && !i["wayOut.interface"] && !steered(i) },
+  { key: "wayOut.site", label: "SD-WAN hub", type: "choice", none: "None (direct)", options: sdwanHubs, show: (i) => steered(i) },
+  { key: "wayOut.prefer", label: "Link selection strategy", type: "choice", none: prefer.order, options: () => Object.entries(prefer).filter(([value]) => value !== "order").map(([value, label]) => ({ value, label })), show: steered },
+  { key: "wayOut.quality", label: "SLA profile", type: "choice", none: "No SLA", options: sdwanQualities, show: steered },
+  { key: "wayOut.strict", label: "Drop if path is down (no fallback)", type: "check", show: (i) => !i["wayOut.normal"] && has(i, "wayOut"), help: "Otherwise it follows the routing table meanwhile" },
 ];
 export const ipsField: Field = {
   key: "ips",
-  label: "When it finds an attack",
+  label: "IPS action",
   type: "choice",
-  none: "As between these zones",
+  none: "Zone default",
   options: () => [
-    { value: "detect", label: "Only raise an alert" },
-    { value: "block", label: "Stop the connection" },
-    { value: "off", label: "Do not look for attacks" },
+    { value: "detect", label: "Detect (alert)" },
+    { value: "block", label: "Prevent (drop)" },
+    { value: "off", label: "Disabled" },
   ],
 };
-export const keywordField: Field = { key: "logKeyword", label: "Keyword in the log", placeholder: "None", help: "Find the entries with keyword:yours in the log" };
+export const keywordField: Field = { key: "logKeyword", label: "Log prefix", placeholder: "None", help: "Search the log for keyword:prefix" };
 
 const refuses = (i: Item) => i.action === "deny" || i.action === "reject";
 // A reverse proxy of its own can also be for HTTP. What does not fit that, the check of the firewall says.
@@ -96,7 +96,7 @@ const opened = (p: Item): Item => {
 const poolKeys = ["sendTo.mode", "sendTo.certificate", "sendTo.hostNames", "sendTo.path", "sendTo.redirectHttp"];
 const poolField: Field = { key: "sendTo.pool", label: "Load balancer", type: "choice", options: pools };
 const certificateField: Field = { key: "sendTo.certificate", label: "Certificate", type: "choice", none: "None", options: certificates };
-const hostNamesField: Field = { key: "sendTo.hostNames", label: "Host names, or any", type: "list", placeholder: "www.example.com" };
+const hostNamesField: Field = { key: "sendTo.hostNames", label: "Hostnames", type: "list", placeholder: "www.example.com" };
 /** Without a reverse proxy of its own, the policy has the settings of the website. */
 const alone = (i: Item) => !i["sendTo.reverseProxy"];
 const poolLinks = (i: Item): Link[] => [
@@ -137,11 +137,11 @@ const parts: Part[] = [
     way: true,
     title: "Port forward",
     about: "Destination NAT (DNAT): passes the traffic on to one server inside, at the same or another port. To share it among several servers, or for websites, use a load balancer or the reverse proxy.",
-    needs: [["sendTo.address"], "Enter the address of the server, or remove the port forward"],
+    needs: [["sendTo.address"], "Enter the translated address, or remove the port forward"],
     fits: (i) => forwards(i) && !pooled(i),
     fields: [
-      { key: "sendTo.address", label: "Address of the server", net: {}, options: fixedObjects, placeholder: "192.168.1.10" },
-      { key: "sendTo.port", label: "Port of the server", placeholder: "The same port" },
+      { key: "sendTo.address", label: "Translated address (DNAT)", net: {}, options: fixedObjects, placeholder: "192.168.1.10" },
+      { key: "sendTo.port", label: "Translated port", placeholder: "Original port" },
     ],
   },
   {
@@ -160,9 +160,9 @@ const parts: Part[] = [
         label: "Type",
         type: "choice",
         options: () => [
-          { value: "tcp", label: "TCP: everything as it is" },
-          { value: "tls", label: "TLS: the firewall handles encryption" },
-          { value: "tls-passthrough", label: "TLS passthrough: the servers handle encryption" },
+          { value: "tcp", label: "TCP (layer 4)" },
+          { value: "tls", label: "TLS termination (SSL offloading)" },
+          { value: "tls-passthrough", label: "TLS passthrough" },
         ],
       },
       { ...certificateField, show: (i) => i["sendTo.mode"] === "tls" },
@@ -180,28 +180,28 @@ const parts: Part[] = [
     fits: (i) => forwards(i) && i.action === "allow" && !i["sendTo.address"],
     start: { "sendTo.mode": "https", "sendTo.redirectHttp": true },
     fields: [
-      { key: "sendTo.reverseProxy", label: "Reverse proxy", type: "choice", none: "Only for this policy", options: reverseProxies },
-      { ...poolField, label: "Servers (load balancer)", show: alone },
+      { key: "sendTo.reverseProxy", label: "Reverse proxy", type: "choice", none: "None (inline)", options: reverseProxies },
+      { ...poolField, label: "Backend (load balancer)", show: alone },
       {
         key: "sendTo.mode",
-        label: "Visitors use",
+        label: "Frontend protocol",
         type: "choice",
         options: () => [
           { value: "https", label: "HTTPS" },
-          { value: "http", label: "HTTP, without encryption" },
+          { value: "http", label: "HTTP" },
         ],
         show: alone,
       },
       { ...certificateField, show: (i) => alone(i) && i["sendTo.mode"] === "https" },
       { ...hostNamesField, show: alone },
-      { key: "sendTo.path", label: "Only below this path", placeholder: "Every path", show: alone },
-      { key: "sendTo.redirectHttp", label: "Send visitors of port 80 to HTTPS", type: "check", show: (i) => alone(i) && i["sendTo.mode"] === "https" },
+      { key: "sendTo.path", label: "Path prefix", placeholder: "/", show: alone },
+      { key: "sendTo.redirectHttp", label: "Redirect HTTP to HTTPS", type: "check", show: (i) => alone(i) && i["sendTo.mode"] === "https" },
     ],
     links: poolLinks,
   },
   {
     key: "webFirewall",
-    title: "Web firewall (WAF)",
+    title: "Web application firewall (WAF)",
     about: "Looks for attacks in the requests to a website, such as SQL injection. It works together with the reverse proxy.",
     // Without a place for the traffic, it brings the reverse proxy along.
     fits: (i) => i.action === "allow" && (sending(i) ? asked(i, "https", "http") : forwards(i)),
@@ -209,14 +209,14 @@ const parts: Part[] = [
     fields: [
       {
         key: "webFirewall.mode",
-        label: "When it finds an attack",
+        label: "WAF mode",
         type: "choice",
         options: () => [
-          { value: "detect", label: "Only write it to the log" },
-          { value: "block", label: "Stop the request" },
+          { value: "detect", label: "Detect (log)" },
+          { value: "block", label: "Prevent (block)" },
         ],
       },
-      { key: "webFirewall.profile", label: "Profile", type: "choice", none: "Usual, without exceptions", options: profiles },
+      { key: "webFirewall.profile", label: "Profile", type: "choice", none: "Default profile", options: profiles },
     ],
     links: (i) => [i["webFirewall.profile"] ? { label: `Open ${String(i["webFirewall.profile"])}`, to: openAt("/web-firewall", "webFirewall.profiles", i["webFirewall.profile"]) } : { label: "Open WAF profiles", to: "/web-firewall" }],
   },
@@ -227,11 +227,11 @@ const parts: Part[] = [
     fits: (i) => i.action === "allow" && asked(i, "https"),
     start: { "signIn.enabled": true },
     fields: [
-      { key: "signIn.enabled", label: "Ask visitors to sign in", type: "check" },
-      { key: "signIn.openPaths", label: "Open without signing in", type: "list", placeholder: "/api/webhook", help: "Paths for apps and services that cannot show a page, with everything below them" },
-      { key: "signIn.portal", label: "Show it on the SSL VPN portal", type: "check", help: "To those who may enter. They then sign in on the portal" },
+      { key: "signIn.enabled", label: "Require authentication", type: "check" },
+      { key: "signIn.openPaths", label: "Paths without authentication", type: "list", placeholder: "/api/webhook", help: "Paths for apps and services that cannot show a page, with everything below them" },
+      { key: "signIn.portal", label: "Publish on the SSL VPN portal", type: "check", help: "To those who may enter. They then sign in on the portal" },
     ],
-    links: () => [{ label: "Ways to sign in", to: "/sign-in" }],
+    links: () => [{ label: "Identity providers", to: "/sign-in" }],
   },
   {
     key: "ips",
@@ -250,11 +250,11 @@ const parts: Part[] = [
     fields: [
       {
         key: "antivirus",
-        label: "When it finds malware",
+        label: "Malware action",
         type: "choice",
         options: () => [
-          { value: "detect", label: "Only write it to the log" },
-          { value: "block", label: "Stop the file" },
+          { value: "detect", label: "Detect (log)" },
+          { value: "block", label: "Block file" },
         ],
       },
     ],
@@ -265,7 +265,7 @@ const parts: Part[] = [
     title: "Web filter",
     about: "Decides which websites this policy allows, by kind or by name.",
     fits: (i) => i.action === "allow" && i.to !== "firewall" && !has(i, "sendTo") && !has(i, "wayOut") && !has(i, "sender"),
-    fields: [{ key: "webFilter", label: "Filter", type: "choice", none: "None", options: webFilters }],
+    fields: [{ key: "webFilter", label: "Web filter profile", type: "choice", none: "None", options: webFilters }],
     links: (i) => [i.webFilter ? { label: `Open ${String(i.webFilter)}`, to: openAt("/web-filters", "webFilters", i.webFilter) } : { label: "Open web filters", to: "/web-filters" }],
   },
   {
@@ -277,14 +277,14 @@ const parts: Part[] = [
     fields: [
       {
         key: "tls",
-        label: "Encrypted connections",
+        label: "SSL inspection mode",
         type: "choice",
         options: () => [
-          { value: "check", label: "Only check the certificates of servers" },
-          { value: "open", label: "Open them: devices need our certificate" },
-          { value: "own-servers", label: "Open them to our own servers" },
+          { value: "check", label: "Certificate inspection" },
+          { value: "open", label: "Full SSL inspection (outbound)" },
+          { value: "own-servers", label: "Inbound SSL inspection" },
         ],
-        help: "To open them, also add intrusion prevention or malware scanning",
+        help: "Full and inbound inspection need intrusion prevention or malware scanning. Outbound: clients must trust the CA of the firewall",
       },
     ],
     links: () => [{ label: "Open SSL inspection", to: "/decryption" }],
@@ -298,11 +298,11 @@ const parts: Part[] = [
     fields: [
       {
         key: "ai",
-        label: "AI services",
+        label: "Mode",
         type: "choice",
         options: () => [
-          { value: "gateway", label: "Take requests through the gateway" },
-          { value: "gateway-only", label: "And refuse all other AI apps" },
+          { value: "gateway", label: "Redirect to AI gateway" },
+          { value: "gateway-only", label: "Redirect, and block other AI services" },
         ],
       },
     ],
@@ -314,7 +314,7 @@ const parts: Part[] = [
     about: "People can sign in to services such as Google, Microsoft 365, ChatGPT and Slack only with accounts of your company. The firewall opens these connections, so devices need its certificate.",
     fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
     start: { companyAccounts: true },
-    fields: [{ key: "companyAccounts", label: "Refuse other accounts", type: "check" }],
+    fields: [{ key: "companyAccounts", label: "Enforce tenant restrictions", type: "check" }],
     links: () => [{ label: "Open tenant restrictions", to: "/company-accounts" }],
   },
   {
@@ -324,10 +324,10 @@ const parts: Part[] = [
     about: "Limits the bandwidth and gives priority (QoS). The first matching policy with a bandwidth counts, also when a policy further down makes the decision.",
     fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !pooled(i) && i.tls !== "own-servers",
     fields: [
-      { key: "bandwidth", label: "Bandwidth", type: "choice", none: "As between these zones", options: bandwidths },
+      { key: "bandwidth", label: "Traffic shaper", type: "choice", none: "Zone default", options: bandwidths },
       {
-        key: "bandwidthFor", label: "Whose speed it is", type: "choice", none: "Of the side that opens the connection", show: (i) => has(i, "bandwidth"),
-        options: () => [{ value: "receiver", label: "Of the side it goes to" }], help: "Download is towards this side. With a speed for each address, its addresses count",
+        key: "bandwidthFor", label: "Apply limit to", type: "choice", none: "Source", show: (i) => has(i, "bandwidth"),
+        options: () => [{ value: "receiver", label: "Destination" }], help: "Download is towards this side. With a speed for each address, its addresses count",
       },
     ],
     links: (i) => (i.bandwidth ? [{ label: `Open ${String(i.bandwidth)}`, to: openAt("/shaping", "bandwidths", i.bandwidth) }] : []),
@@ -355,20 +355,20 @@ const parts: Part[] = [
     fits: (i) => (i.action === "allow" || i.action === "continue") && !has(i, "apps"),
     start: { "guard.scans": 30 },
     fields: [
-      { key: "guard.newPerMinute", label: "New connections a minute", type: "number", placeholder: "No limit" },
-      { key: "guard.open", label: "Open connections", type: "number", placeholder: "No limit" },
-      { key: "guard.scans", label: "Different targets a minute", type: "number", placeholder: "No limit", help: "Each address and port counts once. Whoever tries many is scanning. A web page can open dozens" },
+      { key: "guard.newPerMinute", label: "Connection rate limit (per minute)", type: "number", placeholder: "Unlimited" },
+      { key: "guard.open", label: "Concurrent sessions limit", type: "number", placeholder: "Unlimited" },
+      { key: "guard.scans", label: "Scan threshold (destinations per minute)", type: "number", placeholder: "Unlimited", help: "Each address and port counts once. Whoever tries many is scanning. A web page can open dozens" },
       {
         key: "guard.then",
-        label: "Above a limit",
+        label: "Action on threshold",
         type: "choice",
-        none: "Drop what is too much",
-        options: () => [{ value: "block", label: "Block the source for a while" }],
+        none: "Drop excess",
+        options: () => [{ value: "block", label: "Block source IP" }],
         help: "Block drops all its new connections from this zone",
       },
-      { key: "guard.minutes", label: "For how many minutes", type: "number", placeholder: "10", show: (i) => i["guard.then"] === "block" },
+      { key: "guard.minutes", label: "Block duration (minutes)", type: "number", placeholder: "10", show: (i) => i["guard.then"] === "block" },
     ],
-    links: (i) => (i["guard.then"] === "block" ? [{ label: "Blocked now", to: "/blocked" }] : []),
+    links: (i) => (i["guard.then"] === "block" ? [{ label: "Blocked sources", to: "/blocked" }] : []),
   },
   {
     key: "during",
@@ -391,7 +391,7 @@ const parts: Part[] = [
     title: "Match DSCP",
     about: "The policy holds only for packets with a priority mark. Programs, phones and switches write such a mark (DSCP) into their packets. The first packet of a connection counts.",
     fits: (i) => !serves(i),
-    fields: [{ key: "dscp", label: "Marks", type: "list", only: true, options: priorities, help: "One of them is enough" }],
+    fields: [{ key: "dscp", label: "DSCP values", type: "list", only: true, options: priorities, help: "One of them is enough" }],
   },
   {
     key: "setTag",
@@ -407,8 +407,8 @@ const parts: Part[] = [
     about: "Keeps the source address in a dynamic address object for a while, which other policies can use.",
     fits: (i) => i.action !== "continue" && !serves(i),
     fields: [
-      { key: "addSourceTo", label: "Add it to", type: "choice", options: dynamicObjects, help: "For example to block port scanners for a day with another policy" },
-      { key: "addSourceMinutes", label: "For how many minutes", type: "number", placeholder: "60" },
+      { key: "addSourceTo", label: "Dynamic address object", type: "choice", options: dynamicObjects, help: "For example to block port scanners for a day with another policy" },
+      { key: "addSourceMinutes", label: "Timeout (minutes)", type: "number", placeholder: "60" },
     ],
     links: (i) => (i.addSourceTo ? [{ label: `Open ${String(i.addSourceTo)}`, to: openAt("/addresses", "addresses", i.addSourceTo) }] : []),
   },
@@ -448,9 +448,9 @@ export function place(c: Config, item: Item, old?: string, next?: { to: string; 
 const tidy = (i: Item): Item => ({ from: "", to: "", ...unflatten(Object.fromEntries(Object.entries(fitting(i)).filter(([k, v]) => filled(v) || k === "from" || k === "to")), every) });
 
 const sourcesField: Field = { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), any: "Any address" };
-const usersField = (i: Item): Field => ({ key: "users", label: "Users and groups", type: "list", only: true, options: people, any: signsIn(i) ? "Everyone who can sign in" : "Anyone" });
-const destinationsField = (served: boolean): Field => ({ key: "destinations", label: served ? "Arrives at" : "Destinations", type: "list", only: true, options: names("addresses"), any: served ? "Any address of the firewall" : "Any address" });
-const servicesField = (served: boolean): Field => ({ key: "services", label: "Services", type: "list", only: true, options: serviceOptions, any: served ? "Choose what to publish" : "Any service" });
+const usersField = (i: Item): Field => ({ key: "users", label: "Users and groups", type: "list", only: true, options: people, any: signsIn(i) ? "Any authenticated user" : "Any user" });
+const destinationsField = (served: boolean): Field => ({ key: "destinations", label: served ? "Original destination address" : "Destinations", type: "list", only: true, options: names("addresses"), any: served ? "Any address of the firewall" : "Any address" });
+const servicesField = (served: boolean): Field => ({ key: "services", label: "Services", type: "list", only: true, options: serviceOptions, any: served ? "Choose a service" : "Any service" });
 const appsField = (apps: Parameters<typeof appChoices>[0]): Field => ({ key: "apps", label: "Apps", type: "list", only: true, options: making((c) => appChoices(apps, c), "apps"), any: "Any app" });
 const takesUsers = (i: Item) => !serves(i) || signsIn(i) || has(i, "users");
 const takesApps = (i: Item, served: boolean, limited: boolean) => has(i, "apps") || (!served && i.to !== "firewall" && (i.action !== "continue" || limited) && !has(i, "wayOut") && !has(i, "sender"));
@@ -559,7 +559,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
   const mine = parts.filter((p) => !apply && (p.way ? way === p.key : added.includes(p.key) || uses(p, item)) && !(refuses(item) && !p.fits(seen)));
   const more = apply ? [] : parts.filter((p) => !mine.includes(p) && p.fits(seen) && !(p.way && way));
   const anyZone = inSet || item.action === "continue";
-  const none = inSet ? "Where the set is applied" : "Any zone";
+  const none = inSet ? "Inherited from the policy" : "Any zone";
   const served = !!way;
   const limited = has(item, "bandwidth") || added.includes("bandwidth");
   const zones = names("zones");
@@ -570,12 +570,12 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
     <>
             {!apply && (
               <Check checked={item.log === true} onChange={(e) => set({ ...latest.current, log: e.target.checked || undefined })}>
-                Log new connections
+                Log session start
               </Check>
             )}
             {!apply && !!item.log && (
               <label className="flex min-w-0 items-center gap-2 text-sm">
-                <span className="shrink-0">with the keyword</span>
+                <span className="shrink-0">Log prefix</span>
                 <input className="field max-w-44" value={String(item.logKeyword ?? "")} placeholder="None" onChange={(e) => set({ ...latest.current, logKeyword: e.target.value || undefined })} />
               </label>
             )}
@@ -584,7 +584,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
   const off = (
             <div className="ml-auto">
               <Check checked={item.disabled === true} onChange={(e) => set({ ...latest.current, disabled: e.target.checked || undefined })}>
-                {disabledField.label}
+                Disabled
               </Check>
             </div>
   );
@@ -597,7 +597,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
           void save();
         }}
       >
-        <div className={`${website ? "space-y-3" : "space-y-4"} [&_.field]:py-2`}>
+        <div className={website ? "space-y-3" : "space-y-4"}>
           {error && <Notice tone="bad">{error}</Notice>}
           {general.map((p) => (
             <Notice key={p.message} tone="bad">
@@ -610,17 +610,17 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
           </div>
           {website && (
             <fieldset className="grid gap-x-4 gap-y-3 border-t border-line pt-3.5 md:grid-cols-4">
-              <legend className="sr-only">Who may visit it</legend>
+              <legend className="sr-only">Source</legend>
               {input({ key: "from", label: "From zone", type: "choice", options: zones })}
               {input(sourcesField)}
               {input(destinationsField(true))}
               {input(servicesField(true))}
-              {has(item, "to") && input({ key: "to", label: "Zone of the servers", type: "choice", none: "Found by their address", options: zones })}
+              {has(item, "to") && input({ key: "to", label: "Destination zone", type: "choice", none: "Automatic, by route", options: zones })}
               {takesUsers(seen) && input(usersField(seen))}
             </fieldset>
           )}
           {!website && <fieldset className={`${grid} border-t border-line pt-3.5`}>
-            <legend className="sr-only">Which traffic</legend>
+            <legend className="sr-only">Match</legend>
             <div className="min-w-0 space-y-3">
               {input({ key: "from", label: "From zone", type: "choice", options: zones, none: anyZone ? none : undefined })}
               {!apply && input(sourcesField)}
@@ -629,10 +629,10 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
             <div className="min-w-0 space-y-3">
               {input({
                 key: "to",
-                label: served ? "Zone of the servers" : "To zone",
+                label: served ? "Destination zone" : "To zone",
                 type: "choice",
-                none: served ? "Found by their address" : anyZone ? none : undefined,
-                options: making((c, i) => [...zones(c, i), ...(served ? [] : [{ value: "firewall", label: "This firewall itself" }])], "zones"),
+                none: served ? "Automatic, by route" : anyZone ? none : undefined,
+                options: making((c, i) => [...zones(c, i), ...(served ? [] : [{ value: "firewall", label: "Firewall (local)" }])], "zones"),
               })}
               {!apply && input(destinationsField(served))}
             </div>
@@ -726,7 +726,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
 export type Spot = "sources" | "destinations" | "services" | "action" | "checks";
 const spots: Record<Spot, string> = { sources: "Source", destinations: "Destination", services: "Service or app", action: "Action", checks: "Security profiles and log" };
 /** What the list changes itself. The other parts need more explanation than fits there. */
-const quick: [part: string, label: string, none?: string][] = [["ips", "Intrusion prevention"], ["antivirus", "Malware scanning", "Do not scan"], ["webFilter", "Web filter"], ["tls", "SSL inspection", "Leave them closed"], ["bandwidth", "Traffic shaping"], ["during", "Schedule"]];
+const quick: [part: string, label: string, none?: string][] = [["ips", "Intrusion prevention"], ["antivirus", "Malware scanning", "Disabled"], ["webFilter", "Web filter"], ["tls", "SSL inspection", "Do not decrypt"], ["bandwidth", "Traffic shaping"], ["during", "Schedule"]];
 
 /** Changes one cell of the list, next to that cell, and not the rest of the policy. */
 export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose }: {
@@ -784,7 +784,7 @@ export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose 
     : spot === "services" ? [servicesField(served), ...(takesApps(item, served, has(item, "bandwidth")) ? [appsField(apps.data)] : [])]
     : spot === "checks" ? quick.flatMap(([key, label, none]) => {
         const p = parts.find((x) => x.key === key)!;
-        return p.fits(item) || has(item, key) ? p.fields.map((f) => ({ ...f, label, help: undefined, none: none ?? f.none })) : [];
+        return p.fits(item) || has(item, key) ? p.fields.filter((f) => f.show?.(item) ?? true).map((f, n) => (n ? { ...f, help: undefined } : { ...f, label, help: undefined, none: none ?? f.none })) : [];
       })
     : [];
   const kept = fitting(item);
@@ -801,7 +801,7 @@ export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose 
       onPointerDown={(e) => e.target === ref.current && latest.current === before.current && onClose()}
     >
       <form
-        className="space-y-3 p-4 [&_.field]:py-1.5"
+        className="space-y-3 p-4"
         onPointerDown={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
@@ -831,15 +831,15 @@ export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose 
         ))}
         {spot === "checks" && (
           <Check checked={item.log === true} onChange={(e) => set({ ...latest.current, log: e.target.checked || undefined })}>
-            Log new connections
+            Log session start
           </Check>
         )}
         <div className="flex items-center gap-2 border-t border-line pt-3">
           <button type="button" className="mr-auto text-sm text-link hover:underline" onClick={() => onMore(latest.current === before.current ? policy : tidy(latest.current))}>
             Everything…
           </button>
-          <Button className="py-1.5!" onClick={onClose}>Cancel</Button>
-          <Button look="main" className="py-1.5!" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button look="main" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>
             Save to draft
           </Button>
         </div>
