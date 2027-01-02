@@ -92,6 +92,10 @@ settings of its own below `send-to`.
 A server that fails its check gets no visitors until it works again. `sticky` keeps a visitor on one
 server with a cookie, `balance source` does it by address.
 
+## Health checks
+
+`health-seconds` of a server pool is the time between two health checks, 5 seconds unless set.
+
 ## Limits
 
 - No HTTP/3 to visitors. Browsers use HTTP/2.

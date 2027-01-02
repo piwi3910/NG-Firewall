@@ -24,26 +24,7 @@ operations-on-the-command-line:
     setChangelogSeen: The web interface shows news by itself after an update. Here show changelog does when asked
     setDesk: Dashboards and favourites belong to the web interface
     startSignIn: Signing in through another service happens in a browser
-  missing:
-    - checkWebsite
-    - deleteConversation
-    - downloadDecryptionAuthority
-    - findTelegramChats
-    - getAddressUser
-    - getAiProviderModels
-    - getAssistantModels
-    - getContainerRemoval
-    - getDecryptionAuthority
-    - getEventSummary
-    - getHardwareHistory
-    - getMeasurements
-    - getWebCategories
-    - readCertificateFile
-    - refreshAppCatalog
-    - refreshDnsList
-    - ruleFromTraffic
-    - runDnsZoneAction
-    - sendReport
+  missing: []
 
 operations-in-the-web-interface:
   not-needed:
@@ -84,13 +65,7 @@ settings-in-the-web-interface:
     user two-factor: Made by the firewall when a user turns it on. The page Account does that
     web-filter category: The page takes the categories from the firewall
     workload-backup destination token: Signing in to the cloud service fills it in
-  missing:
-    - interface openvpn cipher
-    - interface openvpn digest
-    - interface openvpn framing
-    - interface openvpn key-direction
-    - interface openvpn key-protection
-    - interface openvpn shared-key
+  missing: []
 
 settings-in-the-documentation:
   not-needed:
@@ -99,162 +74,11 @@ settings-in-the-documentation:
     user recovery-codes: Made by the firewall, nobody types it
     user token hash: Made by the firewall, nobody types it
     vrf routing: The same settings as routing, which the guide explains
-  missing:
-    - address refresh-minutes
-    - ai-gateway profile requests-per-minute
-    - ai-gateway profile tokens-per-minute
-    - ai-gateway prompt-class certainty
-    - ai-gateway rule max-tokens
-    - ai-gateway rule min-tokens
-    - backup bucket
-    - bastion idle-minutes
-    - bastion recording-days
-    - container argument
-    - container companion argument
-    - dhcp lease-minutes
-    - dns-account key-algorithm
-    - dns-account key-name
-    - dns-filter forward-zone validate
-    - dns-filter group safe-search bing
-    - dns-filter group safe-search duckduckgo
-    - dns-filter list refresh-minutes
-    - dns-filter rewrite ttl
-    - dns-filter safe-search bing
-    - dns-filter safe-search duckduckgo
-    - dns-filter upstream timeout
-    - dynamic-dns hostname
-    - guest-access welcome
-    - interface bond-mode
-    - interface ipsec client-dns
-    - interface ipsec local-id
-    - interface ipsec local-network
-    - interface ipsec remote-id
-    - interface mobile roaming
-    - interface openvpn any-certificate
-    - interface openvpn cipher
-    - interface openvpn client-dns
-    - interface openvpn key-direction
-    - interface openvpn key-protection
-    - interface openvpn shared-key
-    - interface prefix-id
-    - interface provider-rule draft-address
-    - interface provider-rule psid-offset
-    - interface tailscale accept-routes
-    - interface tailscale auth-key
-    - interface tailscale exit-node
-    - interface tailscale server-url
-    - interface tunnel peer-id
-    - interface tunnel peer-session-id
-    - interface tunnel session-id
-    - interface tunnel ttl
-    - interface wifi four-address
-    - interface wifi isolate
-    - interface wireguard client-dns
-    - interface wireguard peer keepalive-seconds
-    - internet-line alert-below
-    - ips block-severity
-    - ips update-hours
-    - monitor on-up
-    - policy add-source-minutes
-    - route metric
-    - routing bfd interval-ms
-    - routing bfd multiplier
-    - routing bgp max-paths
-    - routing bgp neighbor default-route
-    - routing bgp neighbor hold-seconds
-    - routing bgp neighbor multihop
-    - routing bgp neighbor next-hop-self
-    - routing bgp neighbor route-reflector-client
-    - routing isis
-    - routing isis area
-    - routing isis default-route
-    - routing isis interface metric
-    - routing isis interface passive
-    - routing isis interface point-to-point
-    - routing isis system-id
-    - routing ospf area
-    - routing ospf area area
-    - routing ospf default-route
-    - routing ospf interface area
-    - routing ospf interface hello-seconds
-    - routing ospf interface passive
-    - routing ospf interface point-to-point
-    - routing rip
-    - routing rip default-route
-    - routing rip interface passive
-    - routing router-id
-    - sdwan acceleration uncompressed
-    - sdwan interval-ms
-    - sdwan site-quality
-    - server-pool health-seconds
-    - shaping overhead
-    - sign-in provider base-dn
-    - sign-in provider bind-password
-    - sign-in provider bind-user
-    - sign-in provider default-group
-    - sign-in provider entity-id
-    - sign-in provider groups-claim
-    - sign-in provider issuer
-    - sign-in provider metadata-url
-    - sign-in provider sso-url
-    - sign-in provider trust-email
-    - sign-in provider user-attribute
-    - sign-in require-two-factor
-    - sign-in session-hours
-    - system hostname
-    - tag route-number
-    - telemetry open-telemetry authorization
-    - telemetry open-telemetry no-metrics
-    - telemetry snmp contact
-    - telemetry snmp location
-    - updates check-day
-    - ups keep-outlets
-    - ups only-warn
-    - ups shutdown-minutes
-    - ups shutdown-percent
-    - virtual-machine disk size-gb
-    - virtual-machine image-sha256
-    - virtual-machine installer-sha256
-    - virtual-machine tpm
-    - vrf route metric
-    - workload-backup destination bucket
+  missing: []
 
 commands-in-the-documentation:
   not-needed: {}
-  missing:
-    - assistant reply
-    - central join
-    - clear decryption
-    - cluster active
-    - cluster leave
-    - cluster remove
-    - find devices
-    - save-recording
-    - show assistant
-    - show configuration
-    - show log policy
-    - show log system
-    - show recordings
-    - show report attacks
-    - show report countries
-    - show report devices
-    - show report inspection
-    - show report policies
-    - show report ports
-    - show report services
-    - show report threats
-    - show report users
-    - show security-check draft
-    - show users
-    - show version
-    - show vouchers
-    - token delete
-    - two-factor disable
-    - two-factor enable
-    - update signatures
-    - voucher delete
-    - workload-backup delete
-    - workload-backup trust-new-key
+  missing: []
 
 pages-in-the-documentation:
   not-needed: {}

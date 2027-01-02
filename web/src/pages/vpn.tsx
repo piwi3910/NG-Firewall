@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import type { components } from "../schema";
 import { type Config, type Problem, client, drop, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
-import { Editor, ended, expiresField, type Field, Input, type Item, useNaming } from "../form";
+import { choices, Editor, ended, expiresField, type Field, Input, type Item, useNaming } from "../form";
 import { Words } from "../collection";
 import { Making } from "../making";
 import { OffNote, offRow, setOff, Turn } from "../turn";
@@ -69,6 +69,10 @@ const outer = ["name", "description", "addresses", "mtu"];
 
 const shared = ["wireguard", "ipsec", "openvpn"];
 
+/** An OpenVPN client whose file was read. A new one gets all this from its file. */
+const connects = (i: Item) => is("ovpnClient")(i) && !i.fresh;
+const protects = (i: Item) => connects(i) && Boolean(i.keyProtection) && i.keyProtection !== "off";
+
 const tunnelFields: Field[] = [
   { key: "name", label: "Name", help: "Up to 15 letters, digits and dashes, such as vpn0" },
   { key: "description", label: "Description" },
@@ -105,7 +109,7 @@ const tunnelFields: Field[] = [
   { key: "localNetworks", label: "Client routes (split tunneling)", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Empty sends all their traffic through the tunnel", show: is("users") },
   { key: "clientDns", label: "Pushed DNS servers", net: {}, type: "list", options: fixedObjects, show: (i) => serves(i) || is("users")(i) },
   { key: "clientDns", label: "Pushed DNS servers", net: {}, type: "list", options: fixedObjects, help: "Empty means this firewall, if its zone may use DNS here", show: is("ovpnServer"), more: true },
-  { key: "servers", label: "Remote server", type: "list", placeholder: "vpn.example.com:1194", help: "With several, the next one is tried when one does not answer", show: (i) => is("ovpnClient")(i) && !i.fresh },
+  { key: "servers", label: "Remote server", type: "list", placeholder: "vpn.example.com:1194", help: "With several, the next one is tried when one does not answer", show: connects },
   { key: "username", label: "Username", help: "If the server asks for one", show: is("ovpnClient") },
   { key: "password", label: "Password", type: "password", show: is("ovpnClient") },
   { key: "remoteNetworks", label: "Remote subnets", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: "The firewall makes routes to them. For internet traffic, use a policy with this tunnel as the way out", show: is("ovpnClient") },
@@ -120,8 +124,27 @@ const tunnelFields: Field[] = [
     more: true,
   },
   { key: "port", label: "Listen port", type: "number", placeholder: "1194", help: "With TCP, not 22, 53, 80 or 443, which the firewall uses itself", show: is("ovpnServer"), more: true },
-  { key: "serverName", label: "Server certificate name (verify-x509-name)", help: "Empty accepts each server of its authority", show: (i) => is("ovpnClient")(i) && !i.fresh, more: true },
-  { key: "anyCertificate", label: "Skip server certificate EKU check (remote-cert-tls)", type: "check", help: "Only for old servers. Another client of that VPN could pretend to be the server", show: (i) => is("ovpnClient")(i) && !i.fresh, more: true },
+  { key: "serverName", label: "Server certificate name (verify-x509-name)", help: "Empty accepts each server of its authority", show: connects, more: true },
+  { key: "anyCertificate", label: "Skip server certificate EKU check (remote-cert-tls)", type: "check", help: "Only for old servers. Another client of that VPN could pretend to be the server", show: connects, more: true },
+  {
+    key: "keyProtection",
+    label: "TLS control channel protection",
+    type: "choice",
+    none: "Off",
+    options: () => [
+      { value: "tls-auth", label: "tls-auth" },
+      { value: "tls-crypt", label: "tls-crypt" },
+      { value: "tls-crypt-v2", label: "tls-crypt-v2" },
+    ],
+    help: "How the static key protects the TLS handshake. The same as tls-auth, tls-crypt or tls-crypt-v2 in the file of the server",
+    show: connects,
+    more: true,
+  },
+  { key: "sharedKey", label: "Static key", type: "file", placeholder: "-----BEGIN OpenVPN Static key V1-----", help: "The key of the server for tls-auth or tls-crypt, or the client key for tls-crypt-v2. It is stored encrypted", show: protects, more: true },
+  { key: "keyDirection", label: "Key direction", type: "choice", none: "Bidirectional", options: () => [{ value: "0", label: "0" }, { value: "1", label: "1" }], help: "key-direction in the file of the server, usually 1 for a client. Without it, both sides use the whole key", show: (i) => connects(i) && i.keyProtection === "tls-auth", more: true },
+  { key: "ciphers", label: "Data ciphers", type: "list", only: true, any: "AES-GCM and ChaCha20-Poly1305", options: choices("aes-256-gcm", "aes-128-gcm", "chacha20-poly1305", "aes-256-cbc", "aes-192-cbc", "aes-128-cbc"), help: "Ciphers to offer, for servers that only know older ones. CBC is for servers before OpenVPN 2.4", show: connects, more: true },
+  { key: "digest", label: "HMAC digest", type: "choice", none: "SHA-1", options: () => ["sha256", "sha384", "sha512"].map((value) => ({ value, label: value.replace("sha", "SHA-") })), help: "auth in the file of the server. Used for tls-auth and for CBC ciphers", show: connects, more: true },
+  { key: "framing", label: "Compression framing", type: "check", help: "For a server with comp-lzo or compress in its settings. Packets get the extra byte, but are never compressed, because compression can leak their contents", show: connects, more: true },
   {
     key: "encryption",
     label: "Cipher proposals",

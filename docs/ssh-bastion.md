@@ -52,3 +52,19 @@ account on the server, or set a password for the server instead. Then:
 - With `portal`, a server is also a terminal on the [SSL VPN portal](ssl-vpn.md).
 - The firewall itself connects to the servers, so policies between zones do not
   apply to that part. The users of each server decide.
+
+## Sessions and recordings
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+```
+fw# set bastion idle-minutes 30 recording-days 30
+fw# commit
+fw# exit
+fw> show recordings
+fw> save-recording 20270102-ann-nas session.cast
+```
+
+- `idle-minutes` ends a session without traffic after this time. Empty means never.
+- `recording-days` says how long recordings are kept. Empty means 90 days.
+- `save-recording` copies a recording from the list to a file, which players for asciinema can show.

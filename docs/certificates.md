@@ -179,6 +179,16 @@ The firewall checks that the key belongs to the certificate, and sorts the certi
 cannot renew an uploaded certificate, so it [reports](monitoring.md) 30, 7 and 1 days before the end that a
 new one is needed.
 
+### From a file
+
+`certificate-import` reads a `.pfx` or `.p12` file, as Windows makes them, or one with PEM text. It asks for the password
+of the file, and puts the certificate and its key in the draft:
+
+```
+fw# certificate-import office office.pfx
+fw# commit
+```
+
 ## A signing request for your company
 
 The firewall makes the private key, which never leaves it, and a signing request. Your company makes the
@@ -202,6 +212,11 @@ certificate from that.
     Then `set certificate office chain` with their answer, as for a certificate that you have.
 
 Until the answer is there, services that need this certificate show a self-made one.
+
+## DNS provider with RFC 2136
+
+With a DNS server of your own that takes dynamic updates, such as BIND, the DNS account has a TSIG key. `key-name` is its
+name, and `key-algorithm` is `hmac-sha256` unless set, or `hmac-sha512`.
 
 ## Limits
 
