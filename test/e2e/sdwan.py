@@ -302,6 +302,7 @@ def t_steering():
     west = fw["west"]
     before = west.api("GET", "/config/draft")["config"]
     def f(c):
+        steer(c)  # a policy of an earlier test that chooses a way out comes before these rules
         c["services"].append({"name": "web", "protocol": "tcp", "ports": ["80"]})
         c["tags"] = [{"name": "voice", "number": 7, "dscp": "ef"}]
         c["tagging"] = [{"name": "calls", "from": "inside", "services": ["calls"], "tag": "voice"}]
