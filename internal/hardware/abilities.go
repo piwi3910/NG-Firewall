@@ -235,7 +235,7 @@ func (m *Monitor) Lacks(c model.Config) []api.Problem {
 		}
 	}
 	for _, i := range c.Interfaces {
-		most := int(integer(m.path("sys/class/net/" + i.Name + "/device/sriov_totalvfs")))
+		most := mostFunctions(m.path("sys/class/net/" + i.Name + "/device"))
 		if n := i.VirtualFunctions; n == nil || *n <= most || !exists(m.path("sys/class/net/"+i.Name)) {
 			continue
 		}

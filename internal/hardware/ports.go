@@ -3,6 +3,7 @@ package hardware
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -65,8 +66,8 @@ func (m *Monitor) ports(last, now *counters) []api.HardwarePort {
 			p.FlowControl = flow(name)
 		}
 		p.Offloads = new(m.offloads(name, p.Queues, droppers))
-		if n := integer(device + "/sriov_totalvfs"); n > 0 {
-			p.VirtualFunctionsMax = some(int(n))
+		if n := mostFunctions(device); n > 0 {
+			p.VirtualFunctionsMax = some(n)
 		}
 		m.describe(&p, dir)
 		if s := text(device + "/current_link_width"); s != "" && s != "0" {
@@ -143,4 +144,11 @@ func firmware(name string) *string {
 		return &s
 	}
 	return nil
+}
+
+// mostFunctions is how many virtual functions the card at this device can
+// make, 0 without SR-IOV. PCI keeps the number in 16 bits.
+func mostFunctions(device string) int {
+	n, _ := strconv.ParseUint(text(device+"/sriov_totalvfs"), 10, 16)
+	return int(n)
 }
