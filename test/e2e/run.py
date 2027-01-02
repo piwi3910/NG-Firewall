@@ -2865,7 +2865,7 @@ def t_tailscale():
         running.append(tailscaled("fw", "ts0", f"{tmp}/root/etc/kvguard/generated/tailscale.json", f"{tmp}/root/run/kvguard-tailscale"))
         status = lambda: next(s for s in api("GET", "/status/vpn") if s["interface"] == "ts0")
         url = wait(lambda: status().get("loginUrl"), "the address to sign in", 60)
-        assert "not signed in" in status()["error"], status()
+        assert "not registered on the Headscale server" in status()["error"], status()
         assert "true" in sign_in(url)
         wait(lambda: status().get("addresses") and not status().get("error"), "the firewall to join", 30)
 
