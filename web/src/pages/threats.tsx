@@ -6,27 +6,28 @@ import { scope, live as onFirewall } from "../scope";
 import { Cell, Check, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
 import { Section } from "./system";
+import { texts } from "../texts/threats";
 
 const useFeeds = () => useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
 
 const settings: Field[] = [
   {
     key: "zones",
-    label: "Zones where the internet comes in",
+    label: "External zones",
     type: "list",
     only: true,
     options: names("zones"),
-    help: "Senders on a list are dropped there. Nobody in the other zones reaches an address on a list",
+    help: texts.zones,
   },
-  { key: "lists", label: "Address objects to block", type: "list", only: true, options: names("addresses"), help: "The lists above, and others you made, such as a feed of your own" },
-  { key: "exceptions", label: "Never block", type: "list", only: true, options: names("addresses"), help: "Address objects to leave alone here. Policies still decide about them" },
+  { key: "lists", label: "Custom blocklists (address objects)", type: "list", only: true, options: names("addresses"), help: texts.lists },
+  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: names("addresses"), help: texts.exceptions },
   {
     key: "earlyDrop",
-    label: "Let the network card do it",
+    label: "Hardware offload (XDP)",
     type: "choice",
-    none: "Where its driver can",
-    options: () => [{ value: "off", label: "Never, only the firewall rules" }],
-    help: "Saves the processor work during an attack. Turn it off if the card misbehaves",
+    none: "Native driver mode, if supported",
+    options: () => [{ value: "off", label: "Disabled, use nftables" }],
+    help: texts.earlyDrop,
   },
 ];
 
@@ -90,17 +91,17 @@ export function Threats() {
   const s = scope.kind === "shared" ? undefined : live.data;
   return (
     <>
-      <PageHead title="Threat blocking" about="IP reputation: drops traffic from and to listed addresses, before any policy." />
+      <PageHead title="Threat blocking" about={texts.threatBlocking} />
       <div className="mb-4 space-y-2 empty:hidden">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {live.error && scope.kind !== "shared" && <Notice tone="bad">{live.error.message}</Notice>}
       </div>
       <Feature
-        title="Block dangerous addresses"
+        title="IP reputation blocking"
         part="threatBlocking"
         value={t?.enabled ? "on" : "off"}
         modes={[
-          { value: "off", label: "Off", about: "Only policies decide." },
+          { value: "off", label: "Off", about: texts.off },
           { value: "on", label: "On", about: t?.lists?.length ? "Drops traffic from and to the addresses on the lists you chose." : "Starts with the recommended lists, which you can change below." },
         ]}
         onChange={(c, v) => {
@@ -108,11 +109,10 @@ export function Threats() {
           turn(c, "threatBlocking", v === "on");
         }}
       >
-        <p className="text-sm text-soft">Needs hardly any memory. The lists are downloaded after the commit and kept up to date.</p>
       </Feature>
       {s?.active && (
         <div className="mb-4 space-y-4">
-          <Panel title="Stopped in the last 24 hours">
+          <Panel title="Packets dropped, last 24 hours">
             <Hours hours={s.hours} />
             {s.ports.length > 0 && (
               <ul className="space-y-1 border-t border-line px-4 py-4 text-sm text-soft">
@@ -124,15 +124,15 @@ export function Threats() {
               </ul>
             )}
           </Panel>
-          <Panel title="Lists in use">
-            <Table sorts head={["List", "Entries", "Packets in 7 days", "Updated"]} empty="">
+          <Panel title="Active feeds">
+            <Table sorts head={["Feed", "Entries", "Packets in 7 days", "Updated"]} empty="">
               {s.lists.map((l) => (
                 <tr key={l.name}>
                   <Cell className="font-medium">{l.name}</Cell>
                   <Cell sort={l.entries} className="tabular-nums">{l.entries.toLocaleString()}</Cell>
                   <Cell sort={l.packetsIn + l.packetsOut} className="tabular-nums">
-                    {l.packetsIn.toLocaleString()} in
-                    <p className="text-xs text-soft">{l.packetsOut.toLocaleString()} out</p>
+                    {l.packetsIn.toLocaleString()} inbound
+                    <p className="text-xs text-soft">{l.packetsOut.toLocaleString()} outbound</p>
                   </Cell>
                   <Cell sort={l.updated}>
                     {l.updated ? when(l.updated) : "—"}
@@ -142,8 +142,8 @@ export function Threats() {
               ))}
             </Table>
           </Panel>
-          <Panel title="Devices to check" className="xl:col-span-2">
-            <Table sorts head={["Device", "Tried to reach", "List", "Attempts", "Last"]} empty="No device inside tried to reach an address on a list in the last seven days.">
+          <Panel title="Potentially compromised devices" className="xl:col-span-2">
+            <Table sorts head={["Device", "Destination", "Feed", "Attempts", "Last seen"]} empty="No device inside tried to reach an address on a list in the last seven days.">
               {s.devices.map((d) => (
                 <tr key={d.address}>
                   <Cell className="font-mono text-xs">{d.address}</Cell>
@@ -157,8 +157,8 @@ export function Threats() {
           </Panel>
         </div>
       )}
-      <Panel title="Ready-made lists">
-        <Table head={["Block", "List", "Terms"]} empty={feeds.error?.message ?? "Loading…"}>
+      <Panel title="Predefined feeds">
+        <Table head={["Block", "Feed", "Terms"]} empty={feeds.error?.message ?? "Loading…"}>
           {(feeds.data ?? []).map((f) => (
             <tr key={f.name}>
               <Cell>

@@ -15,27 +15,28 @@ import { fixedObjects, users } from "../objects";
 import { sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 import { DetectionSettings, type DeviceKind, Found, kindFields, kinds, systems } from "./found";
+import { texts } from "../texts/access";
 
 export const roles = [
-  { value: "admin", label: "Administrator: everything" },
-  { value: "operator", label: "Operator: everything except users, sign-in and the SSH bastion" },
-  { value: "viewer", label: "Viewer: look only" },
-  { value: "updater", label: "Updater: change dynamic objects only" },
-  { value: "metrics", label: "Metrics: read the measurements only" },
+  { value: "admin", label: "Administrator: full access" },
+  { value: "operator", label: "Operator: read-write, except users, authentication and the SSH bastion" },
+  { value: "viewer", label: "Viewer: read-only" },
+  { value: "updater", label: "Updater: dynamic address objects only" },
+  { value: "metrics", label: "Metrics: read metrics only" },
 ];
 
-const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dots, dashes, underscores and @" };
+const nameField: Field = { key: "name", label: "Name", help: texts.name };
 const descriptionField: Field = { key: "description", label: "Description" };
-const roleField: Field = { key: "role", label: "Role on the firewall", type: "choice", none: "None", options: () => roles };
+const roleField: Field = { key: "role", label: "Admin role", help: texts.role, type: "choice", none: "None", options: () => roles };
 const kindsOfAccess = [
   { value: "portal", label: "SSL VPN portal" },
-  { value: "vpn", label: "VPN: every kind into the firewall" },
+  { value: "vpn", label: "VPN: all remote access VPNs" },
   { value: "bastion", label: "SSH bastion" },
-  { value: "websites", label: "Published websites with pre-authentication" },
+  { value: "websites", label: "Published services with pre-authentication" },
   { value: "none", label: "None of these" },
 ];
-const accessField = (help: string): Field => ({ key: "access", label: "Remote access", type: "list", only: true, any: "Whatever names them", options: () => kindsOfAccess, help });
-const accessColumn: Column = { head: "Remote access", cell: (i) => <Words of={(i.access as string[] | undefined)?.map((a) => (a === "vpn" ? "VPN" : a))} any="not limited" /> };
+const accessField: Field = ({ key: "access", label: "Remote access", type: "list", only: true, any: "Implicit, by reference", options: () => kindsOfAccess, help: texts.access });
+const accessColumn: Column = { head: "Remote access", cell: (i) => <Words of={(i.access as string[] | undefined)?.map((a) => (a === "vpn" ? "VPN" : a))} any="unrestricted" /> };
 const nameColumn: Column = {
   head: "Name",
   cell: (i) => (
@@ -60,16 +61,16 @@ export function Users() {
           name="users"
           noun="user"
           title="Users"
-          about="People and programs that sign in, use the VPN or appear in policies."
+          about={texts.users}
           empty="No users yet."
           fresh={() => ({ name: "" })}
           columns={[
             nameColumn,
             roleColumn,
             accessColumn,
-            { head: "Ends", cell: (i) => (i.expires ? ended(i.expires) ? <Tag tone="warn">expired</Tag> : when(String(i.expires)) : "—") },
+            { head: "Expires", cell: (i) => (i.expires ? ended(i.expires) ? <Tag tone="warn">expired</Tag> : when(String(i.expires)) : "—") },
             {
-              head: "Signs in with",
+              head: "Authentication",
               cell: (i) => {
                 const s = live.data?.find((u) => u.name === i.name);
                 return (
@@ -77,7 +78,7 @@ export function Users() {
                     {i.password ? <Tag>password</Tag> : null}
                     {s?.twoFactor && (
                       <>
-                        <Tag tone="good">second factor</Tag>
+                        <Tag tone="good">MFA</Tag>
                         <Button look="quiet" disabled={reset.isPending} onClick={() => reset.mutate(String(i.name))}>
                           Reset
                         </Button>
@@ -88,32 +89,32 @@ export function Users() {
                 );
               },
             },
-            { head: "Last sign-in", cell: (i) => { const t = live.data?.find((u) => u.name === i.name)?.lastSignIn; return t ? when(t) : "—"; } },
+            { head: "Last login", cell: (i) => { const t = live.data?.find((u) => u.name === i.name)?.lastSignIn; return t ? when(t) : "—"; } },
           ]}
           fields={[
             nameField,
             descriptionField,
             roleField,
-            accessField("What the user may use at all, together with what the groups of the user allow. Empty here and there means everything that names the user"),
-            { key: "password", label: "Password", type: "password", help: "At least 10 characters. Empty means the user signs in only through an outside service" },
-            { key: "email", label: "Mail address", help: "The address this user has at an outside sign-in service, such as Google" },
+            accessField,
+            { key: "password", label: "Password", type: "password", help: texts.password },
+            { key: "email", label: "Email address", help: texts.email },
             {
               key: "sshKeys",
               label: "SSH keys",
               type: "items",
-              help: "Public keys for the command line over SSH and for the SSH bastion. A user with a second factor is asked for the code too",
+              help: texts.sshKeys,
               fields: [
-                { key: "name", label: "Name", placeholder: "laptop" },
+                { key: "name", label: "Name", help: texts.name3, placeholder: "laptop" },
                 { key: "key", label: "Public key", placeholder: "ssh-ed25519 AAAA…" },
               ],
             },
-            { ...expiresField, help: "For a guest. After this time the user is refused everywhere. Empty means no end" },
-            { key: "disabled", label: "Turn off this user", type: "check" },
+            { ...expiresField, help: texts.name2 },
+            { key: "disabled", label: "Disabled", help: texts.disabled, type: "check" },
           ]}
         >
           {reset.error && <Notice tone="bad">{reset.error.message}</Notice>}
           {outside.length > 0 && (
-            <Panel title="Signed in through an outside service" className="mt-4">
+            <Panel title="Federated user" className="mt-4">
               <Table head={["Name", "Role", "Groups", "Service"]} empty="">
                 {outside.map((u) => (
                   <tr key={u.name}>
@@ -137,14 +138,14 @@ export function Users() {
         title="Groups"
         empty="No groups yet."
         fresh={() => ({ name: "" })}
-        columns={[nameColumn, roleColumn, accessColumn, { head: "Members", cell: (i) => <Words of={i.members} any="none" /> }, { head: "Outside groups", cell: (i) => <Words of={i.external} /> }]}
+        columns={[nameColumn, roleColumn, accessColumn, { head: "Members", cell: (i) => <Words of={i.members} any="none" /> }, { head: "External groups (IdP)", cell: (i) => <Words of={i.external} /> }]}
         fields={[
           nameField,
           descriptionField,
-          { key: "members", label: "Members", type: "list", only: true, options: users },
+          { key: "members", label: "Members", help: texts.members, type: "list", only: true, options: users },
           roleField,
-          accessField("What the members may use at all. Somebody in several groups may use what any of them allows"),
-          { key: "external", label: "Outside groups", type: "list", help: "Names of groups at your sign-in service, or for Microsoft 365 their object IDs. Their members are in this group too" },
+          accessField,
+          { key: "external", label: "External groups (IdP)", type: "list", help: texts.external },
         ]}
       />
     </div>
@@ -153,16 +154,16 @@ export function Users() {
 
 /** How a device without a password joins through the RADIUS server. */
 const joinFields: Field[] = [
-  { key: "admit", label: "Let it join Wi-Fi and network sockets without a password", type: "check", help: "Where an access point or switch asks the RADIUS server for hardware addresses. For printers and the like, as others can fake the address" },
-  { key: "vlan", label: "VLAN", type: "number", placeholder: "the one of the access point or switch", show: (i) => Boolean(i.admit) },
+  { key: "admit", label: "MAC authentication bypass (MAB)", type: "check", help: texts.admit },
+  { key: "vlan", label: "VLAN", help: texts.vlan, type: "number", placeholder: "the one of the access point or switch", show: (i) => Boolean(i.admit) },
 ];
 
 export const deviceFields: Field[] = [
-  { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" },
+  { key: "name", label: "Name", help: texts.name4 },
   descriptionField,
-  { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: users },
-  { key: "macs", label: "Hardware addresses", type: "list", placeholder: "00:11:22:33:44:55", help: "Phones can use another address on each network. Take the one shown for this network" },
-  { key: "addresses", label: "IP addresses", net: {}, type: "list", options: fixedObjects, help: "Only for a device behind another router" },
+  { key: "user", label: "Owner", help: texts.user, type: "choice", none: "Nobody", options: users },
+  { key: "macs", label: "MAC addresses", type: "list", placeholder: "00:11:22:33:44:55", help: texts.macs },
+  { key: "addresses", label: "IP addresses", net: {}, type: "list", options: fixedObjects, help: texts.addresses },
   ...kindFields,
   ...joinFields,
 ];
@@ -176,10 +177,10 @@ export function Devices() {
       part={onFirewall && !making}
       noun="device"
       title={onFirewall ? "Named devices" : "Devices"}
-      about="Recognised by address, which can be faked, so this does not prove who uses a device."
+      about={texts.onFirewallNamedDevicesDevices}
       empty={onFirewall ? "None yet. Add one from the list above." : "No devices yet."}
       fresh={() => ({ name: "" })}
-      columns={[nameColumn, { head: "Counts as", cell: (i) => [i.kind && kinds[i.kind as DeviceKind]?.label, i.system && systems[i.system as keyof typeof systems]].filter(Boolean).join(" · ") || <span className="text-soft">what is found out</span> }, { head: "Belongs to", cell: (i) => String(i.user ?? "—") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
+      columns={[nameColumn, { head: "Device type", cell: (i) => [i.kind && kinds[i.kind as DeviceKind]?.label, i.system && systems[i.system as keyof typeof systems]].filter(Boolean).join(" · ") || <span className="text-soft">detected</span> }, { head: "Owner", cell: (i) => String(i.user ?? "—") }, { head: "MAC addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
       fields={deviceFields}
     />
   );
@@ -200,44 +201,44 @@ export function Devices() {
 
 const kind = (...t: string[]) => (i: Item) => t.includes(String(i.type));
 const providerFields: Field[] = [
-  { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" },
-  { key: "label", label: "Text on the button", placeholder: "Google", show: kind("oidc", "saml") },
+  { key: "name", label: "Name", help: texts.name5 },
+  { key: "label", label: "Button label", help: texts.label, placeholder: "Google", show: kind("oidc", "saml") },
   {
     key: "type",
-    label: "Type",
+    label: "Type", help: texts.type,
     type: "choice",
     options: () => [
-      { value: "oidc", label: "OpenID Connect, such as Google or Microsoft 365" },
+      { value: "oidc", label: "OpenID Connect (Google, Microsoft Entra ID)" },
       { value: "saml", label: "SAML" },
-      { value: "ldap", label: "LDAP or Active Directory" },
+      { value: "ldap", label: "LDAP / Active Directory" },
       { value: "radius", label: "RADIUS" },
     ],
   },
-  { key: "issuer", label: "Address of the service", placeholder: "https://accounts.google.com", show: kind("oidc"), below: (i) => (String(i.issuer).includes("login.microsoftonline.com") ? <p className="mt-1.5 text-xs text-soft">Put the directory (tenant) ID of your company in this address. The overview of the application in the Entra admin center shows it</p> : null) },
-  { key: "clientId", label: "Client ID", show: kind("oidc") },
-  { key: "clientSecret", label: "Client secret", type: "password", show: kind("oidc") },
-  { key: "metadataUrl", label: "Metadata address", help: "If the service has none, fill in the next three instead", show: kind("saml") },
-  { key: "entityId", label: "Entity ID", show: kind("saml") },
-  { key: "ssoUrl", label: "Sign-in address", show: kind("saml") },
-  { key: "server", label: "Address of the server", placeholder: "ldaps://dc1.example.com", help: "For LDAP it starts with ldaps:// or ldap://, and passwords are always encrypted. For RADIUS a name or IP address, with a port if it is not 1812", show: kind("ldap", "radius") },
-  { key: "secret", label: "Shared secret", type: "password", show: kind("radius") },
-  { key: "baseDn", label: "Where to look for users", placeholder: "dc=example,dc=com", show: kind("ldap") },
-  { key: "bindUser", label: "Account that may look for users", placeholder: "firewall@example.com", show: kind("ldap") },
-  { key: "bindPassword", label: "Password of that account", type: "password", show: kind("ldap") },
-  { key: "userAttribute", label: "Attribute with the user name", help: "Empty means sAMAccountName for Active Directory and uid for others", show: kind("ldap") },
-  { key: "certificate", label: "Certificate", help: "For LDAP only needed if your own authority signed the certificate of the server", show: kind("saml", "ldap") },
-  { key: "domains", label: "Accept only these mail domains", type: "list", placeholder: "example.com", show: kind("oidc", "saml") },
-  { key: "defaultGroup", label: "Everyone it accepts joins", type: "choice", none: "No group: only users and groups named here can sign in", options: making((c) => c.groups.map((g) => ({ value: g.name })), "groups") },
-  { key: "groupsClaim", label: "Name of the list of groups", placeholder: "groups", show: kind("oidc", "saml") },
-  { key: "trustEmail", label: "Accept mail addresses that are not marked as verified", type: "check", help: "Only for a service whose users cannot choose their own address", show: kind("oidc") },
-  { key: "disabled", label: "Turn off without deleting", type: "check" },
+  { key: "issuer", label: "Issuer URL", help: texts.issuer, placeholder: "https://accounts.google.com", show: kind("oidc"), below: (i) => (String(i.issuer).includes("login.microsoftonline.com") ? <p className="mt-1.5 text-xs text-soft">Put the directory (tenant) ID of your company in this address. The overview of the application in the Entra admin center shows it</p> : null) },
+  { key: "clientId", label: "Client ID", help: texts.clientId, show: kind("oidc") },
+  { key: "clientSecret", label: "Client secret", help: texts.clientSecret, type: "password", show: kind("oidc") },
+  { key: "metadataUrl", label: "IdP metadata URL", help: texts.metadataUrl, show: kind("saml") },
+  { key: "entityId", label: "Entity ID", help: texts.entityId, show: kind("saml") },
+  { key: "ssoUrl", label: "SSO URL", help: texts.ssoUrl, show: kind("saml") },
+  { key: "server", label: "Server", placeholder: "ldaps://dc1.example.com", help: texts.server, show: kind("ldap", "radius") },
+  { key: "secret", label: "Shared secret", help: texts.secret, type: "password", show: kind("radius") },
+  { key: "baseDn", label: "Base DN", help: texts.baseDn, placeholder: "dc=example,dc=com", show: kind("ldap") },
+  { key: "bindUser", label: "Bind DN", help: texts.bindUser, placeholder: "firewall@example.com", show: kind("ldap") },
+  { key: "bindPassword", label: "Bind password", help: texts.bindPassword, type: "password", show: kind("ldap") },
+  { key: "userAttribute", label: "Username attribute", help: texts.userAttribute, show: kind("ldap") },
+  { key: "certificate", label: "Certificate", help: texts.certificate, show: kind("saml", "ldap") },
+  { key: "domains", label: "Allowed email domains", help: texts.domains, type: "list", placeholder: "example.com", show: kind("oidc", "saml") },
+  { key: "defaultGroup", label: "Default groups", help: texts.defaultGroup, type: "choice", none: "None: only known users and mapped groups", options: making((c) => c.groups.map((g) => ({ value: g.name })), "groups") },
+  { key: "groupsClaim", label: "Groups claim", help: texts.groupsClaim, placeholder: "groups", show: kind("oidc", "saml") },
+  { key: "trustEmail", label: "Accept unverified email addresses", type: "check", help: texts.trustEmail, show: kind("oidc") },
+  { key: "disabled", label: "Disabled", help: texts.disabled2, type: "check" },
 ];
 const settings: Field[] = [
-  { key: "requireTwoFactor", label: "Users with a password here need a second factor", type: "check" },
-  { key: "identifyDevices", label: "Treat a device as the user's while they are signed in here", type: "check", help: "Policies for that user then apply to the device" },
-  { key: "sessionHours", label: "Hours until signing in again", type: "number", placeholder: "12" },
-  { key: "url", label: "Address of this web interface", placeholder: "https://fw.example.com", help: "Outside services send people back there. Google and Microsoft need a real domain name, not an IP address" },
-  { key: "visitorHost", label: "Name where visitors of published servers sign in", placeholder: "Each server by itself", help: "Such as login.example.com. One sign-in then opens all servers. A certificate of a policy with Pre-authentication must have the name" },
+  { key: "requireTwoFactor", label: "Require MFA for local users", help: texts.requireTwoFactor, type: "check" },
+  { key: "identifyDevices", label: "Map device IP to the signed-in user (User-ID)", type: "check", help: texts.identifyDevices },
+  { key: "sessionHours", label: "Session lifetime (hours)", help: texts.sessionHours, type: "number", placeholder: "12" },
+  { key: "url", label: "External URL of the web interface", placeholder: "https://fw.example.com", help: texts.url },
+  { key: "visitorHost", label: "Authentication portal hostname", placeholder: "Each server by itself", help: texts.visitorHost },
 ];
 
 export function SignInSettings() {
@@ -263,7 +264,7 @@ export function SignInSettings() {
   const base = (config.signIn.url ?? "").replace(/\/+$/, "") || "https://…";
   return (
     <>
-      <PageHead title="Sign-in" about="One administrator with a password here always stays, for when an outside service is down." />
+      <PageHead title="Authentication" about={texts.authentication} />
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       <div className="space-y-4">
         <Panel
@@ -291,7 +292,7 @@ export function SignInSettings() {
             )}</Lines>
           </form>
         </Panel>
-        <Panel title="Outside services">
+        <Panel title="Identity providers">
           <Table head={["Name", "Type", "Address", ""]} empty="None. People sign in with a password on this firewall.">
             {list.map((p, i) => (
               <tr key={p.name} className={offRow(p.disabled)}>
@@ -311,10 +312,10 @@ export function SignInSettings() {
                 <Cell>
                   {p.server ? <code className="break-all">{p.server}</code> : (
                     <>
-                      Give it <code className="break-all">{`${base}/api/v1/sign-in/${p.name}/${end(p.type)}`}</code>
+                      Redirect URI <code className="break-all">{`${base}/api/v1/sign-in/${p.name}/${end(p.type)}`}</code>
                       {visited.map((h) => (
                         <p key={h}>
-                          and for visitors <code className="break-all">{`https://${h}/.ngfw/sign-in/${p.name}/${end(p.type)}`}</code>
+                          and for pre-authentication <code className="break-all">{`https://${h}/.ngfw/sign-in/${p.name}/${end(p.type)}`}</code>
                         </p>
                       ))}
                     </>
@@ -341,7 +342,7 @@ export function SignInSettings() {
               <Plus size={16} /> Add Microsoft 365
             </Button>
             <Button onClick={() => setOpen({ item: { name: "", type: "oidc" }, at: -1 })}>
-              <Plus size={16} /> Add another service
+              <Plus size={16} /> Add identity provider
             </Button>
           </div>
         </Panel>
@@ -349,7 +350,7 @@ export function SignInSettings() {
       {onFirewall && <Visitors />}
       {open && (
         <Editor
-          title={open.at < 0 ? "Add service" : `Edit ${String(open.item.name)}`}
+          title={open.at < 0 ? "Add identity provider" : `Edit ${String(open.item.name)}`}
           fields={providerFields}
           initial={open.item}
           config={config}
@@ -380,8 +381,8 @@ function Visitors() {
   return (
     <div className="mt-4">
       {end.error && <Notice tone="bad">{end.error.message}</Notice>}
-      <Panel title="Visitors of published servers">
-        <Table head={["User", "From", "Since", "Until", "May reach", ""]} empty="Nobody signed in. Add Pre-authentication to a policy that sends visitors to a load balancer with HTTPS.">
+      <Panel title="Pre-authentication sessions">
+        <Table head={["User", "From", "Since", "Until", "Allowed services", ""]} empty="Nobody signed in. Add Pre-authentication to a policy that sends visitors to a load balancer with HTTPS.">
           {(now.data ?? []).map((v) => (
             <tr key={`${v.user} ${v.since}`}>
               <Cell>
@@ -437,7 +438,7 @@ export function Audit() {
   };
   return (
     <>
-      <PageHead title="Audit record" about="Sign-ins and changes, newest first." />
+      <PageHead title="Audit log" about={texts.auditLog} />
       <FilterBar f={filters} first={5} placeholder="Any words, or (user:ann or from:192.168.1.0/24) result:refused">
         <Select label="Time" className="w-auto! max-md:w-full!" value={days} onChange={(v) => set({ days: v })} options={spans} />
       </FilterBar>

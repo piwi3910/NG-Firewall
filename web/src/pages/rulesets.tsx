@@ -13,6 +13,7 @@ import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, Panel, Table } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
 import { PolicyCells } from "./policies";
+import { texts } from "../texts/rulesets";
 
 type Policy = Config["policies"][number];
 type RuleSet = NonNullable<Config["ruleSets"]>[number];
@@ -36,13 +37,13 @@ export const TimeRanges = () => (
     name="timeRanges"
     noun="time range"
     title="Time ranges"
-    about="For policies, updates, schedules, speed tests, reports and notifications."
+    about={texts.timeRanges}
     empty="No time ranges yet."
     fresh={() => ({ name: "", periods: [{ name: "times", days: [], start: "", end: "" }] })}
     columns={[
       nameColumn,
       {
-        head: "Holds",
+        head: "Active",
         cell: (i) => (
           <ul>
             {((i.periods as Period[] | undefined) ?? []).map((p) => (
@@ -54,10 +55,10 @@ export const TimeRanges = () => (
         ),
       },
       {
-        head: "Next",
+        head: "Next start",
         cell: (i, c) => {
           const n = ahead((i.periods as Period[] | undefined) ?? [], c.system?.timezone, 1)[0];
-          return n ? date(n.day) : "never again";
+          return n ? date(n.day) : "expired";
         },
       },
       { head: "Used by", cell: (i, c) => <Words of={users(c, String(i.name))} any="nothing" /> },
@@ -70,7 +71,7 @@ export const TimeRanges = () => (
         label: "Times",
         type: "own",
         edit: (v, onChange, c) => <Times value={(v as Period[] | undefined) ?? []} onChange={onChange} zone={c.system?.timezone} />,
-        help: "A time until that is before the time from is on the next day. The range holds in each of these",
+        help: texts.periods,
       },
     ]}
   />
@@ -155,17 +156,17 @@ export function RuleSets() {
       name="ruleSets"
       noun="rule set"
       title="Rule sets"
-      about="Policies that you write once and apply between several zones."
+      about={texts.ruleSets}
       empty="No rule sets yet. Add one, such as for DNS and time that every network needs, and apply it in a policy."
       fresh={() => ({ name: "", policies: [] })}
       columns={[
         nameColumn,
         { head: "Policies", cell: (i) => String((i.policies as unknown[] | undefined)?.length ?? 0) },
         {
-          head: "Applied in",
+          head: "Referenced by",
           cell: (i, c) => {
             const at = places(c, String(i.name));
-            if (!at.length) return <span className="text-soft">nowhere yet</span>;
+            if (!at.length) return <span className="text-soft">not referenced</span>;
             return (
               <span className="flex flex-wrap gap-x-4">
                 {at.map((p) => (

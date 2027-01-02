@@ -9,13 +9,14 @@ import type { components } from "../schema";
 import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Choice, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Tile } from "../card";
+import { texts } from "../texts/securitycheck";
 
 type Schemas = components["schemas"];
 export type Finding = Schemas["SecurityFinding"];
 
 const tones = { high: "bad", medium: "warn", low: "plain" } as const;
-const weights = { high: "Important", medium: "Look at it", low: "Good to know" };
-const areas = { access: "Who gets in", traffic: "What passes", protection: "Protection", upkeep: "Upkeep" };
+const weights = { high: "High", medium: "Medium", low: "Info" };
+const areas = { access: "Access", traffic: "Traffic", protection: "Threat protection", upkeep: "Maintenance" };
 const results = { passed: { tone: "good", label: "passed" }, failed: { tone: "warn", label: "to do" }, accepted: { tone: "plain", label: "accepted" } } as const;
 
 /** Where a part of the configuration is set, and whether its entries can be opened. */
@@ -38,8 +39,8 @@ export function useSecurityCheck(draft: boolean) {
 }
 
 const acceptFields: Field[] = [
-  { key: "finding", label: "Finding", placeholder: "unused/old-camera", help: "As the list above names it" },
-  { key: "reason", label: "Why it is fine", placeholder: "Only used in the holidays" },
+  { key: "finding", label: "Finding", placeholder: "unused/old-camera", help: texts.finding },
+  { key: "reason", label: "Justification", help: texts.reason, placeholder: "Only used in the holidays" },
 ];
 
 function Findings({ title, list, empty, inDraft, changed, onAccept }: { title: string; list: Finding[]; empty: string; changed: boolean; inDraft: boolean; onAccept: (f: Finding) => void }) {
@@ -68,11 +69,11 @@ function Findings({ title, list, empty, inDraft, changed, onAccept }: { title: s
                 <div className="flex flex-wrap gap-2">
                   {operate && (
                     <Button look="quiet" aria-label={`Accept: ${f.title}`} onClick={() => onAccept(f)}>
-                      Accept…
+                      Accept risk…
                     </Button>
                   )}
                   {place && (
-                    <Link className="az-btn az-btn--secondary" to={place} state={{ back: { to: "/security-check", label: "Security check" } }} aria-label={`Open: ${f.title}`}>
+                    <Link className="az-btn az-btn--secondary" to={place} state={{ back: { to: "/security-check", label: "Security posture" } }} aria-label={`Open: ${f.title}`}>
                       Open
                     </Link>
                   )}
@@ -93,7 +94,7 @@ function Findings({ title, list, empty, inDraft, changed, onAccept }: { title: s
   );
 }
 
-const word = (score: number) => (score >= 90 ? "very good" : score >= 75 ? "good" : score >= 60 ? "can be better" : "needs work");
+const word = (score: number) => (score >= 90 ? "excellent" : score >= 75 ? "good" : score >= 60 ? "fair" : "poor");
 
 function Live() {
   const draft = useDraft().data;
@@ -115,12 +116,12 @@ function Live() {
       {changed && (
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <Choice
-            label="What to check"
+            label="Configuration"
             value={which}
             onChange={setWhich}
             options={[
-              { value: "draft", label: "With your draft" },
-              { value: "running", label: "In force now" },
+              { value: "draft", label: "Candidate (draft)" },
+              { value: "running", label: "Running" },
             ]}
           />
           <p className="text-sm text-soft">{inDraft ? "This includes changes that are not committed yet." : "This is without your draft. Choose the draft to make changes."}</p>
@@ -128,13 +129,13 @@ function Live() {
       )}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label="Score" value={`${r.score}`} about={`of 100, ${word(r.score)}`} />
-        <Tile label="Important" value={`${number("high")}`} about="to do first" />
-        <Tile label="Look at it" value={`${number("medium")}`} about={`and ${number("low")} good to know`} />
-        <Tile label="Checks passed" value={`${passed}`} about={`of ${r.checks.length}`} />
+        <Tile label="High" value={`${number("high")}`} about="to do first" />
+        <Tile label="Medium" value={`${number("medium")}`} about={`and ${number("low")} good to know`} />
+        <Tile label="Passed checks" value={`${passed}`} about={`of ${r.checks.length}`} />
       </div>
-      <Findings title="What makes it safer" list={security} inDraft={inDraft} changed={changed} onAccept={setAccept} empty="Nothing to do. Every check that applies here passed." />
+      <Findings title="Recommendations" list={security} inDraft={inDraft} changed={changed} onAccept={setAccept} empty="Nothing to do. Every check that applies here passed." />
       <Findings
-        title="Advice on policies"
+        title="Policy recommendations"
         list={open.filter((f) => f.kind === "policy")}
         inDraft={inDraft}
         changed={changed}
@@ -179,15 +180,15 @@ function Live() {
 export function SecurityCheck() {
   return (
     <>
-      <PageHead title="Security check" about="Looks for risky settings and unused policies. It changes nothing by itself." />
+      <PageHead title="Security posture" about={texts.securityPosture} />
       {scope.kind !== "shared" && <Live />}
       <CollectionPage
         part
         name="securityCheck.accepted"
         keyField="finding"
-        title="Accepted"
-        about="These do not lower the score."
-        noun="accepted finding"
+        title="Accepted risks"
+        about={texts.acceptedRisks}
+        noun="accepted risk"
         columns={[
           { head: "Finding", cell: (i) => <span className="font-mono">{String(i.finding)}</span> },
           { head: "Why", cell: (i) => String(i.reason ?? "") },

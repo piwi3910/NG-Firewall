@@ -5,7 +5,7 @@ it a server and let the zone they come from in:
 
 === "Web interface"
 
-    1. **Several firewalls › Central management**, part **Manage other firewalls from here**: enter the address where the others reach this one.
+    1. **Multiple firewalls › Central management**, part **Enable central management server**: enter the address where the others reach this one.
     2. **Policies and objects › Zones**: edit the zone they come from and add `central`.
     3. After the commit, **Add firewall** on the page Central management makes the code for the other one.
 
@@ -27,7 +27,7 @@ interface. Both sides remember the key of the other.
 
 - **Work on any of them** from the web interface of the server, with the choice
   above the menu, or with `kvguard -firewall dubai`. On the firewall, `set central
-  server-role viewer`, or **Limit the server** on that page, limits what people at
+  server-role viewer`, or **Restrict server permissions** on that page, limits what people at
   the server may do.
 - **Share configuration.** What is in `central shared <name> config` goes to the
   firewalls you name, or to all. It is written like the rest of the
@@ -56,7 +56,7 @@ interface. Both sides remember the key of the other.
 
 === "Web interface"
 
-    1. **Several firewalls › Central management**: **Add shared configuration** and choose which firewalls get it.
+    1. **Multiple firewalls › Central management**: **Add shared configuration** and choose which firewalls get it.
     2. **Open** it. The menu then shows the pages of the shared configuration, where you add entries as usual.
 
     ![A shared configuration](images/gui/central-management/central!settings.png)

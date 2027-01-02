@@ -8,58 +8,59 @@ import type { Field } from "../form";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names, offField } from "./collections";
 import { Section } from "./system";
+import { texts } from "../texts/ips";
 
 const settings: Field[] = [
   {
     key: "blockSeverity",
-    label: "Policies that block stop",
+    label: "Minimum severity to block",
     type: "choice",
-    none: "Major and critical attacks",
+    none: "Major and critical",
     options: () => [
-      { value: "critical", label: "Only critical attacks" },
-      { value: "minor", label: "Minor attacks and worse" },
-      { value: "informational", label: "Everything a signature finds" },
+      { value: "critical", label: "Critical only" },
+      { value: "minor", label: "Minor and above" },
+      { value: "informational", label: "All signature matches" },
     ],
-    help: "The rest only raises an alert",
+    help: texts.blockSeverity,
   },
   {
     key: "onFailure",
-    label: "While the engine starts or is down, policies that block",
+    label: "When the engine is unavailable", help: texts.onFailure,
     type: "choice",
-    none: "Let traffic pass without inspection",
-    options: () => [{ value: "deny", label: "Stop all their traffic" }],
+    none: "Fail open: pass uninspected",
+    options: () => [{ value: "deny", label: "Fail closed: drop" }],
   },
-  { key: "homeNetworks", label: "Networks to protect", type: "list", only: true, options: names("addresses"), help: "Empty means private networks and the networks of this firewall" },
-  { key: "updateHours", label: "Update signatures every (hours)", type: "number", placeholder: "24" },
+  { key: "homeNetworks", label: "Protected networks (HOME_NET)", type: "list", only: true, options: names("addresses"), help: texts.homeNetworks },
+  { key: "updateHours", label: "Signature update interval (hours)", help: texts.updateHours, type: "number", placeholder: "24" },
 ];
 
 const lists: Field[] = [
   {
     key: "sources",
-    label: "Signature sources",
+    label: "Rule sources",
     type: "items",
-    help: "Empty means the free Emerging Threats list. A source is a .rules or .tar.gz file",
+    help: texts.sources,
     fields: [
-      { key: "name", label: "Name" },
-      { key: "url", label: "Web address" },
+      { key: "name", label: "Name", help: texts.name },
+      { key: "url", label: "URL", help: texts.url },
       offField,
     ],
   },
   {
     key: "exceptions",
-    label: "Exceptions",
+    label: "Signature overrides",
     type: "items",
-    help: "The number of a signature is in the log",
+    help: texts.exceptions,
     fields: [
-      { key: "signature", label: "Signature number" },
+      { key: "signature", label: "Signature ID (SID)", help: texts.signature },
       {
         key: "action",
-        label: "Treatment",
+        label: "Action", help: texts.action,
         type: "choice",
         options: () => [
-          { value: "ignore", label: "Ignore it" },
-          { value: "detect", label: "Only raise an alert" },
-          { value: "block", label: "Always block" },
+          { value: "ignore", label: "Suppress" },
+          { value: "detect", label: "Alert" },
+          { value: "block", label: "Drop" },
         ],
       },
       offField,
@@ -70,9 +71,9 @@ const lists: Field[] = [
 type Inspection = "off" | "detect" | "block";
 
 const modes: Mode<Inspection>[] = [
-  { value: "off", label: "Off", about: "Traffic passes without inspection. Uses no memory." },
-  { value: "detect", label: "Detect only", advised: true, about: "Logs attacks and stops nothing. Shows in some days if normal traffic is taken for an attack." },
-  { value: "block", label: "Detect and block", about: "Also stops the connections of serious attacks." },
+  { value: "off", label: "Off", about: texts.off },
+  { value: "detect", label: "Detect (IDS)", advised: true, about: texts.detectIds },
+  { value: "block", label: "Prevent (IPS)", about: texts.preventIps },
 ];
 
 /** Every policy that is inspected follows the choice. The first time, those are all that let traffic through. */
@@ -95,7 +96,7 @@ export function Ips() {
   const mode = !config.ips?.enabled ? "off" : used.some((p) => p.ips === "block") ? "block" : "detect";
   return (
     <>
-      <PageHead title="Intrusion prevention" about="IPS and IDS with Suricata, for the policies you choose.">
+      <PageHead title="Intrusion prevention" about={texts.intrusionPrevention}>
         <Button disabled={engines.length === 0 || update.isPending || scope.kind === "shared"} onClick={() => update.mutate()}>
           <RefreshCw size={16} /> Update signatures
         </Button>
@@ -103,12 +104,9 @@ export function Ips() {
       <div className="mb-4 space-y-2 empty:hidden">
         {update.error && <Notice tone="bad">{update.error.message}</Notice>}
       </div>
-      <Feature title="Look for attacks" part="ips" value={mode} modes={modes} modules={["platform", "ips"]} onChange={choose}>
+      <Feature title="Mode" part="ips" value={mode} modes={modes} modules={["platform", "ips"]} onChange={choose}>
         {mode === "off" ? (
-          <p className="text-sm text-soft">
-            Needs about 700 MB of memory, and Kubernetes as much for all modules together. Traffic passes while it starts.
-            {used.length > 0 && " Policies ask for inspection now, but their traffic passes without it."}
-          </p>
+          used.length > 0 && <Notice tone="warn">Policies ask for inspection, but their traffic passes without it.</Notice>
         ) : used.length === 0 ? (
           <Notice tone="warn">Nothing is inspected yet. Choose the policies below.</Notice>
         ) : (
@@ -119,12 +117,12 @@ export function Ips() {
       </Feature>
       {mode !== "off" && (
         <PolicyModes
-          title="Traffic to inspect"
-          about="“As its zones” follows the standard on the page Policies."
+          title="Policies"
+          about={texts.policies}
           value={(p) => p.ips ?? "none"}
           modes={[
-            { value: "none", label: "As its zones" },
-            { value: "off", label: "Never" },
+            { value: "none", label: "Zone default" },
+            { value: "off", label: "Disabled" },
             { value: "detect", label: "Detect" },
             { value: "block", label: "Block" },
           ]}
@@ -138,7 +136,7 @@ export function Ips() {
       {scope.kind !== "shared" && (mode !== "off" || engines.length > 0) && (
         <>
           <Panel title="Engines">
-            <Table head={["Policies that", "State", "Signatures", "Of these block"]} empty="None. They start after the commit.">
+            <Table head={["Policies that", "State", "Signatures", "Set to drop"]} empty="None. They start after the commit.">
               {engines.map((e) => (
                 <tr key={e.mode}>
                   <Cell className="font-medium">{e.mode}</Cell>
@@ -147,7 +145,7 @@ export function Ips() {
                   </Cell>
                   <Cell className="tabular-nums">
                     {e.running ? e.signatures.toLocaleString() : "—"}
-                    {e.failed ? <p className="text-xs text-soft">{e.failed.toLocaleString()} not understood</p> : null}
+                    {e.failed ? <p className="text-xs text-soft">{e.failed.toLocaleString()} failed to load</p> : null}
                   </Cell>
                   <Cell className="tabular-nums">{e.running ? e.blocking.toLocaleString() : "—"}</Cell>
                 </tr>
@@ -155,7 +153,7 @@ export function Ips() {
             </Table>
           </Panel>
           {live.data && live.data.sources.length > 0 && (
-            <Panel title="Downloads" className="mt-4">
+            <Panel title="Rule updates" className="mt-4">
               <Table head={["Source", "Signatures", "Last update"]} empty="">
                 {live.data.sources.map((s) => (
                   <tr key={s.name}>

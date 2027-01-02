@@ -5,6 +5,7 @@ import { CollectionPage, Words } from "../collection";
 import { scope } from "../scope";
 import { Button, Cell, Notice, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
+import { texts } from "../texts/webfilters";
 
 const onFirewall = scope.kind !== "shared";
 type Filter = NonNullable<Config["webFilters"]>[number];
@@ -37,7 +38,7 @@ function Test() {
   };
   const title = (c: string) => known.data?.categories.find((x) => x.name === c)?.title ?? c;
   return (
-    <Panel title="Test a website" className="mt-4">
+    <Panel title="URL lookup" className="mt-4">
       <div className="space-y-3 px-4 py-4">
         <form onSubmit={ask} className="flex flex-wrap gap-3">
           <input aria-label="Website" className="field min-w-56 flex-1" placeholder="www.example.com" value={typed} onChange={(e) => setTyped(e.target.value)} />
@@ -71,7 +72,7 @@ function Lists() {
   const { data, error } = useCategories();
   return (
     <Panel title="Categories" className="mt-4">
-      <Table filtered head={["Category", "Websites", "Checked for changes"]} empty={error?.message ?? "Loading…"}>
+      <Table filtered head={["Category", "Websites", "Last checked"]} empty={error?.message ?? "Loading…"}>
         {(data?.categories ?? []).map((c) => (
           <tr key={c.name}>
             <Cell>
@@ -106,37 +107,37 @@ export function WebFilters() {
       name="webFilters"
       noun="web filter"
       title="Web filters"
-      about="Choose a filter in a policy that allows traffic."
+      about={texts.webFilters}
       empty="No web filters yet. Policies that allow traffic allow every website."
       fresh={() => ({ name: "" })}
       columns={[
         nameColumn,
-        { head: "Blocks", cell: (i) => (i.onlyAllowed ? "Everything else" : <Words of={filterWords(i as unknown as Filter, title)} any="nothing" />) },
-        { head: "Always allows", cell: (i) => <Words of={i.allow} any="none" /> },
+        { head: "Blocked categories", cell: (i) => (i.onlyAllowed ? "Default action" : <Words of={filterWords(i as unknown as Filter, title)} any="nothing" />) },
+        { head: "Allowlist", cell: (i) => <Words of={i.allow} any="none" /> },
         { head: "Used by", cell: (i, c) => <Words of={[...c.policies, ...(c.ruleSets ?? []).flatMap((s) => s.policies)].filter((p) => p.webFilter === i.name).map((p) => p.name)} any="no policy" /> },
       ]}
       fields={[
         nameField,
         descriptionField,
-        { key: "onlyAllowed", label: "Block every website that is not allowed below", type: "check" },
+        { key: "onlyAllowed", label: "Allowlist mode: block all other websites", help: texts.onlyAllowed, type: "check" },
         {
           key: "categories",
-          label: "Block these kinds of websites",
+          label: "Blocked categories", help: texts.categories,
           type: "list",
           only: true,
           any: "None",
           options: () => (known.data?.categories ?? []).map((c) => ({ value: c.name, label: c.title })),
           show: (i) => !i.onlyAllowed,
         },
-        { key: "block", label: "Also block", type: "list", placeholder: "example.com", help: "Names below them count too", show: (i) => !i.onlyAllowed },
-        { key: "allow", label: "Always allow", type: "list", placeholder: "school.example.com", help: "Names below them count too. A website often needs others for its pictures or sign-in. The log shows what was blocked" },
+        { key: "block", label: "Custom blocklist", type: "list", placeholder: "example.com", help: texts.block, show: (i) => !i.onlyAllowed },
+        { key: "allow", label: "Allowlist", type: "list", placeholder: "school.example.com", help: texts.allow },
         {
           key: "unnamed",
-          label: "Connections that name no website",
+          label: "Connections without SNI or Host",
           type: "choice",
           none: "Allow",
           options: () => [{ value: "block", label: "Block" }],
-          help: "Such as games, calls and VPNs",
+          help: texts.unnamed,
         },
       ]}
     >

@@ -33,7 +33,7 @@ where it stands. Every feature is there in all three.
        [intrusion prevention](intrusion-prevention.md).
     4. Branches over [SD-WAN](sd-wan.md) or [IPsec](vpn.md), with [BGP and OSPF](routing.md), and
        [one place to manage them all](central-management.md).
-    5. Logs to your [SIEM](siem.md), and [Wi-Fi accounts](wifi-accounts.md) for each person.
+    5. Logs to your [SIEM](siem.md), and [802.1X accounts](wifi-accounts.md) for each person.
 
 - **Homelab**
 
@@ -48,7 +48,7 @@ where it stands. Every feature is there in all three.
     1. The [line of your provider](home-network.md#internet-with-pppoe), and
        [the switch from your old router](home-network.md#replace-the-router-you-have).
     2. [DNS filtering](dns-filtering.md) and [threat blocking](threat-blocking.md) for every device.
-    3. [Guest Wi-Fi](guest-wifi.md), and [hours for children](policies.md#policies-with-hours).
+    3. [Captive portal](guest-wifi.md), and [hours for children](policies.md#policies-with-hours).
     4. [Phones on the way](vpn.md) with a QR code.
 
 </div>

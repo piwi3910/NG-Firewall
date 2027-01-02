@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Printer, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -12,41 +11,42 @@ import { certificates, devices, people } from "../objects";
 import { names } from "./collections";
 import { live as onFirewall } from "../scope";
 import { Section } from "./system";
+import { texts } from "../texts/guests";
 
 type Voucher = components["schemas"]["Voucher"];
 
 const has = (i: Item, method: string) => ((i.methods as string[]) ?? []).includes(method);
 
 const settings: Field[] = [
-  { key: "zones", label: "Zones with guests", type: "list", only: true, options: names("zones"), help: "Every device there sees the page first. Policies still decide where guests may go after that" },
+  { key: "zones", label: "Guest zones", type: "list", only: true, options: names("zones"), help: texts.zones },
   {
     key: "methods",
-    label: "How guests get in",
+    label: "Authentication method",
     type: "list",
     only: true,
     options: () => [
-      { value: "terms", label: "terms: anyone who presses the button" },
-      { value: "voucher", label: "voucher: with a code you hand out" },
-      { value: "user", label: "user: with a name and password" },
+      { value: "terms", label: "terms: click-through (accept terms)" },
+      { value: "voucher", label: "voucher: voucher code" },
+      { value: "user", label: "user: username and password" },
     ],
-    help: "Any of these is enough",
+    help: texts.methods,
   },
-  { key: "users", label: "Who may sign in with a password", type: "list", only: true, options: people, show: (i) => has(i, "user"), help: "Users and groups" },
-  { key: "hours", label: "Hours until a device signs in again", type: "number", placeholder: "24", help: "A voucher has its own time" },
-  { key: "title", label: "Name of the network", placeholder: "Guest Wi-Fi", help: "At the top of the page" },
-  { key: "welcome", label: "Welcome text" },
-  { key: "terms", label: "Terms", type: "paragraphs", help: "Guests accept them when they connect. Each line is a paragraph" },
-  { key: "destination", label: "Web page to offer afterwards", placeholder: "https://example.com" },
+  { key: "users", label: "Allowed users", type: "list", only: true, options: people, show: (i) => has(i, "user"), help: texts.users },
+  { key: "hours", label: "Session lifetime (hours)", type: "number", placeholder: "24", help: texts.hours },
+  { key: "title", label: "Portal title", placeholder: "Guest Wi-Fi", help: texts.title },
+  { key: "welcome", label: "Welcome text", help: texts.welcome },
+  { key: "terms", label: "Terms of use", type: "paragraphs", help: texts.terms },
+  { key: "destination", label: "Redirect URL after login", help: texts.destination, placeholder: "https://example.com" },
   {
     key: "certificate",
-    label: "Certificate of the page",
+    label: "Certificate",
     type: "choice",
-    none: "None, the page has no encryption",
+    none: "None (HTTP)",
     options: certificates,
-    help: "Its first name becomes the address of the page. Signing in with a password needs one",
+    help: texts.certificate,
   },
-  { key: "allow", label: "Reachable without signing in", type: "list", only: true, options: names("addresses"), help: "Address objects, such as your own website. A policy must allow it too" },
-  { key: "devices", label: "Devices that never sign in", type: "list", only: true, options: devices, help: "Such as a printer or a television" },
+  { key: "allow", label: "Walled garden", type: "list", only: true, options: names("addresses"), help: texts.allow },
+  { key: "devices", label: "MAC bypass list", type: "list", only: true, options: devices, help: texts.devices },
 ];
 
 function Live() {
@@ -59,8 +59,8 @@ function Live() {
     <>
       {error && <Notice tone="bad">{error.message}</Notice>}
       {s.data.error && <Notice tone="bad">{s.data.error}</Notice>}
-      <Panel title="Signed in now">
-        <Table sorts head={["Device", "Addresses", "Came in with", "Since", "Until", ""]} empty="No guests are signed in.">
+      <Panel title="Active sessions">
+        <Table sorts head={["Device", "Addresses", "Authentication", "Since", "Expires", ""]} empty="No guests are signed in.">
           {s.data.devices.map((d) => (
             <tr key={d.mac}>
               <Cell>
@@ -81,7 +81,7 @@ function Live() {
               <Cell className="w-0 py-1">
                 {operate && (
                   <Button look="danger" aria-label={`Sign out ${d.hostname ?? d.mac}`} disabled={end.isPending} onClick={() => end.mutate(d.mac)}>
-                    Sign out
+                    Disconnect
                   </Button>
                 )}
               </Cell>
@@ -125,11 +125,11 @@ function Cards({ vouchers, title, onDone }: { vouchers: Voucher[]; title: string
 }
 
 const voucherFields: Field[] = [
-  { key: "count", label: "How many", type: "number", placeholder: "1" },
-  { key: "hours", label: "Hours from the first use", type: "number", placeholder: "24" },
-  { key: "devices", label: "Devices for each", type: "number", placeholder: "1" },
-  { key: "useWithinDays", label: "Days until an unused one ends", type: "number", placeholder: "365" },
-  { key: "description", label: "What they are for", placeholder: "Room 12" },
+  { key: "count", label: "Number of vouchers", help: texts.count, type: "number", placeholder: "1" },
+  { key: "hours", label: "Validity after first use (hours)", help: texts.hours2, type: "number", placeholder: "24" },
+  { key: "devices", label: "Devices per voucher", help: texts.devices2, type: "number", placeholder: "1" },
+  { key: "useWithinDays", label: "Expiry if unused (days)", help: texts.useWithinDays, type: "number", placeholder: "365" },
+  { key: "description", label: "Note", help: texts.description, placeholder: "Room 12" },
 ];
 
 function Create({ config, onPrint, onClose }: { config: Config; onPrint: (v: Voucher[]) => void; onClose: () => void }) {
@@ -188,10 +188,10 @@ function Vouchers() {
   if (list.data.length === 0 && !data.config.guestAccess?.methods?.includes("voucher")) return null;
   const unused = list.data.filter((v) => v.state === "unused");
   return (
-    <Panel title="Vouchers">
+    <Panel title="Vouchers" about={{ doc: "guest-wifi", text: "Access codes for guests. Each has a validity and a number of devices. New ones are valid at once, without a commit." }}>
       {drop.error && <Notice tone="bad">{drop.error.message}</Notice>}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
-        <p className="text-sm text-soft">Codes to hand out. They work at once, without a commit.</p>
+        <span />
         <div className="flex gap-2">
           {unused.length > 0 && (
             <Button onClick={() => setCards(unused)}>
@@ -203,7 +203,7 @@ function Vouchers() {
           </Button>
         </div>
       </div>
-      <Table sorts head={["Code", "State", "Time", "Devices", "Ends", "For", ""]} empty="No vouchers yet.">
+      <Table sorts head={["Code", "State", "Validity", "Devices", "Expires", "Note", ""]} empty="No vouchers yet.">
         {list.data.map((v) => (
           <tr key={v.code}>
             <Cell className="font-mono whitespace-nowrap">
@@ -239,21 +239,18 @@ export function Guests() {
   const { config } = draft.data;
   return (
     <>
-      <PageHead title="Guest Wi-Fi" about="A captive portal: guests accept terms, enter a voucher or sign in first." />
+      <PageHead title="Captive portal" about={texts.captivePortal} />
       <div className="space-y-4">
         <Feature
-          title="Sign-in page for guests"
+          title="Captive portal"
           part="guestAccess"
           value={config.guestAccess?.enabled ? "on" : "off"}
           modes={[
-            { value: "off", label: "Off", about: "Devices get on the network without a page." },
-            { value: "on", label: "On", about: "Every device in the zones you choose sees the page first." },
+            { value: "off", label: "Off", about: texts.off },
+            { value: "on", label: "On", about: texts.on },
           ]}
           onChange={(c, v) => turn(c, "guestAccess", v === "on")}
         >
-          <p className="text-sm text-soft">
-            Then choose the zones and how guests get in. A <Link to="/policies">policy</Link> from that zone must also allow the internet.
-          </p>
         </Feature>
         {onFirewall && <Live />}
         {onFirewall && operate && <Vouchers />}

@@ -1,11 +1,13 @@
 import { useId, useState } from "react";
 import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { type Field, flatten, Input, type Item, unflatten, same } from "../form";
+import type { About } from "../help";
 import { Lines, wholeLine } from "../lines";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
+import { texts } from "../texts/system";
 
-export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "companyAccounts" | "watchdog" | "workloadBackup"; title: string; about?: string; fields: Field[] };
+export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "companyAccounts" | "watchdog" | "workloadBackup"; title: string; about?: About; fields: Field[] };
 
 // The one of this browser comes first.
 const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -70,30 +72,30 @@ const sections: Part[] = [
     key: "system",
     title: "Firewall",
     fields: [
-      { key: "hostname", label: "Host name" },
+      { key: "hostname", label: "Hostname", help: texts.hostname },
       {
         key: "timezone",
         label: "Time zone",
         type: "choice",
         none: "UTC",
         options: () => zones,
-        help: "Schedules and the times in the log follow it",
+        help: texts.timezone,
       },
       {
         key: "keyboard",
-        label: "Keyboard",
+        label: "Keyboard layout",
         type: "choice",
-        none: "As chosen in the installer",
+        none: "Installer default",
         options: () => Object.entries(keyboards).map(([value, label]) => ({ value, label })),
-        help: "For a keyboard connected to the firewall itself",
+        help: texts.keyboard,
       },
       {
         key: "certificate",
-        label: "Certificate of the web interface",
+        label: "Web interface certificate",
         type: "choice",
-        none: "Made by the firewall itself",
+        none: "Self-signed",
         options: certificates,
-        help: "Browsers warn about a certificate that the firewall made itself. Add your own on the page Certificates",
+        help: texts.certificate,
       },
     ],
   },
@@ -164,8 +166,8 @@ function Power() {
   if (!manage) return null;
   return (
     <Panel
-      title="Restart or shut down"
-      about="Shut the firewall down before you unplug it. Changes that are not committed stay in the draft."
+      title="Power"
+      about={texts.power}
       actions={
         <>
           <Button onClick={() => setAsking("shut-down")}>Shut down</Button>

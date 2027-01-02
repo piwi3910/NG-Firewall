@@ -17,7 +17,7 @@ download program on the NAS marks with `cs1`, and lets everything else go first:
 
 === "Web interface"
 
-    1. **Traffic and logs › Speedtest**, part **Short delays on a full line**: **Add connection** and enter both speeds.
+    1. **Traffic and logs › Speedtest**, part **Bufferbloat control (SQM)**: **Add connection** and enter both speeds.
     2. **Policies and objects › Traffic shaping**: **Add bandwidth**.
     3. **Policies and objects › Policies**: **Add policy** with the action **Continue**.
     4. Below **Add**, choose **Traffic shaping** and **Match DSCP**.
@@ -79,7 +79,7 @@ each guest 50 Mbit/s:
 === "Web interface"
 
     1. **Policies and objects › Address objects**: **Add address object** of the type **Device**, and choose the tablet.
-    2. **Policies and objects › Traffic shaping**: add a bandwidth. For one that many devices use, choose **Each address that opens connections**.
+    2. **Policies and objects › Traffic shaping**: add a bandwidth. For one that many devices use, choose **Per source IP**.
     3. **Policies and objects › Policies**: add a policy with the action **Continue** for what the tablet opens.
     4. Add a second one for what others open to the tablet, with **Apply limit to** set to **Destination**.
 

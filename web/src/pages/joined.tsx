@@ -11,7 +11,7 @@ type Peer = components["schemas"]["VpnPeerStatus"];
 export const PeerState = ({ of: s }: { of?: Peer }) => (
   <>
     {s ? <Tag tone={s.connected ? "good" : "plain"}>{s.connected ? "connected" : "not connected"}</Tag> : <Tag>not committed</Tag>}
-    {s?.connected && s.postQuantum !== undefined && <p className="mt-1 text-xs text-soft">{s.postQuantum ? "Post-quantum keys" : "No post-quantum keys"}</p>}
+    {s?.connected && s.postQuantum !== undefined && <p className="mt-1 text-xs text-soft">{s.postQuantum ? "Post-quantum key exchange" : "Classic key exchange"}</p>}
   </>
 );
 
@@ -53,7 +53,7 @@ export function JoinedPanels() {
               </p>
             )}
           </div>
-          <Table head={["Name", "State", ...peerHeads("Connects from")]} empty={!now ? "Commit the draft to start it." : tailscale ? "No other devices yet." : "Not connected to Cloudflare yet."}>
+          <Table head={["Name", "State", ...peerHeads("Edge locations")]} empty={!now ? "Commit the draft to start it." : tailscale ? "No other devices yet." : "Not connected to Cloudflare yet."}>
             {(now?.peers ?? []).map((p) => (
               <tr key={p.name}>
                 <Cell className="font-medium">{p.name}</Cell>

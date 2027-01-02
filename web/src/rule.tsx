@@ -89,7 +89,7 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
             {!!done.ended && ` ${done.ended === 1 ? "One open connection was" : `${done.ended} open connections were`} ended.`}
           </Notice>
           {done.note && <Notice tone="warn">{done.note}</Notice>}
-          <p className="text-sm text-soft">Only this was committed. Other changes in your draft still wait. To take it back, turn the policy off or go back in the history.</p>
+          <p className="text-sm text-soft">Only this rule was committed. Your draft is unchanged.</p>
           <div className="flex justify-end gap-2">
             <Link to={open(done.policy)} className="az-btn az-btn--secondary" onClick={onClose}>
               Open the policy
@@ -119,16 +119,16 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
         }}
       >
         {make.error && <Notice tone="bad">{make.error.message}</Notice>}
-        <Choice label="What to do" value={action} options={[{ value: "block", label: "Block" }, { value: "allow", label: "Allow" }]} onChange={setAction} />
+        <Choice label="Action" value={action} options={[{ value: "block", label: "Block" }, { value: "allow", label: "Allow" }]} onChange={setAction} />
         {kinds.length > 0 && (
           <fieldset className="space-y-2 text-sm">
-            <legend className="mb-1.5 font-medium">What</legend>
+            <legend className="mb-1.5 font-medium">Destination</legend>
             {kinds.map(([k, label, value]) => (
               <label key={k} className="flex items-center gap-2.5">
                 <input type="radio" name="what" className="size-4 shrink-0 accent-accent" checked={what === k} onChange={() => setWhat(k)} />
                 <span className="w-20 shrink-0 text-soft">{label}</span>
                 {k === "site" && what === k ? (
-                  <input aria-label="Website, with everything below it" className="field min-w-0 flex-1" value={site} onChange={(e) => setSite(e.target.value)} />
+                  <input aria-label="Domain and subdomains" className="field min-w-0 flex-1" value={site} onChange={(e) => setSite(e.target.value)} />
                 ) : (
                   <span className="min-w-0 truncate">{value}</span>
                 )}
@@ -137,13 +137,13 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
             {(seen.device || seen.user) && (
               <label className="flex items-center gap-2.5">
                 <input type="radio" name="what" className="size-4 shrink-0 accent-accent" checked={what === ""} onChange={() => setWhat("")} />
-                All traffic
+                Any
               </label>
             )}
           </fieldset>
         )}
         <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">{seen.incoming ? "To whom" : "For whom"}</span>
+          <span className="mb-1.5 block font-medium">{seen.incoming ? "Destination" : "Source"}</span>
           <Select
             value={who}
             onChange={setWho}
@@ -159,11 +159,11 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
           {zone("From", from, (v) => setZones({ ...zones, from: v }), names)}
           {zone("To", to, (v) => setZones({ ...zones, to: v }), names)}
         </div>
-        <p className="text-sm text-soft">Applying commits only this rule, at once, and leaves the rest of your draft alone.{action === "block" && " Open connections end."}</p>
+        <p className="text-sm text-soft">Commits only this rule. Your draft is unchanged.{action === "block" && " Open connections end."}</p>
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
           <Button disabled={!ready || make.isPending} onClick={() => make.mutate(false, { onSuccess: (r) => (onClose(), void go(open(r.policy))) })}>
-            Edit it first
+            Edit before applying
           </Button>
           <Button type="submit" look={action === "block" ? "danger" : "main"} disabled={!ready || make.isPending}>
             {action === "block" ? "Block now" : "Allow now"}

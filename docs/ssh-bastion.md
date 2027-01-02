@@ -62,7 +62,7 @@ are in the same list.
 
 === "Web interface"
 
-    **Remote access › SSH bastion**: choose **Watch** next to a session, or play one under **Recordings**. Idle time is
+    **Remote access › SSH bastion**: choose **Watch** next to a session, or play one under **Session recordings**. Idle time is
     left out unless you want to see it.
 
     ![A recording](images/gui/ssh-bastion/_player.png)
@@ -85,7 +85,7 @@ the command.
 
 === "Web interface"
 
-    1. **Remote access › SSH bastion**: edit the server and choose **Require approval of each session**.
+    1. **Remote access › SSH bastion**: edit the server and choose **Require session approval**.
     2. When somebody connects, they are under **Pending approvals** on the same page. Choose how long the approval holds, and **Approve** or **Deny**.
 
     ![Users who wait](images/gui/ssh-bastion/_approvals.png)
@@ -128,7 +128,7 @@ firewall.
 
 === "Web interface"
 
-    **Remote access › SSH bastion**: edit the server and choose **Sign in with an SSH certificate**. The line with the
+    **Remote access › SSH bastion**: edit the server and choose **SSH certificate authentication**. The line with the
     authority is then under **Connect**.
 
 === "Command line"

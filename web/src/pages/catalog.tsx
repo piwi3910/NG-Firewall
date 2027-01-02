@@ -12,6 +12,7 @@ import type { components } from "../schema";
 import { bytes, Button, Cell, Check, Choice, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
 import { State } from "../feature";
+import { texts } from "../texts/catalog";
 
 type App = components["schemas"]["ContainerApp"];
 type Installed = components["schemas"]["InstalledApp"];
@@ -101,33 +102,25 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
   const [newest, ...others] = app.versions;
   const fields: Field[] = [
     ...(others.length > 0
-      ? [{ key: "version", label: "Version", type: "choice", none: `${newest?.version}, the newest`, options: () => others.map((v) => ({ value: v.version, label: v.version })), help: "Take an earlier one only if you have a reason" } satisfies Field]
+      ? [{ key: "version", label: "Version", type: "choice", none: `${newest?.version}, the newest`, options: () => others.map((v) => ({ value: v.version, label: v.version })), help: texts.version } satisfies Field]
       : []),
     ...app.settings.map((s): Field => ({ key: `setting ${s.name}`, label: s.title, type: s.secret ? "password" : "text", placeholder: s.placeholder, help: s.help })),
-    { key: "from", label: "Who may open it", type: "list", only: true, options: names("zones"), help: joins(chosen, app.machine) ? "Zones whose devices reach the app. A policy is added for each. Devices in the network of the app always do" : "Zones whose devices reach the app. A policy is added for each" },
+    { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: texts.from },
     {
       key: "place",
-      label: app.machine ? "Network" : "Where devices find it",
+      label: app.machine ? "Network" : "Network attachment",
       type: "choice",
-      none: app.machine ? undefined : "At the address of the firewall",
+      none: app.machine ? undefined : "Port mapping on the firewall address",
       options: making(
         (c) => [
           ...c.interfaces
             .filter((i) => i.name !== "apps" && (app.machine ? holdsMachines(i) : ethernet.includes(i.type) && i.mode !== "none" && (zoneOf(i.name) || joins(i, false)) && !c.vrfs?.some((v) => v.interfaces.includes(i.name))))
             .map((i) => ({ value: i.name, label: app.machine ? undefined : `At an address of its own on ${i.name}`, port: i.name, zone: zoneOf(i.name) })),
-          { value: inside, label: app.machine ? "The network for apps, apart from your devices" : "Only in the network for apps" },
+          { value: inside, label: app.machine ? "Container network" : "Container network only" },
         ],
         { kind: "interfaces", with: { type: "bridge", mode: "static" } },
       ),
-      help: !place
-        ? "The app runs in a network of its own, and the firewall forwards its ports"
-        : place === inside
-          ? "Devices need a route to that network, which they have when this firewall is their router"
-          : joins(chosen, app.machine)
-            ? app.machine
-              ? "The machine joins this network as a device of its own, with the whole address. Nothing is forwarded or translated"
-              : "The app joins this bridge, so devices there also find it by themselves"
-            : "The app runs in a network of its own. The firewall answers for it at this address and forwards its ports",
+      help: texts.place,
     },
     ...(place
       ? [
@@ -136,16 +129,16 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
             label: "Address",
             net: { from: (n: Net) => n.interface === place, free: true, only: "ipv4" as const },
             placeholder: chosen?.mode === "dhcp" ? "192.168.1.50" : "A free one",
-            help: chosen?.mode === "dhcp" ? "A free address in that network. Choose one that the router there does not hand out, or reserve it there" : undefined,
+            help: texts.address,
           },
         ]
       : []),
-    { key: "name", label: "Name", placeholder: app.name, help: "Small letters, digits and dashes" },
-    ...(app.hasWeb ? [{ key: "hostName", label: "Publish under a name", placeholder: `${app.name}.example.com`, help: "Optional. The reverse proxy of this firewall then offers its web page under this name, also to the internet if you choose that zone" } satisfies Field] : []),
+    { key: "name", label: "Name", placeholder: app.name, help: texts.name },
+    ...(app.hasWeb ? [{ key: "hostName", label: "Publish through the reverse proxy", placeholder: `${app.name}.example.com`, help: texts.hostName } satisfies Field] : []),
     ...(item.hostName
       ? [
-          { key: "certificate", label: "Certificate", type: "choice", none: "None, without encryption", options: certificates } satisfies Field,
-          { key: "publishTo", label: "Who may open that name", type: "list", only: true, options: names("zones"), help: "Only the web page, and nothing else of the app" } satisfies Field,
+          { key: "certificate", label: "Certificate", help: texts.certificate, type: "choice", none: "None (HTTP)", options: certificates } satisfies Field,
+          { key: "publishTo", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: texts.publishTo } satisfies Field,
         ]
       : []),
   ];
@@ -267,10 +260,10 @@ export function Catalog() {
   const failed = draft.error ?? catalog.error ?? live.error ?? running.error ?? update.error;
   return (
     <>
-      <PageHead title="App catalogue" about="Containers and virtual machines, downloaded when you commit." />
+      <PageHead title="App catalogue" about={texts.appCatalogue} />
       <div className="space-y-5">
         {failed && <Notice tone="bad">{failed.message}</Notice>}
-        <Panel title="Your apps">
+        <Panel title="Installed apps">
           <Table head={["App", "Type", "State", "Version", "Memory", ""]} empty="Nothing is installed yet. Choose an app below.">
             {[
               ...installed.map((c) => {
@@ -430,7 +423,7 @@ export function Catalog() {
                       <Away to={a.website}>Website</Away>
                       {a.docs && <Away to={a.docs}>Docs</Away>}
                       {a.code && <Away to={a.code}>Source</Away>}
-                      {a.versions[0]?.notes && <Away to={a.versions[0].notes}>What is new</Away>}
+                      {a.versions[0]?.notes && <Away to={a.versions[0].notes}>Release notes</Away>}
                     </span>
                     {operate && (
                       <Button aria-label={`Install ${a.title}`} disabled={!!a.problem || !draft.data} onClick={() => setChosen(a)}>
@@ -445,7 +438,7 @@ export function Catalog() {
           <p className="mt-4 text-xs text-soft">Names and logos belong to their owners, who are not connected to Kuvryn Guard and do not endorse it.</p>
         </section>
         {left.length > 0 && (
-          <Panel title="Data left behind">
+          <Panel title="Orphaned volumes">
             <Table head={["Container", "Size", ""]} empty="">
               {left.map((d) => (
                 <tr key={d.name}>
@@ -477,7 +470,7 @@ export function Catalog() {
         </Confirm>
       )}
       {asked?.kind === "erase" && (
-        <Confirm title={`Delete the data of ${asked.name}`} action="Delete for good" busy={erase.isPending} error={erase.error} onClose={() => setAsked(null)} onConfirm={() => erase.mutate(asked.name, { onSuccess: () => setAsked(null) })}>
+        <Confirm title={`Delete the volumes of ${asked.name}`} action="Delete permanently" busy={erase.isPending} error={erase.error} onClose={() => setAsked(null)} onConfirm={() => erase.mutate(asked.name, { onSuccess: () => setAsked(null) })}>
           This cannot be undone, also not by going back to an earlier version of the configuration.
         </Confirm>
       )}

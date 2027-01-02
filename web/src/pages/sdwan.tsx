@@ -16,6 +16,8 @@ import { mono } from "./live";
 import { ofInterface } from "../networks";
 import { fixedObjects, zoneOf } from "../objects";
 import { serviceOptions } from "../services";
+import type { About } from "../help";
+import { texts } from "../texts/sdwan";
 
 type Status = components["schemas"]["SdwanStatus"];
 type Measure = components["schemas"]["SdwanMeasure"];
@@ -34,81 +36,81 @@ const described = (i: Item) => (
 );
 const unit = (value: unknown, unit: string) => (value ? `${value} ${unit}` : "any");
 
-type List = { key: "lines" | "qualities" | "sites"; title: string; about: string; noun: string; empty: string; columns: Column[]; fields: Field[] };
+type List = { key: "lines" | "qualities" | "sites"; title: string; about: About; noun: string; empty: string; columns: Column[]; fields: Field[] };
 
 const lists: List[] = [
   {
     key: "lines",
-    title: "Internet lines",
-    about: "Measured all the time",
-    noun: "line",
+    title: "WAN links",
+    about: texts.wanLinks,
+    noun: "WAN link",
     empty: "No lines. Add each internet connection of this firewall.",
     columns: [
       { head: "Name", cell: described },
       { head: "Interface", cell: (i) => mono(i.interface) },
-      { head: "Measured with", cell: (i) => <Words of={i.targets} any="nothing" /> },
-      { head: "Number", cell: (i) => mono(i.number) },
-      { head: "Share", cell: (i) => mono(i.weight ?? 1) },
+      { head: "Probe target", cell: (i) => <Words of={i.targets} any="nothing" /> },
+      { head: "Link ID", cell: (i) => mono(i.number) },
+      { head: "Weight", cell: (i) => mono(i.weight ?? 1) },
     ],
     fields: [
       { ...nameField, placeholder: "fiber" },
       descriptionField,
-      { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
-      { key: "gateway", label: "Next router", net: { from: ofInterface }, options: fixedObjects, placeholder: "198.51.100.1", help: "Leave this empty for PPPoE and DHCP" },
-      { key: "targets", label: "Measure with", type: "list", options: fixedObjects, placeholder: "9.9.9.9", help: "Addresses on the internet that answer ping. The line works while one of them answers. Two from different owners are best" },
-      { key: "number", label: "Number for tunnels", type: "number", placeholder: "1", help: "From 1 to 4, the same as in the entry of this site below. Traffic between sites prefers the lowest. Not needed without other sites" },
-      { key: "weight", label: "Share of the connections", type: "number", placeholder: "1", help: "Where connections are divided over lines, a line with 3 gets three times as many as one with 1" },
+      { key: "interface", label: "Interface", help: texts.interface, type: "choice", options: names("interfaces") },
+      { key: "gateway", label: "Gateway", net: { from: ofInterface }, options: fixedObjects, placeholder: "198.51.100.1", help: texts.gateway },
+      { key: "targets", label: "Probe targets", type: "list", options: fixedObjects, placeholder: "9.9.9.9", help: texts.targets },
+      { key: "number", label: "Link ID", type: "number", placeholder: "1", help: texts.number },
+      { key: "weight", label: "Weight", type: "number", placeholder: "1", help: texts.weight },
       disabledField,
     ],
   },
   {
     key: "qualities",
-    title: "Quality",
-    about: "Policies choose a line by these",
-    noun: "quality",
+    title: "SLA profiles",
+    about: texts.slaProfiles,
+    noun: "SLA profile",
     empty: "No quality is asked for. Lines are used while they work at all.",
     columns: [
       { head: "Name", cell: described },
-      { head: "Longest delay", cell: (i) => unit(i.latencyMs, "ms") },
-      { head: "Largest variation", cell: (i) => unit(i.jitterMs, "ms") },
-      { head: "Most loss", cell: (i) => unit(i.lossPercent, "%") },
+      { head: "Max latency", cell: (i) => unit(i.latencyMs, "ms") },
+      { head: "Max jitter", cell: (i) => unit(i.jitterMs, "ms") },
+      { head: "Max loss", cell: (i) => unit(i.lossPercent, "%") },
     ],
     fields: [
       { ...nameField, placeholder: "voice" },
       descriptionField,
-      { key: "latencyMs", label: "Longest delay there and back, in milliseconds", type: "number", placeholder: "Any", help: "Calls need about 150 or less" },
-      { key: "jitterMs", label: "Largest variation of the delay, in milliseconds", type: "number", placeholder: "Any", help: "Calls need about 30 or less" },
-      { key: "lossPercent", label: "Most packets that may get lost, in percent", type: "number", placeholder: "Any" },
+      { key: "latencyMs", label: "Maximum latency, RTT (ms)", type: "number", placeholder: "Any", help: texts.latencyMs },
+      { key: "jitterMs", label: "Maximum jitter (ms)", type: "number", placeholder: "Any", help: texts.jitterMs },
+      { key: "lossPercent", label: "Maximum packet loss (%)", help: texts.lossPercent, type: "number", placeholder: "Any" },
     ],
   },
   {
     key: "sites",
     title: "Sites",
-    about: "Enter the same list on every firewall, with this one in it",
+    about: texts.sites,
     noun: "site",
     empty: "No sites. Add this firewall and the others to connect them.",
     columns: [
       { head: "Name", cell: (i, c) => <>{described(i)} {i.name === c.sdwan?.name && <Tag tone="good">this firewall</Tag>}</> },
-      { head: "Role", cell: (i) => (i.hub ? `hub ${i.hub}` : i.direct ? "connects directly" : "through a hub") },
+      { head: "Role", cell: (i) => (i.hub ? `hub ${i.hub}` : i.direct ? "direct tunnels (ADVPN)" : "through a hub") },
       { head: "Networks", cell: (i) => <Words of={i.networks} any="none" /> },
-      { head: "Addresses of its lines", cell: (i) => <Words of={((i.lines as Item[] | undefined) ?? []).map((l) => `${l.number}: ${l.address || "no address"}`)} any="no lines" /> },
+      { head: "WAN endpoints", cell: (i) => <Words of={((i.lines as Item[] | undefined) ?? []).map((l) => `${l.number}: ${l.address || "no address"}`)} any="no endpoints" /> },
     ],
     fields: [
       { ...nameField, placeholder: "warehouse" },
       descriptionField,
-      { key: "publicKey", label: "Public key", help: "This page shows it on the firewall of that site" },
-      { key: "networks", label: "Networks others can reach there", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "10.1.0.0/16" },
-      { key: "hub", label: "Hub number", type: "number", placeholder: "Not a hub", help: "From 1 to 4. All sites connect to the hubs, which pass traffic on between them. The lowest number is preferred, the others take over" },
-      { key: "direct", label: "Connect directly to other sites that allow it too", type: "check", show: (i) => !i.hub, help: "Otherwise traffic to them goes through a hub" },
+      { key: "publicKey", label: "Public key", help: texts.publicKey },
+      { key: "networks", label: "Advertised networks", help: texts.networks, net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "10.1.0.0/16" },
+      { key: "hub", label: "Hub priority", type: "number", placeholder: "Not a hub", help: texts.hub },
+      { key: "direct", label: "Direct spoke-to-spoke tunnels", type: "check", show: (i) => !i.hub, help: texts.direct },
       {
         key: "lines",
-        label: "Internet lines there",
+        label: "WAN endpoints",
         type: "items",
         fields: [
-          { key: "number", label: "Number", placeholder: "1" },
-          { key: "address", label: "Name or address", options: fixedObjects, placeholder: "None of its own" },
+          { key: "number", label: "Link ID", help: texts.number2, placeholder: "1" },
+          { key: "address", label: "Public endpoint (hostname or IP)", help: texts.address, options: fixedObjects, placeholder: "None of its own" },
         ],
-        help: "Leave the address empty for a line that cannot be reached from the internet, such as 4G. Of two sites that connect, one needs an address",
+        help: texts.lines,
       },
       disabledField,
     ],
@@ -116,21 +118,21 @@ const lists: List[] = [
 ];
 
 const settings: Field[] = [
-  { key: "defaultLines", label: "Lines for all other traffic", type: "list", only: true, options: sdwanLines, help: "The first that works carries everything no policy route asks for, also of the firewall itself. Empty leaves the routes alone" },
-  { key: "name", label: "Name of this firewall in the list of sites", options: of("sites"), help: "Leave this empty to use the lines only for the internet" },
-  { key: "zone", label: "Zone of the tunnels", type: "choice", none: "None", options: names("zones"), show: (i) => !!i.name, help: "Policies from and to this zone decide what may pass between sites" },
-  { key: "siteQuality", label: "Quality for traffic between sites", type: "choice", none: "Any line that works", options: sdwanQualities, show: (i) => !!i.name },
-  { key: "port", label: "First UDP port for tunnels", type: "number", placeholder: "51900", show: (i) => !!i.name, help: "80 ports from here are used. The same on every firewall" },
-  { key: "intervalMs", label: "Time between two measurements, in milliseconds", type: "number", placeholder: "500" },
-  { key: "failures", label: "Lost measurements in a row until a line counts as down", type: "number", placeholder: "5" },
+  { key: "defaultLines", label: "Default WAN links", type: "list", only: true, options: sdwanLines, help: texts.defaultLines },
+  { key: "name", label: "Local site", options: of("sites"), help: texts.name },
+  { key: "zone", label: "Tunnel zone", type: "choice", none: "None", options: names("zones"), show: (i) => !!i.name, help: texts.zone },
+  { key: "siteQuality", label: "SLA profile for site-to-site traffic", help: texts.siteQuality, type: "choice", none: "No SLA, any link up", options: sdwanQualities, show: (i) => !!i.name },
+  { key: "port", label: "Base UDP port", type: "number", placeholder: "51900", show: (i) => !!i.name, help: texts.port },
+  { key: "intervalMs", label: "Probe interval (ms)", help: texts.intervalMs, type: "number", placeholder: "500" },
+  { key: "failures", label: "Failure threshold (probes)", help: texts.failures, type: "number", placeholder: "5" },
 ];
 
 const acceleration: Field[] = [
-  { key: "enabled", label: "Accelerate connections between sites", type: "check", help: "For TCP, on lines that are slow, long or lose packets. The firewall of the other site needs this too" },
-  { key: "uncompressed", label: "Do not compress", type: "check", show: (i) => !!i.enabled, help: "Saves processor time on fast lines. Encrypted data is never compressed" },
-  { key: "services", label: "Only these services", type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled, help: "Empty means all TCP connections" },
-  { key: "exceptServices", label: "Services to leave alone", type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled },
-  { key: "exceptAddresses", label: "Addresses to leave alone", type: "list", only: true, options: names("addresses"), show: (i) => !!i.enabled },
+  { key: "enabled", label: "WAN optimization", type: "check", help: texts.enabled },
+  { key: "uncompressed", label: "Disable compression", type: "check", show: (i) => !!i.enabled, help: texts.uncompressed },
+  { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled, help: texts.services },
+  { key: "exceptServices", label: "Excluded services", help: texts.exceptServices, type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled },
+  { key: "exceptAddresses", label: "Excluded addresses", help: texts.exceptAddresses, type: "list", only: true, options: names("addresses"), show: (i) => !!i.enabled },
 ];
 
 // What belongs to one firewall is not part of a shared configuration.
@@ -142,7 +144,7 @@ type Open = { title: string; list?: List; acceleration?: boolean; item: Item; ol
 
 /** The dialog that has the setting with this path in the settings of SD-WAN. */
 function dialogOf(now: Item, [key, old]: string[]): Open | null {
-  if (key === "acceleration") return { title: "Acceleration between sites", acceleration: true, item: (now.acceleration ?? {}) as Item };
+  if (key === "acceleration") return { title: "WAN optimization", acceleration: true, item: (now.acceleration ?? {}) as Item };
   const list = shownLists.find((l) => l.key === key);
   if (!list) return { title: "SD-WAN settings", item: now };
   const item = (now[list.key] as Item[] | undefined)?.find((x) => x.name === old);
@@ -260,7 +262,7 @@ export function Sdwan() {
   if (asked) return createPortal(dialogs, document.body);
   return (
     <>
-      <PageHead title="SD-WAN" about="Several internet lines as one, and sites connected over the best line.">
+      <PageHead title="SD-WAN" about={texts.sdWan}>
         <Button onClick={() => setOpen({ title: "SD-WAN settings", item: now })}>
           <Pencil size={16} /> Settings
         </Button>
@@ -323,10 +325,11 @@ export function Sdwan() {
           </Panel>
         ))}
         <Panel
-          title={<>Acceleration {config.sdwan?.acceleration?.enabled ? <Tag tone="good">on</Tag> : <Tag>off</Tag>}</>}
-          about="Makes connections between sites faster on lines that are slow, long or lose packets"
+          title="WAN optimization"
+          state={config.sdwan?.acceleration?.enabled ? <Tag tone="good">on</Tag> : <Tag>off</Tag>}
+          about={texts.wanOptimization}
           actions={
-            <Button onClick={() => setOpen({ title: "Acceleration between sites", acceleration: true, item: (now.acceleration ?? {}) as Item })}>
+            <Button onClick={() => setOpen({ title: "WAN optimization", acceleration: true, item: (now.acceleration ?? {}) as Item })}>
               <Pencil size={16} /> Change
             </Button>
           }
@@ -353,7 +356,7 @@ function Accelerated() {
       <p className="flex flex-wrap items-center gap-1.5">
         {s.sites.map((x) => (
           <Tag key={x.name} tone={x.ready ? "good" : "plain"}>
-            {x.name}: {x.ready ? "takes part" : "off or not reachable"}
+            {x.name}: {x.ready ? "active" : "off or not reachable"}
           </Tag>
         ))}
       </p>
@@ -437,7 +440,7 @@ function Collect() {
   };
   return (
     <div>
-      <Button onClick={() => void collect()} disabled={busy} title="Adds missing firewalls and corrects the keys. The server gets the same list">
+      <Button onClick={() => void collect()} disabled={busy} title="Adds missing sites and updates public keys, also on the central server">
         <Download size={16} /> Collect from the firewalls
       </Button>
       {note && (
@@ -450,9 +453,9 @@ function Collect() {
 }
 
 const states = {
-  up: { tone: "good", label: "works" },
+  up: { tone: "good", label: "up" },
   down: { tone: "bad", label: "down" },
-  waiting: { tone: "plain", label: "measuring" },
+  waiting: { tone: "plain", label: "probing" },
   unmeasured: { tone: "plain", label: "not measured" },
 } as const;
 
@@ -479,8 +482,8 @@ function Now({ status }: { status: Status }) {
     <>
       {error && <Notice tone="bad">{error}</Notice>}
       {lines.length + tunnels.length > 0 && (
-        <Panel title="Measured now">
-          <Table head={["Way", "Over", "State", "Delay", "Variation", "Loss"]} empty="Nothing is measured.">
+        <Panel title="SLA measurements">
+          <Table head={["Path", "Link", "State", "Latency", "Jitter", "Loss"]} empty="Nothing is measured.">
             {[
               ...lines.map((l) => (
                 <tr key={`line ${l.name}`}>
@@ -504,7 +507,7 @@ function Now({ status }: { status: Status }) {
         </Panel>
       )}
       {choices.length > 0 && (
-        <Panel title="In use now">
+        <Panel title="Active paths">
           <Table head={["Traffic", "To", "Takes"]} empty="">
             {choices.map((c) => (
               <tr key={`${c.policyRoute} ${c.to}`}>
@@ -512,8 +515,8 @@ function Now({ status }: { status: Status }) {
                 <Cell>{c.to}</Cell>
                 <Cell>
                   <span className="flex flex-wrap items-center gap-1.5">
-                    {c.ways.length ? c.ways.join(", ") : c.to === "internet" ? "the routing table" : <Tag tone="bad">not reachable</Tag>}
-                    {c.ways.length > 0 && !c.goodEnough && <Tag tone="warn">worse than asked for</Tag>}
+                    {c.ways.length ? c.ways.join(", ") : c.to === "internet" ? "the routing table" : <Tag tone="bad">unreachable</Tag>}
+                    {c.ways.length > 0 && !c.goodEnough && <Tag tone="warn">SLA violated</Tag>}
                   </span>
                 </Cell>
               </tr>

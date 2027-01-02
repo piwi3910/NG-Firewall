@@ -5,6 +5,7 @@ import type { Field, Item } from "../form";
 import type { components } from "../schema";
 import { live } from "../scope";
 import { Button, Cell, duration, Notice, Panel, Table, Tag } from "../ui";
+import { texts } from "../texts/wifi";
 
 type Card = components["schemas"]["WifiCard"];
 type Found = components["schemas"]["WifiFound"];
@@ -22,7 +23,7 @@ export function useNetworks(): Found[] {
 }
 
 const securities: Record<string, string> = {
-  "wpa2-wpa3": "Password, WPA2 and WPA3", wpa3: "Password, only WPA3", wpa2: "Password, only WPA2", accounts: "An account for everybody (Enterprise)", open: "Open, no password",
+  "wpa2-wpa3": "WPA2/WPA3-Personal", wpa3: "WPA3-Personal (SAE)", wpa2: "WPA2-Personal (PSK)", accounts: "WPA2/WPA3-Enterprise (802.1X)", open: "Open",
 };
 const is = (role: string) => (i: Item) => i.type === "wifi" && i["wifi.role"] === role;
 const ap = is("access-point");
@@ -60,53 +61,52 @@ export function wifiFields(cards: Card[], found: Found[], countries: { value: st
   return [
     {
       key: "wifi.role",
-      label: "What the card does",
+      label: "Mode", help: texts.wifiRole,
       type: "choice",
-      none: "Nothing, it is off",
+      none: "Disabled",
       show: (i) => i.type === "wifi",
       options: (_, i) =>
         [
-          { value: "client", label: "Client: joins a Wi-Fi network" },
-          { value: "access-point", label: "Access point: makes a Wi-Fi network" },
+          { value: "client", label: "Client (station)" },
+          { value: "access-point", label: "Access point (AP)" },
         ].filter((o) => o.value === i["wifi.role"] || !cards.length || (find(i.name) ? find(i.name)!.roles.some((r) => r === o.value) : free(o.value, i).length > 0)),
       then: (v) => (v === "client" ? { mode: "dhcp", ipv6Mode: "auto", "wifi.band": undefined, "wifi.channel": undefined, "wifi.width": undefined, "wifi.isolate": undefined, parent: undefined } : { "wifi.fourAddress": undefined, parent: undefined }),
     },
     {
       key: "parent",
-      label: "Card",
+      label: "Radio", help: texts.parent,
       type: "choice",
-      none: "This is the card itself",
+      none: "Primary interface",
       show: (i) => wifi(i) && (Boolean(i.parent) || (!find(i.name) && free(String(i["wifi.role"]), i).length > 0)),
       options: (_, i) => keep(free(String(i["wifi.role"]), i).map((x) => ({ value: x.name, label: `${x.name}, next to its access point` })), i.parent),
       then: (v) => (v ? { "wifi.country": undefined, "wifi.band": undefined, "wifi.channel": undefined, "wifi.width": undefined } : {}),
     },
-    { key: "wifi.ssid", label: "Name of the network (SSID)", show: wifi, options: (_, i) => (is("client")(i) ? found.map((n) => ({ value: n.ssid, label: `${n.ssid} (${n.band} GHz, ${n.signalDbm ?? "?"} dBm)` })) : []) },
-    { key: "wifi.security", label: "Security", type: "choice", none: securities["wpa2-wpa3"], show: wifi, options: (_, i) => Object.entries(securities).filter(([v]) => v !== "wpa2-wpa3" && (v !== "accounts" || ap(i))).map(([value, label]) => ({ value, label })), help: "6 GHz needs WPA3. Accounts are on the page Wi-Fi accounts" },
-    { key: "password", label: "Password of the network", type: "password", show: needsPassword, help: "8 to 63 characters" },
-    { key: "wifi.country", label: "Country", type: "choice", none: "Choose", show: (i) => wifi(i) && !i.parent, options: () => countries, help: "Decides which channels are allowed" },
+    { key: "wifi.ssid", label: "SSID", help: texts.wifiSsid, show: wifi, options: (_, i) => (is("client")(i) ? found.map((n) => ({ value: n.ssid, label: `${n.ssid} (${n.band} GHz, ${n.signalDbm ?? "?"} dBm)` })) : []) },
+    { key: "wifi.security", label: "Security", type: "choice", none: securities["wpa2-wpa3"], show: wifi, options: (_, i) => Object.entries(securities).filter(([v]) => v !== "wpa2-wpa3" && (v !== "accounts" || ap(i))).map(([value, label]) => ({ value, label })), help: texts.wifiSecurity },
+    { key: "password", label: "Passphrase", type: "password", show: needsPassword, help: texts.password },
+    { key: "wifi.country", label: "Regulatory domain (country)", type: "choice", none: "Choose", show: (i) => wifi(i) && !i.parent, options: () => countries, help: texts.wifiCountry },
     {
       key: "wifi.band",
-      label: "Band",
+      label: "Band", help: texts.wifiBand,
       type: "choice",
       none: no5 ? "Choose" : "5 GHz",
       show: own,
       then: () => ({ "wifi.channel": undefined, "wifi.width": undefined }),
-      options: (_, i) => keep([{ value: "2.4", label: "2.4 GHz: reaches further, slower" }, { value: "6", label: "6 GHz: fastest, only new devices" }].filter((o) => usable(i, o.value)), i["wifi.band"]),
+      options: (_, i) => keep([{ value: "2.4", label: "2.4 GHz" }, { value: "6", label: "6 GHz" }].filter((o) => usable(i, o.value)), i["wifi.band"]),
     },
     {
       key: "wifi.channel",
-      label: "Channel",
+      label: "Channel", help: texts.wifiChannel,
       type: "choice",
       number: true,
       none: "Automatic",
       show: own,
       options: (_, i) => keep((at(i)?.channels ?? []).filter((c) => c.accessPoint || (!known(i) && !c.radar)).map((c) => ({ value: String(c.number), label: String(c.number) })), i["wifi.channel"]),
-      below: (i) => (card(i) && !known(i) ? <p className="mt-1 text-xs text-soft">After the commit, only what the country allows</p> : null),
     },
-    { key: "wifi.width", label: "Width of the channel", type: "choice", number: true, none: "Automatic", show: own, more: true, options: (_, i) => keep([20, 40, 80, 160].filter((n) => n <= (at(i)?.width ?? (band(i) === "2.4" ? 40 : 160))).map((n) => ({ value: String(n), label: `${n} MHz` })), i["wifi.width"]), help: "Wider is faster, and disturbs more neighbors" },
-    { key: "wifi.isolate", label: "Keep devices on this network apart", type: "check", show: ap, help: "For guests" },
-    { key: "wifi.hidden", label: "The name of the network is hidden", type: "check", show: wifi, more: true, help: "This does not protect it" },
-    { key: "wifi.fourAddress", label: "Can be in a bridge (4-address mode)", type: "check", show: (i) => is("client")(i) && (Boolean(i["wifi.fourAddress"]) || card(i)?.fourAddress !== false), more: true, help: "Only when the other access point has this too, often called WDS. Without it, use an address and a zone of its own" },
+    { key: "wifi.width", label: "Channel width", type: "choice", number: true, none: "Automatic", show: own, more: true, options: (_, i) => keep([20, 40, 80, 160].filter((n) => n <= (at(i)?.width ?? (band(i) === "2.4" ? 40 : 160))).map((n) => ({ value: String(n), label: `${n} MHz` })), i["wifi.width"]), help: texts.wifiWidth },
+    { key: "wifi.isolate", label: "Client isolation", type: "check", show: ap, help: texts.wifiIsolate },
+    { key: "wifi.hidden", label: "Hidden SSID", type: "check", show: wifi, more: true, help: texts.wifiHidden },
+    { key: "wifi.fourAddress", label: "4-address mode (WDS)", type: "check", show: (i) => is("client")(i) && (Boolean(i["wifi.fourAddress"]) || card(i)?.fourAddress !== false), more: true, help: texts.wifiFourAddress },
   ];
 }
 
@@ -145,12 +145,12 @@ export function WifiPanels() {
         <Notice key={c.name} tone="info">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>{c.name} is a Wi-Fi card, but is set up as a port. As Wi-Fi it can join a network or make one.</span>
-            {operate && <Button onClick={() => edit.mutate((x) => { x.interfaces.find((i) => i.name === c.name)!.type = "wifi"; })}>Use it as Wi-Fi</Button>}
+            {operate && <Button onClick={() => edit.mutate((x) => { x.interfaces.find((i) => i.name === c.name)!.type = "wifi"; })}>Configure</Button>}
           </div>
         </Notice>
       ))}
-      <Panel title="Wi-Fi cards">
-        <Table head={["Card", "Can be", "Networks at a time", "Bands for an access point", "Country rules"]} empty="">
+      <Panel title="Radios">
+        <Table head={["Radio", "Supported modes", "Maximum SSIDs", "AP bands", "Regulatory domain"]} empty="">
           {cards.map((c) => (
             <tr key={c.name}>
               <Cell>
@@ -179,8 +179,8 @@ export function WifiPanels() {
         </Table>
       </Panel>
       {devices.length > 0 && (
-        <Panel title="Devices on our Wi-Fi">
-          <Table head={["Device", "Network", "Signal", "Speed in / out", "Connected"]} empty="">
+        <Panel title="Associated clients">
+          <Table head={["Device", "Network", "Signal (RSSI)", "RX / TX rate", "Connected"]} empty="">
             {devices.map((d) => (
               <tr key={d.mac}>
                 <Cell className="font-mono">{d.mac}</Cell>
@@ -194,16 +194,15 @@ export function WifiPanels() {
         </Panel>
       )}
       {looker && operate && (
-        <Panel title="Wi-Fi networks around">
+        <Panel title="Site survey" about={{ doc: "wifi", text: "Scans for networks in range, with their signal strength and channels. Use it to find a free channel, or a network that the card can join as a client. It can interrupt the access point for some seconds." }}>
           <div className="flex flex-wrap items-center gap-3 p-4">
             <Button disabled={scan.isFetching} onClick={() => void scan.refetch()}>
               <Search size={16} /> {scan.isFetching ? "Scanning…" : "Scan"}
             </Button>
-            <span className="text-sm text-soft">Shows which networks a client can join, and which channels the neighbors use.</span>
           </div>
           {scan.error && <Notice tone="bad">{scan.error.message}</Notice>}
           {scan.data && (
-            <Table head={["Network", "Signal", "Band", "Channel", "Security"]} empty="No network in reach.">
+            <Table head={["Network", "Signal (RSSI)", "Band", "Channel", "Security"]} empty="No network in reach.">
               {scan.data.map((n) => (
                 <tr key={n.accessPoint}>
                   <Cell>

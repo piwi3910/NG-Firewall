@@ -9,6 +9,7 @@ import { scope } from "../scope";
 import { Cell, Check, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField } from "./collections";
 import { Section } from "./system";
+import { texts } from "../texts/time";
 
 type Source = components["schemas"]["TimeSourceStatus"];
 type Device = components["schemas"]["TimeDevice"];
@@ -16,21 +17,21 @@ type Ability = components["schemas"]["PtpAbility"];
 type Precise = components["schemas"]["PtpPort"];
 
 const kinds: Record<string, string> = {
-  server: "Time server",
-  pool: "Pool of time servers",
-  gps: "GPS or other satellite receiver",
-  pulse: "Pulse each second (PPS)",
-  ptp: "PTP server on the network",
-  clock: "Hardware clock of this machine",
+  server: "NTP server",
+  pool: "NTP pool",
+  gps: "GNSS receiver (GPS)",
+  pulse: "PPS",
+  ptp: "PTP grandmaster",
+  clock: "PTP hardware clock (PHC)",
 };
 
 const states: Record<Source["state"], { label: string; tone: "good" | "plain" | "warn" | "bad" }> = {
-  followed: { label: "followed", tone: "good" },
-  combined: { label: "counts too", tone: "good" },
-  spare: { label: "spare", tone: "plain" },
-  wrong: { label: "disagrees", tone: "bad" },
-  unsteady: { label: "unsteady", tone: "warn" },
-  unusable: { label: "no good answer", tone: "warn" },
+  followed: { label: "selected", tone: "good" },
+  combined: { label: "combined", tone: "good" },
+  spare: { label: "candidate", tone: "plain" },
+  wrong: { label: "falseticker", tone: "bad" },
+  unsteady: { label: "unstable", tone: "warn" },
+  unusable: { label: "unusable", tone: "warn" },
 };
 
 /** A short time with a unit that fits. */
@@ -57,43 +58,42 @@ const precisePorts = (abilities: Ability[]) =>
   );
 /** What both sides of PTP have to agree on. */
 const agreed = (show?: (i: Item) => boolean): Field[] => [
-  { key: "transport", label: "Messages travel over", type: "choice", none: "IPv4", options: () => [{ value: "ipv6", label: "IPv6" }, { value: "ethernet", label: "Ethernet, without addresses" }], show, help: "The same on both sides. A port that is part of a bridge needs Ethernet" },
-  { key: "domain", label: "Domain", type: "number", placeholder: "0", show, more: true, help: "From 0 to 127, the same on both sides" },
-  { key: "delay", label: "Measure the way", type: "choice", none: "From end to end", options: () => [{ value: "peer-to-peer", label: "From neighbor to neighbor" }], show, more: true, help: "From neighbor to neighbor needs switches that know PTP, or a direct cable" },
+  { key: "transport", label: "Transport", type: "choice", none: "UDP over IPv4", options: () => [{ value: "ipv6", label: "UDP over IPv6" }, { value: "ethernet", label: "Layer 2 (Ethernet)" }], show, help: texts.transport },
+  { key: "domain", label: "PTP domain", type: "number", placeholder: "0", show, more: true, help: texts.domain },
+  { key: "delay", label: "Delay mechanism", type: "choice", none: "End-to-end (E2E)", options: () => [{ value: "peer-to-peer", label: "Peer-to-peer (P2P)" }], show, more: true, help: texts.delay },
 ];
 
 const sourceFields = (devices: Device[], abilities: Ability[], can: ReturnType<typeof useHardware>["can"]): Field[] => {
   const of = (kind: string) => () => devices.filter((d) => d.kind === kind).map((d) => ({ value: d.path, label: `${d.label} (${d.path})` }));
-  const found = "The list shows what is connected now. You can also type a device";
   return [
     nameField,
-    { key: "type", label: "Kind", type: "choice", options: (_, i) => Object.entries(kinds).filter(([k]) => k === i.type || k === "server" || k === "pool" || k === "ptp" || can(k as "gps" | "pulse" | "clock")).map(([value, label]) => ({ value, label })) },
-    { key: "address", label: "Name or address", options: fixedObjects, placeholder: "time.example.com", show: remote },
-    { key: "nts", label: "Encrypt and check the answers (NTS)", type: "check", show: (i) => remote(i) && !i.key, help: "The server must offer it, such as time.cloudflare.com and nts.netnod.se" },
-    { key: "key", label: "Key", type: "choice", none: "No key", options: keys, show: (i) => remote(i) && !i.nts, help: "For a server that signs its answers with a key you both know" },
-    { key: "device", label: "Receiver", options: of("gps"), placeholder: "/dev/ttyACM0", show: (i) => i.type === "gps", help: `On a USB or serial port. ${found}` },
-    { key: "device", label: "Pulse", options: of("pulse"), placeholder: "/dev/pps0", show: (i) => i.type === "pulse", help: `It says when a second starts, not which one, so it needs another source too. ${found}` },
-    { key: "device", label: "Clock", options: of("clock"), placeholder: "/dev/ptp0", show: (i) => i.type === "clock", help: `Something else must keep it right, such as the host of a virtual machine. ${found}` },
-    { key: "interface", label: "Interface", type: "choice", options: precisePorts(abilities), show: (i) => i.type === "ptp", help: "The firewall finds the server in the network of this interface. Time stamps in hardware are far more exact than in software" },
+    { key: "type", label: "Type", help: texts.type, type: "choice", options: (_, i) => Object.entries(kinds).filter(([k]) => k === i.type || k === "server" || k === "pool" || k === "ptp" || can(k as "gps" | "pulse" | "clock")).map(([value, label]) => ({ value, label })) },
+    { key: "address", label: "Hostname or IP", help: texts.address, options: fixedObjects, placeholder: "time.example.com", show: remote },
+    { key: "nts", label: "NTS", type: "check", show: (i) => remote(i) && !i.key, help: texts.nts },
+    { key: "key", label: "Key", type: "choice", none: "None", options: keys, show: (i) => remote(i) && !i.nts, help: texts.key },
+    { key: "device", label: "GNSS device", options: of("gps"), placeholder: "/dev/ttyACM0", show: (i) => i.type === "gps", help: texts.device },
+    { key: "device", label: "PPS device", options: of("pulse"), placeholder: "/dev/pps0", show: (i) => i.type === "pulse", help: texts.device2 },
+    { key: "device", label: "Clock", options: of("clock"), placeholder: "/dev/ptp0", show: (i) => i.type === "clock", help: texts.device3 },
+    { key: "interface", label: "Interface", type: "choice", options: precisePorts(abilities), show: (i) => i.type === "ptp", help: texts.interface },
     ...agreed((i) => i.type === "ptp"),
     descriptionField,
-    { key: "pulseDevice", label: "Separate pulse of the receiver", options: of("pulse"), placeholder: "/dev/pps0", show: (i) => i.type === "gps", more: true, help: "A pulse on the same cable is found by itself" },
-    { key: "offsetMs", label: "Correction in milliseconds", type: "number", placeholder: "0", show: (i) => i.type === "gps" || i.type === "clock", more: true, help: "Added to the time of the device. For a receiver without a pulse, how long after the second its message starts" },
-    { key: "prefer", label: "Prefer this source", type: "check", more: true },
-    { key: "disabled", label: "Turn off without deleting", type: "check", more: true },
+    { key: "pulseDevice", label: "PPS refclock", options: of("pulse"), placeholder: "/dev/pps0", show: (i) => i.type === "gps", more: true, help: texts.pulseDevice },
+    { key: "offsetMs", label: "Offset (ms)", type: "number", placeholder: "0", show: (i) => i.type === "gps" || i.type === "clock", more: true, help: texts.offsetMs },
+    { key: "prefer", label: "Preferred", help: texts.prefer, type: "check", more: true },
+    { key: "disabled", label: "Disabled", help: texts.disabled, type: "check", more: true },
   ];
 };
 
 const keys = making((c: Config) => (c.timeKeys ?? []).map((k) => ({ value: k.id, label: `Key ${k.id}` })), "timeKeys");
 
 const servers: Field[] = [
-  { key: "servers", label: "Time servers", type: "list", options: fixedObjects, placeholder: "pool.ntp.org", help: "Three or more let the firewall notice one that is wrong" },
+  { key: "servers", label: "NTP sources", type: "list", options: fixedObjects, placeholder: "pool.ntp.org", help: texts.servers },
 ];
 
 const answers: Field[] = [
-  { key: "intercept", label: "Also answer devices that ask another time server", type: "check", help: "For devices with a fixed time server, or without internet access" },
-  { key: "keepServing", label: "Give the time even if no source ever answered", type: "check", help: "For a network without internet: the devices then agree with each other, even if the time is wrong" },
-  { key: "certificate", label: "Certificate for encrypted requests (NTS)", type: "choice", none: "No encryption", options: certificates, help: "Devices then ask by a name in this certificate" },
+  { key: "intercept", label: "Redirect external NTP requests (NTP interception)", type: "check", help: texts.intercept },
+  { key: "keepServing", label: "Local stratum (serve time when unsynchronized)", type: "check", help: texts.keepServing },
+  { key: "certificate", label: "NTS server certificate", type: "choice", none: "None", options: certificates, help: texts.certificate },
 ];
 
 /** Which zones may ask, so that nobody has to look for it on the page Zones. */
@@ -101,7 +101,7 @@ function Asking({ config }: { config: Config }) {
   const edit = useEdit();
   const { operate } = useRights();
   return (
-    <Panel title="Who may ask this firewall" about="Devices in these zones can use the firewall as their time server. Those that get their address from it learn this by themselves.">
+    <Panel title="Access control" about={texts.accessControl}>
       <div className="space-y-3 p-4">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -128,16 +128,16 @@ function Asking({ config }: { config: Config }) {
 }
 
 const doing: Record<Precise["state"], { label: string; tone: "good" | "warn" | "bad" }> = {
-  following: { label: "gets the time", tone: "good" },
-  serving: { label: "gives the time", tone: "good" },
-  waiting: { label: "waits", tone: "warn" },
-  fault: { label: "does not work", tone: "bad" },
+  following: { label: "time receiver", tone: "good" },
+  serving: { label: "time transmitter", tone: "good" },
+  waiting: { label: "waiting", tone: "warn" },
+  fault: { label: "faulty", tone: "bad" },
 };
 
 function PreciseNow({ ports }: { ports: Precise[] }) {
   return (
-    <Panel title="Precise time (PTP)">
-      <Table head={["Interface", "State", "Time stamps", "Leading clock", "Clock is ahead", "On the way", "Requests"]} empty="">
+    <Panel title="PTP">
+      <Table head={["Interface", "State", "Timestamping", "Grandmaster", "Clock offset", "Mean path delay", "Requests"]} empty="">
         {ports.map((x) => (
           <tr key={`${x.interface} ${x.role}`}>
             <Cell>
@@ -171,21 +171,21 @@ function Live() {
   if (!s) return error ? <Notice tone="bad">{error.message}</Notice> : null;
   return (
     <div className="mb-4 space-y-4">
-      <Panel title="The clock now">
+      <Panel title="Synchronization status">
         <div className="space-y-4 p-4">
           {error && <Notice tone="bad">{error.message}</Notice>}
           {s.error ? (
             <Notice tone="bad">{s.error}</Notice>
           ) : s.synchronized ? (
             <Notice tone="good">
-              The clock follows {s.source ?? "several sources"} and is right to within {span(s.accuracySeconds)}.
+              Synchronized to {s.source ?? "combined sources"}, root dispersion {span(s.accuracySeconds)}.
             </Notice>
           ) : (
             <Notice tone="warn">The clock follows no source yet. After a start or a change this takes up to a minute.</Notice>
           )}
         </div>
         {s.sources.length > 0 && (
-          <Table head={["Source", "State", "Stratum", "Last 8 requests", "Last answer", "Clock is ahead", "Checked"]} empty="">
+          <Table head={["Source", "State", "Stratum", "Reach (last 8 polls)", "Last response", "Clock offset", "Authentication"]} empty="">
             {s.sources.map((x, i) => (
               <tr key={i}>
                 <Cell>
@@ -208,13 +208,13 @@ function Live() {
       </Panel>
       {s.ptp && s.ptp.length > 0 && <PreciseNow ports={s.ptp} />}
       {s.receivers.length > 0 && (
-        <Panel title="Receivers and clocks">
-          <Table head={["Name", "State", "Satellites", "Pulse", "Device"]} empty="">
+        <Panel title="Reference clocks">
+          <Table head={["Name", "State", "Satellites", "PPS device", "Device"]} empty="">
             {s.receivers.map((x) => (
               <tr key={x.name}>
                 <Cell>{x.name}</Cell>
                 <Cell>
-                  <Tag tone={x.working ? "good" : "bad"}>{x.working ? "works" : x.connected ? "no time" : "not connected"}</Tag>
+                  <Tag tone={x.working ? "good" : "bad"}>{x.working ? "synchronized" : x.connected ? "no fix" : "not connected"}</Tag>
                   {x.error && <p className="mt-1 max-w-xs text-xs text-soft">{x.error}</p>}
                 </Cell>
                 <Cell>{x.satellites === undefined ? "—" : `${x.satellites} in use${x.inView === undefined ? "" : `, ${x.inView} in view`}`}</Cell>
@@ -233,8 +233,8 @@ function Clients() {
   const { data: s } = useQuery({ queryKey: ["time"], queryFn: () => take(client.GET("/status/time")), refetchInterval: 5000 });
   if (!s?.serving) return null;
   return (
-    <Panel title="Devices that asked" className="mt-4">
-      <Table head={["Address", "Requests", "Refused for asking too often", "Last"]} empty="No device has asked since the time service started.">
+    <Panel title="NTP clients" className="mt-4">
+      <Table head={["Address", "Requests", "Rate limited", "Last request"]} empty="No device has asked since the time service started.">
         {s.clients.map((x) => (
           <tr key={x.address}>
             <Cell className="font-mono">{x.address}</Cell>
@@ -261,8 +261,8 @@ export function Time() {
       <PageHead title="Time" />
       {own && <Live />}
       <div className="mb-4 space-y-4">
-        <Section part={{ key: "ntp", title: "Where the time comes from", fields: servers }} config={config} />
-        <Section part={{ key: "ntp", title: "How the network gets it", fields: answers }} config={config} look="plain" />
+        <Section part={{ key: "ntp", title: "Time sources", fields: servers }} config={config} />
+        <Section part={{ key: "ntp", title: "NTP server", fields: answers }} config={config} look="plain" />
         {own && <Asking config={config} />}
       </div>
       <CollectionPage
@@ -270,15 +270,15 @@ export function Time() {
         minor
         part
         noun="time source"
-        title="Other time sources"
-        about="Count next to the servers above."
+        title="Reference clocks"
+        about={texts.referenceClocks}
         empty="No other time sources."
         fresh={() => ({ name: "", type: own && can("gps") ? "gps" : "server" })}
         columns={[
           nameColumn,
-          { head: "Kind", cell: (i) => kinds[String(i.type)] },
+          { head: "Type", cell: (i) => kinds[String(i.type)] },
           { head: "Server, interface or device", cell: (i) => <span className="font-mono text-xs break-all">{String((local(i) ? i.interface || i.device : i.address) ?? "—")}</span> },
-          { head: "Checked", cell: (i) => (i.nts ? "NTS" : i.key ? `key ${i.key}` : "—") },
+          { head: "Authentication", cell: (i) => (i.nts ? "NTS" : i.key ? `key ${i.key}` : "—") },
           { head: "", cell: (i) => (i.prefer ? <Tag>preferred</Tag> : null) },
         ]}
         fields={sourceFields(devices.data ?? [], abilities.data ?? [], can)}
@@ -289,30 +289,30 @@ export function Time() {
         part
         keyField="interface"
         noun="PTP server"
-        title="Give precise time (PTP)"
-        about="For devices that need the time more exactly than NTP gives it."
+        title="PTP server"
+        about={texts.ptpServer}
         empty="The firewall gives no time with PTP."
         fresh={() => ({ interface: "" })}
         columns={[
           { head: "Interface", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },
           {
-            head: "Time stamps",
+            head: "Timestamping",
             live: true,
             cell: (i) => {
               const a = abilities.data?.find((x) => x.interface === i.interface);
               return a ? <Tag tone={a.hardware ? "good" : "plain"}>{a.hardware ? "hardware" : a.software ? "software" : "none"}</Tag> : "—";
             },
           },
-          { head: "Over", cell: (i) => ({ ipv6: "IPv6", ethernet: "Ethernet" })[String(i.transport)] ?? "IPv4" },
-          { head: "Domain", cell: (i) => String(i.domain ?? 0) },
+          { head: "Over", cell: (i) => ({ ipv6: "UDP over IPv6", ethernet: "Ethernet" })[String(i.transport)] ?? "UDP over IPv4" },
+          { head: "PTP domain", cell: (i) => String(i.domain ?? 0) },
           { head: "Per second", cell: (i) => String(i.perSecond ?? 1) },
           { head: "", cell: (i) => (i.disabled ? <Tag>off</Tag> : null) },
         ]}
         fields={[
-          { key: "interface", label: "Interface", type: "choice", options: precisePorts(abilities.data ?? []), help: "Time stamps in hardware are far more exact than in software, often below a microsecond. Software is good for some tens of microseconds" },
+          { key: "interface", label: "Interface", type: "choice", options: precisePorts(abilities.data ?? []), help: texts.interface2 },
           ...agreed(),
-          { key: "perSecond", label: "How often a second", type: "choice", number: true, none: "Once", options: () => [2, 4, 8, 16, 32, 64, 128].map((n) => ({ value: String(n), label: n === 8 ? "8 times, usual for sound (AES67)" : `${n} times` })) },
-          { key: "priority", label: "Priority", type: "number", placeholder: "128", more: true, help: "With several PTP servers, devices follow the lowest number" },
+          { key: "perSecond", label: "Sync interval (messages/s)", help: texts.perSecond, type: "choice", number: true, none: "1", options: () => [2, 4, 8, 16, 32, 64, 128].map((n) => ({ value: String(n), label: n === 8 ? "8 (AES67)" : `${n} times` })) },
+          { key: "priority", label: "Priority", type: "number", placeholder: "128", more: true, help: texts.priority },
           descriptionField,
           disabledField,
         ]}
@@ -322,19 +322,19 @@ export function Time() {
         minor
         part
         keyField="id"
-        noun="key"
-        title="Keys"
-        about="Both sides use the same number, method and secret."
+        noun="symmetric key"
+        title="Symmetric keys"
+        about={texts.symmetricKeys}
         empty="No keys. Most time servers need none."
         fresh={() => ({ id: "", type: "sha256" })}
         columns={[
-          { head: "Number", cell: (i) => <span className="font-mono">{String(i.id)}</span> },
-          { head: "Method", cell: (i) => String(i.type).toUpperCase() },
+          { head: "Key ID", cell: (i) => <span className="font-mono">{String(i.id)}</span> },
+          { head: "Algorithm", cell: (i) => String(i.type).toUpperCase() },
         ]}
         fields={[
-          { key: "id", label: "Number", placeholder: "1" },
-          { key: "type", label: "Method", type: "choice", options: () => [{ value: "sha256", label: "SHA-256" }, { value: "sha1", label: "SHA-1, for older equipment" }, { value: "md5", label: "MD5, only if nothing else works" }] },
-          { key: "secret", label: "Secret", type: "password", help: "Start with HEX: to enter bytes in hexadecimal" },
+          { key: "id", label: "Key ID", help: texts.id, placeholder: "1" },
+          { key: "type", label: "Algorithm", help: texts.type2, type: "choice", options: () => [{ value: "sha256", label: "SHA-256" }, { value: "sha1", label: "SHA-1 (legacy)" }, { value: "md5", label: "MD5 (insecure)" }] },
+          { key: "secret", label: "Secret", type: "password", help: texts.secret },
         ]}
       />
       {own && <Clients />}

@@ -18,7 +18,7 @@
 | `show log service` | Traffic and logs › Log, All services | [What DHCP, VPN and every other service did](#what-the-services-did) |
 | `show alerts` | Alerts and automation › Notifications, and the card **Alerts** of a dashboard | Recent events |
 | `show time` | System › Time | Whether the clock is right, and who asks for it |
-| `show audit` | Traffic and logs › Audit record | [Who signed in and changed what](#who-changed-what) |
+| `show audit` | Traffic and logs › Audit log | [Who signed in and changed what](#who-changed-what) |
 
 [The dashboards](dashboards.md) have graphs of the last hour, day, week or month: traffic of each
 interface, decisions in the log, processor, memory, connections and temperature. Click a device, an
@@ -34,9 +34,9 @@ in a zone but have no link.
 
     **Traffic and logs › Live traffic** lists the devices that use the line now, and every open connection. Choose a
     device to see only its connections. **Pause** holds the picture still, and **Log** at the end of a row shows what the
-    log says about it. **End all connections** makes everything pass the policies again, such as after a commit that
+    log says about it. **Clear all sessions** makes everything pass the policies again, such as after a commit that
     forbids something. Calls and downloads stop then. Connections between the firewall's
-    own services are left out. Turn on **Inside the firewall** to see them too. The
+    own services are left out. Turn on **Loopback and local traffic** to see them too. The
     columns for the tag and the bandwidth are there when a connection has one.
 
     ![Live traffic](images/gui/monitoring/live.png)
@@ -59,7 +59,7 @@ short ones are missing. An app that is not known shows as its protocol and port,
 
     **Traffic and logs › Log** follows what happens now. Choose what to show in the menu at the left and a time, then add filters with the buttons
     above the log or in the heading of a column. Right-click a value to see only it, or all but it.
-    Click a bar for its time, and an entry for its details and its policy. **All connections** also has what no policy logs,
+    Click a bar for its time, and an entry for its details and its policy. **All traffic** also has what no policy logs,
     and from there you can [block it at once](reports.md#block-something-you-see).
 
     ![The log](images/gui/monitoring/log.png)
@@ -90,7 +90,7 @@ short ones are missing. An app that is not known shows as its protocol and port,
 
 === "Web interface"
 
-    1. Open **Log** and the menu at the left, which says **What is logged** at first.
+    1. Open **Log** and the menu at the left, which says **Logging settings** at first.
     2. Choose a service, such as **DHCP**, **VPN** or **Reverse proxy**, or type a part of its name. The
        number behind it tells how many entries there are. **All services** has them all.
     3. Filter by **Level** to see only warnings and errors.
@@ -107,7 +107,7 @@ short ones are missing. An app that is not known shows as its protocol and port,
 
 The entries are what each service writes itself: which device got an address, who connected to the VPN, which
 neighbour of a routing protocol came or went. What the firewall did is between them, such as a new configuration
-or an interface without a link. Only administrators see **Sign-ins and changes**.
+or an interface without a link. Only administrators see **Authentication and audit**.
 
 - The latest 10,000 entries are kept in memory, and read again from the system journal after a restart. One
   service can add 300 in a minute. Passwords and keys from the configuration are replaced.
@@ -133,8 +133,8 @@ On the command line, `show log ips` or a search such as `show log part:quarantin
 | --- | --- |
 | Intrusion prevention, Malware scanning, Threat blocking, Web firewall | `kind:ips`, `kind:malware`, `kind:threat`, `kind:web` |
 | SSL inspection, Apps, Web filters | `-decryption:none`, `-app:none`, `-webfilter:none` |
-| Quarantine, Automatic blocks | `part:quarantine`, `part:blocks` |
-| Unusual behaviour, Decoy | `part:behaviour`, `part:decoy` |
+| Quarantine, Automatic blocklist | `part:quarantine`, `part:blocks` |
+| Behaviour analytics, Honeypot | `part:behaviour`, `part:decoy` |
 | Any other service | `show log service part:dhcp`, with its name after `part:` |
 
 The search looks at the latest 20,000 entries or more. To keep all of them,
@@ -191,7 +191,7 @@ every five seconds while you follow it.
 
 === "Web interface"
 
-    **Traffic and logs › Audit record** lists every sign-in, commit and other action of a person or a program, with the
+    **Traffic and logs › Audit log** lists every sign-in, commit and other action of a person or a program, with the
     address it came from. Only administrators see it.
 
     ![The audit record](images/gui/monitoring/audit.png)
@@ -266,16 +266,16 @@ Ask which policy decides about a connection, without sending anything, or record
 
 === "Web interface"
 
-    **Alerts and automation › Troubleshoot**:
+    **Alerts and automation › Diagnostics**:
 
-    - **Which policy decides?** Enter the addresses, the protocol and the port, and click **Check**. It names the policy
+    - **Policy lookup** Enter the addresses, the protocol and the port, and click **Check**. It names the policy
       and each step on the way there. It can also try the draft before you commit.
-    - **Record packets**: choose the interface and **Record**. The packets show on the page, or download as a
-      **File for Wireshark**. Only administrators can do this.
+    - **Packet capture**: choose the interface and **Start capture**. The packets show on the page, or download as a
+      **PCAP file**. Only administrators can do this.
 
-    ![Which policy decides](images/gui/monitoring/troubleshoot~which-policy-decides.png)
+    ![Which policy decides](images/gui/monitoring/troubleshoot~policy-lookup.png)
 
-    ![Record packets](images/gui/monitoring/troubleshoot~record-packets.png)
+    ![Record packets](images/gui/monitoring/troubleshoot~packet-capture.png)
 
 === "Command line"
 

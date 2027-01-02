@@ -4,6 +4,7 @@ import type { Item } from "../form";
 import { Tag } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, names, priorities, tagOptions, text } from "./collections";
 import { serviceOptions } from "../services";
+import { texts } from "../texts/tags";
 
 /** The lowest number that no tag has. */
 function free(taken: number[]) {
@@ -21,7 +22,7 @@ export function TrafficTags() {
         name="tagging"
         noun="tagging rule"
         title="Traffic tags"
-        about="Marks new connections before NAT and routing. The first match sets the tag."
+        about={texts.trafficTags}
         ordered
         empty="No tagging rules. Policies can set tags too."
         fresh={() => ({ name: "", tag: "" })}
@@ -31,18 +32,18 @@ export function TrafficTags() {
           { head: "Source", cell: (i) => <Words of={i.sources} any="any" /> },
           { head: "Destination", cell: (i) => <Words of={i.destinations} any="any" /> },
           { head: "Service", cell: (i) => <Words of={i.services} any="any" /> },
-          { head: "Priority", cell: (i) => <Words of={i.dscp} any="any" /> },
+          { head: "DSCP", cell: (i) => <Words of={i.dscp} any="any" /> },
           { head: "Tag", cell: (i) => <Tag mono>{String(i.tag || "?")}</Tag> },
         ]}
         fields={[
           nameField,
           descriptionField,
-          { key: "from", label: "From zone", type: "choice", none: "Any zone", options: names("zones") },
-          { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
-          { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "As the sender sees them, before a port forward. Empty means any address" },
-          { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, help: "Empty means any service" },
-          { key: "dscp", label: "Priority in the packets (DSCP)", type: "list", only: true, options: priorities, help: "Such as ef, which phones use for calls. Empty means any" },
-          { key: "tag", label: "Set the tag", type: "choice", options: tagOptions },
+          { key: "from", label: "From zone", help: texts.from, type: "choice", none: "Any zone", options: names("zones") },
+          { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: texts.sources },
+          { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: texts.destinations },
+          { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, help: texts.services },
+          { key: "dscp", label: "Match DSCP", type: "list", only: true, options: priorities, help: texts.dscp },
+          { key: "tag", label: "Set tag", help: texts.tag, type: "choice", options: tagOptions },
           disabledField,
         ]}
       />
@@ -50,23 +51,23 @@ export function TrafficTags() {
         name="tags"
         noun="tag"
         title="Tags"
-        about="Static routes and BGP neighbors can set a tag, and routing protocols can choose by it."
+        about={texts.tags}
         empty="No tags yet."
         fresh={() => ({ name: "", number: free(used) })}
         columns={[
           nameColumn,
-          { head: "Number", cell: (i: Item) => <span className="tabular-nums">{String(i.number)}</span> },
-          { head: "Priority", cell: text("dscp", "unchanged") },
-          { head: "On routes", cell: (i) => <span className="tabular-nums">{String(i.routeNumber ?? i.number)}</span> },
+          { head: "Mark", cell: (i: Item) => <span className="tabular-nums">{String(i.number)}</span> },
+          { head: "DSCP", cell: text("dscp", "unchanged") },
+          { head: "Route tag", cell: (i) => <span className="tabular-nums">{String(i.routeNumber ?? i.number)}</span> },
           { head: "BGP community", cell: text("community", "none") },
         ]}
         fields={[
           nameField,
           descriptionField,
-          { key: "number", label: "Number", type: "number", help: "From 1 to 4095. Every tag has its own" },
-          { key: "dscp", label: "Give the packets this priority (DSCP)", type: "choice", none: "Leave it unchanged", options: priorities, help: "Traffic shaping and other routers follow it. These connections skip the fast path" },
-          { key: "routeNumber", label: "Number on routes", type: "number", placeholder: "The number above", help: "Only when other routers use another one" },
-          { key: "community", label: "BGP community", placeholder: "65001:100", help: "Stands for the tag on routes from and to BGP neighbors, which know no tags" },
+          { key: "number", label: "Mark", type: "number", help: texts.number },
+          { key: "dscp", label: "Set DSCP", type: "choice", none: "Unchanged", options: priorities, help: texts.dscp2 },
+          { key: "routeNumber", label: "Route tag value", type: "number", placeholder: "The number above", help: texts.routeNumber },
+          { key: "community", label: "BGP community", placeholder: "65001:100", help: texts.community },
         ]}
       />
     </div>

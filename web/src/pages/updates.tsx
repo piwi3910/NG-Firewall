@@ -9,6 +9,7 @@ import { timeRanges } from "../policy";
 import { scope } from "../scope";
 import { bytes, Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Section } from "./system";
+import { texts } from "../texts/updates";
 
 type System = components["schemas"]["InstalledSystem"];
 type File = components["schemas"]["UpdateFile"];
@@ -17,27 +18,25 @@ type Source = "uploaded" | "online" | "held" | "base-os" | "module";
 
 const states: Record<System["state"], { label: string; tone: "good" | "warn" | "bad" | "plain" }> = {
   running: { label: "running", tone: "good" },
-  trial: { label: "on trial", tone: "warn" },
-  ready: { label: "installed, not used yet", tone: "plain" },
+  trial: { label: "pending confirmation", tone: "warn" },
+  ready: { label: "installed, inactive", tone: "plain" },
   previous: { label: "previous", tone: "plain" },
-  failed: { label: "did not work", tone: "bad" },
+  failed: { label: "failed", tone: "bad" },
 };
 
 const channels = [
-  { value: "major", label: "Major versions only, such as 3.0.0" },
-  { value: "security", label: "Security fixes for the version in use" },
-  { value: "nightly", label: "Everything, also nightly builds" },
+  { value: "major", label: "Major releases only" },
+  { value: "security", label: "Security updates only" },
+  { value: "nightly", label: "Nightly builds" },
 ];
 
 const automatic = [
-  { value: "install", label: "Install it. If it needs a restart, I do that" },
-  { value: "restart", label: "Install it, and restart if it needs that" },
+  { value: "install", label: "Install automatically, restart manually" },
+  { value: "restart", label: "Install and restart automatically" },
 ];
 
 const some = (v: unknown) => Array.isArray(v) && v.length > 0;
 const days = choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday");
-
-const other = (partition: string) => (partition === "a" ? "b" : "a");
 
 const looks = (i: Item) => i.disabled !== true;
 
@@ -93,8 +92,8 @@ const short = (part: Part, text: string) => (part.kind === "container" ? text.sp
 /** The firewall, the base OS, modules and containers, each with its own update. */
 function Parts({ parts, busy, may, onInstall }: { parts: Part[]; busy: boolean; may: (part: Part) => boolean; onInstall: (part: Part) => void }) {
   return (
-    <Panel title="What is installed">
-      <Table head={["Part", "Installed", "Newer", ""]} empty="Loading…">
+    <Panel title="Installed components">
+      <Table head={["Component", "Installed", "Available", ""]} empty="Loading…">
         {parts.map((p) => (
           <tr key={`${p.kind}/${p.name}`}>
             <Cell className="min-w-52">
@@ -106,17 +105,17 @@ function Parts({ parts, busy, may, onInstall }: { parts: Part[]; busy: boolean; 
               {p.newer ? (
                 <div className="space-y-1.5">
                   <p className="font-mono text-xs break-all">
-                    {p.kind === "container" && short(p, p.newer) === short(p, p.version) ? "Same version, newer image" : short(p, p.newer)}
+                    {p.kind === "container" && short(p, p.newer) === short(p, p.version) ? "Rebuilt image" : short(p, p.newer)}
                     {p.size ? `, ${bytes(p.size)}` : ""}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {p.security && <Tag tone="warn">Security fixes</Tag>}
-                    <Tag>{p.restart ? "needs a restart" : { firewall: "usually no restart", "base-os": "needs a restart", module: "no restart", catalog: "no restart", container: "restarts this container" }[p.kind]}</Tag>
+                    <Tag>{p.restart ? "reboot required" : { firewall: "usually no reboot", "base-os": "reboot required", module: "no reboot", catalog: "no reboot", container: "restarts this container" }[p.kind]}</Tag>
                   </div>
                   {p.notes && <p className="text-xs whitespace-pre-line text-soft">{p.notes}</p>}
                   {p.packages && (
                     <details className="text-xs text-soft">
-                      <summary className="cursor-pointer">Show the packages</summary>
+                      <summary className="cursor-pointer">Show packages</summary>
                       <ul className="mt-1 max-h-60 space-y-0.5 overflow-auto font-mono">
                         {p.packages.map((x) => (
                           <li key={x.name}>
@@ -168,18 +167,18 @@ export function Updates() {
       look="plain"
       part={{
         key: "updates",
-        title: "Channel and times",
+        title: "Release channel and schedule",
         fields: [
-          { key: "channel", label: "Channel", type: "choice", none: "Every release", options: () => channels, help: "Which versions of Kuvryn Guard this firewall gets. The base OS and modules do not depend on it" },
-          { key: "checkTime", label: "Look at", placeholder: "02:00", show: (i) => looks(i) && !some(i.checkDuring), help: "Local time of the firewall. Empty means once a day at no fixed time" },
-          { key: "checkDays", label: "Look on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.checkTime) && !some(i.checkDuring) },
-          { key: "checkDuring", label: "Or look in a time range", type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && !i.checkTime },
-          { key: "automatic", label: "When there is a new version", type: "choice", none: "Only tell me", options: () => automatic, show: looks, help: "A version that does not work is undone by itself, and not tried again" },
-          { key: "installTime", label: "Install at", placeholder: "03:30", show: (i) => looks(i) && Boolean(i.automatic) && !some(i.installDuring), help: "Local time of the firewall. Most versions need no restart. One takes one or two minutes without any connection" },
-          { key: "installDays", label: "Install on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.automatic) && Boolean(i.installTime) && !some(i.installDuring) },
-          { key: "installDuring", label: "Or install in a time range", type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && Boolean(i.automatic) && !i.installTime, help: "Such as every third Friday night. Work only begins while it holds" },
-          { key: "url", label: "Web address of the versions", placeholder: "Releases of Kuvryn Guard", help: "Only for a server of your own" },
-          { key: "disabled", label: "Never look for new versions", type: "check" },
+          { key: "channel", label: "Channel", type: "choice", none: "All releases", options: () => channels, help: texts.channel },
+          { key: "checkTime", label: "Check at", placeholder: "02:00", show: (i) => looks(i) && !some(i.checkDuring), help: texts.checkTime },
+          { key: "checkDays", label: "Check on", help: texts.checkDays, type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.checkTime) && !some(i.checkDuring) },
+          { key: "checkDuring", label: "Or check schedule", help: texts.checkDuring, type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && !i.checkTime },
+          { key: "automatic", label: "Update policy", type: "choice", none: "Notify only", options: () => automatic, show: looks, help: texts.automatic },
+          { key: "installTime", label: "Install at", placeholder: "03:30", show: (i) => looks(i) && Boolean(i.automatic) && !some(i.installDuring), help: texts.installTime },
+          { key: "installDays", label: "Install on", help: texts.installDays, type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.automatic) && Boolean(i.installTime) && !some(i.installDuring) },
+          { key: "installDuring", label: "Or maintenance window", type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && Boolean(i.automatic) && !i.installTime, help: texts.installDuring },
+          { key: "url", label: "Release server URL", placeholder: "Releases of Kuvryn Guard", help: texts.url },
+          { key: "disabled", label: "Disable update checks", help: texts.disabled, type: "check" },
         ],
       }}
       config={draft.data.config}
@@ -203,9 +202,9 @@ export function Updates() {
   const uploaded = s?.uploaded?.newer && s.uploaded.version !== online?.version ? s.uploaded : undefined;
   return (
     <>
-      <PageHead title="Updates" about="An update that does not work is undone by itself.">
+      <PageHead title="Updates" about={texts.updates}>
         <Button onClick={() => setReading(true)}>
-          <Megaphone size={16} /> What is new
+          <Megaphone size={16} /> Release notes
         </Button>
         <Button disabled={!s?.supported || !operate || check.isPending || s.checking} onClick={() => check.mutate()}>
           <RefreshCw size={16} /> {check.isPending || s?.checking ? "Checking…" : "Check for updates"}
@@ -275,9 +274,9 @@ export function Updates() {
           />
         )}
         {held && (
-          <Offer file={held} from="Found online, but your channel leaves it out" busy={!!busy}>
+          <Offer file={held} from="Available outside your release channel" busy={!!busy}>
             <Button disabled={!manage} onClick={() => install.mutate({ source: "held" })}>
-              Install it anyway
+              Install anyway
             </Button>
           </Offer>
         )}
@@ -294,10 +293,10 @@ export function Updates() {
           </p>
         )}
         {s?.waiting && (
-          <Panel title="Waiting for a restart">
+          <Panel title="Pending reboot">
             <div className="space-y-4 p-4">
               <p className="text-sm text-soft">
-                Newer parts of Debian{s.waiting.packages.some((p) => p.startsWith("linux-image")) && ", with a new kernel,"} have been there since {when(s.waiting.since)}. They need a restart of one or two minutes, at a time you choose. Install them first, which does not interrupt anything.
+                Debian package updates{s.waiting.packages.some((p) => p.startsWith("linux-image")) && ", with a new kernel,"} available since {when(s.waiting.since)}. They need a restart of one or two minutes, at a time you choose. Install them first, which does not interrupt anything.
               </p>
               <p className="font-mono text-xs break-words">{s.waiting.packages.join(", ")}</p>
               {!busy && !s.systems.some((x) => x.state === "ready") && (
@@ -309,17 +308,14 @@ export function Updates() {
           </Panel>
         )}
         {s?.supported && (
-          <Panel title="Versions on this firewall">
-            <p className="px-4 py-4 text-sm text-soft">
-              The firewall has two partitions and runs from one of them{running && `, now ${running.name.toUpperCase()}`}. An update that needs no restart changes that one. The other{running && `, now ${other(running.name).toUpperCase()},`} is the backup with an earlier version. It gets the updates that need a restart, and otherwise a copy of the running version after five updates or a week.
-            </p>
+          <Panel title="Boot partitions" about={{ doc: "updates#how-an-update-with-a-restart-works", text: "Two system partitions, A and B. The firewall runs from one, and the other holds an earlier version to which it can return.\n- Updates without a restart change the active partition\n- Updates with a restart are installed on the other one, which becomes active\n\nAfter five updates or a week, the running version is copied to the standby partition." }}>
             <Table head={["Partition", "Version", "State", "Installed", ""]} empty="Loading…">
               {["a", "b"].map((name) => ({ name, x: s.systems.find((x) => x.name === name) })).map(({ name, x }) => !x ? (
                 <tr key={name}>
                   <Cell>{name.toUpperCase()}</Cell>
                   <Cell>—</Cell>
                   <Cell>
-                    <Tag>empty until the next update</Tag>
+                    <Tag>empty</Tag>
                   </Cell>
                   <Cell>—</Cell>
                   <Cell />

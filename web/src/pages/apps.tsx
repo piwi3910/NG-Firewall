@@ -8,6 +8,7 @@ import { scope } from "../scope";
 import { Button, Cell, Panel, Table } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
 import { Section } from "./system";
+import { texts } from "../texts/apps";
 
 export const useApps = () => useQuery({ queryKey: ["apps"], queryFn: () => take(client.GET("/apps")), staleTime: 60_000 });
 
@@ -21,13 +22,13 @@ function categoriesOf(app: Known, all: Map<string, Known>) {
 
 /** Choices for a policy, in groups: those of the draft, whole categories, then the apps of each category. */
 export function appChoices(catalog?: Catalog, config?: Config) {
-  const own = (config?.apps ?? []).map((a) => ({ value: a.name, label: a.name, group: "Yours" }));
+  const own = (config?.apps ?? []).map((a) => ({ value: a.name, label: a.name, group: "Custom" }));
   const mine = new Set(own.map((a) => a.value));
   const categories = (catalog?.categories ?? []).filter((c) => !mine.has(c.name));
   const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
   return [
     ...own,
-    ...categories.map((c) => ({ value: c.name, label: `All of: ${c.title}`, group: "Whole categories" })),
+    ...categories.map((c) => ({ value: c.name, label: `All of: ${c.title}`, group: "Categories" })),
     ...(catalog?.categories ?? []).flatMap((c) =>
       (catalog?.apps ?? [])
         // An app with the name of a category would stand for all of it.
@@ -41,9 +42,9 @@ export function appChoices(catalog?: Catalog, config?: Config) {
 const always: Field[] = [
   {
     key: "identifyApps",
-    label: "Find out the app of every connection",
+    label: "Application identification on all traffic",
     type: "check",
-    help: "Shows the app in the log for all policies that log. Policies that name apps work without this",
+    help: texts.identifyApps,
   },
 ];
 
@@ -67,15 +68,15 @@ export function Apps() {
       <CollectionPage
         name="apps"
         noun="app"
-        title="Apps"
-        about="Use apps or whole categories in a policy, on any port."
+        title="Application control"
+        about={texts.applicationControl}
         empty="No apps of your own. The firewall already knows the apps below."
         fresh={() => ({ name: "", domains: [] })}
         columns={[nameColumn, { head: "Domains", cell: (i) => <Words of={i.domains} any="none" /> }]}
         fields={[
           nameField,
           descriptionField,
-          { key: "domains", label: "Domains", type: "list", placeholder: "erp.example.com", help: "Names of its servers. Names below them count too. With the name of a known app, yours takes its place" },
+          { key: "domains", label: "Domains", type: "list", placeholder: "erp.example.com", help: texts.domains },
         ]}
       />
       {/* Each firewall decides this for itself, because it costs time for every connection. */}
@@ -85,27 +86,27 @@ export function Apps() {
         </div>
       )}
       <div className="mt-4 mb-4 flex flex-wrap gap-3">
-        <input aria-label="Search known apps" type="search" className="field min-w-56 flex-1" placeholder="Search known apps" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input aria-label="Search application signatures" type="search" className="field min-w-56 flex-1" placeholder="Search known apps" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Select label="Category" className="min-w-56 flex-1" value={category} onChange={setCategory} options={[{ value: "", label: "All categories" }, ...categories.map((c) => ({ value: c.name, label: c.title }))]} />
       </div>
       {words || category ? (
         <Panel title={`Known apps: ${count(found.length)}`}>
-          <Table filtered head={["App", "Name in policies", "Category"]} empty="Nothing matches.">
+          <Table filtered head={["App", "Identifier", "Category"]} empty="Nothing matches.">
             {found.map((a) => (
               <tr key={a.name}>
                 <Cell className="font-medium">{a.title}</Cell>
                 <Cell className="font-mono text-xs">{a.name}</Cell>
                 <Cell>
                   {title(a.category)} <span className="font-mono text-xs text-soft">{a.category}</span>
-                  {a.partOf && <span className="block text-xs text-soft">Also covered by {a.partOf.map(title).join(", ")}</span>}
+                  {a.partOf && <span className="block text-xs text-soft">Included in {a.partOf.map(title).join(", ")}</span>}
                 </Cell>
               </tr>
             ))}
           </Table>
         </Panel>
       ) : (
-        <Panel title={catalog.data ? `Known apps: ${count(known.length)} in ${categories.length} categories` : "Known apps"}>
-          <Table filtered head={["Category", "Name in policies", "Apps", ""]} empty={catalog.isPending ? "Loading…" : (catalog.error?.message ?? "None.")}>
+        <Panel title={catalog.data ? `Known apps: ${count(known.length)} in ${categories.length} categories` : "Application signatures"}>
+          <Table filtered head={["Category", "Identifier", "Apps", ""]} empty={catalog.isPending ? "Loading…" : (catalog.error?.message ?? "None.")}>
             {categories.map((c) => (
               <tr key={c.name}>
                 <Cell className="font-medium">{c.title}</Cell>

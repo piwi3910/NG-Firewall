@@ -6,16 +6,17 @@ import { Input, type Field, type Item } from "../form";
 import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, CopyButton, Dialog, Notice, Panel, Table, Tag, when } from "../ui";
 import { disabledField, nameColumn, nameField } from "./collections";
+import { texts } from "../texts/backups";
 
 const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
 export const types: Record<string, string> = {
-  sftp: "SFTP, such as a NAS or server with SSH",
-  ftps: "FTPS, an FTP server with encryption",
-  ftp: "FTP without encryption, not recommended",
-  smb: "SMB, a shared folder of Windows or a NAS",
-  nfs: "NFS, a shared folder of Linux or a NAS",
-  webdav: "WebDAV, such as Nextcloud or a NAS",
-  s3: "S3, such as Amazon, Backblaze or MinIO",
+  sftp: "SFTP (SSH)",
+  ftps: "FTPS (FTP over TLS)",
+  ftp: "FTP (plaintext, not recommended)",
+  smb: "SMB/CIFS",
+  nfs: "NFS",
+  webdav: "WebDAV",
+  s3: "S3-compatible object storage",
   "google-drive": "Google Drive",
   onedrive: "Microsoft OneDrive",
   dropbox: "Dropbox",
@@ -26,48 +27,48 @@ export const isCloud = is(...clouds);
 /** The settings of any place outside that takes copies. */
 export const placeFields: Field[] = [
   nameField,
-  { key: "type", label: "Kind of place", type: "choice", options: () => Object.entries(types).map(([value, label]) => ({ value, label })) },
-  { key: "server", label: "Server", placeholder: "nas.example.com", help: "With a port if it is not 22", show: is("sftp") },
-  { key: "server", label: "Server", placeholder: "nas.example.com", help: "With a port if it is not 21. With port 990, the connection is encrypted from the start", show: is("ftps") },
-  { key: "server", label: "Server", placeholder: "nas.example.com", help: "Everybody on the way can read the password and the copies. Use this only inside your own network, and encrypt everything", show: is("ftp") },
-  { key: "server", label: "Server", placeholder: "nas.example.com", help: "With a port if it is not 445", show: is("smb") },
-  { key: "server", label: "Server", placeholder: "nas.example.com", help: "It must offer NFS version 3. Nothing is encrypted on the way", show: is("nfs") },
-  { key: "share", label: "Shared folder", placeholder: "backups", help: "Only its name, without the server", show: is("smb") },
-  { key: "share", label: "Exported path", placeholder: "/volume1/backups", help: "Allow the address of this firewall there", show: is("nfs") },
-  { key: "url", label: "Address of the folder", placeholder: "https://cloud.example.com/remote.php/dav/files/firewall/backups", show: is("webdav") },
-  { key: "url", label: "Address of the service", placeholder: "https://s3.eu-central-1.amazonaws.com", show: is("s3") },
-  { key: "bucket", label: "Bucket", show: is("s3") },
-  { key: "region", label: "Region", placeholder: "us-east-1", show: is("s3") },
-  { key: "clientId", label: "Client ID", show: is("google-drive"), help: "From an OAuth client of the type TVs and Limited Input devices, which you make once in the Google Cloud console. The documentation shows the steps" },
-  { key: "clientSecret", label: "Client secret", type: "password", show: is("google-drive") },
-  { key: "clientId", label: "Application (client) ID", show: is("onedrive"), help: "From an app registration in Microsoft Entra that allows public client flows. The documentation shows the steps" },
-  { key: "tenant", label: "Directory (tenant) ID", show: is("onedrive"), help: "Of your organization. Empty for a personal account" },
-  { key: "clientId", label: "App key", show: is("dropbox"), help: "From an app with access to its own folder, which you make once in the Dropbox App Console. The documentation shows the steps" },
-  { key: "folder", label: "Folder", placeholder: "backups/firewall", show: is("sftp", "ftps", "ftp", "s3"), help: "Empty means the first one the user sees. SFTP and FTP need one that exists" },
-  { key: "folder", label: "Folder in it", placeholder: "firewall", show: is("smb", "nfs"), help: "One that exists. Empty means the shared folder itself" },
-  { key: "folder", label: "Folder", placeholder: "Kuvryn Guard", show: is("google-drive"), help: "The firewall makes it" },
-  { key: "folder", label: "Folder", show: is("onedrive", "dropbox"), help: "In the folder of the app. Empty means directly in there" },
-  { key: "username", label: "User name", show: is("sftp", "ftps", "ftp", "webdav") },
-  { key: "username", label: "User name", placeholder: "firewall", show: is("smb"), help: "In a Windows domain: DOMAIN\\user" },
-  { key: "username", label: "Access key", show: is("s3") },
-  { key: "password", label: "Password", type: "password", show: is("sftp"), help: "Without one, the firewall signs in with its own key, shown on this page" },
-  { key: "password", label: "Password", type: "password", show: is("ftps", "ftp", "smb", "webdav") },
-  { key: "password", label: "Secret key", type: "password", show: is("s3") },
-  { key: "filePassword", label: "Password that protects the copies", type: "password", help: "At least 10 characters. You need it to use a copy, so keep it somewhere else too" },
+  { key: "type", label: "Protocol", help: texts.type, type: "choice", options: () => Object.entries(types).map(([value, label]) => ({ value, label })) },
+  { key: "server", label: "Server", placeholder: "nas.example.com", help: texts.server, show: is("sftp") },
+  { key: "server", label: "Server", placeholder: "nas.example.com", help: texts.server2, show: is("ftps") },
+  { key: "server", label: "Server", placeholder: "nas.example.com", help: texts.server3, show: is("ftp") },
+  { key: "server", label: "Server", placeholder: "nas.example.com", help: texts.server4, show: is("smb") },
+  { key: "server", label: "Server", placeholder: "nas.example.com", help: texts.server5, show: is("nfs") },
+  { key: "share", label: "Share", placeholder: "backups", help: texts.share, show: is("smb") },
+  { key: "share", label: "Export path", placeholder: "/volume1/backups", help: texts.share2, show: is("nfs") },
+  { key: "url", label: "URL", help: texts.url, placeholder: "https://cloud.example.com/remote.php/dav/files/firewall/backups", show: is("webdav") },
+  { key: "url", label: "Endpoint URL", help: texts.url2, placeholder: "https://s3.eu-central-1.amazonaws.com", show: is("s3") },
+  { key: "bucket", label: "Bucket", help: texts.bucket, show: is("s3") },
+  { key: "region", label: "Region", help: texts.region, placeholder: "us-east-1", show: is("s3") },
+  { key: "clientId", label: "Client ID", show: is("google-drive"), help: texts.clientId },
+  { key: "clientSecret", label: "Client secret", help: texts.clientSecret, type: "password", show: is("google-drive") },
+  { key: "clientId", label: "Application (client) ID", show: is("onedrive"), help: texts.clientId2 },
+  { key: "tenant", label: "Directory (tenant) ID", show: is("onedrive"), help: texts.tenant },
+  { key: "clientId", label: "App key", show: is("dropbox"), help: texts.clientId3 },
+  { key: "folder", label: "Directory", placeholder: "backups/firewall", show: is("sftp", "ftps", "ftp", "s3"), help: texts.folder },
+  { key: "folder", label: "Path prefix", placeholder: "firewall", show: is("smb", "nfs"), help: texts.folder2 },
+  { key: "folder", label: "Directory", placeholder: "Kuvryn Guard", show: is("google-drive"), help: texts.folder3 },
+  { key: "folder", label: "Directory", show: is("onedrive", "dropbox"), help: texts.folder4 },
+  { key: "username", label: "Username", help: texts.username, show: is("sftp", "ftps", "ftp", "webdav") },
+  { key: "username", label: "Username", placeholder: "firewall", show: is("smb"), help: texts.username2 },
+  { key: "username", label: "Access key", help: texts.username3, show: is("s3") },
+  { key: "password", label: "Password", type: "password", show: is("sftp"), help: texts.password },
+  { key: "password", label: "Password", help: texts.password2, type: "password", show: is("ftps", "ftp", "smb", "webdav") },
+  { key: "password", label: "Secret key", help: texts.password3, type: "password", show: is("s3") },
+  { key: "filePassword", label: "Encryption passphrase", type: "password", help: texts.filePassword },
   {
-    key: "encrypt", label: "Encrypt", type: "choice",
+    key: "encrypt", label: "Encrypt", help: texts.encrypt, type: "choice",
     options: () => [
-      { value: "secrets", label: "Only passwords and keys, the rest can be read" },
-      { value: "everything", label: "Everything, for a place you do not run yourself" },
+      { value: "secrets", label: "Secrets only" },
+      { value: "everything", label: "Entire file" },
     ],
   },
-  { key: "keep", label: "Copies to keep", type: "number", placeholder: "30" },
-  { key: "hostKey", label: "Key of the server", placeholder: "ssh-ed25519 AAAA…", show: is("sftp"), more: true, help: "Empty means the one it shows first" },
-  { key: "certificate", label: "SHA-256 fingerprint of its certificate", show: is("webdav", "s3", "ftps"), more: true, help: "Only for a server that made its own certificate" },
+  { key: "keep", label: "Retention (copies)", help: texts.keep, type: "number", placeholder: "30" },
+  { key: "hostKey", label: "Host key", placeholder: "ssh-ed25519 AAAA…", show: is("sftp"), more: true, help: texts.hostKey },
+  { key: "certificate", label: "Certificate fingerprint (SHA-256)", show: is("webdav", "s3", "ftps"), more: true, help: texts.certificate },
   disabledField,
 ];
 
-const codeField: Field = { key: "code", label: "Code that the page shows at the end" };
+const codeField: Field = { key: "code", label: "Authorization code", help: texts.code };
 
 /** Signs in with a browser that can be anywhere, since the firewall may have no public address. */
 export function SignIn({ name, workloads, onClose }: { name: string; /** The place is for containers and virtual machines. */ workloads?: boolean; onClose: () => void }) {
@@ -146,15 +147,15 @@ export function Backups() {
   return (
     <CollectionPage
       name="backups"
-      noun="place"
+      noun="destination"
       title="Backups"
-      about="Copies the configuration elsewhere after every commit. Restore one on the History page."
+      about={texts.backups}
       empty="No places yet. The configuration is only on this firewall."
       fresh={() => ({ name: "", type: "sftp", encrypt: "secrets" })}
       columns={[
         nameColumn,
-        { head: "Place", cell: (i) => <span className="break-all">{where(i)}</span> },
-        { head: "Keeps", cell: (i) => `${String(i.keep ?? 30)} copies` },
+        { head: "Destination", cell: (i) => <span className="break-all">{where(i)}</span> },
+        { head: "Retention", cell: (i) => `${String(i.keep ?? 30)} copies` },
         {
           head: "Test", live: true,
           cell: (i) => (
@@ -188,8 +189,8 @@ export function Backups() {
       {onFirewall && (
         <>
           {error && <Notice tone="bad">{error.message}</Notice>}
-          <Panel title="Copies" className="mt-4">
-            <Table head={["Place", "State", "Newest copy", "Copies", ""]} empty="A place appears here after the commit.">
+          <Panel title="Backups" className="mt-4">
+            <Table head={["Destination", "State", "Last backup", "Backups", ""]} empty="A place appears here after the commit.">
               {(status.data?.places ?? []).map((p) => (
                 <tr key={p.name}>
                   <Cell>{p.name}</Cell>
@@ -210,8 +211,8 @@ export function Backups() {
                   <Cell>{p.copies ?? 0}</Cell>
                   <Cell>
                     {p.hostKey && manage && (
-                      <Button look="quiet" title="Only when the server was installed again" disabled={forget.isPending} onClick={() => forget.mutate(p.name)}>
-                        Forget the server key
+                      <Button look="quiet" title="Only if the server was reinstalled" disabled={forget.isPending} onClick={() => forget.mutate(p.name)}>
+                        Clear host key
                       </Button>
                     )}
                   </Cell>
@@ -220,9 +221,8 @@ export function Backups() {
             </Table>
           </Panel>
           {status.data && (
-            <Panel title="Key of this firewall" className="mt-4">
+            <Panel title="SSH public key of this firewall" about={{ doc: "configuration#store-copies-somewhere-else-by-itself", text: "Public key for SFTP without a password. Add this line to `~/.ssh/authorized_keys` of the user on the server." }} className="mt-4">
               <div className="space-y-2 p-4 text-sm">
-                <p className="text-soft">For SFTP without a password. Put this line into the file .ssh/authorized_keys of the user on the server.</p>
                 <p className="font-mono text-xs break-all">{status.data.publicKey}</p>
                 <CopyButton text={status.data.publicKey} />
               </div>

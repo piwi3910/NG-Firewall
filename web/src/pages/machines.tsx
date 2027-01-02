@@ -11,9 +11,10 @@ import { MachineScreen } from "../screen";
 import { live as onFirewall, scope } from "../scope";
 import { bytes, Button, Dialog, Notice } from "../ui";
 import { addressAsIp, addressColumn, descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
+import { texts } from "../texts/machines";
 
-const sizeField: Field = { key: "sizeGb", label: "Size (GB)", type: "number" };
-const sum: Omit<Field, "key"> = { label: "SHA-256 of the file", more: true, placeholder: "64 digits and letters", help: "From the page that offers the file. Another file is then refused" };
+const sizeField: Field = { key: "sizeGb", label: "Size (GB)", help: texts.sizeGb, type: "number" };
+const sum: Omit<Field, "key"> = { label: "SHA-256 of the file", more: true, placeholder: "64 digits and letters", help: texts.name };
 
 export function VirtualMachines() {
   const { operate } = useRights();
@@ -35,7 +36,7 @@ export function VirtualMachines() {
       name="virtualMachines"
       noun="virtual machine"
       title="Virtual machines"
-      about="Each is a device in the network you choose, with the policies of that zone."
+      about={texts.virtualMachines}
       empty="No virtual machines yet. The first one also downloads KubeVirt, which runs them."
       fresh={() => ({ name: "", interface: "", address: "auto", cpus: 2, memoryMb: 2048, diskGb: 20 })}
       columns={[
@@ -74,45 +75,44 @@ export function VirtualMachines() {
         },
       ]}
       fields={[
-        { ...nameField, help: "Small letters, digits and dashes" },
+        { ...nameField, help: texts.name2 },
         descriptionField,
         {
           key: "interface",
           label: "Network",
           type: "choice",
           options: making((c) => ports(c, c.interfaces.filter(holdsMachines)), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
-          help: "The machine joins the network of this interface like any other device. A bridge without members keeps it apart from them",
+          help: texts.interface,
         },
-        { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: "The whole address belongs to the machine. auto takes a free one. Where a router gives out the addresses, choose one that it gives to nobody else" },
-        { key: "cpus", label: "Processors", type: "number" },
-        { key: "memoryMb", label: "Memory (MB)", type: "number", help: "Taken from the firewall while it runs, and about 250 MB more" },
-        { key: "diskGb", label: "Disk (GB)", type: "number", help: "It can become larger later, but not smaller" },
-        { key: "image", label: "Disk image", placeholder: "https://…/debian-13-generic-amd64.qcow2", help: "A ready system, as qcow2 or raw. Only used when the disk is made" },
-        { key: "installer", label: "Installer", placeholder: "https://…/installer.iso", help: "An ISO file, instead of a disk image. Empty it after the installation" },
-        { key: "login", label: "First user", placeholder: "admin", help: "Made at the first start of an image with cloud-init. May use sudo" },
-        { key: "password", label: "Password of the first user", type: "password" },
-        { key: "sshKeys", label: "SSH keys of the first user", type: "paragraphs", more: true, placeholder: "ssh-ed25519 AAAA… me", help: "Public keys, one on each line" },
-        { key: "setup", label: "Setup at the first start", type: "file", more: true, help: "A script that starts with #!, or settings that start with #cloud-config" },
+        { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: texts.address },
+        { key: "cpus", label: "vCPUs", help: texts.cpus, type: "number" },
+        { key: "memoryMb", label: "Memory (MB)", type: "number", help: texts.memoryMb },
+        { key: "diskGb", label: "Disk (GB)", type: "number", help: texts.diskGb },
+        { key: "image", label: "Disk image", placeholder: "https://…/debian-13-generic-amd64.qcow2", help: texts.image },
+        { key: "installer", label: "Installer ISO", placeholder: "https://…/installer.iso", help: texts.installer },
+        { key: "login", label: "Initial user (cloud-init)", placeholder: "admin", help: texts.login },
+        { key: "password", label: "Initial password", help: texts.password, type: "password" },
+        { key: "sshKeys", label: "SSH authorized keys", type: "paragraphs", more: true, placeholder: "ssh-ed25519 AAAA… me", help: texts.sshKeys },
+        { key: "setup", label: "Cloud-init user data", type: "file", more: true, help: texts.setup },
         {
-          key: "disks", label: "More disks", type: "items", more: true, fresh: { name: "", sizeGb: 20 }, entry: "disk",
-          fields: [{ key: "name", label: "Name", placeholder: "data" }, sizeField],
+          key: "disks", label: "Additional disks", help: texts.disks, type: "items", more: true, fresh: { name: "", sizeGb: 20 }, entry: "disk",
+          fields: [{ key: "name", label: "Name", help: texts.name3, placeholder: "data" }, sizeField],
         },
         {
-          key: "firmware", label: "Starts with", type: "choice", more: true, none: "BIOS, or UEFI on arm64",
+          key: "firmware", label: "Firmware", type: "choice", more: true, none: "BIOS, or UEFI on arm64",
           options: () => [{ value: "bios", label: "BIOS" }, { value: "uefi", label: "UEFI" }, { value: "secure-boot", label: "UEFI with Secure Boot" }],
-          help: "Windows 11 needs Secure Boot",
+          help: texts.firmware,
         },
         {
-          key: "devices", label: "Disk and network card", type: "choice", more: true, none: "Fast, for Linux",
-          options: () => [{ value: "fast", label: "Fast, for Linux" }, { value: "common", label: "Common, for Windows as it comes" }],
+          key: "devices", label: "Device model", help: texts.devices, type: "choice", more: true, none: "VirtIO (paravirtualized)",
+          options: () => [{ value: "fast", label: "VirtIO (paravirtualized)" }, { value: "common", label: "SATA and e1000e (emulated)" }],
         },
-        { key: "imageSha256", ...sum, label: "SHA-256 of the disk image" },
-        { key: "installerSha256", ...sum, label: "SHA-256 of the installer" },
-        { key: "tpm", label: "Security chip (TPM 2.0)", type: "check", more: true, help: "It forgets its keys when the machine restarts, so do not encrypt a disk with it" },
-        { ...disabledField, label: "Shut down without deleting" },
+        { key: "imageSha256", ...sum, label: "Disk image checksum (SHA-256)", help: texts.imageSha256 },
+        { key: "installerSha256", ...sum, label: "Installer checksum (SHA-256)", help: texts.installerSha256 },
+        { key: "tpm", label: "TPM 2.0", type: "check", more: true, help: texts.tpm },
+        { ...disabledField, label: "Powered off" },
       ]}
       convert={addressAsIp}
-      note={() => <p className="text-sm text-soft">Changes restart the machine when you commit them. Only the description does not. You can change the network and the address at any time: the disks stay, and policies for the machine follow.</p>}
     >
       {error && <Notice tone="bad">{error.message}</Notice>}
       {screen && <MachineScreen name={screen} onClose={() => setScreen("")} />}

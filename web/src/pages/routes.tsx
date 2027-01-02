@@ -10,18 +10,19 @@ import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
 import { Button, Cell, Choice, duration, Notice, Panel, SortHead, Table, Tag } from "../ui";
 import { mono } from "./live";
+import { Help } from "../help";
 
 type Route = components["schemas"]["RouteStatus"];
 
 /** Where routes come from, in words. */
 export const sources: Record<string, string> = {
-  connected: "Connected", static: "Static", dhcp: "DHCP", ppp: "PPPoE", ra: "IPv6 announcement", bgp: "BGP", ospf: "OSPF", isis: "IS-IS", rip: "RIP", ripng: "RIPng", sdwan: "SD-WAN", kernel: "Kernel",
+  connected: "Connected", static: "Static", dhcp: "DHCP", ppp: "PPPoE", ra: "Router advertisement (RA)", bgp: "BGP", ospf: "OSPF", isis: "IS-IS", rip: "RIP", ripng: "RIPng", sdwan: "SD-WAN", kernel: "Kernel",
 };
 export const sourceOf = (protocol: string) => sources[protocol] ?? protocol;
 /** The search for what other routers told. */
 export const learned = "protocol:bgp,ospf,isis,rip,ripng";
 
-const states: Record<string, { tone: "good" | "bad" | "plain"; label: string }> = { used: { tone: "good", label: "In use" }, candidate: { tone: "plain", label: "Candidate" }, down: { tone: "bad", label: "Down" } };
+const states: Record<string, { tone: "good" | "bad" | "plain"; label: string }> = { used: { tone: "good", label: "Active" }, candidate: { tone: "plain", label: "Candidate" }, down: { tone: "bad", label: "Down" } };
 const stateOf = (r: Route) => states[r.used !== false ? "used" : r.hops.some((h) => h.active) ? "candidate" : "down"]!;
 
 const main = "main";
@@ -57,8 +58,8 @@ const filterFields: FilterField[] = [
   { field: "family", label: "IPv4 or IPv6", show: (v) => (v === "ipv6" ? "IPv6" : v === "ipv4" ? "IPv4" : v) },
   { field: "destination", label: "Network", hint: "Such as 10.0.0.0/8, with all inside of it" },
   { field: "metric", label: "Metric", hint: "Such as <100" },
-  { field: "distance", label: "Distance", hint: "Such as >20" },
-  { field: "age", label: "Age in seconds", hint: "Such as <3600" },
+  { field: "distance", label: "Administrative distance", hint: "Such as >20" },
+  { field: "age", label: "Age (seconds)", hint: "Such as <3600" },
 ];
 
 /** Which route an address takes, as the firewall answers it. */
@@ -86,10 +87,10 @@ function Lookup({ table }: { table: string }) {
       >
         <label className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
           Route to
-          <input aria-label="Address to find the route for" className="field w-64! font-mono" spellCheck={false} autoCapitalize="none" placeholder="192.0.2.7" value={text} onChange={(e) => setText(e.target.value)} />
+          <input aria-label="Destination address" className="field w-64! font-mono" spellCheck={false} autoCapitalize="none" placeholder="192.0.2.7" value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <Button type="submit" disabled={!text.trim() || found.isFetching}>
-          <Search size={16} /> Find route
+          <Search size={16} /> Route lookup
         </Button>
       </form>
       {asked && (found.data || found.error) && (
@@ -108,13 +109,13 @@ function Lookup({ table }: { table: string }) {
               {r.table !== table && <p>The table {table} has no route for it, so the table {r.table} decides.</p>}
               {others.map((o, i) => (
                 <p key={i} className="text-soft">
-                  {o.used ? "Shares the traffic" : !o.hops.some((h) => h.active) ? "Down" : i === 0 ? "Takes over when it goes" : "After that"}: {way(o) || "no way known"} ({sourceOf(o.protocol)}
+                  {o.used ? "ECMP" : !o.hops.some((h) => h.active) ? "Down" : i === 0 ? "Backup route" : "After that"}: {way(o) || "no next hop"} ({sourceOf(o.protocol)}
                   {o.distance !== undefined && `, distance ${o.distance}`}
                   {o.metric !== undefined && `, metric ${o.metric}`})
                 </p>
               ))}
               <p className="mt-1 text-xs text-soft">
-                Policies and SD-WAN can send traffic of devices another way. <Link to="/troubleshoot">Test traffic against the policies</Link>
+                <Link to="/troubleshoot">Policy lookup</Link> <Help title="Policy lookup" about={{ doc: "routing#routing-table", text: "Policy routing and SD-WAN can override this route for traffic that the firewall forwards. The policy lookup on the page Diagnostics takes them into account." }} />
               </p>
             </>
           )}
@@ -182,7 +183,7 @@ export function RoutingTable({ table: fixed, first = main, start = "" }: { /** T
       )}
       <Table
         filtered
-        head={[head("Network", "destination"), head("Gateway", "gateway"), head("Interface", "interface"), head("Source", "protocol"), head("Distance", "distance", false), head("Metric", "metric", false), head("Age", "age", false), head("State", "state"), ...(table === every ? [head("Table", "table", false)] : [])]}
+        head={[head("Network", "destination"), head("Gateway", "gateway"), head("Interface", "interface"), head("Source", "protocol"), head("Administrative distance", "distance", false), head("Metric", "metric", false), head("Age", "age", false), head("State", "state"), ...(table === every ? [head("Table", "table", false)] : [])]}
         empty={live.isPending ? "Loading…" : search === learned ? "Other routers told no routes yet. Clear the filter to see all routes." : search ? "No routes match." : "No routes."}
       >
         {routes.map((r, i) => {

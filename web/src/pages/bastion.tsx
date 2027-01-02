@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Play } from "lucide-react";
 import { useState } from "react";
@@ -14,35 +13,36 @@ import { fixedObjects, people } from "../objects";
 import { live as onFirewall } from "../scope";
 import { Select } from "../picker";
 import { Section } from "./system";
+import { texts } from "../texts/bastion";
 
 
 const settings: Field[] = [
-  { key: "from", label: "Zones that may connect", type: "list", only: true, options: names("zones") },
-  { key: "sources", label: "Only these addresses", type: "list", only: true, options: names("addresses"), help: "Address objects. Empty means any address in those zones" },
-  { key: "port", label: "Port", type: "number", placeholder: "2222" },
-  { key: "idleMinutes", label: "End a session after so many minutes without traffic", type: "number", placeholder: "never" },
-  { key: "recordingDays", label: "Days to keep recordings", type: "number", placeholder: "90" },
+  { key: "from", label: "Allowed source zones", help: texts.from, type: "list", only: true, options: names("zones") },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), help: texts.sources },
+  { key: "port", label: "Port", help: texts.port, type: "number", placeholder: "2222" },
+  { key: "idleMinutes", label: "Idle timeout (minutes)", help: texts.idleMinutes, type: "number", placeholder: "never" },
+  { key: "recordingDays", label: "Recording retention (days)", help: texts.recordingDays, type: "number", placeholder: "90" },
 ];
 
 const serverFields: Field[] = [
   nameField,
-  { ...descriptionField, help: "Users see this when they choose a server" },
-  { key: "address", label: "Address", net: {}, options: fixedObjects, help: "Host name or IP address" },
-  { key: "port", label: "Port", type: "number", placeholder: "22" },
-  { key: "users", label: "Who may use it", type: "list", only: true, options: people, help: "Users and groups. Empty means nobody" },
-  { key: "login", label: "Account on the server", placeholder: "the name of the user" },
-  { key: "password", label: "Password of that account", type: "password", help: "Users never see it. Leave it empty if the server knows the key of the bastion, which is safer" },
-  { key: "hostKey", label: "Key of the server", placeholder: "ssh-ed25519 AAAA…", help: "Empty means the one it shows at the first connection. The bastion refuses any other key after that" },
-  { key: "record", label: "Record what appears on the screen", type: "check", show: (i) => !i.tunnel, help: "Tell the people who use it. Copied files are not recorded" },
-  { key: "portal", label: "Also show it on the SSL VPN portal", type: "check", help: "As a terminal in the browser. This works while the bastion is off, too" },
-  { key: "tunnel", label: "Also let them pass through with ssh -J", type: "check", show: (i) => !i.record && !i.approval, help: "They then need their own account on the server, and the firewall cannot see what happens there" },
-  { key: "certificate", label: "Sign in with an SSH certificate", type: "check", show: (i) => !i.password, help: "Made for each connection, ends after minutes and names the user. The server has to trust the authority of the bastion" },
-  { key: "approval", label: "Require approval of each session", type: "check", show: (i) => !i.tunnel, help: "The user waits until another administrator approves the session on this page" },
-  { key: "during", label: "Time ranges", type: "list", only: true, any: "Always", options: timeRanges, help: "Open sessions end with the time range" },
-  { key: "disabled", label: "Turn off without deleting", type: "check" },
+  { ...descriptionField, help: texts.name },
+  { key: "address", label: "Address", net: {}, options: fixedObjects, help: texts.address },
+  { key: "port", label: "Port", help: texts.port2, type: "number", placeholder: "22" },
+  { key: "users", label: "Allowed users", type: "list", only: true, options: people, help: texts.users },
+  { key: "login", label: "Remote username", help: texts.login, placeholder: "the name of the user" },
+  { key: "password", label: "Remote password", type: "password", help: texts.password },
+  { key: "hostKey", label: "Host key", placeholder: "ssh-ed25519 AAAA…", help: texts.hostKey },
+  { key: "during", label: "Time ranges", type: "list", only: true, any: "Always", options: timeRanges, help: texts.during },
+  { key: "certificate", label: "SSH certificate authentication", type: "check", show: (i) => !i.password, help: texts.certificate },
+  { key: "approval", label: "Require session approval", type: "check", show: (i) => !i.tunnel, help: texts.approval },
+  { key: "record", label: "Session recording", type: "check", show: (i) => !i.tunnel, help: texts.record },
+  { key: "portal", label: "Publish on the SSL VPN portal", type: "check", help: texts.portal },
+  { key: "tunnel", label: "Allow ProxyJump (ssh -J)", type: "check", show: (i) => !i.record && !i.approval, help: texts.tunnel },
+  { key: "disabled", label: "Disabled", help: texts.disabled, type: "check" },
 ];
 
-const kinds = { shell: "shell", command: "command", files: "file transfer", tunnel: "passing through" };
+const kinds = { shell: "shell", command: "command", files: "file transfer", tunnel: "ProxyJump" };
 
 type Request = { id: string; user: string; address: string; server: string; kind: keyof typeof kinds; command?: string; asked: string };
 const lengths = [
@@ -60,7 +60,7 @@ function Requests({ list }: { list: Request[] }) {
     <>
       {decide.error && <Notice tone="bad">{decide.error.message}</Notice>}
       {list.length > 0 && (
-        <Panel title="Pending approvals">
+        <Panel title="Pending approvals" about={texts.pending}>
           <Table head={["User", "From", "Server", "Type", "Requested", "Approve for", ""]} empty="">
             {list.map((x) => (
               <tr key={x.id}>
@@ -119,7 +119,7 @@ function Live() {
             </dd>
           </div>}
           <div>
-            <dt className="text-soft">Fingerprint that people see the first time</dt>
+            <dt className="text-soft">Host key fingerprint</dt>
             <dd className="mt-1 font-mono break-all">{s.data.fingerprint}</dd>
           </div>
           <div>
@@ -134,7 +134,7 @@ function Live() {
           )}
         </dl>
       </Panel>
-      <Panel title="Connected now">
+      <Panel title="Active sessions">
         <Table sorts head={["User", "From", "Server", "What", "Since", ""]} empty="Nobody is connected.">
           {s.data.sessions.map((x) => (
             <tr key={x.id}>
@@ -162,7 +162,7 @@ function Live() {
         </Table>
       </Panel>
       {s.data.hostKeys.length > 0 && (
-        <Panel title="Remembered server keys">
+        <Panel title="Known hosts">
           <Table head={["Server", "Address", "Fingerprint", ""]} empty="">
             {s.data.hostKeys.map((k) => (
               <tr key={k.server}>
@@ -170,8 +170,8 @@ function Live() {
                 <Cell className="font-mono">{k.address}</Cell>
                 <Cell className="font-mono break-all">{k.fingerprint}</Cell>
                 <Cell className="w-0 py-1">
-                  <Button look="quiet" title="Only after the server was installed again" disabled={forget.isPending} onClick={() => forget.mutate(k.server)}>
-                    Forget
+                  <Button look="quiet" title="Only if the server was reinstalled" disabled={forget.isPending} onClick={() => forget.mutate(k.server)}>
+                    Remove
                   </Button>
                 </Cell>
               </tr>
@@ -188,9 +188,9 @@ function Recordings() {
   const [playing, setPlaying] = useState<{ id: string; title: string }>();
   if (!list.data?.length) return list.error ? <Notice tone="bad">{list.error.message}</Notice> : null;
   return (
-    <Panel title="Recordings" about="Playing or downloading one is noted in the audit record">
+    <Panel title="Session recordings" about={{ doc: "ssh-bastion", text: "Terminal sessions in the asciicast format. Play them here, or download one for asciinema. Playing, watching and downloading are recorded in the audit log." }}>
       {playing && <Player {...playing} onClose={() => setPlaying(undefined)} />}
-      <Table sorts head={["User", "Server", "Command", "Started", "Length", "Size", ""]} empty="">
+      <Table sorts head={["User", "Server", "Command", "Started", "Duration", "Size", ""]} empty="">
         {list.data.map((r) => (
           <tr key={r.id}>
             <Cell>{r.user}</Cell>
@@ -222,21 +222,18 @@ export function Bastion() {
   const { config } = draft.data;
   return (
     <>
-      <PageHead title="SSH bastion" about="A jump host to servers inside. People never see the password or key of a server." />
+      <PageHead title="SSH bastion" about={texts.sshBastion} />
       <div className="mb-4 space-y-4">
         <Feature
           title="SSH bastion"
           part="bastion"
           value={config.bastion?.enabled ? "on" : "off"}
           modes={[
-            { value: "off", label: "Off", about: "Nobody can connect, and nothing runs." },
-            { value: "on", label: "On", about: `People connect with SSH to port ${config.bastion?.port ?? 2222} of this firewall and go on to the servers below.` },
+            { value: "off", label: "Off", about: texts.off },
+            { value: "on", label: "On", about: texts.on },
           ]}
           onChange={(c, v) => turn(c, "bastion", v === "on")}
         >
-          <p className="text-sm text-soft">
-            Then choose the zones that may connect, add servers and say who may use them. People sign in with their <Link to="/users">user</Link> of this firewall.
-          </p>
         </Feature>
         {onFirewall && <Live />}
         <Section config={config} part={{ key: "bastion", title: "Settings", fields: settings }} />
@@ -245,15 +242,15 @@ export function Bastion() {
         part
         name="sshServers"
         minor
-        noun="server"
+        noun="SSH server"
         title="Servers"
         empty="No servers yet."
         fresh={() => ({ name: "", address: "" })}
         columns={[
           nameColumn,
           { head: "Address", cell: (i) => <span className="font-mono">{`${i.address}${i.port ? ` port ${i.port}` : ""}`}</span> },
-          { head: "Who", cell: (i) => <Words of={i.users} any="nobody" /> },
-          { head: "Account", cell: (i) => <>{String(i.login ?? "same name")} {i.password ? <Tag>password</Tag> : i.certificate ? <Tag>certificate</Tag> : <Tag>key</Tag>}</> },
+          { head: "Users", cell: (i) => <Words of={i.users} any="nobody" /> },
+          { head: "Remote username", cell: (i) => <>{String(i.login ?? "same username")} {i.password ? <Tag>password</Tag> : i.certificate ? <Tag>certificate</Tag> : <Tag>key</Tag>}</> },
           { head: "", cell: (i) => <div className="flex flex-wrap gap-1">{i.record ? <Tag>recorded</Tag> : null}{i.tunnel ? <Tag>ssh -J</Tag> : null}{i.approval ? <Tag>approval</Tag> : null}{i.portal ? <Tag>SSL VPN</Tag> : null}</div> },
         ]}
         fields={serverFields}
