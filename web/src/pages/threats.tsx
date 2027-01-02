@@ -5,7 +5,7 @@ import { Feature, turn } from "../feature";
 import { Catalogue, toggleFeed, useFeeds } from "../feeds";
 import type { Field } from "../form";
 import { scope, live as onFirewall } from "../scope";
-import { Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { Cell, Notice, PageHead, Panel, Table, when } from "../ui";
 import { addressObjects, names } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/threats";
