@@ -1,3 +1,4 @@
+import { texts } from "../texts/reverseproxy";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useContext, useState } from "react";
@@ -49,6 +50,7 @@ const Shared = () => (
     name="reverseProxies"
     noun="reverse proxy"
     title="Reverse proxy"
+    about={texts.about}
     empty="No reverse proxies yet."
     fresh={() => ({ name: "", mode: "https", redirectHttp: true })}
     columns={[
@@ -163,12 +165,12 @@ export function ReverseProxy() {
           {reads(config, p) ? (
             <>
               <Choice
-                label={`Web firewall for ${p.name}`}
+                label={`WAF mode for ${p.name}`}
                 value={p.webFirewall?.mode ?? "off"}
                 options={[
                   { value: "off", label: "Off" },
                   { value: "detect", label: "Detect" },
-                  { value: "block", label: "Block" },
+                  { value: "block", label: "Prevent" },
                 ]}
                 disabled={!operate || central || edit.isPending}
                 onChange={(v) =>
@@ -231,6 +233,7 @@ export function ReverseProxy() {
       )}
       <Panel
         title="Websites"
+        about={texts.websites}
         className="mt-4"
         actions={
           operate && (
@@ -250,7 +253,7 @@ export function ReverseProxy() {
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-soft">
               <li>Click <b>Add website</b> and choose the zone of the visitors, usually the internet.</li>
               <li>Choose the servers and the certificate, or add new ones from the same menus, and enter the host name.</li>
-              <li>The web firewall starts with Detect, which only writes attacks to the log. Change it to Block when normal requests pass.</li>
+              <li>The WAF starts with Detect, which only logs attacks. Change it to Prevent when normal requests pass.</li>
             </ol>
           </div>
         )}

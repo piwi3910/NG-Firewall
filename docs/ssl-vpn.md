@@ -14,7 +14,7 @@ of the firewall. The portal is off until you turn it on, and uses no memory whil
        [certificate](certificates.md) for both. A `*` needs a proof with DNS.
     2. **Remote access › SSL VPN**: choose **On**. Under **Settings**, enter the name, the certificate and the
        zones that may reach it, such as `outside`.
-    3. **Add app** for each thing to open, and choose who sees it.
+    3. **Add application** for each thing to open, and choose who sees it.
     4. Review and commit.
 
     ![The page SSL VPN](images/gui/ssl-vpn/ssl-vpn.png)
@@ -39,8 +39,8 @@ of the firewall. The portal is off until you turn it on, and uses no memory whil
 
 | What | Where you add it | How it opens |
 | --- | --- | --- |
-| A website inside | **Add app** on the page SSL VPN | In a new tab, under a name of its own such as `nas.vpn.example.com` |
-| The screen of a computer | **Add app**, with **Remote desktop (RDP)** for Windows, or **Remote desktop (VNC)** | In the browser |
+| A website inside | **Add application** on the page SSL VPN | In a new tab, under a name of its own such as `nas.vpn.example.com` |
+| The screen of a computer | **Add application**, with **Remote desktop (RDP)** for Windows, or **Remote desktop (VNC)** | In the browser |
 | A terminal on a server | The switch **Published** under [SSH sessions](#ssh-sessions) | In the browser |
 | The files of a server | The switch **File transfer** there | In the browser, next to the terminal |
 | A website that you already publish | A policy with [Pre-authentication](visitor-sign-in.md). Its switch **Published** is on the page SSL VPN | In a new tab |
@@ -81,7 +81,7 @@ does not need or keep its password.
 === "Web interface"
 
     1. On the computer: turn on **Remote Desktop** in the settings of Windows, and let the firewall reach port 3389.
-    2. **Remote access › SSL VPN**: choose **Add app**, the type **Remote desktop (RDP)**, the address and who sees it.
+    2. **Remote access › SSL VPN**: choose **Add application**, the type **Remote desktop (RDP)**, the address and who sees it.
     3. Choose **Allow file transfer** if files may be copied too.
 
     ![An app with remote desktop](images/gui/ssl-vpn/ssl-vpn+reception.png)

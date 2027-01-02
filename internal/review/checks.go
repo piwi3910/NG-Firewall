@@ -179,7 +179,7 @@ func (r *reviewer) services() bool {
 			r.addOutside(z, found{of: "snmp-" + z, importance: high, title: "Everyone on the internet can ask this firewall over SNMP",
 				text: "It tells a lot about your network. Choose the addresses that may ask, or only zones inside.", path: []string{"telemetry", "snmp"}})
 		}
-		if x := r.c.Radius; x != nil && model.Bool(x.Enabled) && slices.Contains(model.List(x.From), z) {
+		if model.RadiusOn(r.c) && slices.Contains(model.List(model.RadiusSettings(r.c).From), z) {
 			r.addOutside(z, found{of: "radius-" + z, importance: high, title: "The RADIUS server is open to the internet",
 				text: "RADIUS hardly protects itself. Offer it only to zones with your access points and switches.", path: []string{"radius", "from"}})
 		}

@@ -2,17 +2,17 @@ import type { Topic } from "../help";
 
 /** Help behind the question marks of pages/home.tsx. */
 export const texts = {
-  trafficShaping: { doc: "bandwidth", text: "Traffic shaping profiles: bandwidth limits and priorities. A profile has no effect until a policy uses it. The same profile can be in several policies." },
+  trafficShaping: { doc: "bandwidth", text: "Traffic shaping profiles: bandwidth limits and priorities. A profile has no effect until a policy uses it. The same profile can be in several policies. Bufferbloat control (SQM) below is separate: it applies to a whole WAN interface, without a policy." },
   downloadMbit: { doc: "bandwidth", text: "Maximum rate towards the side that opened the connection, in Mbit/s, 1 to 100000. For a client that opens connections to the internet this is its download. Empty sets no limit." },
   uploadMbit: { doc: "bandwidth", text: "Maximum rate from the side that opened the connection, in Mbit/s, 1 to 100000. For a client that opens connections to the internet this is its upload. Empty sets no limit." },
   share: { doc: "bandwidth#limit-each-device", text: 
       "- Shared by all sessions: every policy with this profile shares one limit\n" +
       "- Per source IP: every source address gets the full rate for itself",
   },
-  priority: { doc: "bandwidth#how-it-works", text: 
+  priority: { doc: "bandwidth#bufferbloat-control-sqm", text: 
       "Queue for the traffic while a shaped WAN interface is congested, in both directions. Low suits backups and downloads, high video, and highest voice. Without one, the DSCP value of the packets decides.\n" +
       "\n" +
-      "It works only if smart queue management is on for that interface.",
+      "It works only if bufferbloat control (SQM) is on for that interface.",
   },
   account: { doc: "home-network#with-a-dns-account", text: "Credentials of the DNS provider, stored once and also used for ACME DNS-01 challenges of certificates. Without an account, sign in here with a user name or token." },
   dynamicDns: { doc: "home-network#a-name-for-your-address", text: "Updates DNS records at a provider whenever the public address of an interface changes. For VPN clients and published servers on a line without a static address." },

@@ -18,7 +18,7 @@ import (
 // weak.json is the one list of settings that choose weak encryption or none. The
 // security check and the command line read it here, and the forms of the web
 // interface in web/src/weak.ts. Such a setting is allowed, because the other side
-// can be old. None is a default, except for one that is a note.
+// can be old. A default is never weak, except where there is a note.
 //
 //go:embed weak.json
 var weakList []byte
@@ -31,6 +31,9 @@ type WeakRule struct {
 	Values []string `json:"values"`
 	// When has other settings of the same entry, and what they must be.
 	When map[string][]string `json:"when"`
+	// Proxied is for a pool of servers, and limits the rule to those for which the
+	// firewall itself reads the traffic.
+	Proxied bool `json:"proxied"`
 	// What the entry is, such as Backup destination.
 	What       string         `json:"what"`
 	Importance api.Importance `json:"importance"`
@@ -43,7 +46,7 @@ type WeakRule struct {
 	Check string `json:"check"`
 }
 
-// WeakRules is the whole list.
+// WeakRules is the whole list. Of several that match a setting, the first counts.
 var WeakRules = func() []WeakRule {
 	var out []WeakRule
 	if err := json.Unmarshal(weakList, &out); err != nil {
@@ -93,6 +96,7 @@ func WeakEncryption(c Config) []Weakness {
 // WeakIn is WeakEncryption for a configuration as generic JSON.
 func WeakIn(t map[string]any) []Weakness {
 	var out []Weakness
+	known := map[string]bool{}
 	for _, r := range WeakRules {
 		words := strings.Split(r.Setting, ".")
 		var walk func(n *schema.Node, at map[string]any, left, path []string, entry string, owner map[string]any)
@@ -103,8 +107,10 @@ func WeakIn(t map[string]any) []Weakness {
 			x := n.ByJSON(left[0])
 			here := append(slices.Clone(path), left[0])
 			if len(left) == 1 {
-				if weakAny(t, at[left[0]], r.Values) && r.applies(t, owner) {
-					out = append(out, Weakness{WeakRule: r, Entry: entry, Path: here})
+				w := Weakness{WeakRule: r, Entry: entry, Path: here}
+				if !known[w.ID()] && weakAny(t, at[left[0]], r.Values) && r.applies(t, owner) {
+					known[w.ID()] = true
+					out = append(out, w)
 				}
 				return
 			}
@@ -131,16 +137,70 @@ func WeakIn(t map[string]any) []Weakness {
 // applies checks the other settings of the entry that the rule names.
 func (r WeakRule) applies(t, entry map[string]any) bool {
 	for key, values := range r.When {
-		var v any = entry
-		for _, k := range strings.Split(key, ".") {
-			m, _ := v.(map[string]any)
-			v = m[k]
-		}
-		if !weakAny(t, v, values) {
+		if !weakAny(t, inEntry(entry, strings.Split(key, ".")), values) {
 			return false
 		}
 	}
-	return true
+	return !r.Proxied || proxied(t, entry["name"])
+}
+
+// inEntry finds a setting. In a list, it is those of all entries that are on.
+func inEntry(v any, keys []string) any {
+	if len(keys) == 0 {
+		return v
+	}
+	switch v := v.(type) {
+	case map[string]any:
+		return inEntry(v[keys[0]], keys[1:])
+	case []any:
+		out := []any{}
+		for _, e := range entriesOn(v) {
+			out = append(out, inEntry(e, keys))
+		}
+		return out
+	}
+	return nil
+}
+
+// entriesOn lists the entries of a list that are not turned off.
+func entriesOn(list any) []map[string]any {
+	l, _ := list.([]any)
+	var out []map[string]any
+	for _, e := range l {
+		if m, ok := e.(map[string]any); ok && m["disabled"] != true {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// proxied reports whether the firewall reads the traffic for a pool of servers, so
+// that it also decides about the encryption to them. It forwards the rest as it is.
+func proxied(t map[string]any, pool any) bool {
+	policies := entriesOn(t["policies"])
+	for _, s := range entriesOn(t["ruleSets"]) {
+		policies = append(policies, entriesOn(s["policies"])...)
+	}
+	for _, p := range policies {
+		to, _ := p["sendTo"].(map[string]any)
+		if to["pool"] != pool {
+			continue
+		}
+		switch to["mode"] {
+		case "https", "http", "tls":
+			return true
+		case nil, "":
+			if to["certificate"] != nil && to["certificate"] != "" {
+				return true
+			}
+		}
+	}
+	for _, r := range entriesOn(t["reverseProxies"]) {
+		if r["mode"] != "tls-passthrough" && (r["pool"] == pool || slices.ContainsFunc(entriesOn(r["routes"]), func(x map[string]any) bool { return x["pool"] == pool })) {
+			return true
+		}
+	}
+	return false
 }
 
 func weakAny(t map[string]any, v any, values []string) bool {

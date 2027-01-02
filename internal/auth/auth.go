@@ -107,6 +107,7 @@ type failures struct {
 // Auth keeps sessions. They end when the machine restarts.
 type Auth struct {
 	engine *engine.Engine
+	silent silent
 	// OnBlocked runs when an address has to wait after repeated failures.
 	OnBlocked func(addr string)
 

@@ -279,6 +279,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return err
 	}
 	s.Dir, s.Changelog, s.Modules = o.state, o.news, filepath.Join(filepath.Dir(o.news), "modules")
+	s.BootFiles = sys.Root + render.TftpDir
 	s.Auth().Keep(filepath.Join(o.run, "sessions.json"))
 	visit.Keep(filepath.Join(o.run, "visitors.json"))
 	s.Central, s.Cluster = cen, clu
@@ -334,6 +335,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		e.OnRename(f)
 	}
 	e.OnMove(mods.Renamed)
+	mods.Gone = s.Discovery.Gone
 	s.Lines.Active = clu.Active
 	decisions.App = names.Name
 	s.Websites = sites

@@ -1,12 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { client, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { colors, Legend, TimeChart } from "../charts";
 import { CollectionPage } from "../collection";
 import type { Field } from "../form";
-import { timeRanges } from "../policy";
+import { openAt, timeRanges } from "../policy";
 import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
+import { shapeTo } from "../sqm";
 import { Button, Cell, Choice, duration, Notice, Panel, Table, Tag, when } from "../ui";
 import { disabledField, names } from "./collections";
 import { texts } from "../texts/lines";
@@ -83,6 +85,8 @@ function Results({ line, tests }: { line: string; tests: Test[] }) {
   const draft = useDraft();
   const edit = useEdit();
   const last = tests.find((t) => !t.error);
+  // With SQM on, a test measures its limits. While the line is in use, it measures less than the line can do.
+  const real = tests.find((t) => !t.error && !t.shaped && !t.busy && t.downloadMbit >= 2 && t.uploadMbit >= 2);
   const { from, step, of } = graph(tests, range);
   const speeds = [{ label: "Download", color: colors.receive, values: of((t) => t.downloadMbit) }, { label: "Upload", color: colors.send, values: of((t) => t.uploadMbit) }];
   const delays = [
@@ -91,29 +95,36 @@ function Results({ line, tests }: { line: string; tests: Test[] }) {
     { label: "Latency under upload load", color: colors.send, values: of((t) => t.uploadMilliseconds) },
   ];
   const full = Math.max(last?.downloadMilliseconds ?? 0, last?.uploadMilliseconds ?? 0);
-  const shaped = draft.data?.config.shaping?.some((s) => s.interface === line);
-  const limit = (v: number) => Math.max(1, Math.floor(v * 0.95));
-  const shape = () =>
-    edit.mutate((c) => void (c.shaping = [...(c.shaping ?? []), { interface: line, downloadMbit: limit(last!.downloadMbit), uploadMbit: limit(last!.uploadMbit) }]));
+  const sqm = draft.data?.config.shaping?.find((x) => x.interface === line);
+  const share = (v: number) => Math.floor(v * 0.95);
+  const wanted = real && { downloadMbit: share(real.downloadMbit), uploadMbit: share(real.uploadMbit) };
+  const applied = sqm && !sqm.disabled && sqm.downloadMbit === wanted?.downloadMbit && sqm.uploadMbit === wanted.uploadMbit;
   return (
     <>
-      {last && !shaped && !last.shaped && full > last.milliseconds + 30 && (
+      {last && (!sqm || sqm.disabled) && !last.shaped && full > last.milliseconds + 30 && (
         <div className="mt-4">
           <Notice tone="warn">
-            <span className="flex flex-wrap items-center justify-between gap-3">
-              <span>
-                The delay of {line} rises from {wait(last.milliseconds)} to {wait(full)} while the line is full. Calls and games suffer from that. Traffic shaping at 95 percent of the measured speed avoids it, but
-                needs more processor power.
-              </span>
-              <Button disabled={!operate || edit.isPending} onClick={shape}>
-                Add traffic shaping to the draft
-              </Button>
-            </span>
+            Bufferbloat on {line}: latency rises from {wait(last.milliseconds)} to {wait(full)} under load.
           </Notice>
-          {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         </div>
       )}
-      <div className="mt-4 flex justify-end">
+      {edit.error && (
+        <div className="mt-4">
+          <Notice tone="bad">{edit.error.message}</Notice>
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <Link className="text-link" to={sqm ? openAt("/shaping", "shaping", line) : "/shaping"}>
+            Bufferbloat control (SQM)
+          </Link>
+          <span className="text-soft">{sqm && !sqm.disabled ? `${sqm.downloadMbit} / ${sqm.uploadMbit} Mbit/s` : "off"}</span>
+          {wanted && !applied && (
+            <Button disabled={!operate || edit.isPending} onClick={() => edit.mutate((c) => shapeTo(c, line, wanted))}>
+              Apply 95% of measured speed ({wanted.downloadMbit} / {wanted.uploadMbit} Mbit/s)
+            </Button>
+          )}
+        </span>
         <Choice label="Time" value={range} options={Object.entries(ranges).map(([value, r]) => ({ value: value as keyof typeof ranges, label: r.label }))} onChange={setRange} />
       </div>
       <div className="mt-3 grid gap-4 lg:grid-cols-2">
@@ -134,31 +145,6 @@ function Results({ line, tests }: { line: string; tests: Test[] }) {
     </>
   );
 }
-
-const limits = (
-  <CollectionPage
-    part
-    name="shaping"
-    noun="WAN interface"
-    keyField="interface"
-    title="Bufferbloat control (SQM)"
-    about={texts.bufferbloatControlSqm}
-    empty="No connection is held below its speed."
-    fresh={() => ({ interface: "" })}
-    columns={[
-      { head: "Interface", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },
-      { head: "Download", cell: (i) => (i.downloadMbit ? `${i.downloadMbit} Mbit/s` : "—") },
-      { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
-    ]}
-    fields={[
-      { key: "interface", label: "WAN interface", type: "choice", options: names("interfaces"), help: texts.interface2 },
-      { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", help: texts.downloadMbit2 },
-      { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", help: texts.uploadMbit2 },
-      { key: "overhead", label: "Per-packet overhead (bytes)", type: "number", placeholder: "44", help: texts.overhead },
-      disabledField,
-    ]}
-  />
-);
 
 export function InternetLines() {
   const { operate } = useRights();
@@ -181,7 +167,7 @@ export function InternetLines() {
       keyField="interface"
       title="Speedtest"
       about={texts.speedtest}
-      empty="No line is measured yet. Add your internet connection."
+      empty="No WAN interfaces yet."
       fresh={() => ({ interface: "", test: "daily" })}
       columns={[
         { head: "Interface", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },
@@ -220,7 +206,6 @@ export function InternetLines() {
       ]}
       fields={fields}
     >
-      {limits}
       {onFirewall && (
         <>
           {(start.error ?? status.error) && (
@@ -249,7 +234,7 @@ export function InternetLines() {
                       <Cell>{t.server}</Cell>
                       <Cell>
                         <span className="flex flex-wrap gap-1">
-                          {t.shaped && <Tag>shaping enabled</Tag>}
+                          {t.shaped && <Tag>SQM enabled</Tag>}
                           {t.busy && <Tag tone="warn">link was in use</Tag>}
                         </span>
                         {t.error && <p className="max-w-md text-xs break-words text-bad">{t.error}</p>}
