@@ -24,7 +24,7 @@ name zones and not ports, so they stay right when you move a network.
     ```
 
 `access` says which services of the firewall itself the zone may use: `https` (web interface and
-API), `ssh`, `ping`, `dns`, `ntp` and `central`. The outside has none at first. An interface without a
+API, on [port 4443](install.md#port-of-the-web-interface-and-api)), `ssh`, `ping`, `dns`, `ntp` and `central`. The outside has none at first. An interface without a
 zone passes no traffic.
 
 For finer rules about the firewall itself, use a policy to the zone `firewall`. Such policies come
@@ -315,6 +315,7 @@ What else a policy can do:
 | `ips` | Looks for attacks in any traffic | [Intrusion prevention](intrusion-prevention.md) |
 | `antivirus` | Scans downloads for malware | [Malware scanning](malware-scanning.md) |
 | `web-filter` | Chooses which websites it allows | [Web filter](web-filter.md) |
+| `block-file-type` | Stops downloads of some kinds of files | [File types](file-types.md) |
 | `tls` | Checks certificates, or opens encrypted connections for that | [SSL inspection](decryption.md) |
 | `ai` | Takes requests to AI services to the AI gateway | [AI gateway](ai-gateway.md#programs-that-you-dont-set-up) |
 | `tenant-restriction` | Lets only accounts of your company in to cloud services, set for each service | [Tenant restrictions](company-accounts.md) |

@@ -25,7 +25,7 @@ func scanning(c model.Config) *malware.Settings {
 	if !model.Scans(c) {
 		return nil
 	}
-	return &malware.Settings{Socket: AntivirusSocket, MaxSize: scanSize(c) << 20, ExceptHosts: model.List(c.Antivirus.ExceptHosts),
+	return &malware.Settings{Socket: AntivirusSocket, MaxSize: scanSize(c) << 20, ExceptHosts: model.List(c.Antivirus.ExceptHosts), ExceptFiles: model.Extensions(c, model.List(c.Antivirus.ExceptFileTypes)),
 		StopOnFailure: c.Antivirus.OnFailure != nil && *c.Antivirus.OnFailure == api.AntivirusOnFailureDeny}
 }
 

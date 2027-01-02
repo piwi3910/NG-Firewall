@@ -2,7 +2,10 @@ package forward
 
 import (
 	"bufio"
+	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net"
@@ -10,9 +13,14 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/filetype"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/websites"
 )
 
 // proxies starts a proxy with these settings whose connections go straight to
@@ -125,6 +133,136 @@ func TestWeb(t *testing.T) {
 		t.Errorf("got %+v", s)
 	}
 }
+
+func program() string {
+	return "MZ" + strings.Repeat("\x00", 58) + "\x40\x00\x00\x00PE\x00\x00" + strings.Repeat("\x00", 9000)
+}
+
+// The objects that policies use too, in what the proxy reads itself.
+func TestObjects(t *testing.T) {
+	slow := make(chan struct{})
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/photo.jpg", "/part.jpg":
+			if r.URL.Path == "/part.jpg" {
+				w.Header().Set("Content-Range", "bytes 100-9999/20000")
+			}
+			_, _ = io.WriteString(w, program())
+		case "/packed":
+			w.Header().Set("Content-Encoding", "gzip")
+			z := gzip.NewWriter(w)
+			_, _ = io.WriteString(z, program())
+			_ = z.Close()
+		case "/gone.exe":
+			http.Error(w, "gone", 404)
+		case "/events":
+			fmt.Fprint(w, "first")
+			w.(http.Flusher).Flush()
+			<-slow
+		default:
+			fmt.Fprint(w, r.Host)
+		}
+	}))
+	defer site.Close()
+	defer close(slow)
+	p, at := proxies(t, Settings{FileTypes: filetype.List{"exe"}, WebFilter: &websites.Filter{Name: "kids", Block: []string{"casino.example"}},
+		BlockApps: []string{"chat", "ssh"}, Apps: []apps.App{{Name: "chat", Domains: []string{"chat.example"}}}}, site.Listener.Addr().String())
+	web, socks := at(Web), at(Socks)
+	c := browser(t, web, "")
+	for u, want := range map[string]int{
+		"http://good.example/": 200, "http://www.casino.example/": 403, "http://my.chat.example/": 403,
+		"http://good.example/a.exe": 403, "http://good.example/photo.jpg": 403, "http://good.example/packed": 403, "http://good.example/part.jpg": 200, "http://good.example/gone.exe": 404,
+	} {
+		if got, text := fetch(t, c, u); got != want {
+			t.Errorf("%s: %d %.100s", u, got, text)
+		}
+	}
+	// What comes bit by bit is not held back.
+	r, err := c.Get("http://good.example/events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := make([]byte, 5); true {
+		if _, err := io.ReadFull(r.Body, b); err != nil || string(b) != "first" {
+			t.Error(string(b), err)
+		}
+	}
+	_ = r.Body.Close()
+
+	hello := func(name string) string {
+		var b bytes.Buffer
+		_ = tls.Client(said{&b}, &tls.Config{ServerName: name}).Handshake()
+		return b.String()
+	}
+	// Tunnels, by the name that the client asks for and by what it says in them.
+	tunnel := func(to, text string) string {
+		x, err := net.Dial("tcp", web)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer x.Close()
+		_ = x.SetDeadline(time.Now().Add(10 * time.Second))
+		fmt.Fprintf(x, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n%s", to, to, text)
+		b, _ := io.ReadAll(x)
+		return string(b)
+	}
+	addr := site.Listener.Addr().String()
+	get := func(host string) string { return "GET / HTTP/1.0\r\nHost: " + host + "\r\n\r\n" }
+	for _, x := range []struct{ to, text, want, not string }{
+		{"www.casino.example:443", "", " 403 ", " 200 "},
+		{"chat.example:443", "", " 403 ", " 200 "},
+		{addr, get("good.example"), "good.example", " 403 "},
+		{addr, get("casino.example"), " 200 ", "casino.example"},
+		{addr, hello("chat.example"), " 200 ", "400 Bad Request"},
+		{addr, "SSH-2.0-OpenSSH_9\r\n", " 200 ", "400 Bad Request"},
+	} {
+		if got := tunnel(x.to, x.text); !strings.Contains(got, x.want) || strings.Contains(got, x.not) {
+			t.Errorf("%s %.30q: %s", x.to, x.text, got)
+		}
+	}
+	// The same through SOCKS, which has only an address here.
+	_, port, _ := net.SplitHostPort(addr)
+	n, _ := strconv.Atoi(port)
+	for host, ok := range map[string]bool{"good.example": true, "casino.example": false, "chat.example": false} {
+		x, err := net.Dial("tcp", socks)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = x.SetDeadline(time.Now().Add(10 * time.Second))
+		_, _ = x.Write([]byte{5, 1, 0, 5, 1, 0, 1, 127, 0, 0, 1, byte(n >> 8), byte(n)})
+		_, _ = io.WriteString(x, get(host))
+		b, _ := io.ReadAll(x)
+		if strings.HasSuffix(string(b), host) != ok {
+			t.Errorf("%s: %q", host, b)
+		}
+		_ = x.Close()
+	}
+	if s := p.Status(); s.Refused != 12 {
+		t.Errorf("%d refused", s.Refused)
+	}
+	// Without a start again.
+	s := *p.settings.Load()
+	s.WebFilter, s.BlockApps, s.FileTypes = nil, nil, nil
+	if !p.Configure(s) {
+		t.Error("needs a new start")
+	}
+	for _, u := range []string{"http://casino.example/", "http://chat.example/", "http://good.example/a.exe"} {
+		if got, text := fetch(t, c, u); got != 200 {
+			t.Errorf("%s: %d %s", u, got, text)
+		}
+	}
+}
+
+// said keeps what is written to a connection that gives nothing back.
+type said struct{ *bytes.Buffer }
+
+func (said) Read([]byte) (int, error)         { return 0, io.EOF }
+func (said) Close() error                     { return nil }
+func (said) LocalAddr() net.Addr              { return nil }
+func (said) RemoteAddr() net.Addr             { return nil }
+func (said) SetDeadline(time.Time) error      { return nil }
+func (said) SetReadDeadline(time.Time) error  { return nil }
+func (said) SetWriteDeadline(time.Time) error { return nil }
 
 func TestSignIn(t *testing.T) {
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -94,7 +94,7 @@ function sections(text) {
 // These sections are alternatives to what comes before, as in reference_test.go.
 const instead = ["Internet with a fixed address", "Change the inside network", "Put it in one network with a cable", "Join a Wi-Fi network", "Both on one card"];
 
-const home = "https://192.168.1.1";
+const home = "https://192.168.1.1:4443";
 let browser, page, clean;
 let calm = true; // hide which entries are not committed yet
 
@@ -106,7 +106,7 @@ async function start() {
   browser = await chromium.launch({
     ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }),
     // Some pages show the address that the browser uses.
-    args: [`--host-resolver-rules=MAP 192.168.1.1:443 127.0.0.1:${port}`, "--no-proxy-server"],
+    args: [`--host-resolver-rules=MAP 192.168.1.1:4443 127.0.0.1:${port}`, "--no-proxy-server"],
   });
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.5, reducedMotion: "reduce", colorScheme: "light", timezoneId: "UTC", locale: "en-GB" });
   page = await context.newPage();
@@ -406,6 +406,14 @@ const special = {
     await page.getByRole("button", { name: "ET MALWARE Known botnet check-in" }).last().click();
     await shoot(dialog(), file);
   },
+  /** What a search for an address in all feeds finds. */
+  async _lookup(file) {
+    await open("threats");
+    await page.getByRole("searchbox", { name: "Indicator" }).fill("198.51.100.23");
+    await page.getByRole("button", { name: "Look up" }).click();
+    await page.getByText("first download").waitFor();
+    await shoot(page.locator("section", { has: page.getByRole("heading", { name: "Indicator lookup" }) }), file);
+  },
   /** The question for the key of a source. */
   async _key(file) {
     await open("threat-sources");
@@ -525,7 +533,7 @@ async function certificate(way, file) {
   await shoot(dialog(), file);
 }
 
-for (const part of ["processor", "sensors", "drives", "ports", "capabilities"])
+for (const part of ["processor", "sensors", "drives", "ports", "acceleration", "capabilities"])
   special[`_${part}`] = async (file) => {
     await open(`hardware?part=${part}`);
     await whole(file);

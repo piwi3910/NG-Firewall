@@ -40,7 +40,7 @@ func (p *Proxy) socks(x net.Conn, c client) {
 		_ = x.Close()
 		return
 	}
-	if p.filterHost(c, host) != nil {
+	if p.filterHost(c, host, "") != nil {
 		_, _ = answer(socksNotAllowed), x.Close()
 		return
 	}
@@ -59,12 +59,13 @@ func (p *Proxy) socks(x net.Conn, c client) {
 		_, _ = answer(code), x.Close()
 		return
 	}
-	if answer(socksDone) != nil || !passBuffered(to, b) {
+	look := p.watch(c, host, port)
+	if answer(socksDone) != nil || !passBuffered(to, b, look) {
 		_, _ = x.Close(), to.Close()
 		return
 	}
 	_ = x.SetDeadline(time.Time{})
-	join(x, to)
+	join(look.both(x, to))
 }
 
 func (p *Proxy) socks4(w io.Writer, b *bufio.Reader, c client) (host, port string, answer func(byte) error, err error) {

@@ -105,13 +105,13 @@ func isDhcp(a api.Allocation) bool   { return a.Use != nil && *a.Use == api.Allo
 // Names of address objects give way to their addresses where a feature needs those.
 // It leaves c alone, and the result can go through it again unchanged. The
 // configuration that is stored and shown never went through it.
-func Effective(c Config) Config { return withDecoys(effective(c)) }
+func Effective(c Config) Config { return withThreatObjects(withDecoys(effective(c))) }
 
 func effective(c Config) Config { return complete(withoutOff(c)) }
 
 // complete is effective with what is turned off.
 func complete(c Config) Config {
-	c = withPortal(withPolicies(withProxies(withSets(withClusterProxies(withOwnServers(withServices(withAddresses(c))))))))
+	c = withPortal(withWebPolicies(withPolicies(withProxies(withSets(withClusterProxies(withOwnServers(withServices(withAddresses(c)))))))))
 	if len(List(c.Subnets)) == 0 && len(List(c.Allocations)) == 0 {
 		c.Addresses = withKnown(c.Addresses)
 		return c

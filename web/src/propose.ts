@@ -223,6 +223,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   vrfs: (i) => (list(i.interfaces).length ? join(["vrf", list(i.interfaces)[0]], limits.vrfs) : ""),
   "sdwan.lines": (i) => word(i.interface),
   "sdwan.qualities": (i) => join([i.latencyMs && `delay-${some(i.latencyMs)}`, i.jitterMs && `jitter-${some(i.jitterMs)}`, i.lossPercent !== undefined && i.lossPercent !== "" && `loss-${some(i.lossPercent)}`]),
+  "sdwan.steering": (i) => (list(i.tags).length || list(i.bandwidths).length ? join([few(list(i.tags).length ? i.tags : i.bandwidths), list(i.lines).length || i.site ? "over" : "", list(i.lines)[0] ?? i.site]) : ""),
   "sdwan.sites": (i, c) => (list(i.networks).length ? join(["site", place(list(i.networks)[0]!, c)]) : ""),
   monitors: (i, c) => (i.target ? join([i.type, server(i.target, c), i.type === "tcp" && i.port]) : i.type === "ups" ? "ups" : ""),
   actions: (i, c) => {
@@ -274,6 +275,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   "aiGateway.toolServers": (i, c) => server(i.address, c),
   apps: (i) => few(i.domains, (v) => word(v.replace(/^\*\./, ""))),
   webFilters: (i) => (i.onlyAllowed ? join(["only", few(i.allow) || "allowed"]) : list(i.categories).length || list(i.block).length ? join(["no", few([...list(i.categories), ...list(i.block)])]) : ""),
+  fileTypes: (i) => few(i.extensions) || few(i.members),
   tenantRestrictions: (i) => {
     const services = Array.isArray(i.services) ? (i.services as Item[]) : [];
     const domain = services.flatMap((s) => list(s.tenants)).find((t) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(t));
@@ -339,7 +341,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   /** Files for Docker Compose and charts. */
   projects: (i) => {
     const text = some(i.text);
-    const service = /^services:[^\S\n]*(?:#.*)?\n(?:\s*(?:#.*)?\n)*[^\S\n]+["']?([\w.-]+)["']?:/m.exec(text)?.[1];
+    const service = /^services:[^\S\n]*(?:#.*)?\n(?:[^\S\n]*(?:#.*)?\n)*[^\S\n]+["']?([\w.-]+)["']?:/m.exec(text)?.[1];
     return program(some(i.archive).replace(/-v?\d[\w.+-]*\.tgz$/, "") || i.chart) || word(/^name:\s*["']?([\w.-]+)/m.exec(text)?.[1] ?? service);
   },
   installedApps: (i) => word(i.app),
@@ -351,12 +353,12 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
 const starts: Record<string, string> = {
   policies: "policy", addresses: "object", timeRanges: "time", standards: "standard", services: "service", zones: "zone", tags: "tag", tagging: "tagging",
   serverPools: "pool", "serverPools.servers": "server", "interfaces.ngrok.endpoints": "endpoint", reverseProxies: "site", "reverseProxies.routes": "route", "reverseProxies.accounts": "user", networkTranslations: "nat", vrfs: "vrf",
-  "sdwan.lines": "line", "sdwan.qualities": "quality", "sdwan.sites": "site", monitors: "monitor", actions: "action", schedules: "schedule", "watchdog.rules": "watch",
+  "sdwan.lines": "line", "sdwan.qualities": "quality", "sdwan.sites": "site", "sdwan.steering": "steering", monitors: "monitor", actions: "action", schedules: "schedule", "watchdog.rules": "watch",
   subnets: "subnet", allocations: "address", timeSources: "time", bandwidths: "bandwidth", controllers: "controller", alerts: "channel", notificationRules: "rule",
   "workloadBackup.destinations": "backup", "workloadBackup.schedules": "backup", backups: "backup", "ips.sources": "source",
   "dnsFilter.lists": "list", "dnsFilter.groups": "group", "dnsFilter.rewrites": "rewrite", "dnsFilter.upstreams": "upstream", "dnsFilter.views": "view", "dnsFilter.keys": "key",
   "aiGateway.providers": "provider", "aiGateway.profiles": "profile", "aiGateway.rules": "rule", "aiGateway.promptClasses": "class", "aiGateway.toolServers": "tools",
-  apps: "app", webFilters: "filter", tenantRestrictions: "tenants", "webFirewall.profiles": "profile", "webFirewall.profiles.exceptions": "exception",
+  apps: "app", webFilters: "filter", fileTypes: "files", tenantRestrictions: "tenants", "webFirewall.profiles": "profile", "webFirewall.profiles.exceptions": "exception",
   containers: "container", "containers.companions": "companion", "containers.sharedDirectories": "data", "containers.hosts": "host", virtualMachines: "machine", "virtualMachines.disks": "disk",
   dnsAccounts: "account", authorities: "authority", certificates: "certificate", users: "user", "users.sshKeys": "key", "users.tokens": "key", groups: "group", devices: "device", networkAccounts: "account",
   "signIn.providers": "provider", "telemetry.logServers": "log", "telemetry.flowCollectors": "flows", "telemetry.snmp.users": "monitor", sshServers: "server", portalApps: "app", radiusClients: "client", radiusServers: "radius",

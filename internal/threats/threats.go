@@ -81,6 +81,7 @@ type Manager struct {
 	changes int
 	filter  *filter
 	lists   []string
+	quiet   map[string]bool // lists that only write to the log
 	ports   map[string]*port
 	last    map[string]int64 // counters, as they were
 	counted time.Time
@@ -123,13 +124,21 @@ func (m *Manager) Follow(ctx context.Context, c model.Config) {
 	if shape != m.shape || changes != m.changes {
 		contents := m.objects.Resolve(c)
 		m.count(ctx) // the new program starts at zero
-		m.lists = model.List(t.Lists)
+		m.mu.Lock()
+		m.lists, m.quiet = nil, map[string]bool{}
+		var all []render.ThreatList
+		for _, l := range render.ThreatLists(c) {
+			m.lists = append(m.lists, l.Name)
+			m.quiet[l.Name] = l.Action == api.ThreatRuleActionLog
+			all = append(all, l)
+		}
+		m.mu.Unlock()
 		// First, because the fast path would carry the packets past the log that
 		// the program lets through for it.
 		if err := cut(ctx, c, contents); err != nil && ctx.Err() == nil {
 			slog.Warn("cannot end connections to listed addresses", "error", err)
 		}
-		m.renew(c, contents, ports)
+		m.renew(c, all, contents, ports)
 		m.shape, m.changes = shape, changes
 	}
 	m.attach(c, ports)
@@ -140,12 +149,16 @@ func (m *Manager) Follow(ctx context.Context, c model.Config) {
 
 // renew makes a program with the present lists and swaps it in, so there is no
 // moment without one.
-func (m *Manager) renew(c model.Config, contents objects.Contents, ports []string) {
+func (m *Manager) renew(c model.Config, all []render.ThreatList, contents objects.Contents, ports []string) {
 	var next *filter
 	if len(ports) > 0 {
 		var lists [][]ipset.Range
-		for _, l := range m.lists {
-			lists = append(lists, contents[l])
+		for _, l := range all {
+			var rs []ipset.Range
+			if l.Early() {
+				rs = l.Ranges(contents)
+			}
+			lists = append(lists, rs)
 		}
 		var err error
 		if next, err = newFilter(lists, render.ThreatRanges(c, contents)); err != nil {
@@ -194,10 +207,18 @@ func (m *Manager) attach(c model.Config, ports []string) {
 			m.drop(name)
 		}
 	}
+	sizes := model.MTUs(c)
 	for _, name := range ports {
 		d, err := net.InterfaceByName(name)
 		if err != nil {
 			m.drop(name)
+			continue
+		}
+		if s := sizes[name]; s > 0 && s != d.MTU {
+			// Some drivers refuse another packet size while a program is there. It comes
+			// back when the port has its size.
+			m.drop(name)
+			m.ports[name] = &port{reason: "The port is waiting for its MTU"}
 			continue
 		}
 		if p := m.ports[name]; p != nil && p.index == d.Index {
@@ -221,10 +242,11 @@ func (m *Manager) attach(c model.Config, ports []string) {
 // would carry them on without asking the rules.
 func cut(ctx context.Context, c model.Config, contents objects.Contents) error {
 	never := render.ThreatRanges(c, contents)
-	t, _ := model.Threats(c)
 	var lists []ipset.Range
-	for _, l := range model.List(t.Lists) {
-		lists = append(lists, contents[l]...)
+	for _, l := range render.ThreatLists(c) {
+		if l.Action == api.ThreatRuleActionBlock {
+			lists = append(lists, l.Ranges(contents)...)
+		}
 	}
 	if len(lists) == 0 {
 		return nil
@@ -301,6 +323,10 @@ func (m *Manager) Seen(e api.Event) {
 	}
 	who, to, list := model.Str(e.Source), model.Str(e.Destination), model.Str(e.List)
 	m.mu.Lock()
+	if m.quiet[list] {
+		m.mu.Unlock()
+		return
+	}
 	d := m.record.Devices[who]
 	if d == nil {
 		if len(m.record.Devices) >= maxDevices {
@@ -319,7 +345,11 @@ func (m *Manager) Seen(e api.Event) {
 	m.dirty = true
 	m.mu.Unlock()
 	if tell {
-		events.Publish("threat", who, fmt.Sprintf("%s tried to reach %s, which is on the list %s. It was stopped. Check this device", who, to, list))
+		did := "It was stopped"
+		if e.Action != nil && *e.Action == api.EventActionAlert {
+			did = "It was let through"
+		}
+		events.Publish("threat", who, fmt.Sprintf("%s tried to reach %s, which is on the list %s. %s. Check this device", who, to, list, did))
 	}
 }
 
@@ -383,8 +413,15 @@ func (m *Manager) Status(c model.Config) api.ThreatStatus {
 			total[l] = packets{total[l].In + p.In, total[l].Out + p.Out}
 		}
 	}
-	for _, l := range model.List(t.Lists) {
+	names := model.List(t.Lists)
+	if slices.Contains(model.ThreatObjects(c), model.ThreatBlocked) {
+		names = append([]string{model.ThreatOverrides}, names...)
+	}
+	for _, l := range names {
 		o := contents[l]
+		if l == model.ThreatOverrides {
+			o.Count = len(model.OverrideRanges(c, model.ThreatBlocked, time.Now()))
+		}
 		out.Lists = append(out.Lists, api.ThreatListStatus{Name: l, Entries: o.Count, Updated: o.Updated, Error: o.Error, PacketsIn: total[l].In, PacketsOut: total[l].Out})
 	}
 	for i := 23; i >= 0; i-- {

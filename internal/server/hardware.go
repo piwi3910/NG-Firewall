@@ -11,7 +11,48 @@ import (
 )
 
 func (s *Server) GetHardware(context.Context, api.GetHardwareRequestObject) (api.GetHardwareResponseObject, error) {
-	return api.GetHardware200JSONResponse(s.Hardware.Status()), nil
+	h := s.Hardware.Status()
+	if s.Threats != nil {
+		h.Ports = withXDP(h.Ports, s.Threats.Status(s.engine.Here()).Ports)
+	}
+	return api.GetHardware200JSONResponse(h), nil
+}
+
+// withXDP adds to the ports whether threat blocking uses XDP there, or why not.
+func withXDP(ports []api.HardwarePort, early []api.ThreatPort) []api.HardwarePort {
+	ports = slices.Clone(ports) // the monitor keeps the others
+	for n, p := range ports {
+		at := slices.IndexFunc(early, func(x api.ThreatPort) bool { return x.Name == p.Name })
+		if at < 0 || p.Offloads == nil {
+			continue
+		}
+		list := slices.Clone(*p.Offloads)
+		for i := range list {
+			if list[i].Name != api.HardwareOffloadNameXdp {
+				continue
+			}
+			list[i].Text = early[at].Reason
+			if early[at].Early {
+				list[i].State = api.HardwareOffloadStateActive
+			}
+		}
+		ports[n].Offloads = &list
+	}
+	return ports
+}
+
+// GetHardwareAcceleration tells what makes the firewall faster here.
+func (s *Server) GetHardwareAcceleration(context.Context, api.GetHardwareAccelerationRequestObject) (api.GetHardwareAccelerationResponseObject, error) {
+	var early []string
+	c := s.engine.Here()
+	if s.Threats != nil {
+		for _, p := range s.Threats.Status(c).Ports {
+			if p.Early {
+				early = append(early, p.Name)
+			}
+		}
+	}
+	return api.GetHardwareAcceleration200JSONResponse(s.Hardware.Acceleration(c, early)), nil
 }
 
 // GetCapabilities tells what the hardware can do, and which settings lack it.

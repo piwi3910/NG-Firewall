@@ -2426,6 +2426,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/hardware/acceleration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which accelerations the machine has, and which are in use */
+        get: operations["getHardwareAcceleration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/capabilities": {
         parameters: {
             query?: never;
@@ -3339,6 +3356,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/known-file-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File type objects that every firewall has, besides those of the configuration */
+        get: operations["getKnownFileTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services": {
         parameters: {
             query?: never;
@@ -3753,6 +3787,46 @@ export interface paths {
         get: operations["getThreatSources"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threat-lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which lists have an address, network, domain, URL or file hash
+         * @description Only searches what the firewall already downloaded. Nothing is asked outside.
+         */
+        get: operations["lookupThreat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threat-sources/{name}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download an address list now
+         * @description Lists of makers that limit downloads are not downloaded again within their shortest interval.
+         */
+        post: operations["refreshThreatSource"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6332,6 +6406,8 @@ export interface components {
             decryptionReason?: string;
             /** @description Web filter that blocked the website. The category says why */
             webFilter?: string;
+            /** @description Extension of a file that the policy blocked, by its name or its content */
+            fileType?: string;
             /** @description Address object of threat blocking that has the address */
             list?: string;
             /**
@@ -6707,6 +6783,20 @@ export interface components {
             /** @description Why it is not available */
             reason?: string;
         };
+        HardwareAcceleration: {
+            /** @enum {string} */
+            name: "fast-path" | "fast-path-hardware" | "early-drop" | "segmentation" | "queues" | "udp-gro" | "crypto" | "ipsec-offload" | "pattern-matching" | "virtualization" | "trim" | "idle";
+            title: string;
+            /**
+             * @description Active is in use now. Ready works as soon as something needs it. Off is there, but a setting keeps it from being used. Unavailable is not in this machine
+             * @enum {string}
+             */
+            state: "active" | "ready" | "off" | "unavailable";
+            /** @description Where, such as the network ports */
+            found: string[];
+            /** @description What it does here, or why it does not */
+            text: string;
+        };
         HardwareProblem: {
             /** @enum {string} */
             part: "processor" | "memory" | "temperature" | "fan" | "drive" | "port";
@@ -6980,6 +7070,17 @@ export interface components {
             slotMax?: string;
             /** @description Receive queues. Several spread the packets over the processor */
             queues: number;
+            /** @description Largest packet that the port sends now */
+            mtu?: number;
+            /** @description Largest packet that the card can send */
+            mtuMax?: number;
+            /**
+             * @description Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell
+             * @enum {string}
+             */
+            flowControl?: "off" | "on" | "receive" | "send";
+            /** @description What the card and its driver take over from the processor */
+            offloads?: components["schemas"]["HardwareOffload"][];
             /** Format: double */
             receiveBitsPerSecond?: number;
             /** Format: double */
@@ -7019,6 +7120,17 @@ export interface components {
              */
             linkLosses: number;
             module?: components["schemas"]["HardwarePortModule"];
+        };
+        HardwareOffload: {
+            /** @enum {string} */
+            name: "rss" | "checksum" | "tso" | "gro" | "udp-gro" | "xdp" | "ipsec" | "flow-offload";
+            /**
+             * @description In use, supported but not in use, or not supported by the card or its driver
+             * @enum {string}
+             */
+            state: "active" | "available" | "unavailable";
+            /** @description Why it is not in use, when the firewall knows */
+            text?: string;
         };
         /** @description SFP or QSFP module in the port */
         HardwarePortModule: {
@@ -7344,6 +7456,74 @@ export interface components {
             changed?: string;
             /** @description Why the last download failed */
             error?: string;
+            /**
+             * Format: date-time
+             * @description When it is downloaded again
+             */
+            next?: string;
+            /**
+             * Format: int64
+             * @description Packets that it stopped or logged in the last seven days. Only for address lists
+             */
+            hits?: number;
+            /** @description Other address lists in use that have the same networks, most first */
+            overlap?: components["schemas"]["ThreatOverlap"][];
+            /** @description Networks that no other address list in use has */
+            unique?: number;
+            /** @description Signs that it stops something harmless, such as the address of a DNS server in use */
+            hints?: string[];
+        };
+        ThreatOverlap: {
+            list: string;
+            /** @description Networks of this list that the other one also has */
+            entries: number;
+        };
+        ThreatLookup: {
+            /** @description What was searched for, cleaned up. Of a URL that is its host */
+            value: string;
+            /** @enum {string} */
+            kind: "address" | "network" | "domain" | "hash";
+            /**
+             * @description What the firewall does with it now. Clear means that no list in force has it
+             * @enum {string}
+             */
+            verdict: "allowed" | "blocked" | "logged" | "clear";
+            /** @description The override, exception or list that decides */
+            by?: string;
+            /** @description Two letters */
+            country?: string;
+            override?: components["schemas"]["ThreatOverride"];
+            matches: components["schemas"]["ThreatMatch"][];
+            /** @description The newest threats about it, at most 20 */
+            hits: components["schemas"]["ThreatEvent"][];
+            /** @description Lists and signature sources that were searched */
+            searched: number;
+            /** @description What could not be searched */
+            notes?: string[];
+        };
+        ThreatMatch: {
+            /** @enum {string} */
+            kind: "signatures" | "addresses" | "domains";
+            /** @description Name of the list or source in the configuration */
+            list: string;
+            title?: string;
+            /** @description The network, name or signature in it that matches */
+            entry: string;
+            /** @description Number of the signature */
+            signature?: string;
+            category?: string;
+            /**
+             * Format: date-time
+             * @description When the list got this entry. Empty if it had it from the first download
+             */
+            since?: string;
+            /** @description False when the list is not in force */
+            used: boolean;
+            /**
+             * @description What the list does
+             * @enum {string}
+             */
+            action?: "allow" | "block" | "alert" | "log";
         };
         ThreatDecision: {
             /**
@@ -7352,12 +7532,18 @@ export interface components {
              */
             action: "allow" | "block";
             /**
-             * @description What the decision is for. A domain can only be allowed, for the DNS filter
+             * @description What the decision is for. A domain needs the DNS filter
              * @enum {string}
              */
             about: "signature" | "category" | "address" | "domain";
-            /** @description Number of the signature, name of the category, address outside, or domain */
+            /** @description Number of the signature, name of the category, address or network outside, or domain */
             value: string;
+            /** @description Why, for an address or domain */
+            reason?: string;
+            /** @description How long, for an address or domain. Empty means without an end */
+            days?: number;
+            /** @description Only allow an address although these lists have it. Empty means all lists */
+            lists?: string[];
         };
         ThreatDecisionResult: {
             /** @description What was done */
@@ -8768,6 +8954,8 @@ export interface components {
             apps?: components["schemas"]["App"][];
             /** @description Which websites may be visited. A policy that allows traffic can name one */
             webFilters?: components["schemas"]["WebFilter"][];
+            /** @description Your own file type objects, next to those that every firewall has. The proxy, policies, malware scanning and reverse proxies name them */
+            fileTypes?: components["schemas"]["FileType"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             containers?: components["schemas"]["Container"][];
             /** @description Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -9233,8 +9421,14 @@ export interface components {
             tag?: string;
             /** @description Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and *\/ads/ a part of all sites. Parts only work without encryption */
             blockSites?: string[];
-            /** @description Endings of files that the proxy does not fetch, such as exe. Works for FTP and for web pages without encryption */
+            /** @description Endings of files that the proxy does not fetch, such as exe. Earlier way to write block-file-type, which also looks at the content. Works for FTP and for web pages without encryption */
             blockFiles?: string[];
+            /** @description File type objects that the proxy does not pass on, by name and content. Works for FTP and for web pages without encryption. For others, use it in a policy with tls open */
+            blockFileTypes?: string[];
+            /** @description Web filter for everybody who uses the proxy, before the policies and their web filters */
+            webFilter?: string;
+            /** @description Apps and categories of apps that the proxy refuses to everybody, on any port */
+            blockApps?: string[];
             /** @description Let people only read files with FTP */
             ftpReadOnly?: boolean;
             /** @description Tenant restriction for connections through the proxy, where their policy has none of its own */
@@ -9946,8 +10140,15 @@ export interface components {
             keyboard?: "us" | "us-intl" | "us-dvorak" | "us-colemak" | "gb" | "ie" | "be" | "fr" | "fr-latin9" | "fr-bepo" | "ca" | "ch" | "ch-fr" | "de" | "at" | "nl" | "es" | "es-cat" | "latam" | "pt" | "br" | "it" | "dk" | "no" | "se" | "fi" | "is" | "fo" | "ee" | "lv" | "lt" | "pl" | "cz" | "sk" | "hu" | "si" | "hr" | "ba" | "me" | "rs-latin" | "ro" | "al" | "mt" | "tr" | "vn" | "jp" | "za" | "epo";
             /** @description Certificate of the web interface. Empty uses one the firewall made itself */
             certificate?: string;
+            /** @description TCP port of the web interface and API. Empty means 4443. Port 443 of the firewall then only redirects there, as long as nothing else is published on it. With 443 here, the web interface keeps the own address of each interface, and published websites need another address */
+            webPort?: number;
             /** @description DNS servers for the lookups of the firewall itself, such as those for updates and lists. Empty means the same as for the network. Local names, and domains with servers of their own, are found as always */
             dnsServers?: string[];
+            /**
+             * @description Balanced, which is the default, lets idle cores of the processor sleep deeply and lowers their clock. Low-latency keeps them ready and the clock high, and keeps PCI Express links awake, so a packet after a pause does not wait for them. That takes more power and makes more heat
+             * @enum {string}
+             */
+            powerProfile?: "balanced" | "low-latency";
             /** @description Find out the app of every allowed connection and show it in the log. Policies that name apps work without this */
             identifyApps?: boolean;
         };
@@ -9999,8 +10200,18 @@ export interface components {
             controllers?: string[];
             tunnel?: components["schemas"]["Tunnel"];
             providerRule?: components["schemas"]["ProviderRule"];
-            /** @description Largest packet size */
+            /** @description Largest packet, without the header of the cable. 9000 is usual for jumbo frames. The ports and VLANs that carry this interface are raised with it. For PPPoE up to 1500, which the provider has to support too (RFC 4638), else 1492 is used. Empty means the normal size, or for a VLAN that of its parent */
             mtu?: number;
+            /**
+             * @description Ethernet flow control (802.3x pause frames) that a physical port negotiates. Off lets a full queue drop packets, which keeps the delay short. Receive stops sending when the other end asks, send asks the other end to stop, and on does both. Empty keeps what the driver of the card does. A change makes the port connect again
+             * @enum {string}
+             */
+            flowControl?: "off" | "on" | "receive" | "send";
+            /**
+             * @description Lets the driver of a physical port handle packets before the network stack (XDP). Threat blocking drops listed senders there. Native uses it where the driver can, and is the default. Off leaves everything to nftables, for a card that misbehaves
+             * @enum {string}
+             */
+            xdp?: "native" | "off";
             /**
              * @description How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
              * @default lacp
@@ -10568,6 +10779,8 @@ export interface components {
             antivirus?: components["schemas"]["AntivirusMode"];
             /** @description Web filter that decides which websites this policy allows. It goes by the name of the website, which the first data of a connection has */
             webFilter?: string;
+            /** @description File type objects that are not downloaded through web connections. Encrypted connections only count with tls open */
+            blockFileTypes?: string[];
             /** @description Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them */
             bandwidth?: string;
             /**
@@ -11029,6 +11242,8 @@ export interface components {
             seconds?: number;
             /** @description Largest upload. Requests that do not say how much they send are refused then */
             bodyKilobytes?: number;
+            /** @description File type objects that visitors can neither ask for nor upload. Goes by the name in the address, and with the web firewall also by name and content of uploaded files */
+            blockFileTypes?: string[];
         };
         /** @description Where the address of the visitor is when another proxy, such as Cloudflare, is in front of this firewall. Logs, limits, the web firewall and the servers then see that one */
         ProxyVisitorAddress: {
@@ -11233,6 +11448,8 @@ export interface components {
             lines?: components["schemas"]["SdwanLine"][];
             /** @description What a kind of traffic needs from a line, for policy routes */
             qualities?: components["schemas"]["SdwanQuality"][];
+            /** @description Which lines traffic takes by its tag or its bandwidth. Policies with a way out of their own come first, then the first of these that matches */
+            steering?: components["schemas"]["SdwanSteering"][];
             /** @description Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone */
             defaultLines?: string[];
             /** @description Name of this firewall in the list of sites. Empty means it has no tunnels to other sites */
@@ -11249,6 +11466,8 @@ export interface components {
             /** @description All sites, this one too. The list is the same on every firewall */
             sites?: components["schemas"]["SdwanSite"][];
             acceleration?: components["schemas"]["Acceleration"];
+            /** @description Do not copy the priority (DSCP) of traffic to the encrypted packets of tunnels between sites. Then no provider sees it, and no shaper can put calls in a tunnel first */
+            hideDscp?: boolean;
             /** @description First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 */
             port?: number;
             /** @description Time between two measurements in milliseconds. Empty means 500 */
@@ -11288,6 +11507,31 @@ export interface components {
             jitterMs?: number;
             /** @description Largest share of lost packets in percent */
             lossPercent?: number;
+        };
+        SdwanSteering: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this rule, without deleting it */
+            disabled?: boolean;
+            /** @description Traffic with one of these tags, from tagging rules. A tag that a policy sets comes too late */
+            tags?: string[];
+            /** @description Traffic that a policy gives one of these bandwidths. Not by policies that look at apps, because the app shows only after the line is chosen */
+            bandwidths?: string[];
+            /** @description Lines to choose from, in the order of preference. Traffic to other sites uses the tunnels over them */
+            lines?: string[];
+            /** @description Hub whose internet connection this traffic uses. Without lines, all lines can carry it */
+            site?: string;
+            /**
+             * @description How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+             * @enum {string}
+             */
+            prefer?: "order" | "latency" | "jitter" | "loss" | "share";
+            /** @description What a line must offer. A line that does not is only used when no other does */
+            quality?: string;
+            /** @description Drop the traffic while none of the lines works. Otherwise it follows the routing table meanwhile */
+            strict?: boolean;
         };
         SdwanSite: {
             uuid?: components["schemas"]["Uuid"];
@@ -11409,8 +11653,10 @@ export interface components {
             measure: components["schemas"]["SdwanMeasure"];
         };
         SdwanChoice: {
-            /** @description Policy route that chose. Empty for all other traffic */
+            /** @description Policy that chose. Empty for all other traffic */
             policyRoute?: string;
+            /** @description Steering rule that chose */
+            steering?: string;
             /** @description Site or internet */
             to: string;
             /** @description Lines in use. Empty means the traffic follows the routing table */
@@ -11684,7 +11930,7 @@ export interface components {
              * @description For turn-on and turn-off: what kind of entry it is
              * @enum {string}
              */
-            kind?: "interface" | "policy" | "standard" | "network-translation" | "tagging-rule" | "route" | "dhcp-server" | "dhcp-relay" | "dns-host" | "sdwan-line" | "sdwan-site" | "shaping" | "dynamic-dns" | "container" | "virtual-machine" | "monitor" | "schedule" | "watchdog-rule" | "radius-client" | "network-account" | "ssh-server" | "dns-list" | "ai-model" | "ai-rule";
+            kind?: "interface" | "policy" | "standard" | "network-translation" | "tagging-rule" | "route" | "dhcp-server" | "dhcp-relay" | "dns-host" | "sdwan-line" | "sdwan-site" | "sdwan-steering" | "shaping" | "dynamic-dns" | "container" | "virtual-machine" | "monitor" | "schedule" | "watchdog-rule" | "radius-client" | "network-account" | "ssh-server" | "dns-list" | "ai-model" | "ai-rule";
             /** @description For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface */
             item?: string;
             /** @description For device-interface-on, device-interface-off and device-reboot: the controller or device */
@@ -13397,11 +13643,61 @@ export interface components {
             lists?: string[];
             /** @description Address objects that are never blocked here, also when a list has them. Policies still decide about them */
             exceptions?: string[];
+            /** @description How single lists differ. A list without a rule blocks both directions in all zones */
+            rules?: components["schemas"]["ThreatRule"][];
+            /** @description Single addresses, networks and domains to allow or block, whatever the lists say. Allow always wins */
+            overrides?: components["schemas"]["ThreatOverride"][];
             /**
-             * @description Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+             * @description Earlier way to turn XDP off. Becomes xdp off on each physical port
              * @enum {string}
              */
             earlyDrop?: "auto" | "off";
+        };
+        ThreatRule: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description The list that this is about */
+            list: string;
+            /**
+             * @description What happens to its traffic. Alert lets it pass, writes to the log and tells about devices inside. Log only writes to the log. Empty means block
+             * @enum {string}
+             */
+            action?: "block" | "alert" | "log";
+            /**
+             * @description In is connections that listed addresses open, out is connections to them. Both, or empty, is all traffic with them
+             * @enum {string}
+             */
+            direction?: "both" | "in" | "out";
+            /** @description Only connections that come in through these zones. Empty means all */
+            zones?: string[];
+        };
+        ThreatOverride: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description IP address, network, range or domain. A domain also counts for the names below it, and needs the DNS filter */
+            value: string;
+            /**
+             * @description Let it pass or always stop it
+             * @default allow
+             * @enum {string}
+             */
+            action: "allow" | "block";
+            /** @description Only allow it although these lists have it. Empty means all lists. Only for allow, and not for domains */
+            lists?: string[];
+            /** @description Why it is here */
+            reason?: string;
+            /**
+             * Format: date-time
+             * @description When it ends. Empty means never
+             */
+            until?: string;
+            /** @description Who added it */
+            by?: string;
+            /**
+             * Format: date-time
+             * @description When it was added
+             */
+            added?: string;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
         };
         /**
          * @description Scan the files that come in through web connections for malware. Detect only writes to the log,
@@ -13423,6 +13719,8 @@ export interface components {
             onFailure: "allow" | "deny";
             /** @description Sites whose files are not scanned. example.com includes every name below it */
             exceptHosts?: string[];
+            /** @description File type objects that are not scanned, such as large disk images. The content decides where it is known, and otherwise the name */
+            exceptFileTypes?: string[];
             /** @description Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080 */
             ports?: string[];
         };
@@ -13826,6 +14124,16 @@ export interface components {
              * @enum {string}
              */
             unnamed?: "allow" | "block";
+        };
+        FileType: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description File extensions without the dot, such as exe or tar.gz. Where the content can be read, a file counts by what it really is, whatever its name says */
+            extensions?: string[];
+            /** @description Other file type objects that belong to this one, for a group */
+            members?: string[];
         };
         /** @enum {string} */
         WebCategoryName: "porn" | "violence" | "dating" | "gambling" | "social" | "streaming" | "games" | "shopping" | "piracy" | "malware" | "phishing" | "ads" | "vpn-proxies" | "doh" | "dynamic-dns" | "url-shorteners" | "smart-tv";
@@ -18422,6 +18730,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getHardwareAcceleration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accelerations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareAcceleration"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getCapabilities: {
         parameters: {
             query?: never;
@@ -19661,6 +19990,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getKnownFileTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileType"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getServices: {
         parameters: {
             query?: never;
@@ -20175,6 +20525,52 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ThreatSource"][];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    lookupThreat: {
+        parameters: {
+            query: {
+                /** @description IP address, network, domain, URL, or fingerprint such as SHA-1 */
+                value: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatLookup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    refreshThreatSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the address object */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is downloading */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

@@ -494,6 +494,7 @@ func (v *checker) proxyLimits(l *api.ProxyLimits, p func(string) []string) {
 	} else if n != nil && l.Requests == nil {
 		v.add(p("requests"), "Enter how many requests a visitor may send in this time")
 	}
+	refs(v, fileTypesOf(v.c), "file type", List(l.BlockFileTypes), p("blockFileTypes"))
 	if n := l.BodyKilobytes; n != nil && (*n < 1 || *n > 104857600) {
 		v.add(p("bodyKilobytes"), "Use between 1 KB and 100 GB")
 	}

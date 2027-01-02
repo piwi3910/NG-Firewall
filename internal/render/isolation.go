@@ -85,12 +85,12 @@ func (n *nft) appsManageNothing() {
 	if len(appMACs(n.c)) == 0 {
 		return
 	}
-	ports := []int{22, 443, model.WebPort(n.c), model.TrustPort}
+	own := append([]int{22, 443, model.TrustPort}, webPorts(n.c)...)
 	if model.IsServer(n.c) {
-		ports = append(ports, model.CentralServerPort(n.c))
+		own = append(own, model.CentralServerPort(n.c))
 	}
-	slices.Sort(ports)
-	n.line("    ether saddr @app_macs tcp dport { %s } goto app_over", strings.Trim(strings.ReplaceAll(fmt.Sprint(slices.Compact(ports)), " ", ", "), "[]"))
+	slices.Sort(own)
+	n.line("    ether saddr @app_macs tcp dport { %s } goto app_over", ports(slices.Compact(own)))
 }
 
 // appParts lets the parts of one app reach each other.

@@ -3,6 +3,7 @@ import createClient from "openapi-fetch";
 import { Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useContext, useState } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router";
 import { type Config, client, home, samePath, take, useDraft, useEdit, useEditWhole, useRename } from "../api";
 import { type Column, Removal, Uses, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
@@ -11,7 +12,7 @@ import type { components, paths } from "../schema";
 import { scope } from "../scope";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
-import { addressObjects, descriptionField, disabledField, nameField, names } from "./collections";
+import { addressObjects, descriptionField, disabledField, nameField, names, tagOptions } from "./collections";
 import { mono } from "./live";
 import { ofInterface } from "../networks";
 import { fixedObjects, zoneOf } from "../objects";
@@ -28,6 +29,16 @@ export const sdwanLines = making((c) => (c.sdwan?.lines ?? []).map((l) => ({ val
 export const sdwanQualities = making(of("qualities"), "sdwan.qualities");
 export const sdwanHubs = (c: Config) => (c.sdwan?.sites ?? []).filter((s) => s.hub && s.name !== c.sdwan?.name).map((s) => ({ value: s.name }));
 
+export const bandwidths = making((c) => (c.bandwidths ?? []).map((b) => ({ value: b.name })), "bandwidths");
+export const prefer = {
+  order: "priority order",
+  latency: "lowest latency",
+  jitter: "lowest jitter",
+  loss: "lowest packet loss",
+  share: "weighted load balancing",
+};
+const preferOptions = () => Object.entries(prefer).filter(([value]) => value !== "order").map(([value, label]) => ({ value, label }));
+
 const described = (i: Item) => (
   <>
     <span className="font-medium">{String(i.name)}</span>
@@ -36,7 +47,13 @@ const described = (i: Item) => (
 );
 const unit = (value: unknown, unit: string) => (value ? `${value} ${unit}` : "any");
 
-type List = { key: "lines" | "qualities" | "sites"; title: string; about: About; noun: string; empty: string; columns: Column[]; fields: Field[] };
+/** Names of entries that are defined on another page, as links to them. */
+const Linked = ({ page, list, of }: { page: string; list: string; of: unknown }) => {
+  const names = (of as string[] | undefined) ?? [];
+  return names.length ? <>{names.map((n, k) => <span key={n}>{k > 0 && ", "}<Link className="text-link" to={`${page}?${new URLSearchParams({ open: `${list}:${n}` })}`}>{n}</Link></span>)}</> : <span className="text-soft">none</span>;
+};
+
+type List = { key: "lines" | "qualities" | "steering" | "sites"; title: string; about: About; noun: string; empty: string; columns: Column[]; fields: Field[] };
 
 const lists: List[] = [
   {
@@ -44,7 +61,7 @@ const lists: List[] = [
     title: "WAN links",
     about: texts.wanLinks,
     noun: "WAN link",
-    empty: "No lines. Add each internet connection of this firewall.",
+    empty: "No WAN links configured.",
     columns: [
       { head: "Name", cell: described },
       { head: "Interface", cell: (i) => mono(i.interface) },
@@ -68,7 +85,7 @@ const lists: List[] = [
     title: "SLA profiles",
     about: texts.slaProfiles,
     noun: "SLA profile",
-    empty: "No quality is asked for. Lines are used while they work at all.",
+    empty: "No SLA profiles configured.",
     columns: [
       { head: "Name", cell: described },
       { head: "Max latency", cell: (i) => unit(i.latencyMs, "ms") },
@@ -84,11 +101,38 @@ const lists: List[] = [
     ],
   },
   {
+    key: "steering",
+    title: "Steering rules",
+    about: texts.steering,
+    noun: "steering rule",
+    empty: "No steering rules configured.",
+    columns: [
+      { head: "Name", cell: described },
+      { head: "Traffic tags", cell: (i) => <Linked page="/tags" list="tags" of={i.tags} /> },
+      { head: "Traffic shapers", cell: (i) => <Linked page="/shaping" list="bandwidths" of={i.bandwidths} /> },
+      { head: "WAN links", cell: (i) => <>{((i.lines as string[] | undefined) ?? []).length || !i.site ? <Words of={i.lines} any="none" /> : "all"}{i.site ? `, through hub ${i.site}` : ""}</> },
+      { head: "Strategy", cell: (i) => prefer[(i.prefer as keyof typeof prefer) || "order"] },
+      { head: "SLA profile", cell: (i) => (i.quality ? String(i.quality) : "none") },
+    ],
+    fields: [
+      { ...nameField, placeholder: "voice" },
+      descriptionField,
+      { key: "tags", label: "Traffic tags", type: "list", only: true, options: tagOptions, help: texts.steeringTags },
+      { key: "bandwidths", label: "Traffic shapers", type: "list", only: true, options: bandwidths, help: texts.steeringBandwidths },
+      { key: "lines", label: "WAN links", type: "list", only: true, options: sdwanLines, help: texts.steeringLines },
+      { key: "prefer", label: "Link selection strategy", type: "choice", none: prefer.order, options: preferOptions, help: texts.steeringPrefer },
+      { key: "quality", label: "SLA profile", type: "choice", none: "No SLA", options: sdwanQualities, help: texts.steeringQuality },
+      { key: "site", label: "SD-WAN hub", type: "choice", none: "None (direct)", options: sdwanHubs, help: texts.steeringSite },
+      { key: "strict", label: "Drop if path is down (no fallback)", type: "check", help: texts.steeringStrict },
+      disabledField,
+    ],
+  },
+  {
     key: "sites",
     title: "Sites",
     about: texts.sites,
     noun: "site",
-    empty: "No sites. Add this firewall and the others to connect them.",
+    empty: "No sites configured.",
     columns: [
       { head: "Name", cell: (i, c) => <>{described(i)} {i.name === c.sdwan?.name && <Tag tone="good">this firewall</Tag>}</> },
       { head: "Role", cell: (i) => (i.hub ? `hub ${i.hub}` : i.direct ? "direct tunnels (ADVPN)" : "through a hub") },
@@ -122,6 +166,7 @@ const settings: Field[] = [
   { key: "name", label: "Local site", options: of("sites"), help: texts.name },
   { key: "zone", label: "Tunnel zone", type: "choice", none: "None", options: names("zones"), show: (i) => !!i.name, help: texts.zone },
   { key: "siteQuality", label: "SLA profile for site-to-site traffic", help: texts.siteQuality, type: "choice", none: "No SLA, any link up", options: sdwanQualities, show: (i) => !!i.name },
+  { key: "hideDscp", label: "Suppress DSCP on the outer header", type: "check", show: (i) => !!i.name, help: texts.hideDscp },
   { key: "port", label: "Base UDP port", type: "number", placeholder: "51900", show: (i) => !!i.name, help: texts.port },
   { key: "intervalMs", label: "Probe interval (ms)", help: texts.intervalMs, type: "number", placeholder: "500" },
   { key: "failures", label: "Failure threshold (probes)", help: texts.failures, type: "number", placeholder: "5" },
@@ -219,6 +264,7 @@ export function Sdwan() {
       ));
   // This firewall knows its own entry best.
   const self = config.sdwan?.name;
+  const defaults = config.sdwan?.defaultLines ?? [];
   const own = self && !config.sdwan?.sites?.some((s) => s.name === self);
   const ownSite = (): Item => ({
     name: self,
@@ -262,11 +308,7 @@ export function Sdwan() {
   if (asked) return createPortal(dialogs, document.body);
   return (
     <>
-      <PageHead title="SD-WAN" about={texts.sdWan}>
-        <Button onClick={() => setOpen({ title: "SD-WAN settings", item: now })}>
-          <Pencil size={16} /> Settings
-        </Button>
-      </PageHead>
+      <PageHead title="SD-WAN" about={texts.sdWan} />
       <div className="space-y-4">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
@@ -324,6 +366,21 @@ export function Sdwan() {
             </Table>
           </Panel>
         ))}
+        <Panel
+          title="General"
+          about={texts.general}
+          state={
+            <>
+              {defaults.length > 0 && <Tag>default: {defaults.join(", ")}</Tag>}
+              {self && <Tag>local site: {self}</Tag>}
+            </>
+          }
+          actions={
+            <Button onClick={() => setOpen({ title: "SD-WAN settings", item: now })}>
+              <Pencil size={16} /> Change
+            </Button>
+          }
+        />
         <Panel
           title="WAN optimization"
           state={config.sdwan?.acceleration?.enabled ? <Tag tone="good">on</Tag> : <Tag>off</Tag>}
@@ -510,8 +567,8 @@ function Now({ status }: { status: Status }) {
         <Panel title="Active paths">
           <Table head={["Traffic", "To", "Takes"]} empty="">
             {choices.map((c) => (
-              <tr key={`${c.policyRoute} ${c.to}`}>
-                <Cell>{c.policyRoute ? <>policy route {c.policyRoute}</> : "everything else"}</Cell>
+              <tr key={`${c.policyRoute} ${c.steering} ${c.to}`}>
+                <Cell>{c.steering ? <>steering rule {c.steering}{c.policyRoute && `, policy ${c.policyRoute}`}</> : c.policyRoute ? <>policy {c.policyRoute}</> : "everything else"}</Cell>
                 <Cell>{c.to}</Cell>
                 <Cell>
                   <span className="flex flex-wrap items-center gap-1.5">

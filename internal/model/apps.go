@@ -3,6 +3,7 @@ package model
 import (
 	"regexp"
 	"slices"
+	"sync"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
@@ -41,10 +42,6 @@ var domainRE = regexp.MustCompile(`^(\*\.)?([a-zA-Z0-9_]([a-zA-Z0-9_-]{0,61}[a-z
 func (v *checker) apps() {
 	own := List(v.c.Apps)
 	keys(v, "apps", own, func(a api.App) string { return a.Name }, nameRE, nameRule)
-	known := map[string]bool{}
-	for _, a := range apps.Builtin() {
-		known[a.Name], known[a.Category] = true, true
-	}
 	if len(own) > maxApps {
 		v.add(at("apps"), "Use at most %d apps", maxApps)
 	}
@@ -63,21 +60,32 @@ func (v *checker) apps() {
 			}
 		}
 	}
-	for _, a := range own {
-		known[a.Name] = true
-	}
 	for _, p := range v.c.Policies {
 		list := List(p.Apps)
 		if len(list) > 0 && p.To == Firewall {
 			v.add(at("policies", p.Name, "apps"), "Traffic to the firewall itself has no app")
 		}
-		for i, a := range list {
-			if !known[a] {
-				v.add(at("policies", p.Name, "apps"), "There is no app or category named %q", a)
-			}
-			if slices.Contains(list[:i], a) {
-				v.add(at("policies", p.Name, "apps"), "%q is listed twice", a)
-			}
+		v.appNames(list, at("policies", p.Name, "apps"))
+	}
+}
+
+// appNames checks a list of apps and categories of apps.
+func (v *checker) appNames(list, where []string) {
+	for i, a := range list {
+		if !slices.ContainsFunc(List(v.c.Apps), func(o api.App) bool { return o.Name == a }) && !builtinApps()[a] {
+			v.add(where, "There is no app or category named %q", a)
+		}
+		if slices.Contains(list[:i], a) {
+			v.add(where, "%q is listed twice", a)
 		}
 	}
 }
+
+// builtinApps has the apps that come with the firewall and their categories.
+var builtinApps = sync.OnceValue(func() map[string]bool {
+	out := map[string]bool{}
+	for _, a := range apps.Builtin() {
+		out[a.Name], out[a.Category] = true, true
+	}
+	return out
+})
