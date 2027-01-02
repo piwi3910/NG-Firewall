@@ -197,10 +197,12 @@ network and the switch need the same size. Everywhere else 1500 is right, becaus
 
     **Network › Interfaces**: edit the interface, open **More settings** and set **MTU** to 9000.
 
+    ![Packets of 9000 bytes](images/gui/home-network/interfaces=eth1--jumbo.png)
+
 === "Command line"
 
     ```
-    fw# set interface storage mtu 9000
+    fw# set interface eth1 mtu 9000
     ```
 
 - Set it only where the devices are. The firewall raises what carries the interface: the port of a VLAN and the members of

@@ -172,6 +172,10 @@ def pppoe():
     for f in ("chap-secrets",):
         open("/etc/ppp/" + f, "a").write('"me" * "secret" *\n')
     open(f"{tmp}/options", "w").write(f"require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\ndebug\nlogfile {tmp}/pppd-server.log\n")
+    # pppoe-server asks for a plugin by the name that it had before ppp 2.5.
+    for f in glob.glob("/usr/lib/**/pppd/*/pppoe.so", recursive=True):
+        if not os.path.exists(f"{os.path.dirname(f)}/rp-pppoe.so"):
+            os.symlink("pppoe.so", f"{os.path.dirname(f)}/rp-pppoe.so")
     spawn(["pppoe-server", "-F", "-k", "-I", "twan", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/options"], "wan", "pppoe-server")
     fw.do("""
 def dsl(c):

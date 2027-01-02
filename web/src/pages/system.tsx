@@ -101,8 +101,11 @@ const sections: Part[] = [
         key: "powerProfile",
         label: "Power profile",
         type: "choice",
-        none: "Balanced",
-        options: () => [{ value: "low-latency", label: "Low latency" }],
+        none: "Default (balanced)",
+        options: () => [
+          { value: "balanced", label: "Balanced" },
+          { value: "low-latency", label: "Low latency" },
+        ],
         help: texts.powerProfile,
       },
     ],

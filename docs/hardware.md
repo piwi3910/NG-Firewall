@@ -82,6 +82,8 @@ For SFP and QSFP modules that measure, it shows temperature, voltage and light.
 **System › Hardware › Acceleration** and `show hardware acceleration` list what makes this machine faster, and
 whether it is in use. *Ready* starts as soon as something needs it, and *off* says what keeps it from being used.
 
+![Accelerations of this machine](images/gui/hardware/_acceleration.png)
+
 | Acceleration | What the firewall does with it |
 | --- | --- |
 | Fast path (nftables flowtable) | Always on, except on ports with [traffic shaping](home-network.md#calls-and-games-on-a-busy-line) |
@@ -114,6 +116,8 @@ than one under load. The profile chooses between power and delay:
 === "Web interface"
 
     **System › System**: choose **Low latency** as the **Power profile**.
+
+    ![The power profile](images/gui/hardware/system~firewall.png)
 
 === "Command line"
 
