@@ -145,7 +145,7 @@ than one under load. The profile chooses between power and delay:
 
 The page **Acceleration** lists the sleep states of the processor and how long it takes to leave each one. Their longest time
 is about what the profile can save per packet. What it costs differs by machine: compare the power
-of the processor under **Temperatures and fans** before and after, if the machine measures it. In a virtual machine the host decides, and the profile does little.
+of the processor under **Temperatures and fans** before and after, if the machine measures it. An idle mini PC with an AMD processor took 22 instead of 15.5 watts. In a virtual machine the host decides, and the profile does little.
 
 ## What the firewall can do
 
