@@ -9,6 +9,7 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/asm"
+	"golang.org/x/sys/unix"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
 )
@@ -82,7 +83,9 @@ func newFilter(lists [][]ipset.Range, never []ipset.Range) (*filter, error) {
 	f.dropped, errs[3] = ebpf.NewMap(&ebpf.MapSpec{Name: "ngfw_dropped", Type: ebpf.PerCPUArray, KeySize: 4, ValueSize: 8, MaxEntries: uint32(max(len(lists), 1))})
 	err := errors.Join(errs[:]...)
 	if err == nil {
-		f.prog, err = ebpf.NewProgram(&ebpf.ProgramSpec{Name: "ngfw_threats", Type: ebpf.XDP, License: "Apache-2.0", Instructions: f.program()})
+		// It only looks at the headers, so it takes packets that are in several pieces too.
+		// Without saying so, drivers refuse it on a port with jumbo frames.
+		f.prog, err = ebpf.NewProgram(&ebpf.ProgramSpec{Name: "ngfw_threats", Type: ebpf.XDP, License: "Apache-2.0", Instructions: f.program(), Flags: unix.BPF_F_XDP_HAS_FRAGS})
 	}
 	if err != nil {
 		f.close()

@@ -224,6 +224,11 @@ func TestTimedConfirm(t *testing.T) {
 		if sys.last() != "edge" {
 			t.Errorf("undone although confirmed: %v", sys.applied)
 		}
+		// Version 2 was never confirmed, so 3 came after 1.
+		l := e.Since(1)
+		if len(l) != 2 || l[0].Info.Version != 2 || l[1].Info.Version != 3 || l[1].Base != 1 || len(l[1].Changes) == 0 || e.Since(3) != nil {
+			t.Errorf("%+v", l)
+		}
 	})
 }
 

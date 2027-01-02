@@ -21,6 +21,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/identity"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/nic"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/objects"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/seal"
@@ -204,6 +205,9 @@ func Open(dir string, sys System, first func() model.Config, follow ...Follower)
 	}
 	e.state.Draft = nil
 	model.Modernize(&e.draft.Config)
+	if old, err := e.Stored(e.state.Current); err == nil && old.System.WebPort == nil && e.draft.Config.System.WebPort == nil {
+		e.draft.Config.System.WebPort = e.running.Config.System.WebPort // see KeepWebPort
+	}
 	model.Link(e.running.Config, &e.draft.Config)
 	e.objects = objects.New(e.path("objects.json"), e.objectsChanged)
 	e.objects.Users = e.identities.Addresses
@@ -229,6 +233,7 @@ func (e *Engine) readVersion(n int) (version, error) {
 		return v, ErrNoVersion
 	}
 	model.Modernize(&v.Config)
+	model.KeepWebPort(&v.Config)
 	model.Identify(&v.Config)
 	return v, err
 }
@@ -271,6 +276,9 @@ func (e *Engine) render(c model.Config) render.Rendered {
 	contents, here := e.resolve(c), e.place(c)
 	r := render.Render(e.routed(here), contents)
 	e.addVPNCertificate(here, &r)
+	if offloadsIPsec() {
+		render.OffloadIPsec(r.Files)
+	}
 	e.addOpenvpnCertificate(here, &r)
 	e.addRadiusCertificate(here, &r)
 	e.addTimeCertificate(here, &r)
@@ -286,6 +294,15 @@ func (e *Engine) render(c model.Config) render.Rendered {
 		}
 	}
 	return r
+}
+
+// offloadsIPsec reports whether a network card here can encrypt IPsec.
+func offloadsIPsec() bool {
+	return slices.ContainsFunc(Ports(), func(p string) bool {
+		f, err := nic.Features(p)
+		x := f[nic.IPsecOffload]
+		return err == nil && x.On
+	})
 }
 
 // Steerer is a Follower that chooses between the lines of SD-WAN.
@@ -1113,6 +1130,43 @@ func (e *Engine) History() ([]api.Version, error) {
 		out = append(out, e.info(v))
 	}
 	return out, nil
+}
+
+// Step is a committed version with what it changed.
+type Step struct {
+	Info api.Version
+	// Base is the version that was in force before. It is not always the number
+	// before this one, because a version that nobody confirmed stays in the list.
+	Base    int
+	Changes []api.Change
+}
+
+// Since lists the newest versions after version n, the oldest first. It waits for a
+// commit that is going on, so what that commit breaks never looks older than it.
+func (e *Engine) Since(n int) []Step {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.state.Last <= n {
+		return nil
+	}
+	var out []Step
+	all := e.versions()
+	for _, x := range all[max(0, len(all)-20):] {
+		if x <= n {
+			continue
+		}
+		v, err := e.readVersion(x)
+		if err != nil {
+			slog.Warn("version is unreadable", "version", x, "error", err)
+			continue
+		}
+		s := Step{Info: e.info(v), Base: v.Base}
+		if base, err := e.readVersion(v.Base); err == nil {
+			s.Changes = model.Diff(base.Config, v.Config)
+		}
+		out = append(out, s)
+	}
+	return out
 }
 
 // Version returns one committed version, its difference from the version it was

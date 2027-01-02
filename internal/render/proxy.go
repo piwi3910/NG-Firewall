@@ -144,8 +144,8 @@ func (n *nft) proxyRedirects() []string {
 				continue
 			}
 			own := ""
-			if model.Manages(c, z, x.port) {
-				// The web interface answers the authority itself.
+			if model.Manages(c, z, x.port) || x.port == 443 && model.RedirectsToWeb(c, z) {
+				// The web interface, or what sends browsers there, answers the authority itself.
 				own = "fib daddr . iif type != local "
 			}
 			out = append(out, fmt.Sprintf("iifname %s fib daddr type local %stcp dport %d redirect to :%d", quoted(z.Interfaces), own, x.port, x.local))

@@ -227,7 +227,8 @@ func TestPolicyWithPublishedServices(t *testing.T) {
 	}{
 		{"203.0.113.9", "203.0.113.2", 443, "allow", "olicy shop"},
 		{"192.168.1.5", "203.0.113.2", 443, "allow", "olicy shop"},
-		{"192.168.1.5", "192.168.1.1", 443, "allow", "may use https"},
+		{"192.168.1.5", "192.168.1.1", 443, "allow", "olicy shop"},
+		{"192.168.1.5", "192.168.1.1", 4443, "allow", "may use https"},
 		{"198.51.100.4", "203.0.113.2", 25, "allow", "olicy office"},
 		{"203.0.113.9", "203.0.113.2", 25, "deny", ""},
 		{"192.168.1.5", "203.0.113.2", 25, "deny", ""},
@@ -235,6 +236,24 @@ func TestPolicyWithPublishedServices(t *testing.T) {
 		got, err := Policy(c, objects.Contents{"partner": {r}}, System{Route: route}, Question{Source: netip.MustParseAddr(x.from), Destination: netip.MustParseAddr(x.to), Protocol: "tcp", Port: x.port})
 		if err != nil || got.Action != x.action || !strings.Contains(got.Reason, x.says) {
 			t.Errorf("%+v: %+v %v", x, got, err)
+		}
+	}
+}
+
+// Without anything published, port 443 leads to the web interface for those who may use it.
+func TestPolicyWithRedirectToWeb(t *testing.T) {
+	c := model.Effective(model.Config{
+		Interfaces: []api.Interface{{Name: "lan0", Addresses: &[]string{"192.168.1.1/24"}}, {Name: "wan0"}},
+		Zones:      []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}, Access: &[]api.ZoneAccess{"https"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+	})
+	sys := System{Route: func(a netip.Addr, _ string) (Hop, error) {
+		lan := strings.HasPrefix(a.String(), "192.168.1.")
+		return Hop{Interface: map[bool]string{true: "lan0", false: "wan0"}[lan], Local: a.String() == "192.168.1.1"}, nil
+	}}
+	for from, want := range map[string]string{"192.168.1.5": "allow", "203.0.113.9": "deny"} {
+		got, err := Policy(c, objects.Contents{}, sys, Question{Source: netip.MustParseAddr(from), Destination: netip.MustParseAddr("192.168.1.1"), Protocol: "tcp", Port: 443})
+		if err != nil || got.Action != want || strings.Contains(strings.Join(got.Steps, " "), "on port 4443") != (want == "allow") {
+			t.Errorf("%s: %+v %v", from, got, err)
 		}
 	}
 }
@@ -332,9 +351,9 @@ func TestPolicyWithUsers(t *testing.T) {
 }
 
 func TestCaptureNeverRecordsItself(t *testing.T) {
-	a := strings.Join(Capture{Interface: "lan0", Network: netip.MustParsePrefix("10.0.0.0/8"), Port: 53, Protocol: "udp", Packets: 5,
+	a := strings.Join(Capture{Interface: "lan0", Network: netip.MustParsePrefix("10.0.0.0/8"), Port: 53, Protocol: "udp", Packets: 5, Web: 4443,
 		Client: netip.MustParseAddr("192.168.1.5"), Local: netip.MustParseAddr("192.168.1.1")}.args(), " ")
-	if !strings.HasSuffix(a, "net 10.0.0.0/8 and port 53 and udp and not (tcp port 443 and host 192.168.1.5 and host 192.168.1.1)") {
+	if !strings.HasSuffix(a, "net 10.0.0.0/8 and port 53 and udp and not (tcp port 4443 and host 192.168.1.5 and host 192.168.1.1)") {
 		t.Error(a)
 	}
 }
@@ -417,6 +436,47 @@ func TestPolicyWithTagsAndPolicyRoutes(t *testing.T) {
 	r, err := Policy(c, nil, sys, Question{Source: netip.MustParseAddr("10.9.0.1"), Destination: netip.MustParseAddr("10.9.1.1"), Protocol: "tcp", Port: 80})
 	if err != nil || model.Str(r.From) != "red" || model.Str(r.To) != "red" {
 		t.Errorf("in a VRF: %+v %v", r, err)
+	}
+}
+
+func TestPolicyWithSteeringRules(t *testing.T) {
+	names := func(s ...string) *[]string { return &s }
+	c := model.Effective(model.Config{
+		Zones:      []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0", "wan1"}}},
+		Interfaces: []api.Interface{{Name: "wan0"}, {Name: "wan1"}, {Name: "lan0"}},
+		Tags:       &[]api.Tag{{Name: "voice", Number: 1}},
+		Tagging:    &[]api.TagRule{{Name: "calls", Dscp: &[]api.Dscp{"ef"}, Tag: "voice"}},
+		Services:   []api.Service{{Name: "mail", Protocol: "tcp", Ports: names("25")}},
+		Bandwidths: &[]api.Bandwidth{{Name: "slow", Priority: model.Ptr(api.BandwidthPriorityLow)}},
+		Sdwan: &api.Sdwan{Lines: &[]api.SdwanLine{{Name: "fiber", Interface: "wan0"}, {Name: "lte", Interface: "wan1"}},
+			Steering: &[]api.SdwanSteering{{Name: "phones", Tags: names("voice"), Lines: names("lte")}, {Name: "copies", Bandwidths: names("slow"), Lines: names("lte")}}},
+		Policies: []api.Policy{
+			{Name: "all", From: "inside", To: "outside", Action: "allow", Services: names("http")},
+			{Name: "mail", From: "inside", To: "outside", Action: "allow", Services: names("mail"), Bandwidth: model.Ptr("slow")},
+			{Name: "in", From: "outside", To: "inside", Action: "allow", Bandwidth: model.Ptr("slow")},
+		},
+	})
+	lte := render.Choice{Internet4: []render.Way{{Line: "lte", Weight: 1}}}
+	sys := System{Steering: render.Steering{Routes: map[string]render.Choice{"sdwan/phones": lte, "mail/sdwan/copies": lte, "in/sdwan/copies": lte}}, Route: func(a netip.Addr, _ string) (Hop, error) {
+		if strings.HasPrefix(a.String(), "192.168.1.") {
+			return Hop{Interface: "lan0"}, nil
+		}
+		return Hop{Interface: "wan0", Default: true}, nil
+	}}
+	for _, x := range []struct {
+		from, to, dscp string
+		port           int
+		want, not      string
+	}{
+		{"192.168.1.5", "203.0.113.1", "", 25, "Steering rule copies, for the bandwidth of policy mail, sends it over lte", "phones"},
+		{"192.168.1.5", "203.0.113.1", "ef", 80, "Steering rule phones sends it over lte", "copies"},
+		{"192.168.1.5", "203.0.113.1", "", 80, "Policy all leaves it to the routing table", "sends it over"},
+		{"203.0.113.1", "192.168.1.5", "", 80, "Policy in matches", "sends it over"},
+	} {
+		r, err := Policy(c, nil, sys, Question{Source: netip.MustParseAddr(x.from), Destination: netip.MustParseAddr(x.to), Protocol: "tcp", Port: x.port, Dscp: x.dscp})
+		if steps := strings.Join(r.Steps, "\n"); err != nil || r.Action != "allow" || !strings.Contains(steps, x.want) || strings.Contains(steps, x.not) {
+			t.Errorf("%+v: %+v %v", x, r, err)
+		}
 	}
 }
 

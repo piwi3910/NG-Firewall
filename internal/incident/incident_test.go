@@ -22,6 +22,7 @@ type world struct {
 	t    *testing.T
 	at   time.Time
 	told []string
+	made []Commit
 }
 
 func config(change func(*api.Incidents)) model.Config {
@@ -52,10 +53,18 @@ func begin(t *testing.T, dir string) *world {
 	w.now = func() time.Time { return w.at }
 	w.Graph = home
 	w.Publish = func(kind, _, text string) { w.told = append(w.told, kind+": "+text) }
-	w.Manager.Commit = func(v string) (Commit, bool) { return Commit{}, false }
+	w.Commits = func(n int) []Commit {
+		return slices.DeleteFunc(slices.Clone(w.made), func(c Commit) bool { return c.Version <= n })
+	}
 	w.Follow(config(nil))
 	w.tick()
 	return w
+}
+
+// commit makes a version, without an event.
+func (w *world) commit(c Commit) {
+	c.Time = w.at
+	w.made = append(w.made, c)
 }
 
 // drain does what Run does, without waiting.
@@ -166,10 +175,7 @@ func TestCommitIsBlamed(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := begin(t, t.TempDir())
-			w.Manager.Commit = func(v string) (Commit, bool) {
-				return Commit{Version: 7, Previous: 6, User: "ann", Time: w.at, Touched: c.touched}, v == "7"
-			}
-			w.event("commit", "7", "")
+			w.commit(Commit{Version: 7, Previous: 6, User: "ann", Touched: c.touched})
 			w.pass(2 * time.Minute)
 			w.event("monitor-down", "dns", "Monitor dns is down")
 			i := w.one()
@@ -179,14 +185,33 @@ func TestCommitIsBlamed(t *testing.T) {
 		})
 	}
 	w := begin(t, t.TempDir())
-	w.Manager.Commit = func(string) (Commit, bool) {
-		return Commit{Version: 7, Time: start, Touched: []string{"policies"}}, true
-	}
-	w.event("commit", "7", "")
+	w.commit(Commit{Version: 7, Touched: []string{"policies"}})
 	w.pass(20 * time.Minute)
 	w.event("monitor-down", "dns", "Monitor dns is down")
 	if w.one().Commit != nil {
 		t.Error("a commit from long before is blamed")
+	}
+}
+
+// No event tells about these commits, as in the first seconds after them.
+func TestRightCommitIsBlamed(t *testing.T) {
+	w := begin(t, t.TempDir())
+	w.commit(Commit{Version: 1, Touched: []string{"policies"}})
+	w.pass(time.Minute)
+	w.event("monitor-up", "nas", "")
+	w.commit(Commit{Version: 2, Touched: []string{"monitors", "dns"}})
+	w.at = w.at.Add(time.Second)
+	w.commit(Commit{Version: 3, Touched: []string{"system", "hostname"}})
+	w.at = w.at.Add(time.Second)
+	w.event("monitor-down", "dns", "Monitor dns is down")
+	if c := w.one().Commit; c == nil || c.Version != 2 || !w.one().Commit.Related {
+		t.Fatalf("not the last commit that has to do with it: %+v", c)
+	}
+	w.at = w.at.Add(5 * time.Second)
+	w.commit(Commit{Version: 4, Touched: []string{"monitors", "dns"}})
+	w.pass(time.Minute)
+	if c := w.one().Commit; c.Version != 2 {
+		t.Fatalf("the repair is blamed: %+v", c)
 	}
 }
 
@@ -229,14 +254,36 @@ func TestLatency(t *testing.T) {
 	if len(w.Status().Incidents) != 0 {
 		t.Fatal("a short peak is an incident")
 	}
-	run(10*time.Minute, func(time.Time) float64 { return 60 + rand.Float64()*5 })
+	run(6*time.Minute, func(time.Time) float64 { return 60 })
+	run(10*time.Minute, usual)
+	if len(w.Status().Incidents) != 0 {
+		t.Fatal("latency that lasts for some minutes is an incident")
+	}
+	run(14*time.Minute, func(time.Time) float64 { return 60 + rand.Float64()*5 })
 	i := w.one()
 	if s := i.Signals[0]; s.Kind != "latency" || !s.Active || s.Usual == nil || *s.Usual > 20 || *s.Value < 55 {
 		t.Fatalf("%+v", i)
 	}
-	run(25*time.Minute, usual)
+	run(30*time.Minute, usual)
 	if w.one().State != "resolved" {
 		t.Fatalf("%+v", w.one())
+	}
+}
+
+// Latency that is a little higher for long counts, and less does not.
+func TestSmallDeviation(t *testing.T) {
+	for v, want := range map[float64]bool{13 + 2: false, 13 + 5: true} {
+		d := detector{lines: map[string]*line{}}
+		name := history.Delay + "line"
+		var found int
+		for i := range 200 {
+			s, _ := d.look(start.Add(time.Duration(i)*10*time.Second), map[string]float64{name: v}, width[api.IncidentsSensitivityNormal])
+			found += len(s)
+			d.lines[name].day = usual{middle: 13, spread: .5, known: true}
+		}
+		if found == 1 != want {
+			t.Errorf("latency %v: %d signals", v, found)
+		}
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"sort"
 	"strings"
 )
 
@@ -88,10 +89,7 @@ func Subtract(a, b []Range) []Range {
 	var out []Range
 	for _, r := range Merge(a) {
 		alive := true
-		for _, c := range cut {
-			if c.From.Is4() != r.From.Is4() || c.To.Less(r.From) || r.To.Less(c.From) {
-				continue
-			}
+		for _, c := range Overlapping(cut, r) {
 			if r.From.Less(c.From) {
 				out = append(out, Range{r.From, c.From.Prev()})
 			}
@@ -106,6 +104,13 @@ func Subtract(a, b []Range) []Range {
 		}
 	}
 	return out
+}
+
+// Overlapping returns the part of merged ranges that has addresses of r.
+func Overlapping(merged []Range, r Range) []Range {
+	from := sort.Search(len(merged), func(i int) bool { return !merged[i].To.Less(r.From) })
+	to := from + sort.Search(len(merged)-from, func(i int) bool { return r.To.Less(merged[from+i].From) })
+	return merged[from:to]
 }
 
 // Contains says whether a is in merged ranges.

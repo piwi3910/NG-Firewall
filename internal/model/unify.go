@@ -39,7 +39,7 @@ func HasParts(p api.Policy) bool {
 }
 
 func unified(c Config) bool {
-	return len(List(c.NetworkTranslations)) > 0 ||
+	return len(List(c.NetworkTranslations)) > 0 || len(steering(c)) > 0 ||
 		slices.ContainsFunc(List(c.Standards), func(s api.Standard) bool {
 			return s.Sender != nil || s.WayOut != nil || s.Ips != nil || s.Bandwidth != nil
 		}) ||
@@ -63,6 +63,7 @@ func withPolicies(c Config) Config {
 		forwards: slices.Clone(c.DestinationNat),
 		routes:   slices.Clone(List(c.PolicyRoutes)),
 		offers:   slices.Clone(List(c.PublishedServices)),
+		steering: steering(c),
 	}
 	for _, t := range List(c.NetworkTranslations) {
 		l.senders = append(l.senders, api.SourceNat{Name: translationPrefix + t.Name, Disabled: t.Disabled, From: t.From, To: t.To, InsidePrefix: &t.Inside, OutsidePrefix: &t.Outside})
@@ -78,6 +79,7 @@ func withPolicies(c Config) Config {
 			l.routes = append(l.routes, policyRoute(api.PolicyRoute{Name: standardPrefix + s.Name, Disabled: s.Disabled, From: Str(s.From)}, *s.WayOut))
 		}
 	}
+	l.byTag()
 	c.Policies = l.policies
 	c.SourceNat, c.DestinationNat = l.senders, l.forwards
 	if len(l.routes) > 0 {
@@ -110,6 +112,7 @@ type lowering struct {
 	offers    []api.PublishedService
 	addresses []api.Address
 	services  []api.Service
+	steering  []api.SdwanSteering
 }
 
 func (l *lowering) policy(i int, p api.Policy) {
@@ -121,13 +124,7 @@ func (l *lowering) policy(i int, p api.Policy) {
 	} else if p.Ips == nil && std != nil && p.Action == api.PolicyActionAllow && p.To != Firewall {
 		plain.Ips = std
 	}
-	if Str(p.Bandwidth) == "" && p.Action == api.PolicyActionAllow && p.To != Firewall {
-		zones := p
-		zones.To = ServersZone(l.c, p)
-		if s := standardFor(l.c, zones, func(s api.Standard) bool { return Str(s.Bandwidth) != "" }); s != nil {
-			plain.Bandwidth = s.Bandwidth
-		}
-	}
+	plain.Bandwidth = l.bandwidth(p)
 	switch s := p.SendTo; {
 	case s != nil && Str(s.Pool) != "":
 		l.publish(i, p)
@@ -140,13 +137,22 @@ func (l *lowering) policy(i int, p api.Policy) {
 		}
 	}
 	later := active(l.c.Policies[i+1:])
+	wayOut := standardFor(l.c, p, func(s api.Standard) bool { return s.WayOut != nil })
+	// What the policy says itself comes before what the zones say.
+	rule, steered := l.steeredBy(p)
+	steered = steered && (wayOut == nil || Str(p.Bandwidth) != "")
 	if p.WayOut != nil {
 		l.routes = append(l.routes, policyRoute(routeFor(plain, ""), *p.WayOut))
+	} else if steered {
+		l.routes = append(l.routes, steeringRoute(routeFor(plain, p.To), p.Name+"/", rule))
 	} else if p.Action != api.PolicyActionContinue && p.SendTo == nil && p.To != Firewall && len(List(p.Apps)) == 0 &&
-		slices.ContainsFunc(later, func(o api.Policy) bool { return o.WayOut != nil && meets(p.From, o.From) }) {
+		slices.ContainsFunc(later, func(o api.Policy) bool {
+			_, steered := l.steeredBy(o)
+			return (o.WayOut != nil || steered) && meets(p.From, o.From)
+		}) {
 		// The policies below are not for this traffic.
-		if s := standardFor(l.c, p, func(s api.Standard) bool { return s.WayOut != nil }); s != nil {
-			l.routes = append(l.routes, policyRoute(routeFor(plain, ""), *s.WayOut))
+		if wayOut != nil {
+			l.routes = append(l.routes, policyRoute(routeFor(plain, ""), *wayOut.WayOut))
 		} else {
 			l.routes = append(l.routes, policyRoute(routeFor(plain, p.To), api.PolicyWayOut{Normal: ptr(true)}))
 		}

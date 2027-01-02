@@ -66,6 +66,7 @@ const (
 	ActionKindSchedule           ActionKind = "schedule"
 	ActionKindSdwanLine          ActionKind = "sdwan-line"
 	ActionKindSdwanSite          ActionKind = "sdwan-site"
+	ActionKindSdwanSteering      ActionKind = "sdwan-steering"
 	ActionKindShaping            ActionKind = "shaping"
 	ActionKindSshServer          ActionKind = "ssh-server"
 	ActionKindStandard           ActionKind = "standard"
@@ -112,6 +113,8 @@ func (e ActionKind) Valid() bool {
 	case ActionKindSdwanLine:
 		return true
 	case ActionKindSdwanSite:
+		return true
+	case ActionKindSdwanSteering:
 		return true
 	case ActionKindShaping:
 		return true
@@ -3190,6 +3193,78 @@ func (e HangStatusState) Valid() bool {
 	}
 }
 
+// Defines values for HardwareAccelerationName.
+const (
+	HardwareAccelerationNameCrypto           HardwareAccelerationName = "crypto"
+	HardwareAccelerationNameEarlyDrop        HardwareAccelerationName = "early-drop"
+	HardwareAccelerationNameFastPath         HardwareAccelerationName = "fast-path"
+	HardwareAccelerationNameFastPathHardware HardwareAccelerationName = "fast-path-hardware"
+	HardwareAccelerationNameIdle             HardwareAccelerationName = "idle"
+	HardwareAccelerationNameIpsecOffload     HardwareAccelerationName = "ipsec-offload"
+	HardwareAccelerationNamePatternMatching  HardwareAccelerationName = "pattern-matching"
+	HardwareAccelerationNameQueues           HardwareAccelerationName = "queues"
+	HardwareAccelerationNameSegmentation     HardwareAccelerationName = "segmentation"
+	HardwareAccelerationNameTrim             HardwareAccelerationName = "trim"
+	HardwareAccelerationNameUdpGro           HardwareAccelerationName = "udp-gro"
+	HardwareAccelerationNameVirtualization   HardwareAccelerationName = "virtualization"
+)
+
+// Valid indicates whether the value is a known member of the HardwareAccelerationName enum.
+func (e HardwareAccelerationName) Valid() bool {
+	switch e {
+	case HardwareAccelerationNameCrypto:
+		return true
+	case HardwareAccelerationNameEarlyDrop:
+		return true
+	case HardwareAccelerationNameFastPath:
+		return true
+	case HardwareAccelerationNameFastPathHardware:
+		return true
+	case HardwareAccelerationNameIdle:
+		return true
+	case HardwareAccelerationNameIpsecOffload:
+		return true
+	case HardwareAccelerationNamePatternMatching:
+		return true
+	case HardwareAccelerationNameQueues:
+		return true
+	case HardwareAccelerationNameSegmentation:
+		return true
+	case HardwareAccelerationNameTrim:
+		return true
+	case HardwareAccelerationNameUdpGro:
+		return true
+	case HardwareAccelerationNameVirtualization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwareAccelerationState.
+const (
+	HardwareAccelerationStateActive      HardwareAccelerationState = "active"
+	HardwareAccelerationStateOff         HardwareAccelerationState = "off"
+	HardwareAccelerationStateReady       HardwareAccelerationState = "ready"
+	HardwareAccelerationStateUnavailable HardwareAccelerationState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the HardwareAccelerationState enum.
+func (e HardwareAccelerationState) Valid() bool {
+	switch e {
+	case HardwareAccelerationStateActive:
+		return true
+	case HardwareAccelerationStateOff:
+		return true
+	case HardwareAccelerationStateReady:
+		return true
+	case HardwareAccelerationStateUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HardwareDriveHealth.
 const (
 	HardwareDriveHealthFailing HardwareDriveHealth = "failing"
@@ -3232,6 +3307,87 @@ func (e HardwareDriveKind) Valid() bool {
 	case HardwareDriveKindNvme:
 		return true
 	case HardwareDriveKindSsd:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwareOffloadName.
+const (
+	HardwareOffloadNameChecksum    HardwareOffloadName = "checksum"
+	HardwareOffloadNameFlowOffload HardwareOffloadName = "flow-offload"
+	HardwareOffloadNameGro         HardwareOffloadName = "gro"
+	HardwareOffloadNameIpsec       HardwareOffloadName = "ipsec"
+	HardwareOffloadNameRss         HardwareOffloadName = "rss"
+	HardwareOffloadNameTso         HardwareOffloadName = "tso"
+	HardwareOffloadNameUdpGro      HardwareOffloadName = "udp-gro"
+	HardwareOffloadNameXdp         HardwareOffloadName = "xdp"
+)
+
+// Valid indicates whether the value is a known member of the HardwareOffloadName enum.
+func (e HardwareOffloadName) Valid() bool {
+	switch e {
+	case HardwareOffloadNameChecksum:
+		return true
+	case HardwareOffloadNameFlowOffload:
+		return true
+	case HardwareOffloadNameGro:
+		return true
+	case HardwareOffloadNameIpsec:
+		return true
+	case HardwareOffloadNameRss:
+		return true
+	case HardwareOffloadNameTso:
+		return true
+	case HardwareOffloadNameUdpGro:
+		return true
+	case HardwareOffloadNameXdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwareOffloadState.
+const (
+	HardwareOffloadStateActive      HardwareOffloadState = "active"
+	HardwareOffloadStateAvailable   HardwareOffloadState = "available"
+	HardwareOffloadStateUnavailable HardwareOffloadState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the HardwareOffloadState enum.
+func (e HardwareOffloadState) Valid() bool {
+	switch e {
+	case HardwareOffloadStateActive:
+		return true
+	case HardwareOffloadStateAvailable:
+		return true
+	case HardwareOffloadStateUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwarePortFlowControl.
+const (
+	HardwarePortFlowControlOff     HardwarePortFlowControl = "off"
+	HardwarePortFlowControlOn      HardwarePortFlowControl = "on"
+	HardwarePortFlowControlReceive HardwarePortFlowControl = "receive"
+	HardwarePortFlowControlSend    HardwarePortFlowControl = "send"
+)
+
+// Valid indicates whether the value is a known member of the HardwarePortFlowControl enum.
+func (e HardwarePortFlowControl) Valid() bool {
+	switch e {
+	case HardwarePortFlowControlOff:
+		return true
+	case HardwarePortFlowControlOn:
+		return true
+	case HardwarePortFlowControlReceive:
+		return true
+	case HardwarePortFlowControlSend:
 		return true
 	default:
 		return false
@@ -3640,6 +3796,30 @@ func (e InterfaceBondMode) Valid() bool {
 	}
 }
 
+// Defines values for InterfaceFlowControl.
+const (
+	InterfaceFlowControlOff     InterfaceFlowControl = "off"
+	InterfaceFlowControlOn      InterfaceFlowControl = "on"
+	InterfaceFlowControlReceive InterfaceFlowControl = "receive"
+	InterfaceFlowControlSend    InterfaceFlowControl = "send"
+)
+
+// Valid indicates whether the value is a known member of the InterfaceFlowControl enum.
+func (e InterfaceFlowControl) Valid() bool {
+	switch e {
+	case InterfaceFlowControlOff:
+		return true
+	case InterfaceFlowControlOn:
+		return true
+	case InterfaceFlowControlReceive:
+		return true
+	case InterfaceFlowControlSend:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InterfaceIpv6Mode.
 const (
 	InterfaceIpv6ModeAuto      InterfaceIpv6Mode = "auto"
@@ -3775,6 +3955,24 @@ func (e InterfaceType) Valid() bool {
 	case InterfaceTypeWireguard:
 		return true
 	case InterfaceTypeZerotier:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InterfaceXdp.
+const (
+	InterfaceXdpNative InterfaceXdp = "native"
+	InterfaceXdpOff    InterfaceXdp = "off"
+)
+
+// Valid indicates whether the value is a known member of the InterfaceXdp enum.
+func (e InterfaceXdp) Valid() bool {
+	switch e {
+	case InterfaceXdpNative:
+		return true
+	case InterfaceXdpOff:
 		return true
 	default:
 		return false
@@ -6019,6 +6217,33 @@ func (e SdwanMeasureState) Valid() bool {
 	}
 }
 
+// Defines values for SdwanSteeringPrefer.
+const (
+	SdwanSteeringPreferJitter  SdwanSteeringPrefer = "jitter"
+	SdwanSteeringPreferLatency SdwanSteeringPrefer = "latency"
+	SdwanSteeringPreferLoss    SdwanSteeringPrefer = "loss"
+	SdwanSteeringPreferOrder   SdwanSteeringPrefer = "order"
+	SdwanSteeringPreferShare   SdwanSteeringPrefer = "share"
+)
+
+// Valid indicates whether the value is a known member of the SdwanSteeringPrefer enum.
+func (e SdwanSteeringPrefer) Valid() bool {
+	switch e {
+	case SdwanSteeringPreferJitter:
+		return true
+	case SdwanSteeringPreferLatency:
+		return true
+	case SdwanSteeringPreferLoss:
+		return true
+	case SdwanSteeringPreferOrder:
+		return true
+	case SdwanSteeringPreferShare:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SecurityCheckResultArea.
 const (
 	SecurityCheckResultAreaAccess     SecurityCheckResultArea = "access"
@@ -6610,6 +6835,24 @@ func (e SystemKeyboard) Valid() bool {
 	}
 }
 
+// Defines values for SystemPowerProfile.
+const (
+	SystemPowerProfileBalanced   SystemPowerProfile = "balanced"
+	SystemPowerProfileLowLatency SystemPowerProfile = "low-latency"
+)
+
+// Valid indicates whether the value is a known member of the SystemPowerProfile enum.
+func (e SystemPowerProfile) Valid() bool {
+	switch e {
+	case SystemPowerProfileBalanced:
+		return true
+	case SystemPowerProfileLowLatency:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TelemetryStatusState.
 const (
 	TelemetryStatusStateFault   TelemetryStatusState = "fault"
@@ -6850,6 +7093,99 @@ func (e ThreatFeedPrice) Valid() bool {
 	}
 }
 
+// Defines values for ThreatLookupKind.
+const (
+	ThreatLookupKindAddress ThreatLookupKind = "address"
+	ThreatLookupKindDomain  ThreatLookupKind = "domain"
+	ThreatLookupKindHash    ThreatLookupKind = "hash"
+	ThreatLookupKindNetwork ThreatLookupKind = "network"
+)
+
+// Valid indicates whether the value is a known member of the ThreatLookupKind enum.
+func (e ThreatLookupKind) Valid() bool {
+	switch e {
+	case ThreatLookupKindAddress:
+		return true
+	case ThreatLookupKindDomain:
+		return true
+	case ThreatLookupKindHash:
+		return true
+	case ThreatLookupKindNetwork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatLookupVerdict.
+const (
+	ThreatLookupVerdictAllowed ThreatLookupVerdict = "allowed"
+	ThreatLookupVerdictBlocked ThreatLookupVerdict = "blocked"
+	ThreatLookupVerdictClear   ThreatLookupVerdict = "clear"
+	ThreatLookupVerdictLogged  ThreatLookupVerdict = "logged"
+)
+
+// Valid indicates whether the value is a known member of the ThreatLookupVerdict enum.
+func (e ThreatLookupVerdict) Valid() bool {
+	switch e {
+	case ThreatLookupVerdictAllowed:
+		return true
+	case ThreatLookupVerdictBlocked:
+		return true
+	case ThreatLookupVerdictClear:
+		return true
+	case ThreatLookupVerdictLogged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatMatchAction.
+const (
+	ThreatMatchActionAlert ThreatMatchAction = "alert"
+	ThreatMatchActionAllow ThreatMatchAction = "allow"
+	ThreatMatchActionBlock ThreatMatchAction = "block"
+	ThreatMatchActionLog   ThreatMatchAction = "log"
+)
+
+// Valid indicates whether the value is a known member of the ThreatMatchAction enum.
+func (e ThreatMatchAction) Valid() bool {
+	switch e {
+	case ThreatMatchActionAlert:
+		return true
+	case ThreatMatchActionAllow:
+		return true
+	case ThreatMatchActionBlock:
+		return true
+	case ThreatMatchActionLog:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatMatchKind.
+const (
+	ThreatMatchKindAddresses  ThreatMatchKind = "addresses"
+	ThreatMatchKindDomains    ThreatMatchKind = "domains"
+	ThreatMatchKindSignatures ThreatMatchKind = "signatures"
+)
+
+// Valid indicates whether the value is a known member of the ThreatMatchKind enum.
+func (e ThreatMatchKind) Valid() bool {
+	switch e {
+	case ThreatMatchKindAddresses:
+		return true
+	case ThreatMatchKindDomains:
+		return true
+	case ThreatMatchKindSignatures:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ThreatOrigin.
 const (
 	ThreatOriginBlocklist  ThreatOrigin = "blocklist"
@@ -6886,6 +7222,66 @@ func (e ThreatOrigin) Valid() bool {
 	case ThreatOriginWaf:
 		return true
 	case ThreatOriginWebFilter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatOverrideAction.
+const (
+	ThreatOverrideActionAllow ThreatOverrideAction = "allow"
+	ThreatOverrideActionBlock ThreatOverrideAction = "block"
+)
+
+// Valid indicates whether the value is a known member of the ThreatOverrideAction enum.
+func (e ThreatOverrideAction) Valid() bool {
+	switch e {
+	case ThreatOverrideActionAllow:
+		return true
+	case ThreatOverrideActionBlock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatRuleAction.
+const (
+	ThreatRuleActionAlert ThreatRuleAction = "alert"
+	ThreatRuleActionBlock ThreatRuleAction = "block"
+	ThreatRuleActionLog   ThreatRuleAction = "log"
+)
+
+// Valid indicates whether the value is a known member of the ThreatRuleAction enum.
+func (e ThreatRuleAction) Valid() bool {
+	switch e {
+	case ThreatRuleActionAlert:
+		return true
+	case ThreatRuleActionBlock:
+		return true
+	case ThreatRuleActionLog:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatRuleDirection.
+const (
+	ThreatRuleDirectionBoth ThreatRuleDirection = "both"
+	ThreatRuleDirectionIn   ThreatRuleDirection = "in"
+	ThreatRuleDirectionOut  ThreatRuleDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the ThreatRuleDirection enum.
+func (e ThreatRuleDirection) Valid() bool {
+	switch e {
+	case ThreatRuleDirectionBoth:
+		return true
+	case ThreatRuleDirectionIn:
+		return true
+	case ThreatRuleDirectionOut:
 		return true
 	default:
 		return false
@@ -9017,6 +9413,9 @@ type Antivirus struct {
 	// Enabled Run the scanner. When off
 	Enabled *bool `json:"enabled,omitempty"`
 
+	// ExceptFileTypes File type objects that are not scanned, such as large disk images. The content decides where it is known, and otherwise the name
+	ExceptFileTypes *[]string `json:"exceptFileTypes,omitempty"`
+
 	// ExceptHosts Sites whose files are not scanned. example.com includes every name below it
 	ExceptHosts *[]string `json:"exceptHosts,omitempty"`
 
@@ -10465,6 +10864,9 @@ type Config struct {
 
 	// DynamicDns Names on the internet that follow the address of this firewall
 	DynamicDns *[]DynamicDns `json:"dynamicDns,omitempty"`
+
+	// FileTypes Your own file type objects, next to those that every firewall has. The proxy, policies, malware scanning and reverse proxies name them
+	FileTypes *[]FileType `json:"fileTypes,omitempty"`
 
 	// Groups Users with the same role or the same policies
 	Groups []Group `json:"groups"`
@@ -12686,6 +13088,9 @@ type Event struct {
 	// Event Kind of a system event, such as firewall-offline
 	Event *string `json:"event,omitempty"`
 
+	// FileType Extension of a file that the policy blocked, by its name or its content
+	FileType *string `json:"fileType,omitempty"`
+
 	// Findings Everything suspicious in the request, the worst first. The first is also the signature
 	Findings *[]WebFinding `json:"findings,omitempty"`
 
@@ -12873,6 +13278,26 @@ type EvpnStatus struct {
 	Devices      []EvpnDevice  `json:"devices"`
 	Networks     []EvpnNetwork `json:"networks"`
 	TotalDevices int           `json:"totalDevices"`
+}
+
+// FileType defines model for FileType.
+type FileType struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Extensions File extensions without the dot, such as exe or tar.gz. Where the content can be read, a file counts by what it really is, whatever its name says
+	Extensions *[]string `json:"extensions,omitempty"`
+
+	// Members Other file type objects that belong to this one, for a group
+	Members *[]string `json:"members,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // Flow defines model for Flow.
@@ -13324,6 +13749,26 @@ type Hardware struct {
 	Time time.Time `json:"time"`
 }
 
+// HardwareAcceleration defines model for HardwareAcceleration.
+type HardwareAcceleration struct {
+	// Found Where, such as the network ports
+	Found []string                 `json:"found"`
+	Name  HardwareAccelerationName `json:"name"`
+
+	// State Active is in use now. Ready works as soon as something needs it. Off is there, but a setting keeps it from being used. Unavailable is not in this machine
+	State HardwareAccelerationState `json:"state"`
+
+	// Text What it does here, or why it does not
+	Text  string `json:"text"`
+	Title string `json:"title"`
+}
+
+// HardwareAccelerationName defines model for HardwareAcceleration.Name.
+type HardwareAccelerationName string
+
+// HardwareAccelerationState Active is in use now. Ready works as soon as something needs it. Off is there, but a setting keeps it from being used. Unavailable is not in this machine
+type HardwareAccelerationState string
+
 // HardwareDrive defines model for HardwareDrive.
 type HardwareDrive struct {
 	// BusyPercent Part of the time in which it had work
@@ -13473,6 +13918,23 @@ type HardwareMemoryModule struct {
 	Vendor *string `json:"vendor,omitempty"`
 }
 
+// HardwareOffload defines model for HardwareOffload.
+type HardwareOffload struct {
+	Name HardwareOffloadName `json:"name"`
+
+	// State In use, supported but not in use, or not supported by the card or its driver
+	State HardwareOffloadState `json:"state"`
+
+	// Text Why it is not in use, when the firewall knows
+	Text *string `json:"text,omitempty"`
+}
+
+// HardwareOffloadName defines model for HardwareOffload.Name.
+type HardwareOffloadName string
+
+// HardwareOffloadState In use, supported but not in use, or not supported by the card or its driver
+type HardwareOffloadState string
+
 // HardwarePort defines model for HardwarePort.
 type HardwarePort struct {
 	// Card Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card
@@ -13485,6 +13947,9 @@ type HardwarePort struct {
 	// Dropped Packets that Linux did not want, such as unknown protocols, or had no room for
 	Dropped  int64   `json:"dropped"`
 	Firmware *string `json:"firmware,omitempty"`
+
+	// FlowControl Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell
+	FlowControl *HardwarePortFlowControl `json:"flowControl,omitempty"`
 
 	// HalfDuplex It cannot send and receive at the same time, which is nearly always a fault
 	HalfDuplex *bool `json:"halfDuplex,omitempty"`
@@ -13505,7 +13970,16 @@ type HardwarePort struct {
 
 	// Module SFP or QSFP module in the port
 	Module *HardwarePortModule `json:"module,omitempty"`
-	Name   string              `json:"name"`
+
+	// Mtu Largest packet that the port sends now
+	Mtu *int `json:"mtu,omitempty"`
+
+	// MtuMax Largest packet that the card can send
+	MtuMax *int   `json:"mtuMax,omitempty"`
+	Name   string `json:"name"`
+
+	// Offloads What the card and its driver take over from the processor
+	Offloads *[]HardwareOffload `json:"offloads,omitempty"`
 
 	// Queues Receive queues. Several spread the packets over the processor
 	Queues                  int      `json:"queues"`
@@ -13528,6 +14002,9 @@ type HardwarePort struct {
 	Up      bool    `json:"up"`
 	Vendor  *string `json:"vendor,omitempty"`
 }
+
+// HardwarePortFlowControl Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell
+type HardwarePortFlowControl string
 
 // HardwarePortModule SFP or QSFP module in the port
 type HardwarePortModule struct {
@@ -14003,6 +14480,9 @@ type Interface struct {
 	// Disabled Keep this interface down, with everything that is built on it, without deleting it. Policies, zones and services that name it stay as they are
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// FlowControl Ethernet flow control (802.3x pause frames) that a physical port negotiates. Off lets a full queue drop packets, which keeps the delay short. Receive stops sending when the other end asks, send asks the other end to stop, and on does both. Empty keeps what the driver of the card does. A change makes the port connect again
+	FlowControl *InterfaceFlowControl `json:"flowControl,omitempty"`
+
 	// Ipsec Settings of an IPsec tunnel with IKEv2
 	Ipsec *IpsecSettings `json:"ipsec,omitempty"`
 
@@ -14021,7 +14501,7 @@ type Interface struct {
 	// Mode How the interface gets its IPv4 address. Use none for bridge members, PPPoE, mobile and dslite, and where only IPv6 is used. As long as ipv6-mode is empty, this also decides about IPv6
 	Mode InterfaceMode `json:"mode"`
 
-	// Mtu Largest packet size
+	// Mtu Largest packet, without the header of the cable. 9000 is usual for jumbo frames. The ports and VLANs that carry this interface are raised with it. For PPPoE up to 1500, which the provider has to support too (RFC 4638), else 1492 is used. Empty means the normal size, or for a VLAN that of its parent
 	Mtu *int `json:"mtu,omitempty"`
 
 	// Name Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface
@@ -14081,12 +14561,18 @@ type Interface struct {
 	// Wireguard Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel
 	Wireguard *WireguardSettings `json:"wireguard,omitempty"`
 
+	// Xdp Lets the driver of a physical port handle packets before the network stack (XDP). Threat blocking drops listed senders there. Native uses it where the driver can, and is the default. Off leaves everything to nftables, for a card that misbehaves
+	Xdp *InterfaceXdp `json:"xdp,omitempty"`
+
 	// Zerotier Settings of the membership in a ZeroTier network. Its controller gives the interface its addresses and routes
 	Zerotier *ZerotierSettings `json:"zerotier,omitempty"`
 }
 
 // InterfaceBondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
 type InterfaceBondMode string
+
+// InterfaceFlowControl Ethernet flow control (802.3x pause frames) that a physical port negotiates. Off lets a full queue drop packets, which keeps the delay short. Receive stops sending when the other end asks, send asks the other end to stop, and on does both. Empty keeps what the driver of the card does. A change makes the port connect again
+type InterfaceFlowControl string
 
 // InterfaceIpv6Mode How the interface gets its IPv6 address, apart from IPv4. Auto takes what the provider offers, slaac only follows router advertisements, and dhcpv6 only asks a DHCPv6 server. Static uses the addresses set here, and prefix a part of the prefix that another interface got (prefix-from). Link-local gives only the address that works on the same cable, and off none at all. Empty follows mode: auto with dhcp or request-prefix, prefix with prefix-from, off with none, and else static or link-local
 type InterfaceIpv6Mode string
@@ -14096,6 +14582,9 @@ type InterfaceMode string
 
 // InterfaceType A physical port, an interface built on top of others, a Wi-Fi card (wifi), a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
 type InterfaceType string
+
+// InterfaceXdp Lets the driver of a physical port handle packets before the network stack (XDP). Threat blocking drops listed senders there. Native uses it where the driver can, and is the default. Off leaves everything to nftables, for a card that misbehaves
+type InterfaceXdp string
 
 // InterfaceMeasurements Bits per second
 type InterfaceMeasurements struct {
@@ -15877,6 +16366,9 @@ type Policy struct {
 	// BandwidthFor Whose speed the bandwidth is. Sender: download is towards the side that opens the connection. Receiver: download is towards the side it goes to, and with share each, every address there has the speed for itself. Empty means sender
 	BandwidthFor *PolicyBandwidthFor `json:"bandwidthFor,omitempty"`
 
+	// BlockFileTypes File type objects that are not downloaded through web connections. Encrypted connections only count with tls open
+	BlockFileTypes *[]string `json:"blockFileTypes,omitempty"`
+
 	// CompanyAccounts Earlier way to choose a tenant restriction
 	CompanyAccounts *bool `json:"companyAccounts,omitempty"`
 
@@ -16544,6 +17036,9 @@ type ProxyHeader struct {
 
 // ProxyLimits How much a visitor may ask for. More requests get the status 429
 type ProxyLimits struct {
+	// BlockFileTypes File type objects that visitors can neither ask for nor upload. Goes by the name in the address, and with the web firewall also by name and content of uploaded files
+	BlockFileTypes *[]string `json:"blockFileTypes,omitempty"`
+
 	// BodyKilobytes Largest upload. Requests that do not say how much they send are refused then
 	BodyKilobytes *int `json:"bodyKilobytes,omitempty"`
 
@@ -16663,7 +17158,13 @@ type ProxyServer struct {
 	// Announce Tell devices where the proxy is, with a script at /proxy.pac and with DHCP. Only devices that look for a proxy by themselves follow it
 	Announce *bool `json:"announce,omitempty"`
 
-	// BlockFiles Endings of files that the proxy does not fetch, such as exe. Works for FTP and for web pages without encryption
+	// BlockApps Apps and categories of apps that the proxy refuses to everybody, on any port
+	BlockApps *[]string `json:"blockApps,omitempty"`
+
+	// BlockFileTypes File type objects that the proxy does not pass on, by name and content. Works for FTP and for web pages without encryption. For others, use it in a policy with tls open
+	BlockFileTypes *[]string `json:"blockFileTypes,omitempty"`
+
+	// BlockFiles Endings of files that the proxy does not fetch, such as exe. Earlier way to write block-file-type, which also looks at the content. Works for FTP and for web pages without encryption
 	BlockFiles *[]string `json:"blockFiles,omitempty"`
 
 	// BlockSites Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and */ads/ a part of all sites. Parts only work without encryption
@@ -16701,6 +17202,9 @@ type ProxyServer struct {
 
 	// TenantRestriction Tenant restriction for connections through the proxy, where their policy has none of its own
 	TenantRestriction *string `json:"tenantRestriction,omitempty"`
+
+	// WebFilter Web filter for everybody who uses the proxy, before the policies and their web filters
+	WebFilter *string `json:"webFilter,omitempty"`
 }
 
 // ProxyServerStatus defines model for ProxyServerStatus.
@@ -17993,6 +18497,9 @@ type Sdwan struct {
 	// Failures Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5
 	Failures *int `json:"failures,omitempty"`
 
+	// HideDscp Do not copy the priority (DSCP) of traffic to the encrypted packets of tunnels between sites. Then no provider sees it, and no shaper can put calls in a tunnel first
+	HideDscp *bool `json:"hideDscp,omitempty"`
+
 	// IntervalMs Time between two measurements in milliseconds. Empty means 500
 	IntervalMs *int `json:"intervalMs,omitempty"`
 
@@ -18017,6 +18524,9 @@ type Sdwan struct {
 	// Sites All sites, this one too. The list is the same on every firewall
 	Sites *[]SdwanSite `json:"sites,omitempty"`
 
+	// Steering Which lines traffic takes by its tag or its bandwidth. Policies with a way out of their own come first, then the first of these that matches
+	Steering *[]SdwanSteering `json:"steering,omitempty"`
+
 	// Zone Zone of the tunnels to other sites. Policies decide what may pass
 	Zone *string `json:"zone,omitempty"`
 }
@@ -18026,8 +18536,11 @@ type SdwanChoice struct {
 	// GoodEnough False when no line offers the quality that is asked for
 	GoodEnough bool `json:"goodEnough"`
 
-	// PolicyRoute Policy route that chose. Empty for all other traffic
+	// PolicyRoute Policy that chose. Empty for all other traffic
 	PolicyRoute *string `json:"policyRoute,omitempty"`
+
+	// Steering Steering rule that chose
+	Steering *string `json:"steering,omitempty"`
 
 	// To Site or internet
 	To string `json:"to"`
@@ -18173,6 +18686,47 @@ type SdwanStatus struct {
 	PublicKey *string             `json:"publicKey,omitempty"`
 	Tunnels   []SdwanTunnelStatus `json:"tunnels"`
 }
+
+// SdwanSteering defines model for SdwanSteering.
+type SdwanSteering struct {
+	// Bandwidths Traffic that a policy gives one of these bandwidths. Not by policies that look at apps, because the app shows only after the line is chosen
+	Bandwidths *[]string `json:"bandwidths,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this rule, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Lines Lines to choose from, in the order of preference. Traffic to other sites uses the tunnels over them
+	Lines *[]string `json:"lines,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Prefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+	Prefer *SdwanSteeringPrefer `json:"prefer,omitempty"`
+
+	// Quality What a line must offer. A line that does not is only used when no other does
+	Quality *string `json:"quality,omitempty"`
+
+	// Site Hub whose internet connection this traffic uses. Without lines, all lines can carry it
+	Site *string `json:"site,omitempty"`
+
+	// Strict Drop the traffic while none of the lines works. Otherwise it follows the routing table meanwhile
+	Strict *bool `json:"strict,omitempty"`
+
+	// Tags Traffic with one of these tags, from tagging rules. A tag that a policy sets comes too late
+	Tags *[]string `json:"tags,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// SdwanSteeringPrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+type SdwanSteeringPrefer string
 
 // SdwanTunnelStatus defines model for SdwanTunnelStatus.
 type SdwanTunnelStatus struct {
@@ -19144,12 +19698,21 @@ type System struct {
 	// Keyboard Layout of a keyboard at the firewall itself, by country, such as be, ch-fr or us-intl. Empty keeps the choice of the installer. The web interface and SSH use the keyboard of your own computer
 	Keyboard *SystemKeyboard `json:"keyboard,omitempty"`
 
+	// PowerProfile Balanced, which is the default, lets idle cores of the processor sleep deeply and lowers their clock. Low-latency keeps them ready and the clock high, and keeps PCI Express links awake, so a packet after a pause does not wait for them. That takes more power and makes more heat
+	PowerProfile *SystemPowerProfile `json:"powerProfile,omitempty"`
+
 	// Timezone Time zone for schedules and times on the console, such as Europe/Brussels. Empty means UTC
 	Timezone *string `json:"timezone,omitempty"`
+
+	// WebPort TCP port of the web interface and API. Empty means 4443. Port 443 of the firewall then only redirects there, as long as nothing else is published on it. With 443 here, the web interface keeps the own address of each interface, and published websites need another address
+	WebPort *int `json:"webPort,omitempty"`
 }
 
 // SystemKeyboard Layout of a keyboard at the firewall itself, by country, such as be, ch-fr or us-intl. Empty keeps the choice of the installer. The web interface and SSH use the keyboard of your own computer
 type SystemKeyboard string
+
+// SystemPowerProfile Balanced, which is the default, lets idle cores of the processor sleep deeply and lowers their clock. Low-latency keeps them ready and the clock high, and keeps PCI Express links awake, so a packet after a pause does not wait for them. That takes more power and makes more heat
+type SystemPowerProfile string
 
 // Tag defines model for Tag.
 type Tag struct {
@@ -19360,7 +19923,7 @@ type TenantServiceStatusState string
 // ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
 // never blocked here
 type ThreatBlocking struct {
-	// EarlyDrop Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+	// EarlyDrop Earlier way to turn XDP off. Becomes xdp off on each physical port
 	EarlyDrop *ThreatBlockingEarlyDrop `json:"earlyDrop,omitempty"`
 
 	// Enabled Block the lists
@@ -19372,11 +19935,17 @@ type ThreatBlocking struct {
 	// Lists Address objects to block, such as feeds
 	Lists *[]string `json:"lists,omitempty"`
 
+	// Overrides Single addresses, networks and domains to allow or block, whatever the lists say. Allow always wins
+	Overrides *[]ThreatOverride `json:"overrides,omitempty"`
+
+	// Rules How single lists differ. A list without a rule blocks both directions in all zones
+	Rules *[]ThreatRule `json:"rules,omitempty"`
+
 	// Zones Zones where the internet comes in. Listed senders are dropped there, and nobody else reaches listed addresses
 	Zones *[]string `json:"zones,omitempty"`
 }
 
-// ThreatBlockingEarlyDrop Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+// ThreatBlockingEarlyDrop Earlier way to turn XDP off. Becomes xdp off on each physical port
 type ThreatBlockingEarlyDrop string
 
 // ThreatCount defines model for ThreatCount.
@@ -19393,17 +19962,26 @@ type ThreatCount struct {
 
 // ThreatDecision defines model for ThreatDecision.
 type ThreatDecision struct {
-	// About What the decision is for. A domain can only be allowed, for the DNS filter
+	// About What the decision is for. A domain needs the DNS filter
 	About ThreatDecisionAbout `json:"about"`
 
 	// Action Allow makes an exception, block always stops it
 	Action ThreatDecisionAction `json:"action"`
 
-	// Value Number of the signature, name of the category, address outside, or domain
+	// Days How long, for an address or domain. Empty means without an end
+	Days *int `json:"days,omitempty"`
+
+	// Lists Only allow an address although these lists have it. Empty means all lists
+	Lists *[]string `json:"lists,omitempty"`
+
+	// Reason Why, for an address or domain
+	Reason *string `json:"reason,omitempty"`
+
+	// Value Number of the signature, name of the category, address or network outside, or domain
 	Value string `json:"value"`
 }
 
-// ThreatDecisionAbout What the decision is for. A domain can only be allowed, for the DNS filter
+// ThreatDecisionAbout What the decision is for. A domain needs the DNS filter
 type ThreatDecisionAbout string
 
 // ThreatDecisionAction Allow makes an exception, block always stops it
@@ -19549,10 +20127,115 @@ type ThreatListStatus struct {
 	Updated    *time.Time `json:"updated,omitempty"`
 }
 
+// ThreatLookup defines model for ThreatLookup.
+type ThreatLookup struct {
+	// By The override, exception or list that decides
+	By *string `json:"by,omitempty"`
+
+	// Country Two letters
+	Country *string `json:"country,omitempty"`
+
+	// Hits The newest threats about it, at most 20
+	Hits    []ThreatEvent    `json:"hits"`
+	Kind    ThreatLookupKind `json:"kind"`
+	Matches []ThreatMatch    `json:"matches"`
+
+	// Notes What could not be searched
+	Notes    *[]string       `json:"notes,omitempty"`
+	Override *ThreatOverride `json:"override,omitempty"`
+
+	// Searched Lists and signature sources that were searched
+	Searched int `json:"searched"`
+
+	// Value What was searched for, cleaned up. Of a URL that is its host
+	Value string `json:"value"`
+
+	// Verdict What the firewall does with it now. Clear means that no list in force has it
+	Verdict ThreatLookupVerdict `json:"verdict"`
+}
+
+// ThreatLookupKind defines model for ThreatLookup.Kind.
+type ThreatLookupKind string
+
+// ThreatLookupVerdict What the firewall does with it now. Clear means that no list in force has it
+type ThreatLookupVerdict string
+
+// ThreatMatch defines model for ThreatMatch.
+type ThreatMatch struct {
+	// Action What the list does
+	Action   *ThreatMatchAction `json:"action,omitempty"`
+	Category *string            `json:"category,omitempty"`
+
+	// Entry The network, name or signature in it that matches
+	Entry string          `json:"entry"`
+	Kind  ThreatMatchKind `json:"kind"`
+
+	// List Name of the list or source in the configuration
+	List string `json:"list"`
+
+	// Signature Number of the signature
+	Signature *string `json:"signature,omitempty"`
+
+	// Since When the list got this entry. Empty if it had it from the first download
+	Since *time.Time `json:"since,omitempty"`
+	Title *string    `json:"title,omitempty"`
+
+	// Used False when the list is not in force
+	Used bool `json:"used"`
+}
+
+// ThreatMatchAction What the list does
+type ThreatMatchAction string
+
+// ThreatMatchKind defines model for ThreatMatch.Kind.
+type ThreatMatchKind string
+
 // ThreatOrigin Part of the firewall that found a threat: intrusion prevention, threat blocking by address, DNS filtering, the
 // web filter, malware scanning, the web application firewall, the limits against floods and scans, the honeypot,
 // quarantine, or the automatic blocklist. DNS and the web filter only count categories about security
 type ThreatOrigin string
+
+// ThreatOverlap defines model for ThreatOverlap.
+type ThreatOverlap struct {
+	// Entries Networks of this list that the other one also has
+	Entries int    `json:"entries"`
+	List    string `json:"list"`
+}
+
+// ThreatOverride defines model for ThreatOverride.
+type ThreatOverride struct {
+	// Action Let it pass or always stop it
+	Action ThreatOverrideAction `json:"action"`
+
+	// Added When it was added
+	Added *time.Time `json:"added,omitempty"`
+
+	// By Who added it
+	By *string `json:"by,omitempty"`
+
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Lists Only allow it although these lists have it. Empty means all lists. Only for allow, and not for domains
+	Lists *[]string `json:"lists,omitempty"`
+
+	// Reason Why it is here
+	Reason *string `json:"reason,omitempty"`
+
+	// Until When it ends. Empty means never
+	Until *time.Time `json:"until,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Value IP address, network, range or domain. A domain also counts for the names below it, and needs the DNS filter
+	Value string `json:"value"`
+}
+
+// ThreatOverrideAction Let it pass or always stop it
+type ThreatOverrideAction string
 
 // ThreatPort defines model for ThreatPort.
 type ThreatPort struct {
@@ -19563,6 +20246,32 @@ type ThreatPort struct {
 	// Reason Why the firewall rules drop them instead
 	Reason *string `json:"reason,omitempty"`
 }
+
+// ThreatRule defines model for ThreatRule.
+type ThreatRule struct {
+	// Action What happens to its traffic. Alert lets it pass, writes to the log and tells about devices inside. Log only writes to the log. Empty means block
+	Action *ThreatRuleAction `json:"action,omitempty"`
+
+	// Direction In is connections that listed addresses open, out is connections to them. Both, or empty, is all traffic with them
+	Direction *ThreatRuleDirection `json:"direction,omitempty"`
+
+	// List The list that this is about
+	List string `json:"list"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Zones Only connections that come in through these zones. Empty means all
+	Zones *[]string `json:"zones,omitempty"`
+}
+
+// ThreatRuleAction What happens to its traffic. Alert lets it pass, writes to the log and tells about devices inside. Log only writes to the log. Empty means block
+type ThreatRuleAction string
+
+// ThreatRuleDirection In is connections that listed addresses open, out is connections to them. Both, or empty, is all traffic with them
+type ThreatRuleDirection string
 
 // ThreatSource defines model for ThreatSource.
 type ThreatSource struct {
@@ -19581,12 +20290,27 @@ type ThreatSource struct {
 	// Error Why the last download failed
 	Error *string `json:"error,omitempty"`
 
+	// Hints Signs that it stops something harmless, such as the address of a DNS server in use
+	Hints *[]string `json:"hints,omitempty"`
+
+	// Hits Packets that it stopped or logged in the last seven days. Only for address lists
+	Hits *int64 `json:"hits,omitempty"`
+
 	// Kind For intrusion prevention, threat blocking or DNS filtering
 	Kind ThreatSourceKind `json:"kind"`
 
 	// Name What the configuration calls it
-	Name  string  `json:"name"`
-	Title *string `json:"title,omitempty"`
+	Name string `json:"name"`
+
+	// Next When it is downloaded again
+	Next *time.Time `json:"next,omitempty"`
+
+	// Overlap Other address lists in use that have the same networks, most first
+	Overlap *[]ThreatOverlap `json:"overlap,omitempty"`
+	Title   *string          `json:"title,omitempty"`
+
+	// Unique Networks that no other address list in use has
+	Unique *int `json:"unique,omitempty"`
 
 	// Updated Last download that worked
 	Updated *time.Time `json:"updated,omitempty"`
@@ -22128,6 +22852,12 @@ type OpenTerminalParams struct {
 	Firewall *string `form:"firewall,omitempty" json:"firewall,omitempty"`
 }
 
+// LookupThreatParams defines parameters for LookupThreat.
+type LookupThreatParams struct {
+	// Value IP address, network, domain, URL, or fingerprint such as SHA-1
+	Value string `form:"value" json:"value"`
+}
+
 // TestAlertJSONBody defines body for TestAlert for application/json ContentType.
 type TestAlertJSONBody struct {
 	// Name Name of the alert
@@ -23545,6 +24275,11 @@ type ClientInterface interface {
 	// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
 	GetKnownAddresses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetKnownFileTypes File type objects that every firewall has, besides those of the configuration
+	//
+	// Corresponds with GET /known-file-types (the `GetKnownFileTypes` operationId).
+	GetKnownFileTypes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ApplyKubernetesFileWithBody Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	//
 	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
@@ -24224,6 +24959,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/hardware (the `GetHardware` operationId).
 	GetHardware(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetHardwareAcceleration Which accelerations the machine has, and which are in use
+	//
+	// Corresponds with GET /status/hardware/acceleration (the `GetHardwareAcceleration` operationId).
+	GetHardwareAcceleration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetHardwareHistory Measurements of the hardware over time, for graphs
 	//
 	// In the same steps as the measurements of the overview.
@@ -24617,6 +25357,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
 	GetThreatFeeds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupThreat Which lists have an address, network, domain, URL or file hash
+	//
+	// Only searches what the firewall already downloaded. Nothing is asked outside.
+	//
+	// Corresponds with GET /threat-lookup (the `LookupThreat` operationId).
+	LookupThreat(ctx context.Context, params *LookupThreatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefreshThreatSource Download an address list now
+	//
+	// Lists of makers that limit downloads are not downloaded again within their shortest interval.
+	//
+	// Corresponds with POST /threat-sources/{name}/refresh (the `RefreshThreatSource` operationId).
+	RefreshThreatSource(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TestAlertWithBody Send a test message
 	//
@@ -27369,6 +28123,21 @@ func (c *Client) GetKnownAddresses(ctx context.Context, reqEditors ...RequestEdi
 	return c.Client.Do(req)
 }
 
+// GetKnownFileTypes File type objects that every firewall has, besides those of the configuration
+//
+// Corresponds with GET /known-file-types (the `GetKnownFileTypes` operationId).
+func (c *Client) GetKnownFileTypes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetKnownFileTypesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ApplyKubernetesFileWithBody Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 //
 // The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
@@ -29028,6 +29797,21 @@ func (c *Client) GetHardware(ctx context.Context, reqEditors ...RequestEditorFn)
 	return c.Client.Do(req)
 }
 
+// GetHardwareAcceleration Which accelerations the machine has, and which are in use
+//
+// Corresponds with GET /status/hardware/acceleration (the `GetHardwareAcceleration` operationId).
+func (c *Client) GetHardwareAcceleration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHardwareAccelerationRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetHardwareHistory Measurements of the hardware over time, for graphs
 //
 // In the same steps as the measurements of the overview.
@@ -30042,6 +30826,40 @@ func (c *Client) DecideThreat(ctx context.Context, body DecideThreatJSONRequestB
 // Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
 func (c *Client) GetThreatFeeds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetThreatFeedsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupThreat Which lists have an address, network, domain, URL or file hash
+//
+// Only searches what the firewall already downloaded. Nothing is asked outside.
+//
+// Corresponds with GET /threat-lookup (the `LookupThreat` operationId).
+func (c *Client) LookupThreat(ctx context.Context, params *LookupThreatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupThreatRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefreshThreatSource Download an address list now
+//
+// Lists of makers that limit downloads are not downloaded again within their shortest interval.
+//
+// Corresponds with POST /threat-sources/{name}/refresh (the `RefreshThreatSource` operationId).
+func (c *Client) RefreshThreatSource(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshThreatSourceRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -34787,6 +35605,33 @@ func NewGetKnownAddressesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetKnownFileTypesRequest constructs an http.Request for the GetKnownFileTypes method
+func NewGetKnownFileTypesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/known-file-types"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewApplyKubernetesFileRequest calls the generic ApplyKubernetesFile builder with application/json body
 func NewApplyKubernetesFileRequest(server string, body ApplyKubernetesFileJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -38016,6 +38861,33 @@ func NewGetHardwareRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetHardwareAccelerationRequest constructs an http.Request for the GetHardwareAcceleration method
+func NewGetHardwareAccelerationRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/hardware/acceleration"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetHardwareHistoryRequest constructs an http.Request for the GetHardwareHistory method
 func NewGetHardwareHistoryRequest(server string, params *GetHardwareHistoryParams) (*http.Request, error) {
 	var err error
@@ -40111,6 +40983,90 @@ func NewGetThreatFeedsRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewLookupThreatRequest constructs an http.Request for the LookupThreat method
+func NewLookupThreatRequest(server string, params *LookupThreatParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/threat-lookup"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "value", params.Value, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRefreshThreatSourceRequest constructs an http.Request for the RefreshThreatSource method
+func NewRefreshThreatSourceRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/threat-sources/" + pathParam0 + "/refresh"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -42845,6 +43801,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
 	GetKnownAddressesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKnownAddressesResponse, error)
 
+	// GetKnownFileTypesWithResponse File type objects that every firewall has, besides those of the configuration
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /known-file-types (the `GetKnownFileTypes` operationId).
+	GetKnownFileTypesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKnownFileTypesResponse, error)
+
 	// ApplyKubernetesFileWithBodyWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	//
 	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
@@ -43664,6 +44627,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/hardware (the `GetHardware` operationId).
 	GetHardwareWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHardwareResponse, error)
 
+	// GetHardwareAccelerationWithResponse Which accelerations the machine has, and which are in use
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/hardware/acceleration (the `GetHardwareAcceleration` operationId).
+	GetHardwareAccelerationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHardwareAccelerationResponse, error)
+
 	// GetHardwareHistoryWithResponse Measurements of the hardware over time, for graphs
 	//
 	// In the same steps as the measurements of the overview.
@@ -44167,6 +45137,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
 	GetThreatFeedsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatFeedsResponse, error)
+
+	// LookupThreatWithResponse Which lists have an address, network, domain, URL or file hash
+	//
+	// Only searches what the firewall already downloaded. Nothing is asked outside.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /threat-lookup (the `LookupThreat` operationId).
+	LookupThreatWithResponse(ctx context.Context, params *LookupThreatParams, reqEditors ...RequestEditorFn) (*LookupThreatResponse, error)
+
+	// RefreshThreatSourceWithResponse Download an address list now
+	//
+	// Lists of makers that limit downloads are not downloaded again within their shortest interval.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /threat-sources/{name}/refresh (the `RefreshThreatSource` operationId).
+	RefreshThreatSourceWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RefreshThreatSourceResponse, error)
 
 	// TestAlertWithBodyWithResponse Send a test message
 	//
@@ -48926,6 +49914,54 @@ func (r GetKnownAddressesResponse) ContentType() string {
 	return ""
 }
 
+type GetKnownFileTypesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]FileType
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetKnownFileTypesResponse) GetJSON200() *[]FileType {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetKnownFileTypesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetKnownFileTypesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetKnownFileTypesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetKnownFileTypesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetKnownFileTypesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ApplyKubernetesFileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -52776,6 +53812,54 @@ func (r GetHardwareResponse) ContentType() string {
 	return ""
 }
 
+type GetHardwareAccelerationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]HardwareAcceleration
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetHardwareAccelerationResponse) GetJSON200() *[]HardwareAcceleration {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetHardwareAccelerationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHardwareAccelerationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHardwareAccelerationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHardwareAccelerationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHardwareAccelerationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetHardwareHistoryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -55560,6 +56644,95 @@ func (r GetThreatFeedsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetThreatFeedsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LookupThreatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ThreatLookup
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LookupThreatResponse) GetJSON200() *ThreatLookup {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r LookupThreatResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r LookupThreatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LookupThreatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LookupThreatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LookupThreatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RefreshThreatSourceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RefreshThreatSourceResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RefreshThreatSourceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RefreshThreatSourceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefreshThreatSourceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefreshThreatSourceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -59124,6 +60297,19 @@ func (c *ClientWithResponses) GetKnownAddressesWithResponse(ctx context.Context,
 	return ParseGetKnownAddressesResponse(rsp)
 }
 
+// GetKnownFileTypesWithResponse File type objects that every firewall has, besides those of the configuration
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /known-file-types (the `GetKnownFileTypes` operationId).
+func (c *ClientWithResponses) GetKnownFileTypesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKnownFileTypesResponse, error) {
+	rsp, err := c.GetKnownFileTypes(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetKnownFileTypesResponse(rsp)
+}
+
 // ApplyKubernetesFileWithBodyWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 //
 // The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
@@ -60531,6 +61717,19 @@ func (c *ClientWithResponses) GetHardwareWithResponse(ctx context.Context, reqEd
 	return ParseGetHardwareResponse(rsp)
 }
 
+// GetHardwareAccelerationWithResponse Which accelerations the machine has, and which are in use
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/hardware/acceleration (the `GetHardwareAcceleration` operationId).
+func (c *ClientWithResponses) GetHardwareAccelerationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHardwareAccelerationResponse, error) {
+	rsp, err := c.GetHardwareAcceleration(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHardwareAccelerationResponse(rsp)
+}
+
 // GetHardwareHistoryWithResponse Measurements of the hardware over time, for graphs
 //
 // In the same steps as the measurements of the overview.
@@ -61411,6 +62610,36 @@ func (c *ClientWithResponses) GetThreatFeedsWithResponse(ctx context.Context, re
 		return nil, err
 	}
 	return ParseGetThreatFeedsResponse(rsp)
+}
+
+// LookupThreatWithResponse Which lists have an address, network, domain, URL or file hash
+//
+// Only searches what the firewall already downloaded. Nothing is asked outside.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /threat-lookup (the `LookupThreat` operationId).
+func (c *ClientWithResponses) LookupThreatWithResponse(ctx context.Context, params *LookupThreatParams, reqEditors ...RequestEditorFn) (*LookupThreatResponse, error) {
+	rsp, err := c.LookupThreat(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupThreatResponse(rsp)
+}
+
+// RefreshThreatSourceWithResponse Download an address list now
+//
+// Lists of makers that limit downloads are not downloaded again within their shortest interval.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /threat-sources/{name}/refresh (the `RefreshThreatSource` operationId).
+func (c *ClientWithResponses) RefreshThreatSourceWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RefreshThreatSourceResponse, error) {
+	rsp, err := c.RefreshThreatSource(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefreshThreatSourceResponse(rsp)
 }
 
 // TestAlertWithBodyWithResponse Send a test message
@@ -65243,6 +66472,39 @@ func ParseGetKnownAddressesResponse(rsp *http.Response) (*GetKnownAddressesRespo
 	return response, nil
 }
 
+// ParseGetKnownFileTypesResponse parses an HTTP response from a GetKnownFileTypesWithResponse call
+func ParseGetKnownFileTypesResponse(rsp *http.Response) (*GetKnownFileTypesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetKnownFileTypesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []FileType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseApplyKubernetesFileResponse parses an HTTP response from a ApplyKubernetesFileWithResponse call
 func ParseApplyKubernetesFileResponse(rsp *http.Response) (*ApplyKubernetesFileResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -67908,6 +69170,39 @@ func ParseGetHardwareResponse(rsp *http.Response) (*GetHardwareResponse, error) 
 	return response, nil
 }
 
+// ParseGetHardwareAccelerationResponse parses an HTTP response from a GetHardwareAccelerationWithResponse call
+func ParseGetHardwareAccelerationResponse(rsp *http.Response) (*GetHardwareAccelerationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHardwareAccelerationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []HardwareAcceleration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetHardwareHistoryResponse parses an HTTP response from a GetHardwareHistoryWithResponse call
 func ParseGetHardwareHistoryResponse(rsp *http.Response) (*GetHardwareHistoryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -69831,6 +71126,68 @@ func ParseGetThreatFeedsResponse(rsp *http.Response) (*GetThreatFeedsResponse, e
 	return response, nil
 }
 
+// ParseLookupThreatResponse parses an HTTP response from a LookupThreatWithResponse call
+func ParseLookupThreatResponse(rsp *http.Response) (*LookupThreatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LookupThreatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ThreatLookup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRefreshThreatSourceResponse parses an HTTP response from a RefreshThreatSourceWithResponse call
+func ParseRefreshThreatSourceResponse(rsp *http.Response) (*RefreshThreatSourceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefreshThreatSourceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseTestAlertResponse parses an HTTP response from a TestAlertWithResponse call
 func ParseTestAlertResponse(rsp *http.Response) (*TestAlertResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -71292,6 +72649,9 @@ type ServerInterface interface {
 	// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
 	// (GET /known-addresses)
 	GetKnownAddresses(w http.ResponseWriter, r *http.Request)
+	// GetKnownFileTypes File type objects that every firewall has, besides those of the configuration
+	// (GET /known-file-types)
+	GetKnownFileTypes(w http.ResponseWriter, r *http.Request)
 	// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(w http.ResponseWriter, r *http.Request)
@@ -71544,6 +72904,9 @@ type ServerInterface interface {
 	// GetHardware The machine itself, with processor, memory, sensors, drives and network cards
 	// (GET /status/hardware)
 	GetHardware(w http.ResponseWriter, r *http.Request)
+	// GetHardwareAcceleration Which accelerations the machine has, and which are in use
+	// (GET /status/hardware/acceleration)
+	GetHardwareAcceleration(w http.ResponseWriter, r *http.Request)
 	// GetHardwareHistory Measurements of the hardware over time, for graphs
 	// (GET /status/hardware/history)
 	GetHardwareHistory(w http.ResponseWriter, r *http.Request, params GetHardwareHistoryParams)
@@ -71721,6 +73084,12 @@ type ServerInterface interface {
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(w http.ResponseWriter, r *http.Request)
+	// LookupThreat Which lists have an address, network, domain, URL or file hash
+	// (GET /threat-lookup)
+	LookupThreat(w http.ResponseWriter, r *http.Request, params LookupThreatParams)
+	// RefreshThreatSource Download an address list now
+	// (POST /threat-sources/{name}/refresh)
+	RefreshThreatSource(w http.ResponseWriter, r *http.Request, name string)
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(w http.ResponseWriter, r *http.Request)
@@ -73942,6 +75311,20 @@ func (siw *ServerInterfaceWrapper) GetKnownAddresses(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetKnownFileTypes operation middleware
+func (siw *ServerInterfaceWrapper) GetKnownFileTypes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKnownFileTypes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ApplyKubernetesFile operation middleware
 func (siw *ServerInterfaceWrapper) ApplyKubernetesFile(w http.ResponseWriter, r *http.Request) {
 
@@ -75940,6 +77323,20 @@ func (siw *ServerInterfaceWrapper) GetHardware(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetHardwareAcceleration operation middleware
+func (siw *ServerInterfaceWrapper) GetHardwareAcceleration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHardwareAcceleration(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHardwareHistory operation middleware
 func (siw *ServerInterfaceWrapper) GetHardwareHistory(w http.ResponseWriter, r *http.Request) {
 
@@ -77185,6 +78582,65 @@ func (siw *ServerInterfaceWrapper) GetThreatFeeds(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// LookupThreat operation middleware
+func (siw *ServerInterfaceWrapper) LookupThreat(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params LookupThreatParams
+
+	// ------------- Required query parameter "value" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "value", r.URL.Query(), &params.Value, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "value"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "value", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookupThreat(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshThreatSource operation middleware
+func (siw *ServerInterfaceWrapper) RefreshThreatSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshThreatSource(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // TestAlert operation middleware
 func (siw *ServerInterfaceWrapper) TestAlert(w http.ResponseWriter, r *http.Request) {
 
@@ -78311,6 +79767,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/flows", wrapper.GetFlows)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/history", wrapper.GetMeasurements)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware", wrapper.GetHardware)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware/acceleration", wrapper.GetHardwareAcceleration)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/capabilities", wrapper.GetCapabilities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware/history", wrapper.GetHardwareHistory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/usage", wrapper.GetUsage)
@@ -78359,6 +79816,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/web-filter/categories", wrapper.GetWebCategories)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/web-filter/check", wrapper.CheckWebsite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/known-addresses", wrapper.GetKnownAddresses)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/known-file-types", wrapper.GetKnownFileTypes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/services", wrapper.GetServices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
@@ -78381,6 +79839,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threat-center", wrapper.GetThreatSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threat-center/events", wrapper.GetThreatEvents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threat-center/sources", wrapper.GetThreatSources)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-lookup", wrapper.LookupThreat)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/threat-sources/{name}/refresh", wrapper.RefreshThreatSource)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/threat-decisions", wrapper.DecideThreat)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
@@ -82095,6 +83555,44 @@ func (response GetKnownAddressesdefaultJSONResponse) VisitGetKnownAddressesRespo
 	return err
 }
 
+type GetKnownFileTypesRequestObject struct {
+}
+
+type GetKnownFileTypesResponseObject interface {
+	VisitGetKnownFileTypesResponse(w http.ResponseWriter) error
+}
+
+type GetKnownFileTypes200JSONResponse []FileType
+
+func (response GetKnownFileTypes200JSONResponse) VisitGetKnownFileTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKnownFileTypesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetKnownFileTypesdefaultJSONResponse) VisitGetKnownFileTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ApplyKubernetesFileRequestObject struct {
 	Body *ApplyKubernetesFileJSONRequestBody
 }
@@ -85206,6 +86704,44 @@ func (response GetHardwaredefaultJSONResponse) VisitGetHardwareResponse(w http.R
 	return err
 }
 
+type GetHardwareAccelerationRequestObject struct {
+}
+
+type GetHardwareAccelerationResponseObject interface {
+	VisitGetHardwareAccelerationResponse(w http.ResponseWriter) error
+}
+
+type GetHardwareAcceleration200JSONResponse []HardwareAcceleration
+
+func (response GetHardwareAcceleration200JSONResponse) VisitGetHardwareAccelerationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHardwareAccelerationdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetHardwareAccelerationdefaultJSONResponse) VisitGetHardwareAccelerationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHardwareHistoryRequestObject struct {
 	Params GetHardwareHistoryParams
 }
@@ -87431,6 +88967,78 @@ func (response GetThreatFeedsdefaultJSONResponse) VisitGetThreatFeedsResponse(w 
 	return err
 }
 
+type LookupThreatRequestObject struct {
+	Params LookupThreatParams
+}
+
+type LookupThreatResponseObject interface {
+	VisitLookupThreatResponse(w http.ResponseWriter) error
+}
+
+type LookupThreat200JSONResponse ThreatLookup
+
+func (response LookupThreat200JSONResponse) VisitLookupThreatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupThreatdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response LookupThreatdefaultJSONResponse) VisitLookupThreatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshThreatSourceRequestObject struct {
+	Name string `json:"name"`
+}
+
+type RefreshThreatSourceResponseObject interface {
+	VisitRefreshThreatSourceResponse(w http.ResponseWriter) error
+}
+
+type RefreshThreatSource204Response struct {
+}
+
+func (response RefreshThreatSource204Response) VisitRefreshThreatSourceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RefreshThreatSourcedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RefreshThreatSourcedefaultJSONResponse) VisitRefreshThreatSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type TestAlertRequestObject struct {
 	Body *TestAlertJSONRequestBody
 }
@@ -89132,6 +90740,9 @@ type StrictServerInterface interface {
 	// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
 	// (GET /known-addresses)
 	GetKnownAddresses(ctx context.Context, request GetKnownAddressesRequestObject) (GetKnownAddressesResponseObject, error)
+	// GetKnownFileTypes File type objects that every firewall has, besides those of the configuration
+	// (GET /known-file-types)
+	GetKnownFileTypes(ctx context.Context, request GetKnownFileTypesRequestObject) (GetKnownFileTypesResponseObject, error)
 	// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(ctx context.Context, request ApplyKubernetesFileRequestObject) (ApplyKubernetesFileResponseObject, error)
@@ -89384,6 +90995,9 @@ type StrictServerInterface interface {
 	// GetHardware The machine itself, with processor, memory, sensors, drives and network cards
 	// (GET /status/hardware)
 	GetHardware(ctx context.Context, request GetHardwareRequestObject) (GetHardwareResponseObject, error)
+	// GetHardwareAcceleration Which accelerations the machine has, and which are in use
+	// (GET /status/hardware/acceleration)
+	GetHardwareAcceleration(ctx context.Context, request GetHardwareAccelerationRequestObject) (GetHardwareAccelerationResponseObject, error)
 	// GetHardwareHistory Measurements of the hardware over time, for graphs
 	// (GET /status/hardware/history)
 	GetHardwareHistory(ctx context.Context, request GetHardwareHistoryRequestObject) (GetHardwareHistoryResponseObject, error)
@@ -89561,6 +91175,12 @@ type StrictServerInterface interface {
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(ctx context.Context, request GetThreatFeedsRequestObject) (GetThreatFeedsResponseObject, error)
+	// LookupThreat Which lists have an address, network, domain, URL or file hash
+	// (GET /threat-lookup)
+	LookupThreat(ctx context.Context, request LookupThreatRequestObject) (LookupThreatResponseObject, error)
+	// RefreshThreatSource Download an address list now
+	// (POST /threat-sources/{name}/refresh)
+	RefreshThreatSource(ctx context.Context, request RefreshThreatSourceRequestObject) (RefreshThreatSourceResponseObject, error)
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(ctx context.Context, request TestAlertRequestObject) (TestAlertResponseObject, error)
@@ -92232,6 +93852,30 @@ func (sh *strictHandler) GetKnownAddresses(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// GetKnownFileTypes operation middleware
+func (sh *strictHandler) GetKnownFileTypes(w http.ResponseWriter, r *http.Request) {
+	var request GetKnownFileTypesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetKnownFileTypes(ctx, request.(GetKnownFileTypesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetKnownFileTypes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetKnownFileTypesResponseObject); ok {
+		if err := validResponse.VisitGetKnownFileTypesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ApplyKubernetesFile operation middleware
 func (sh *strictHandler) ApplyKubernetesFile(w http.ResponseWriter, r *http.Request) {
 	var request ApplyKubernetesFileRequestObject
@@ -94416,6 +96060,30 @@ func (sh *strictHandler) GetHardware(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetHardwareAcceleration operation middleware
+func (sh *strictHandler) GetHardwareAcceleration(w http.ResponseWriter, r *http.Request) {
+	var request GetHardwareAccelerationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHardwareAcceleration(ctx, request.(GetHardwareAccelerationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHardwareAcceleration")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHardwareAccelerationResponseObject); ok {
+		if err := validResponse.VisitGetHardwareAccelerationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHardwareHistory operation middleware
 func (sh *strictHandler) GetHardwareHistory(w http.ResponseWriter, r *http.Request, params GetHardwareHistoryParams) {
 	var request GetHardwareHistoryRequestObject
@@ -95883,6 +97551,58 @@ func (sh *strictHandler) GetThreatFeeds(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetThreatFeedsResponseObject); ok {
 		if err := validResponse.VisitGetThreatFeedsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LookupThreat operation middleware
+func (sh *strictHandler) LookupThreat(w http.ResponseWriter, r *http.Request, params LookupThreatParams) {
+	var request LookupThreatRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LookupThreat(ctx, request.(LookupThreatRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LookupThreat")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LookupThreatResponseObject); ok {
+		if err := validResponse.VisitLookupThreatResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RefreshThreatSource operation middleware
+func (sh *strictHandler) RefreshThreatSource(w http.ResponseWriter, r *http.Request, name string) {
+	var request RefreshThreatSourceRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RefreshThreatSource(ctx, request.(RefreshThreatSourceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RefreshThreatSource")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RefreshThreatSourceResponseObject); ok {
+		if err := validResponse.VisitRefreshThreatSourceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

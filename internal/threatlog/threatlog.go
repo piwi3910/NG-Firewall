@@ -111,8 +111,11 @@ func (r Reader) Read(e api.Event) (t api.ThreatEvent, ok bool) {
 			t.Category = e.Category
 		}
 	case api.EventKindThreat:
-		t.Source, t.List, t.Blocked = api.ThreatOriginReputation, e.List, true
+		t.Source, t.List, t.Blocked = api.ThreatOriginReputation, e.List, e.Action == nil || stopped(e)
 		t.Title = "Address on the list " + model.Str(e.List)
+		if model.Str(e.List) == model.ThreatOverrides {
+			t.Title = "Address that you block"
+		}
 	case api.EventKindMalware:
 		t.Source, t.Title = api.ThreatOriginMalware, cmp.Or(model.Str(e.Signature), "Malware")
 	case api.EventKindWeb:

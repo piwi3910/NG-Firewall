@@ -13,6 +13,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/forward"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/objects"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/websites"
 )
 
 const (
@@ -46,7 +47,16 @@ func proxyServer(r *Rendered, c model.Config, _ objects.Contents) {
 		return
 	}
 	s := forward.Settings{DataPorts: [2]int{model.ProxyDataFrom, model.ProxyDataTo}, Announce: model.Bool(p.Announce), SignIn: model.Bool(p.SignIn),
-		ReadOnly: model.Bool(p.FtpReadOnly), Sites: model.List(p.BlockSites), Files: model.List(p.BlockFiles)}
+		ReadOnly: model.Bool(p.FtpReadOnly), Sites: model.List(p.BlockSites), Files: model.List(p.BlockFiles),
+		FileTypes: model.Extensions(c, model.List(p.BlockFileTypes)), BlockApps: model.List(p.BlockApps)}
+	if len(s.BlockApps) > 0 {
+		s.Apps = model.OwnApps(c)
+	}
+	for _, f := range websites.Filters(c) {
+		if f.Name == model.Str(p.WebFilter) {
+			s.WebFilter = &f
+		}
+	}
 	for i, z := range model.ProxyZones(c) {
 		x := forward.ZoneSettings{Name: z.Name, Interface: model.ProxyInterface(z.Name), DNS: z.Access != nil && slices.Contains(*z.Access, api.ZoneAccessDns)}
 		for k, to := range map[api.ProxyProtocol]*int{api.ProxyProtocolHttp: &x.Web, api.ProxyProtocolSocks: &x.Socks, api.ProxyProtocolFtp: &x.FTP} {

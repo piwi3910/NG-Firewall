@@ -1,6 +1,7 @@
 package incident
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -39,6 +40,10 @@ type metric struct {
 	part, amount float64
 	least        float64 // a value below this is no trouble, whatever is usual
 	stops        bool    // trouble is when it falls to nothing, not when it grows
+	// Looks in a row that must agree, and a part of the spreads that are too far.
+	// Zero is steady, and all of them.
+	steady int
+	near   float64
 }
 
 // metricOf tells how to judge the measurement with a name in the history. Most
@@ -68,7 +73,9 @@ func metricOf(name string) (metric, bool) {
 	}
 	switch what + " " {
 	case history.Delay:
-		return metric{kind: "latency", on: of, label: "Latency", unit: " ms", category: api.IncidentCategoryInternet, severity: strong, part: .15, amount: 3, least: 5}, true
+		// Latency of real lines goes up for some minutes all the time. Small deviations that
+		// last are trouble more often than large ones that do not (docs/incidents.md, Why statistics).
+		return metric{kind: "latency", on: of, label: "Latency", unit: " ms", category: api.IncidentCategoryInternet, severity: strong, part: .15, amount: 3, least: 5, steady: 60, near: .5}, true
 	case history.Loss:
 		return metric{kind: "packet-loss", on: of, label: "Packet loss", unit: "%", category: api.IncidentCategoryInternet, severity: strong, amount: 1, least: 5}, true
 	case history.Receive:
@@ -210,15 +217,15 @@ func (d *detector) look(now time.Time, values map[string]float64, spreads float6
 			continue
 		}
 		v := middle(l.recent)
-		bound := spreads
+		bound := spreads * cmp.Or(l.near, 1)
 		if l.bad {
-			bound = spreads / 2 // so that it does not go back and forth
+			bound /= 2 // so that it does not go back and forth
 		}
 		if l.far(v, bound) == l.bad {
 			l.odd = 0
 			continue
 		}
-		if l.odd++; l.odd < steady {
+		if l.odd++; l.odd < cmp.Or(l.steady, steady) {
 			continue
 		}
 		l.bad, l.odd = !l.bad, 0
@@ -227,7 +234,7 @@ func (d *detector) look(now time.Time, values map[string]float64, spreads float6
 			over = append(over, s)
 			continue
 		}
-		s.Time = now.Add(-(steady + samples/2) * 10 * time.Second) // when it began
+		s.Time = now.Add(-time.Duration(cmp.Or(l.steady, steady)+samples/2) * 10 * time.Second) // when it began
 		s.Value, s.Usual = v, l.day.middle
 		s.Text = fmt.Sprintf("%s is %s. Usual is %s", l.label, amount(v, l.unit), amount(l.day.middle, l.unit))
 		found = append(found, s)

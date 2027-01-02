@@ -141,7 +141,7 @@ func (v *checker) parts(c Config, p api.Policy, pools map[string]api.ServerPool,
 		if !Bool(p.Log) && p.SendTo == nil && p.Sender == nil && p.WayOut == nil && Str(p.Bandwidth) == "" && p.Guard == nil {
 			v.add(where("action"), "Without a log entry, limits, server, sender, way out or bandwidth this does nothing")
 		}
-		for f, set := range map[string]bool{"apps": len(List(p.Apps)) > 0 && Str(p.Bandwidth) == "", "setTag": Str(p.SetTag) != "", "addSourceTo": Str(p.AddSourceTo) != "", "ips": p.Ips != nil, "antivirus": p.Antivirus != nil} {
+		for f, set := range map[string]bool{"apps": len(List(p.Apps)) > 0 && Str(p.Bandwidth) == "", "setTag": Str(p.SetTag) != "", "addSourceTo": Str(p.AddSourceTo) != "", "ips": p.Ips != nil, "antivirus": p.Antivirus != nil, "blockFileTypes": len(List(p.BlockFileTypes)) > 0} {
 			if set {
 				v.add(where(f), "This goes with the decision, so it needs the action allow, deny or reject")
 			}
@@ -235,7 +235,7 @@ func (v *checker) sendTo(c Config, p api.Policy, pools map[string]api.ServerPool
 			v.add(where("action"), "The firewall answers for the pool itself, so choose allow")
 		}
 		for f, set := range map[string]bool{"tags": len(List(p.Tags)) > 0, "dscp": len(List(p.Dscp)) > 0, "bandwidth": Str(p.Bandwidth) != "", "during": len(List(p.During)) > 0, "setTag": Str(p.SetTag) != "",
-			"addSourceTo": Str(p.AddSourceTo) != "", "sender": p.Sender != nil, "ips": p.Ips != nil && *p.Ips != api.IpsModeOff, "antivirus": p.Antivirus != nil && *p.Antivirus != "", "tls": Tls(p) != "", "ai": p.Ai != nil && *p.Ai != "", "tenantRestriction": Str(p.TenantRestriction) != ""} {
+			"addSourceTo": Str(p.AddSourceTo) != "", "sender": p.Sender != nil, "ips": p.Ips != nil && *p.Ips != api.IpsModeOff, "antivirus": p.Antivirus != nil && *p.Antivirus != "", "blockFileTypes": len(List(p.BlockFileTypes)) > 0, "tls": Tls(p) != "", "ai": p.Ai != nil && *p.Ai != "", "tenantRestriction": Str(p.TenantRestriction) != ""} {
 			if set {
 				v.add(where(f), "This does not work with a pool, because the firewall answers for the servers itself. Use the web firewall, or send to one address")
 			}

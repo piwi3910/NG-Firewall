@@ -17,7 +17,7 @@ a.add_argument("password")
 a.add_argument("--from", dest="source")
 a = a.parse_args()
 host, _, port = a.address.partition(":")
-port = int(port or 443)
+port = int(port or 4443)
 ctx = ssl._create_unverified_context()
 failed = []
 

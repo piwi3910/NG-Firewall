@@ -74,19 +74,19 @@ const inputs: Record<"url" | "username" | "key", Field> = {
 const prices = { free: undefined, account: "free account", paid: "subscription" } as const;
 
 /** The ready-made lists, to turn on and off. */
-export function Catalogue({ title, kind }: { title: string; kind?: Feed["kind"] }) {
+export function Catalogue({ title, kind, fresh }: { title: string; kind?: Feed["kind"]; /** Only those that were never turned on, because the page lists the others itself. */ fresh?: boolean }) {
   const feeds = useFeeds();
   const config = useDraft().data?.config;
   const edit = useEdit();
   const { operate } = useRights();
   const [asking, setAsking] = useState<Feed>();
   if (!config) return null;
-  const shown = (feeds.data ?? []).filter((f) => !kind || f.kind === kind);
   const has = (f: Feed) => (f.kind === "signatures" ? config.ips?.sources?.find((s) => isSource(s, f.name)) : own(config, f.name)[0]);
+  const shown = (feeds.data ?? []).filter((f) => (!kind || f.kind === kind) && !(fresh && has(f)));
   return (
     <Panel title={title} about={texts.catalogue}>
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-      <Table head={kind ? ["On", "Source", "Terms"] : ["On", "Source", "For", "Terms"]} empty={feeds.error?.message ?? "Loading…"}>
+      <Table head={kind ? ["On", "Source", "Terms"] : ["On", "Source", "For", "Terms"]} empty={feeds.error?.message ?? (feeds.data ? "All predefined feeds are in the list above." : "Loading…")}>
         {shown.map((f) => {
           const on = usesFeed(config, f);
           return (

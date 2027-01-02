@@ -46,6 +46,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"sdwan":            {About: "SD-WAN: quality of each internet line, which line traffic uses, and connections to other sites", Read: source(s.GetSdwanStatus, api.GetSdwanStatusRequestObject{})},
 		"capabilities":     {About: "What the hardware of this firewall can do and what not, with the reason, and settings that have no effect because hardware is missing", Read: source(s.GetCapabilities, api.GetCapabilitiesRequestObject{})},
 		"hardware":         {About: "The machine: processor, memory, temperatures, fans, health of the drives, network cards, programs, and what needs attention", Read: source(s.GetHardware, api.GetHardwareRequestObject{})},
+		"offloads":         {About: "What makes this firewall faster, such as the fast path, offloads of the network cards and encryption in the processor: which is there, which is in use, and why another is not", Read: source(s.GetHardwareAcceleration, api.GetHardwareAccelerationRequestObject{})},
 		"drives":           {About: "Drives of the firewall, whether they are mirrored, and which one failed", Read: source(s.GetDrives, api.GetDrivesRequestObject{})},
 		"updates":          {About: "Installed versions, newer ones, and how the last update ended", Read: source(s.GetUpdates, api.GetUpdatesRequestObject{})},
 		"modules":          {About: "Optional features, whether they run and what they use", Read: source(s.GetModules, api.GetModulesRequestObject{})},

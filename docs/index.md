@@ -85,7 +85,7 @@ where it stands. Every feature is there in all three.
 - **Protection for the whole network**
 
     DNS filtering, threat lists, guest Wi-Fi, accounts for Wi-Fi and speed limits per device.
-    [Web filter](web-filter.md), [DNS filtering](dns-filtering.md), [threat center](threat-center.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [limits against floods and port scans](limits.md), [security check](security-check.md), [guests](guest-wifi.md), [proxy](proxy.md)
+    [Web filter](web-filter.md), [file types](file-types.md), [DNS filtering](dns-filtering.md), [threat center](threat-center.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [limits against floods and port scans](limits.md), [security check](security-check.md), [guests](guest-wifi.md), [proxy](proxy.md)
 
 - **See what happens**
 

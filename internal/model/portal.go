@@ -306,7 +306,7 @@ func (v *checker) portal() {
 	if len(Str(p.Title)) > 60 {
 		v.add(where("title"), "Use up to 60 letters")
 	}
-	if runs && strings.EqualFold(host, c.System.Hostname) || host != "" && strings.HasPrefix(strings.ToLower(Str(c.SignIn.Url))+"/", "https://"+host+"/") {
+	if runs && strings.EqualFold(host, c.System.Hostname) || host != "" && strings.EqualFold(webHost(c), host) {
 		v.add(where("hostName"), "The web interface of the firewall has this name. Give the portal another one")
 	}
 	if b, on := Bastion(c); runs && on && *b.Port == *p.Port && slices.ContainsFunc(List(p.From), func(z string) bool { return slices.Contains(List(b.From), z) }) {
