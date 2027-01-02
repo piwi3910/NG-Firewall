@@ -293,7 +293,7 @@ export function Notifications() {
             head: "Test", live: true,
             cell: (i) => (
               <Button className="whitespace-nowrap" disabled={!operate || test.isPending || scope.kind === "shared"} onClick={() => test.mutate(String(i.name))}>
-                Send a test
+                Send test
               </Button>
             ),
           },

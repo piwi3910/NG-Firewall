@@ -40,7 +40,7 @@ export function Fresh({ keep }: { keep: boolean }) {
         <strong>The firewall was updated.</strong> This page is still the one from before.
       </p>
       <Button look="main" onClick={() => window.location.reload()}>
-        Load the new one
+        Reload
       </Button>
     </div>
   );

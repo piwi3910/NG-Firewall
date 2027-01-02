@@ -526,7 +526,7 @@ function Details({ e, search, onFilter, onClose }: { e: Event; search: string; o
               {passed ? <Ban size={14} /> : <Check size={14} />} {passed ? "Block" : "Allow"}
             </Button>
             <Button onClick={() => setRule({ ...seen, action: passed ? "allow" : "block" })}>
-              <ShieldPlus size={14} /> Make a rule
+              <ShieldPlus size={14} /> Create rule
             </Button>
           </div>
         )}

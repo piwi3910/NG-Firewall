@@ -34,7 +34,7 @@ page. Tell the people on your network that you do this, because the law may ask 
 === "Web interface"
 
     **Traffic and logs › Reports** begins with an overview. Each kind of report has a list of its own. Click a value to see
-    only that, such as one device, and then its websites. **Save as CSV** gives the list to a program
+    only that, such as one device, and then its websites. **Export CSV** gives the list to a program
     for tables.
 
     ![The overview of the reports](images/gui/reports/reports.png)

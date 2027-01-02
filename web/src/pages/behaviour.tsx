@@ -101,7 +101,7 @@ function Live({ config }: { config: Config }) {
               <Cell className="w-0 py-1">
                 {operate && (
                   <Button className="whitespace-nowrap" disabled={relearn.isPending} onClick={() => relearn.mutate(d.device)}>
-                    Learn anew
+                    Reset
                   </Button>
                 )}
               </Cell>

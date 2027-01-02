@@ -237,6 +237,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
   to.
+- Buttons have the usual word for what they do, the same one on each page: Refresh, Check for updates, Scan, Create, Import, Export,
+  Remove, Reset, Try again, Reconnect.
 - Text: say nothing twice. `about` is one short line with what the title does not say, or is left out. The first list
   of a page has no heading that repeats the title of the page. What needs more words goes in `docs/`. Words that other
   firewalls use for a feature go in `words` of the page in `main.tsx`, where the search finds them.
