@@ -90,7 +90,7 @@ export function SignIn({ name, workloads, onClose }: { name: string; /** The pla
   return (
     <Dialog title={`Sign in for ${name}`} onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           finish.mutate(code);
@@ -116,7 +116,7 @@ export function SignIn({ name, workloads, onClose }: { name: string; /** The pla
         <div className="flex justify-end gap-2">
           {error && (
             <Button type="button" onClick={() => (setCode(""), finish.reset(), begin.mutate(undefined))}>
-              Begin again
+              Start over
             </Button>
           )}
           {to?.returnsCode && !done ? (
@@ -161,7 +161,7 @@ export function Backups() {
             <div className="flex flex-wrap gap-2">
               {(!isCloud(i) || Boolean(i.token)) && (
                 <Button className="whitespace-nowrap" disabled={!manage || copy.isPending || scope.kind === "shared"} onClick={() => copy.mutate(String(i.name))}>
-                  Store a copy now
+                  Back up now
                 </Button>
               )}
               {isCloud(i) && (
@@ -188,7 +188,7 @@ export function Backups() {
       {onFirewall && (
         <>
           {error && <Notice tone="bad">{error.message}</Notice>}
-          <Panel title="Copies" className="mt-6">
+          <Panel title="Copies" className="mt-4">
             <Table head={["Place", "State", "Newest copy", "Copies", ""]} empty="A place appears here after the commit.">
               {(status.data?.places ?? []).map((p) => (
                 <tr key={p.name}>
@@ -220,8 +220,8 @@ export function Backups() {
             </Table>
           </Panel>
           {status.data && (
-            <Panel title="Key of this firewall" className="mt-6">
-              <div className="space-y-2 p-5 text-sm">
+            <Panel title="Key of this firewall" className="mt-4">
+              <div className="space-y-2 p-4 text-sm">
                 <p className="text-soft">For SFTP without a password. Put this line into the file .ssh/authorized_keys of the user on the server.</p>
                 <p className="font-mono text-xs break-all">{status.data.publicKey}</p>
                 <CopyButton text={status.data.publicKey} />

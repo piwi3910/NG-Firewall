@@ -342,12 +342,12 @@ export function Protocols() {
         </Button>
       </PageHead>
       {(config.vrfs ?? []).length > 0 && (
-        <label className="mb-6 block max-w-xs">
+        <label className="mb-4 block max-w-xs">
           <span className="mb-2 block text-sm font-medium text-ink-2">Routing table</span>
           <Select value={vrf} onChange={setVrf} options={[{ value: "", label: "Main" }, ...(config.vrfs ?? []).map((v) => ({ value: v.name }))]} />
         </label>
       )}
-      <div className="space-y-6">
+      <div className="space-y-4">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {onFirewall && <Neighbors />}
         {onFirewall && <Evpn />}
@@ -356,17 +356,24 @@ export function Protocols() {
         {parts.map((part) => {
           const now = (routing[part.key] as Item | undefined) ?? {};
           return (
-            <Panel key={part.key}>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-                <div>
-                  <h2 className="font-semibold">{part.title}</h2>
-                  <p className="text-sm text-soft">{part.about}</p>
-                  {part.settings.flatMap((f) => wrong([part.key, f.key]))}
-                </div>
-                <Button onClick={() => setOpen({ title: `${part.title} settings`, part: part.key, fields: part.settings, item: now })}>
-                  <Pencil size={16} /> Settings
-                </Button>
-              </div>
+            <Panel
+              key={part.key}
+              title={part.title}
+              about={part.about}
+              actions={
+                <>
+                  {part.lists.map((list) => (
+                    <Button key={list.key} onClick={() => setOpen({ title: `Add ${list.noun}`, part: part.key, list, fields: list.fields, item: {} })}>
+                      <Plus size={16} /> Add {list.noun}
+                    </Button>
+                  ))}
+                  <Button onClick={() => setOpen({ title: `${part.title} settings`, part: part.key, fields: part.settings, item: now })}>
+                    <Pencil size={16} /> Settings
+                  </Button>
+                </>
+              }
+            >
+              {part.settings.flatMap((f) => wrong([part.key, f.key])).map((p) => <div key={p.key} className="px-4 pt-2">{p}</div>)}
               <Summary fields={part.settings} item={now} />
               {part.lists.map((list) => {
                 const items = (now[list.key] as Item[] | undefined) ?? [];
@@ -404,11 +411,6 @@ export function Protocols() {
                         );
                       })}
                     </Table>
-                    <div className="px-5 pb-4">
-                      <Button onClick={() => setOpen(add)}>
-                        <Plus size={16} /> Add {list.noun}
-                      </Button>
-                    </div>
                   </div>
                 );
               })}
@@ -426,7 +428,7 @@ function Summary({ fields, item }: { fields: Field[]; item: Item }) {
   const set = fields.filter((f) => (Array.isArray(item[f.key]) ? (item[f.key] as unknown[]).length : item[f.key]));
   if (set.length === 0) return null;
   return (
-    <dl className="flex flex-wrap gap-x-8 gap-y-3 border-b border-line px-5 py-4 text-sm">
+    <dl className="flex flex-wrap gap-x-8 gap-y-3 border-b border-line px-4 py-4 text-sm">
       {set.map((f) => (
         <div key={f.key}>
           <dt className="text-soft">{f.label}</dt>
@@ -506,7 +508,7 @@ function Evpn() {
           </Table>
         </div>
       )}
-      {hidden > 0 && <p className="px-5 py-3 text-sm text-soft">{hidden.toLocaleString()} more devices are not shown.</p>}
+      {hidden > 0 && <p className="px-4 py-3 text-sm text-soft">{hidden.toLocaleString()} more devices are not shown.</p>}
     </Panel>
   );
 }

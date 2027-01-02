@@ -5,13 +5,13 @@ const key = "kvguard-theme";
 
 const stored = (): Theme => {
   try {
-    return localStorage.getItem(key) === "light" ? "light" : "dark";
+    return localStorage.getItem(key) === "dark" ? "dark" : "light";
   } catch {
-    return "dark"; // the browser refuses storage
+    return "light"; // the browser refuses storage
   }
 };
 
-/** Azrty consoles are dark unless the user chose otherwise. Call before the first render. */
+/** The interface is light unless the user chose otherwise. Call before the first render. */
 export function applyTheme(theme = stored()) {
   document.documentElement.dataset.theme = theme;
   try {

@@ -17,26 +17,26 @@ const kinds: { value: Kind; label: string }[] = [
   { value: "helm", label: "Helm chart" },
 ];
 
-const name: Field = { key: "name", label: "Project name", placeholder: "From the file or chart", help: "Prefix of its pods, up to 20 lowercase letters, digits and dashes, such as `wiki`. Importing the same name again updates the project: services that are no longer in it are removed, volumes stay. Empty: the name in the file or of the chart" };
+const name: Field = { key: "name", label: "Project name", placeholder: "From the file or chart", help: "Prefix of its pods, up to 20 lowercase letters, digits and dashes, such as wiki. Importing the same name again updates the project: services that are no longer in it are removed, volumes stay. Empty: the name in the file or of the chart" };
 const fields: Record<Kind, Field[]> = {
   compose: [
-    { key: "text", label: "Compose file", type: "file", placeholder: "services:\n  web:\n    image: ...", help: "`compose.yaml` or `docker-compose.yml`. Services become pods with an address each. Images have to come from a registry, as `build` is not supported" },
+    { key: "text", label: "Compose file", type: "file", placeholder: "services:\n  web:\n    image: ...", help: "compose.yaml or docker-compose.yml. Services become pods with an address each. Images have to come from a registry, as build is not supported" },
     name,
-    { key: "values", label: "Environment file (.env)", type: "file", placeholder: "NAME=value", help: "Values for `${NAME}` in the Compose file, one NAME=value on each line" },
+    { key: "values", label: "Environment file (.env)", type: "file", placeholder: "NAME=value", help: "Values for ${NAME} in the Compose file, one NAME=value on each line" },
   ],
   kubernetes: [{ key: "text", label: "Manifest", type: "file", placeholder: "apiVersion: apps/v1\nkind: Deployment\n...", help: "YAML, with --- between resources. Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and PersistentVolumeClaim are supported" }],
   helm: [
-    { key: "chart", label: "Chart", placeholder: "oci://registry-1.docker.io/bitnamicharts/redis", help: "OCI reference such as `oci://registry-1.docker.io/bitnamicharts/redis`, URL of a .tgz archive, or the name of a chart in the repository, such as `grafana`. Only public registries" },
+    { key: "chart", label: "Chart", placeholder: "oci://registry-1.docker.io/bitnamicharts/redis", help: "OCI reference such as oci://registry-1.docker.io/bitnamicharts/redis, URL of a .tgz archive, or the name of a chart in the repository, such as grafana. Only public registries" },
     { key: "repository", label: "Repository URL", placeholder: "https://grafana.github.io/helm-charts", show: (i) => !String(i.chart ?? "").includes("://") },
-    { key: "version", label: "Version", placeholder: "Latest", help: "Chart version, such as `28.3.20`. Empty: the latest stable version" },
+    { key: "version", label: "Version", placeholder: "Latest", help: "Chart version, such as 28.3.20. Empty: the latest stable version" },
     name,
-    { key: "values", label: "Values", type: "file", placeholder: "service:\n  type: LoadBalancer", help: "Overrides for `values.yaml` of the chart, in YAML. Empty: its defaults" },
+    { key: "values", label: "Values", type: "file", placeholder: "service:\n  type: LoadBalancer", help: "Overrides for values.yaml of the chart, in YAML. Empty: its defaults" },
   ],
 };
 
 const rest: Field[] = [
   { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: "Zones that reach its published ports, LoadBalancer and NodePort services and ingresses. Adds a policy per zone. Required if it publishes any" },
-  { key: "firewallAddress", label: "Port mapping on the firewall address", type: "check", help: "On: destination NAT from the addresses of the firewall in the allowed zones, such as `192.168.1.1:8080`. Off: each service gets a virtual IP of its own from IPAM. Ingresses always use the reverse proxy" },
+  { key: "firewallAddress", label: "Port mapping on the firewall address", type: "check", help: "On: destination NAT from the addresses of the firewall in the allowed zones, such as 192.168.1.1:8080. Off: each service gets a virtual IP of its own from IPAM. Ingresses always use the reverse proxy" },
   { key: "certificate", label: "Certificate", type: "choice", none: "By ingress hostname", options: certificates, help: "TLS certificate for its ingresses. Empty: the certificate that matches the hostname or secretName of the ingress" },
   {
     key: "interface",
@@ -144,7 +144,7 @@ function Apply({ onClose }: { onClose: () => void }) {
               {n}
             </p>
           ))}
-          <div className="flex justify-end border-t border-line pt-5">
+          <div className="flex justify-end border-t border-line pt-4">
             <Button look="main" onClick={onClose}>
               Close
             </Button>
@@ -159,7 +159,7 @@ function Apply({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Import project" onClose={onClose} wide>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           apply.mutate(undefined, { onSuccess: setDone });
@@ -174,8 +174,8 @@ function Apply({ onClose }: { onClose: () => void }) {
             setKind(k);
           }}
         />
-        <div className="grid items-start gap-x-8 gap-y-5 md:grid-cols-2">
-          <div className="space-y-5">
+        <div className="grid items-start gap-x-8 gap-y-4 md:grid-cols-2">
+          <div className="space-y-4">
             {shown.map(input)}
             {kind === "compose" && (
               <div className="space-y-2">
@@ -199,7 +199,7 @@ function Apply({ onClose }: { onClose: () => void }) {
                 <Choose label="Upload chart archive (.tgz)" accept=".tgz,.gz" onChoose={([f]) => f && void base64(f).then((data) => setArchive({ name: f.name, data }))} />
               ))}
           </div>
-          <div className="space-y-5">{rest.filter((f) => f.key !== "certificate" || kind !== "compose").map(input)}</div>
+          <div className="space-y-4">{rest.filter((f) => f.key !== "certificate" || kind !== "compose").map(input)}</div>
         </div>
         {/* Next to the button, because the form can be longer than the screen. */}
         {apply.error && (
@@ -209,7 +209,7 @@ function Apply({ onClose }: { onClose: () => void }) {
             </Notice>
           </div>
         )}
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-5">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="main" type="submit" disabled={apply.isPending || empty}>
             {apply.isPending && kind === "helm" ? "Rendering…" : "Add to draft"}
@@ -238,7 +238,7 @@ export function KubernetesFile() {
     made.set(m[2]!, entry);
   }
   return (
-    <Panel title="Imported projects" className="mt-6" actions={operate && <Button onClick={() => setOpen(true)}>Import project</Button>}>
+    <Panel title="Imported projects" className="mt-4" actions={operate && <Button onClick={() => setOpen(true)}>Import project</Button>}>
       <Table head={["Project", "Source", "Pods", ""]} empty="No Docker Compose file, Kubernetes manifest or Helm chart imported.">
         {[...made].map(([n, m]) => (
           <tr key={n}>
@@ -270,7 +270,7 @@ export function KubernetesFile() {
           <div className="space-y-4 text-sm">
             {remove.error && <Notice tone="bad">{remove.error.message}</Notice>}
             <p>Its pods, policies and virtual IPs are removed on commit. Its volumes stay until you delete them.</p>
-            <div className="flex justify-end gap-2 border-t border-line pt-5">
+            <div className="flex justify-end gap-2 border-t border-line pt-4">
               <Button onClick={() => setAsked(null)}>Cancel</Button>
               <Button look="main" disabled={remove.isPending} onClick={() => remove.mutate(asked, { onSuccess: () => setAsked(null) })}>
                 Remove

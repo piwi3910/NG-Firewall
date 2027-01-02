@@ -259,7 +259,7 @@ function AddDevice({ tunnel, config, onClose }: { tunnel: Interface; config: Con
     const file = made.config && URL.createObjectURL(new Blob([made.config], { type: "text/plain" }));
     return (
       <Dialog title={`Settings for ${made.name}`} onClose={onClose}>
-        <div className="space-y-5">
+        <div className="space-y-4">
           <Notice tone="warn">This is shown only once. Commit the draft to let the device connect.</Notice>
           {made.config ? (
             <>
@@ -295,7 +295,7 @@ function AddDevice({ tunnel, config, onClose }: { tunnel: Interface; config: Con
   return (
     <Dialog title={`Add device to ${tunnel.name}`} onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           add.mutate(item, { onSuccess: setMade });
@@ -306,7 +306,7 @@ function AddDevice({ tunnel, config, onClose }: { tunnel: Interface; config: Con
           <Input field={f} item={shown} config={config} onChange={(v) => setItem({ ...item, name: v })} />
         ))}
         <Input field={userField} item={item} config={config} onChange={(v) => setItem({ ...item, user: v })} />
-        <div className="flex justify-end gap-2 border-t border-line pt-5">
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="main" type="submit" disabled={add.isPending || !naming.name(item)}>
             Add device
@@ -492,11 +492,11 @@ export function Vpn({ side }: { side: Side }) {
       )}
       {side === "servers" && <PhonePanel />}
       {tunnels.length === 0 && (
-        <Panel className="mt-6">
-          <p className="px-5 py-12 text-center text-sm text-soft">{page.none}</p>
+        <Panel className="mt-4">
+          <p className="px-4 py-4 text-center text-sm text-soft">{page.none}</p>
         </Panel>
       )}
-      <div className="mt-6 space-y-6">
+      <div className="mt-4 space-y-4">
         {tunnels.map((t) => {
           const kind = kindOf(t);
           const now = live.data?.find((s) => s.interface === t.name);
@@ -511,7 +511,7 @@ export function Vpn({ side }: { side: Side }) {
           const own = problems.filter((p) => samePath(p.path, path) && p.path[3] !== inner);
           return (
             <Panel key={t.name}>
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-4 py-4">
                 <div className="min-w-0">
                   <h2 className="flex flex-wrap items-center gap-2 font-semibold">
                     <Switch on={!t.disabled} label={`${t.name} is used`} title={t.disabled ? "Turned off. Click to use it" : "In use. Click to turn it off"} disabled={!operate || edit.isPending} onClick={() => edit.mutate((c) => c.interfaces.filter((x) => x.name === t.name).forEach((x) => setOff(x, !t.disabled)))} />
@@ -547,7 +547,7 @@ export function Vpn({ side }: { side: Side }) {
                   )}
                 </div>
               </div>
-              <div className="space-y-3 px-5 py-4 empty:hidden">
+              <div className="space-y-3 px-4 py-4 empty:hidden">
                 {own.map((p) => (
                   <Notice key={p.path.join() + p.message} tone="bad">
                     {p.message}
@@ -640,7 +640,7 @@ export function Vpn({ side }: { side: Side }) {
           );
         })}
       </div>
-      <p className="mt-6 text-sm text-soft">
+      <p className="mt-4 text-sm text-soft">
         {elsewhere.length > 0 && (
           <>
             {elsewhere.map((i) => i.name).join(", ")}: see <Link className="text-link" to={pages[there].to}>{pages[there].title}</Link>.{" "}

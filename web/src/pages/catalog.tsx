@@ -42,11 +42,21 @@ const Kind = ({ machine }: { machine: boolean }) => {
   );
 };
 
-/** The logo of an app, or a neutral picture where its makers do not let us show theirs. */
+/** The logo of an app, which leads to its makers as some of them ask, or a neutral picture where it has none. */
 const Logo = ({ app }: { app: App }) => {
   const Icon = app.machine ? Monitor : Box;
+  const box = "flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-raised text-soft";
+  if (!app.logo)
+    return (
+      <span className={box}>
+        <Icon size={20} aria-hidden />
+      </span>
+    );
+  // The link Website says the same in words, so keyboards and screen readers need only that one.
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-raised text-soft">{app.logo ? <img src={app.logo} alt="" className="size-8 object-contain" /> : <Icon size={20} aria-hidden />}</span>
+    <a href={app.website} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden className={box}>
+      <img src={app.logo} alt="" className="size-8 object-contain" />
+    </a>
   );
 };
 
@@ -154,7 +164,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
               {n}
             </p>
           ))}
-          <div className="flex justify-end border-t border-line pt-5">
+          <div className="flex justify-end border-t border-line pt-4">
             <Button look="main" onClick={onClose}>
               Close
             </Button>
@@ -166,7 +176,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
   return (
     <Dialog wide={app.machine} title={`Install ${app.title}`} onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           install.mutate(undefined, { onSuccess: setDone });
@@ -180,13 +190,13 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
           </span>
           {about(app)} License: {app.license}. {app.source}
         </p>
-        <div className={app.machine ? "grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3" : "space-y-5"}>
+        <div className={app.machine ? "grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3" : "space-y-4"}>
           {fields.map((f) => (
             <Input key={f.key} field={f} item={{ ...item, place }} config={config} onChange={(v) => setItem((i) => ({ ...i, ...(f.key === "place" && { address: undefined }), [f.key]: v }))} />
           ))}
         </div>
         {app.terms.length > 0 && (
-          <div className="space-y-3 border-t border-line pt-5 text-sm">
+          <div className="space-y-3 border-t border-line pt-4 text-sm">
             <p>This app is not open source. Its makers ask you to agree to:</p>
             <ul className={`list-disc pl-5 ${app.machine ? "flex flex-wrap gap-x-10 gap-y-1" : "space-y-1"}`}>
               {app.terms.map((t) => (
@@ -200,7 +210,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
             </Check>
           </div>
         )}
-        <div className="flex justify-end gap-2 border-t border-line pt-5">
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="main" type="submit" disabled={install.isPending || (app.terms.length > 0 && !accepted)}>
             Add to draft
@@ -214,10 +224,10 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
 function Confirm({ title, action, busy, error, onConfirm, onClose, children }: { title: string; action: string; busy: boolean; error?: Error | null; onConfirm: () => void; onClose: () => void; children: ReactNode }) {
   return (
     <Dialog title={title} onClose={onClose}>
-      <div className="space-y-5 text-sm">
+      <div className="space-y-4 text-sm">
         {error && <Notice tone="bad">{error.message}</Notice>}
         <div>{children}</div>
-        <div className="flex justify-end gap-2 border-t border-line pt-5">
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="danger" disabled={busy} onClick={onConfirm}>
             {action}
@@ -258,7 +268,7 @@ export function Catalog() {
   return (
     <>
       <PageHead title="App catalogue" about="Containers and virtual machines, downloaded when you commit." />
-      <div className="space-y-8">
+      <div className="space-y-5">
         {failed && <Notice tone="bad">{failed.message}</Notice>}
         <Panel title="Your apps">
           <Table head={["App", "Type", "State", "Version", "Memory", ""]} empty="Nothing is installed yet. Choose an app below.">
@@ -384,14 +394,14 @@ export function Catalog() {
             <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-soft">
               <span>
                 Catalogue of {when(status.data.built)}. The firewall fetches a newer one every day.
-                {status.data.checked && !status.data.error && ` Last looked ${when(status.data.checked)}.`}
+                {status.data.checked && !status.data.error && ` Last refreshed ${when(status.data.checked)}.`}
               </span>
               {operate && (
                 <Button disabled={refresh.isPending} onClick={() => refresh.mutate()}>
-                  <RefreshCw size={16} /> Look now
+                  <RefreshCw size={16} /> Refresh
                 </Button>
               )}
-              {status.data.error && <p className="w-full text-warn">Looking for a newer one did not work: {status.data.error}</p>}
+              {status.data.error && <p className="w-full text-warn">The refresh failed: {status.data.error}</p>}
               {status.data.leftOut.length > 0 && <p className="w-full">These apps need a newer version of the firewall: {status.data.leftOut.join(", ")}</p>}
             </div>
           )}
@@ -399,7 +409,7 @@ export function Catalog() {
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((a) => (
               <li key={a.name} className="contents">
-                <Panel className="flex flex-col p-5">
+                <Panel className="flex flex-col p-4">
                   <div className="flex items-start gap-3">
                     <Logo app={a} />
                     <div className="min-w-0 flex-1">
@@ -432,6 +442,7 @@ export function Catalog() {
               </li>
             ))}
           </ul>
+          <p className="mt-4 text-xs text-soft">Names and logos belong to their owners, who are not connected to Kuvryn Guard and do not endorse it.</p>
         </section>
         {left.length > 0 && (
           <Panel title="Data left behind">

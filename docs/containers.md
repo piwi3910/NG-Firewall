@@ -249,7 +249,7 @@ The catalogue has a repository of its own, [Kuvryn-Guard-Apps](https://github.co
 versions do not wait for an update of the firewall. Every night, a program there looks for newer versions at the makers, starts
 each one, also with the data of the version before, and publishes those that work.
 
-- The firewall fetches the catalogue once a day, when it looks for [updates](updates.md). **Look now** above the list, or
+- The firewall fetches the catalogue once a day, when it looks for [updates](updates.md). **Refresh** above the list, or
   `update check`, does it at once. `show app-catalog` and the page say how old it is.
 - It is signed, and the firewall refuses one from somebody else or an older one. An app in it can't ask for more rights than
   your own containers have: the firewall leaves such an app out.

@@ -66,7 +66,7 @@ export function VirtualMachines() {
             return operate && s && s.state !== "off" ? (
               <div className="flex gap-2">
                 {/* A screen needs a session on that firewall itself. */}
-                {scope.kind === "own" && <Button disabled={!s.screen} onClick={() => setScreen(s.name)}>Screen</Button>}
+                {scope.kind === "own" && <Button disabled={!s.screen} onClick={() => setScreen(s.name)}>Console</Button>}
                 <Button onClick={() => setAsked(s.name)}>Restart</Button>
               </div>
             ) : null;
@@ -119,11 +119,11 @@ export function VirtualMachines() {
       {asked && (
         <Dialog title={`Restart ${asked}?`} onClose={() => setAsked("")}>
           <div className="space-y-4">
-            <p>The system in it is asked to shut down, and then starts again. If it does not answer, cut its power. That can lose what it did not write yet.</p>
+            <p>The system in it is asked to shut down, and then starts again. If it does not answer, power it off. That can lose what it did not write yet.</p>
             {restart.error && <Notice tone="bad">{restart.error.message}</Notice>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button onClick={() => setAsked("")}>Cancel</Button>
-              <Button look="danger" disabled={restart.isPending} onClick={() => again(true)}>Cut the power</Button>
+              <Button look="danger" disabled={restart.isPending} onClick={() => again(true)}>Power off and restart</Button>
               <Button look="main" disabled={restart.isPending} onClick={() => again(false)}>Restart</Button>
             </div>
           </div>
