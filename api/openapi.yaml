@@ -2774,8 +2774,10 @@ paths:
     get:
       operationId: getContainerData
       tags: [Apps and modules]
-      summary: Data that containers keep on this firewall
-      description: The data of a container stays when the container is deleted.
+      summary: Data that containers and virtual machines keep on this firewall
+      description: |
+        Volumes of containers and disks of virtual machines. An entry with inUse false is orphaned: nothing in the
+        running configuration, in the draft or in the version that an unconfirmed commit returns to has it.
       responses:
         '200':
           description: Answer
@@ -2789,10 +2791,12 @@ paths:
     delete:
       operationId: deleteContainerData
       tags: [Apps and modules]
-      summary: Delete the data of a container that is gone
-      description: This cannot be undone. The container must be missing in the running configuration and in the draft.
+      summary: Delete orphaned data of a container or virtual machine
+      description: |
+        This cannot be undone. Refused for what is in use, and while a commit that waits for confirmation can bring it back.
       parameters:
         - { name: name, in: path, required: true, schema: { type: string }, description: 'The `name` in `/status/container-data`' }
+        - { name: part, in: query, schema: { type: string }, description: 'The `part` in `/status/container-data`, if it has one' }
       responses:
         '204': { description: Deleted }
         default: { $ref: '#/components/responses/Error' }
@@ -2887,9 +2891,11 @@ paths:
       summary: Take an app out of the draft
       description: |
         Removes its containers or virtual machine, and the policies, services, addresses and objects that are
-        only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
+        only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
+        deleteData is true.
       parameters:
         - { name: name, in: path, required: true, schema: { type: string }, description: Name of its main container }
+        - { name: deleteData, in: query, schema: { type: boolean }, description: Also delete its volumes and disks for good once the commit is confirmed }
       responses:
         '200':
           description: The draft without the app
@@ -4168,12 +4174,24 @@ components:
           type: object
           description: 'For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells'
           additionalProperties: { type: string }
+        deleteData:
+          type: array
+          description: |
+            Deleted containers and virtual machines whose data goes for good, once the commit is confirmed. They have
+            the names of the running configuration. The data of others stays as orphaned data
+          items: { type: string }
     DraftUpdate:
       type: object
       required: [revision, config]
       properties:
         revision: { type: integer }
         config: { $ref: '#/components/schemas/Config' }
+        deleteData:
+          type: array
+          description: |
+            Containers and virtual machines that this draft deletes and whose data goes for good, as soon as the commit
+            can no longer be rolled back by itself. Replaces the earlier list. Without it, that list stays as it is
+          items: { type: string }
     RenameRequest:
       type: object
       required: [revision, collection, from, to]
@@ -4194,8 +4212,10 @@ components:
         shared: { type: string, description: Do it in this configuration for several firewalls }
     Removal:
       type: object
-      required: [changes, uses]
+      required: [changes, uses, data, backups]
       properties:
+        data: { type: array, items: { $ref: '#/components/schemas/ContainerData' }, description: Data that it keeps on this firewall. Empty for one that was never committed }
+        backups: { type: integer, description: Backups at the destinations that have it. They stay }
         changes: { type: array, items: { $ref: '#/components/schemas/Change' }, description: What goes or changes with it }
         uses: { type: array, items: { $ref: '#/components/schemas/Reference' }, description: Settings that still name its address afterwards }
     Reference:
@@ -5584,11 +5604,16 @@ components:
         restarts: { type: integer }
     ContainerData:
       type: object
-      required: [name, bytes, inUse]
+      required: [name, bytes, usedBytes, inUse, machine]
       properties:
-        name: { type: string, description: Name of the container }
-        bytes: { type: integer, format: int64 }
-        inUse: { type: boolean, description: The container is in the running configuration or in the draft }
+        name: { type: string, description: Name of the container or virtual machine }
+        part:
+          type: string
+          description: 'One orphaned directory of something that still exists, such as `disk:data` of a disk that was taken out of a virtual machine, or `companion:db`'
+        bytes: { type: integer, format: int64, description: Size of its files. A disk counts with its whole provisioned size }
+        usedBytes: { type: integer, format: int64, description: Space that it takes on the drive of the firewall }
+        machine: { type: boolean, description: It has disks of a virtual machine }
+        inUse: { type: boolean, description: 'The running configuration, the draft or the version that an unconfirmed commit returns to has it' }
     ContainerApp:
       type: object
       required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings, versions, machine, hasWeb]

@@ -3029,8 +3029,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Data that containers keep on this firewall
-         * @description The data of a container stays when the container is deleted.
+         * Data that containers and virtual machines keep on this firewall
+         * @description Volumes of containers and disks of virtual machines. An entry with inUse false is orphaned: nothing in the
+         *     running configuration, in the draft or in the version that an unconfirmed commit returns to has it.
          */
         get: operations["getContainerData"];
         put?: never;
@@ -3052,8 +3053,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete the data of a container that is gone
-         * @description This cannot be undone. The container must be missing in the running configuration and in the draft.
+         * Delete orphaned data of a container or virtual machine
+         * @description This cannot be undone. Refused for what is in use, and while a commit that waits for confirmation can bring it back.
          */
         delete: operations["deleteContainerData"];
         options?: never;
@@ -3173,7 +3174,8 @@ export interface paths {
         /**
          * Take an app out of the draft
          * @description Removes its containers or virtual machine, and the policies, services, addresses and objects that are
-         *     only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
+         *     only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
+         *     deleteData is true.
          */
         delete: operations["removeInstalledApp"];
         options?: never;
@@ -4526,10 +4528,20 @@ export interface components {
             serverZones?: {
                 [key: string]: string;
             };
+            /**
+             * @description Deleted containers and virtual machines whose data goes for good, once the commit is confirmed. They have
+             *     the names of the running configuration. The data of others stays as orphaned data
+             */
+            deleteData?: string[];
         };
         DraftUpdate: {
             revision: number;
             config: components["schemas"]["Config"];
+            /**
+             * @description Containers and virtual machines that this draft deletes and whose data goes for good, as soon as the commit
+             *     can no longer be rolled back by itself. Replaces the earlier list. Without it, that list stays as it is
+             */
+            deleteData?: string[];
         };
         RenameRequest: {
             revision: number;
@@ -4552,6 +4564,10 @@ export interface components {
             shared?: string;
         };
         Removal: {
+            /** @description Data that it keeps on this firewall. Empty for one that was never committed */
+            data: components["schemas"]["ContainerData"][];
+            /** @description Backups at the destinations that have it. They stay */
+            backups: number;
             /** @description What goes or changes with it */
             changes: components["schemas"]["Change"][];
             /** @description Settings that still name its address afterwards */
@@ -6222,11 +6238,23 @@ export interface components {
             restarts?: number;
         };
         ContainerData: {
-            /** @description Name of the container */
+            /** @description Name of the container or virtual machine */
             name: string;
-            /** Format: int64 */
+            /** @description One orphaned directory of something that still exists, such as `disk:data` of a disk that was taken out of a virtual machine, or `companion:db` */
+            part?: string;
+            /**
+             * Format: int64
+             * @description Size of its files. A disk counts with its whole provisioned size
+             */
             bytes: number;
-            /** @description The container is in the running configuration or in the draft */
+            /**
+             * Format: int64
+             * @description Space that it takes on the drive of the firewall
+             */
+            usedBytes: number;
+            /** @description It has disks of a virtual machine */
+            machine: boolean;
+            /** @description The running configuration, the draft or the version that an unconfirmed commit returns to has it */
             inUse: boolean;
         };
         ContainerApp: {
@@ -16648,7 +16676,10 @@ export interface operations {
     };
     deleteContainerData: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `part` in `/status/container-data`, if it has one */
+                part?: string;
+            };
             header?: never;
             path: {
                 /** @description The `name` in `/status/container-data` */
@@ -16786,7 +16817,10 @@ export interface operations {
     };
     removeInstalledApp: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Also delete its volumes and disks for good once the commit is confirmed */
+                deleteData?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Name of its main container */

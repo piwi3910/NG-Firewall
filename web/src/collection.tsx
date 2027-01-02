@@ -3,9 +3,10 @@ import { Fragment, type PointerEvent, type ReactNode, useContext, useEffect, use
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { client, type Config, drop, samePath, take, useDraft, textOf, useEdit, useReferences, useRename, useReplace, useRights } from "./api";
+import { client, type Config, drop, samePath, take, useDraft, textOf, useDeleteWorkload, useEdit, useReferences, useRename, useReplace, useRights } from "./api";
 import { Replaced, useGlobal } from "./central";
 import { Changes } from "./commit";
+import { KeepOrErase } from "./data";
 import { Editor, type Field, type Item } from "./form";
 import { type About, Help } from "./help";
 import { knownAddresses } from "./known";
@@ -557,7 +558,7 @@ function UseList({ paths, open, setOpen }: { paths: string[][]; open: string[] |
 }
 
 /** What goes with a container or virtual machine, and what still names its address afterwards. */
-export function Along({ name }: { name: string }) {
+export function Along({ name, erase, onErase }: { name: string; /** Whether its data goes too. */ erase: boolean; onErase: (erase: boolean) => void }) {
   const revision = useDraft().data?.revision;
   const { data, error } = useQuery({ queryKey: ["removal", name, revision], queryFn: () => take(client.GET("/containers/{name}/removal", { params: { path: { name } } })) });
   const [open, setOpen] = useState<string[] | null>(null);
@@ -581,19 +582,22 @@ export function Along({ name }: { name: string }) {
           <UseList paths={data.uses.map((r) => r.path)} open={open} setOpen={setOpen} />
         </div>
       )}
-      <p className="text-soft">It stops with the next commit. Its data stays on this firewall until you delete it in the app catalogue.</p>
+      <KeepOrErase data={data.data} backups={data.backups} erase={erase} onChange={onErase} />
+      <p className="text-soft">It stops with the next commit.</p>
     </div>
   );
 }
 
 /** Asks before a container or virtual machine is deleted, because more goes with it. */
-function Leaving({ name, noun, onRemove, onClose }: { collection: string; name: string; noun: string; onRemove: () => Promise<unknown>; onClose: () => void }) {
+function Leaving({ collection, name, noun, onClose }: { collection: string; name: string; noun: string; onRemove: () => Promise<unknown>; onClose: () => void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [erase, setErase] = useState(true);
+  const leave = useDeleteWorkload();
   const remove = async () => {
     setBusy(true);
     try {
-      await onRemove();
+      await leave.mutateAsync({ list: collection as "containers" | "virtualMachines", name, erase });
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -607,7 +611,7 @@ function Leaving({ name, noun, onRemove, onClose }: { collection: string; name: 
           <Notice tone="bad">{error}</Notice>
         </div>
       )}
-      <Along name={name} />
+      <Along name={name} erase={erase} onErase={setErase} />
       <div className="mt-4 flex justify-end gap-2 border-t border-line pt-4">
         <Button onClick={onClose}>Cancel</Button>
         <Button look="danger" disabled={busy} onClick={() => void remove()}>

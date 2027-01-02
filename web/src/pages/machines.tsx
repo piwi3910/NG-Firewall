@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { client, take, useAction, useRights } from "../api";
 import { CollectionPage } from "../collection";
+import { Orphaned } from "../data";
 import { State } from "../feature";
 import type { Field } from "../form";
 import { making } from "../making";
@@ -115,6 +116,7 @@ export function VirtualMachines() {
       convert={addressAsIp}
     >
       {error && <Notice tone="bad">{error.message}</Notice>}
+      <Orphaned />
       {screen && <MachineScreen name={screen} onClose={() => setScreen("")} />}
       {asked && (
         <Dialog title={`Restart ${asked}?`} onClose={() => setAsked("")}>

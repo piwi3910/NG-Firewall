@@ -149,8 +149,8 @@ or a virtual machine, which versions there are, and where its website, documenta
 - Deleting an app or a container, on any page or with `app remove` or `delete container`, also deletes the policies,
   addresses, objects and services that are only there for it. The web interface lists them first. What also serves something else stays.
   The network `apps` goes with the last app or machine in it.
-- `app remove` keeps the data. `show container-data` lists it, and `clear container-data`
-  deletes it.
+- Its volumes go too if you want, see [Delete one](virtual-machines.md#delete-one). On the command line, say
+  `app remove ntfy delete-data`. The images that nothing else uses are deleted in any case.
 - An app has no more rights than your own containers: no USB, no Bluetooth, no Wi-Fi.
 - UniFi and Omada need a processor with AVX, or ARMv8.2 such as in a Raspberry Pi 5.
 

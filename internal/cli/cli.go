@@ -134,7 +134,8 @@ func (c *CLI) edit(ctx context.Context, change func(conf.Tree) error) error {
 		return err
 	}
 	c.along(model.Diff(cfg, d.Config))
-	return c.keep(d)
+	before := *c.draft
+	return errors.Join(c.keep(d), c.sayData(ctx, newly(before, d)))
 }
 
 // along shows what the firewall changed itself, because a container or virtual machine
@@ -1009,10 +1010,17 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 		return nil
 	}
 	req.Revision = c.draft.Revision
-	worse, missing := c.worse(ctx), c.draft.Missing
+	worse, missing, erase := c.worse(ctx), c.draft.Missing, model.List(c.draft.DeleteData)
 	r, err := c.Client.CommitDraft(ctx, req)
 	if err := c.committed(ctx, r, err); err != nil {
 		return err
+	}
+	if len(erase) > 0 {
+		when := "now"
+		if req.ConfirmMinutes != nil && *req.ConfirmMinutes > 0 {
+			when = "once you confirm"
+		}
+		fmt.Fprintf(c.Out, "The data of these is deleted for good %s: %s\n", when, strings.Join(erase, ", "))
 	}
 	c.sayMissing(missing)
 	c.sayWorse(worse)

@@ -151,7 +151,7 @@ var operational = []command{
 		}},
 		leaf("containers", "Your containers"),
 		leaf("virtual-machines", "Your virtual machines"),
-		leaf("container-data", "What containers keep on this firewall, also those that are gone"),
+		leaf("container-data", "What containers and virtual machines keep on this firewall, also orphaned data"),
 		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
 		leaf("vpn-certificate", "Certificate that IPsec clients and devices on Wi-Fi with accounts must trust"),

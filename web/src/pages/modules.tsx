@@ -5,6 +5,7 @@ import type { Field } from "../form";
 import { making } from "../making";
 import type { components } from "../schema";
 import { CollectionPage } from "../collection";
+import { Orphaned } from "../data";
 import { KubernetesFile } from "./kubernetes";
 import { moduleNames, State } from "../feature";
 import { bytes, Cell, Notice, PageHead, Panel, Table } from "../ui";
@@ -139,6 +140,7 @@ export function Containers() {
       ]}
     >
       {onFirewall && <KubernetesFile />}
+      <Orphaned />
     </CollectionPage>
   );
 }

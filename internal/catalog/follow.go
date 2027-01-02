@@ -66,6 +66,21 @@ func Delete(c *model.Config, name string) error {
 	return nil
 }
 
+// With lists the containers that go together with the container or virtual machine called
+// name, which comes first. An app can have more than one.
+func With(c model.Config, name string) []string {
+	out := []string{name}
+	if _, ps, err := parts(c, name); err == nil {
+		for p := range ps {
+			if p != name {
+				out = append(out, p)
+			}
+		}
+	}
+	slices.Sort(out[1:])
+	return out
+}
+
 // Goes tells what Delete takes away besides name itself, and what still names an object
 // of it afterwards.
 func Goes(c model.Config, name string) ([]api.Change, []api.Reference, error) {
@@ -121,15 +136,9 @@ func sentTo(p api.Policy, names []string) bool {
 // clean takes out of c what only served the container or virtual machine called name,
 // which is in before and no longer in c.
 func clean(c *model.Config, before model.Config, name string) {
-	gone := []string{name}
-	if _, ps, err := parts(before, name); err == nil {
-		c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(model.Containers(*c)), func(x api.Container) bool { _, ok := ps[x.Name]; return ok }))
-		for p := range ps {
-			if p != name {
-				gone = append(gone, p)
-			}
-		}
-		slices.Sort(gone[1:])
+	gone := With(before, name)
+	if len(gone) > 1 {
+		c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(model.Containers(*c)), func(x api.Container) bool { return slices.Contains(gone, x.Name) }))
 	}
 	if len(model.Containers(*c)) == 0 {
 		c.Containers = nil
