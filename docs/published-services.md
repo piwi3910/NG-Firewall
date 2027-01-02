@@ -116,6 +116,12 @@ balancer of the reverse proxy.
 | --- | --- |
 | Host name, path (prefix, exact or regular expression), method, header, query parameter, source address, share of the requests | `proxy` to a load balancer, with another path or `host-header`. `redirect` to an address. `respond` with a status and a text, such as for maintenance |
 
+The text of `respond` is `text/plain`. For a page, set the `content-type`:
+
+```
+fw# set reverse-proxy site route closed path /shop action respond status 503 content-type text/html text "<h1>Back at 9:00</h1>"
+```
+
 With a prefix, the rewrite also corrects the redirects and cookies of the servers, and they learn the prefix from the
 header `X-Forwarded-Prefix`.
 
@@ -145,6 +151,7 @@ certificate by the host name that the browser asks for (SNI).
 
 - Without `certificate`, a host name gets the certificate that fits it. `more-certificates` adds others, such as one with an RSA key for old devices.
 - `client-certificates required` lets in only devices with a certificate (mutual TLS). [An own authority](certificates.md#an-authority-of-your-own) makes them, or enter those of your company in `client-authority-certificates`.
+- `tls hsts-days` lets browsers use only HTTPS for the host name, and `hsts-subdomains` for all names below it. `hsts-preload` allows entry in the list that browsers ship with. It needs 365 days and `hsts-subdomains`, and removal from that list takes months.
 - `http3` also offers HTTP/3 over UDP, on the same port.
 - `mode tls-passthrough` chooses by SNI and leaves the encryption to the servers. It can share port 443 with websites that are decrypted here. Without decryption there are no routes, headers or web firewall:
 
