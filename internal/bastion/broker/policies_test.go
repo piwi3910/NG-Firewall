@@ -54,6 +54,7 @@ func TestFollowPolicies(t *testing.T) {
 		t.Error(err)
 	}
 	// There is no policy for an address of the other kind.
+	s.Address = "127.0.0.1" // localhost can have an IPv6 address too
 	if w.b.MayWatch(ann, "2001:db8::1", s) == nil {
 		t.Error("allowed from IPv6 to a server with IPv4 only")
 	}
