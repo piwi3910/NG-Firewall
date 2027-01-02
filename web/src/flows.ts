@@ -131,7 +131,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
   },
   {
     title: "What policies match and apply",
-    pages: ["/addresses", "/address-plan", "/services", "/apps", "/time-ranges", "/web-filters", "/company-accounts"],
+    pages: ["/addresses", "/address-plan", "/services", "/apps", "/time-ranges", "/web-filters", "/company-accounts", "/file-types"],
     draw: (c) => [
       {
         icon: Tags, name: "Match",
@@ -151,6 +151,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         icon: ShieldCheck, name: "Security and QoS",
         parts: [
           count("Web filters", using(c, (p) => p.webFilter), "/web-filters"),
+          count("File blocking", using(c, (p) => p.blockFileTypes?.length), "/file-types"),
           count("Tenants", using(c, (p) => p.tenantRestriction), "/company-accounts"),
           count("Intrusion prevention", using(c, (p) => p.ips && p.ips !== "off"), "/ips"),
           count("SSL inspection", using(c, (p) => p.tls), "/decryption"),
@@ -357,7 +358,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
     draw: (c) => [
       { icon: Globe, name: "Ingress", value: few(c.threatBlocking?.zones ?? [], "No zone") },
       then("Packets"),
-      { icon: ShieldBan, name: "Threat blocking", to: "/threats", ...service(c.threatBlocking?.enabled, undefined), parts: [count("Feeds", c.threatBlocking?.lists?.length ?? 0, "/addresses"), { name: "XDP early drop", off: c.threatBlocking?.earlyDrop === "off" }] },
+      { icon: ShieldBan, name: "Threat blocking", to: "/threats", ...service(c.threatBlocking?.enabled, undefined), parts: [count("Feeds", c.threatBlocking?.lists?.length ?? 0, "/addresses"), { name: "XDP early drop", to: "/interfaces", off: on(c.interfaces).filter((i) => i.type === "ethernet").every((i) => i.xdp === "off") }] },
       then("Not listed"),
       { icon: Shield, name: "Policies", to: "/policies", value: on(c.policies).length },
     ],
@@ -455,8 +456,10 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
       const isUp = (x: { measure: Schemas["SdwanMeasure"] }) => x.measure.state !== "down";
       return [
         { icon: Shield, name: "Policies", to: "/policies", parts: [count("Policy routing", using(c, (p) => p.wayOut?.lines?.length || p.wayOut?.site))] },
+        then("No match"),
+        { icon: Split, name: "Steering rules", value: on(s?.steering).length, parts: [count("Traffic tags", new Set(on(s?.steering).flatMap((r) => r.tags ?? [])).size, "/tags"), count("Traffic shapers", new Set(on(s?.steering).flatMap((r) => r.bandwidths ?? [])).size, "/shaping")] },
         then("Match"),
-        { icon: Gauge, name: "Link quality", value: s?.qualities?.length ?? 0, parts: [{ name: "Latency" }, { name: "Jitter" }, { name: "Loss" }] },
+        { icon: Gauge, name: "SLA profiles", value: s?.qualities?.length ?? 0, parts: [{ name: "Latency" }, { name: "Jitter" }, { name: "Loss" }] },
         then("Select"),
         {
           icon: Workflow, name: "WAN links", to: "/sdwan", ...working(live.sdwan?.lines.filter(isUp).length, live.sdwan?.lines.length ?? lines.length),

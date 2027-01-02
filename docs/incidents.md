@@ -36,10 +36,11 @@ It is on for a new firewall. After an update from an older version, turn it on:
 
 - A baseline needs 6 hours of measurements. After three days the firewall also knows what is usual at
   this time of the day, so a backup every night is no deviation.
-- A deviation counts when it lasts for 3 minutes. Peaks do not.
+- A deviation counts when it lasts for 3 minutes, and one of latency when it lasts for 10. Peaks do not.
 - Log patterns are learned for 24 hours first.
 - `sensitivity` sets how far from usual is too far, as a multiple of the robust standard deviation: `low` is
-  9, `normal` is 6 and `high` is 4.
+  9, `normal` is 6 and `high` is 4. For latency it is half of that, because small deviations that last say more
+  there than large ones that are over soon.
 
 === "Web interface"
 
@@ -109,7 +110,8 @@ of each incident, as examples for a trained model in a later version.
 
 ## After a commit
 
-Faults that begin within 10 minutes after a commit show the commit. It is **related** when it changed the thing that
+Faults that begin within 10 minutes after a commit show the commit. After several commits, that is the last one that is
+related, or else the last one. A commit is **related** when it changed the thing that
 fails, something that this depends on, or the policies, routes or NAT towards it. Then the incident raises an alert and
 offers to roll back. To be safe without looking, commit with
 [automatic undo](configuration.md).
@@ -139,6 +141,21 @@ sends data to that service.
 
 Names of devices and messages in logs can come from strangers, who could try to give the assistant orders in them. So they go
 along as data, apart from the question, and they never decide what the firewall does.
+
+## Why statistics and not a trained model
+
+We tried two small models for time series of IBM, Granite TinyTimeMixer R2 and TSPulse R1 (on a part of the data), on two
+kinds of measurements, always at the same number of false alarms:
+
+- Latency of 84 real internet lines over 11 days, with 672 added faults: the models found about as much as the statistics on
+  calm lines, and much less on busy ones. They look back 17 hours, so they probably miss what is usual at this time of the day.
+- Load of 124 web services with known faults, mostly of a few minutes: the models found more than the statistics, but a simple
+  comparison with the last hour found about as much as the models.
+
+So the firewall keeps the statistics, which need no extra package. The same data showed that latency must deviate for 10
+minutes rather than 3: 83% instead of 60% of the added faults were found, with 0.13 instead of 0.32 other alarms for each line
+and day. The price is that a deviation is known after 10 minutes, that a shorter one is not an incident, and that fewer cases
+of jitter are found. A line that fails is reported at once, as before.
 
 ## Limits
 

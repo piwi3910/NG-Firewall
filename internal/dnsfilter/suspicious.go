@@ -371,8 +371,13 @@ func (m *Manager) restop(ctx context.Context) {
 		fine = m.fine(f)
 	}
 	m.mu.Lock()
+	if m.base != nil && m.override() {
+		m.poke()
+	}
 	action, _ := suspicion(m.config)
 	now := time.Now()
+	allowed := m.allowed
+	fine = append(fine, allowed...)
 	m.finds = slices.DeleteFunc(m.finds, func(f *api.DnsFind) bool {
 		old := now.Sub(f.Last) > keepFinds
 		m.changed = m.changed || old
@@ -382,7 +387,7 @@ func (m *Manager) restop(ctx context.Context) {
 		slices.SortStableFunc(m.finds, func(a, b *api.DnsFind) int { return a.Last.Compare(b.Last) })
 		m.finds, m.changed = m.finds[n:], true
 	}
-	var stopped []string
+	stopped := slices.DeleteFunc(slices.Clone(m.blocked), func(d string) bool { return slices.Contains(allowed, d) })
 	for _, f := range m.finds {
 		if f.StoppedUntil == nil {
 			continue
@@ -409,10 +414,7 @@ func (m *Manager) restop(ctx context.Context) {
 	}
 	m.mu.Unlock()
 
-	text := ""
-	for _, d := range stopped {
-		text += "server=/" + d + "/\n"
-	}
+	text := stopLines(stopped, allowed)
 	file := m.path(render.DnsStoppedName)
 	if have, err := os.ReadFile(file); err == nil && string(have) == text || errors.Is(err, fs.ErrNotExist) && text == "" {
 		return

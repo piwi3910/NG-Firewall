@@ -64,7 +64,7 @@ func sdwanPaths(c model.Config) []path {
 		if !model.Steered(r) {
 			continue
 		}
-		all := len(model.List(r.Destinations)) > 0
+		all := model.Replaces(r)
 		if model.Str(r.Site) != "" {
 			for _, l := range links {
 				out = append(out, tunnelPath(l.Name, all))
@@ -190,7 +190,7 @@ func (n *nft) steering(s Steering) []ruleChain {
 		if !model.Steered(r) {
 			continue
 		}
-		all := len(model.List(r.Destinations)) > 0
+		all := model.Replaces(r)
 		line := map[string]path{}
 		for _, l := range model.LinesOf(n.c, r) {
 			line[l.Name] = byKey[linePath(l, all, model.Bool(r.Strict)).key()]

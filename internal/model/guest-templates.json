@@ -1,0 +1,52 @@
+{
+  "kuvryn-guard": {
+    "background": "#02060f", "backgroundEnd": "#1d4079", "cardColor": "#010817", "cardOpacity": 92, "cardWidth": 440, "buttonColor": "#ff8a1e", "corners": 16, "font": "sans",
+    "blocks": [
+      { "name": "logo", "type": "image", "height": 150, "align": "center" },
+      { "name": "title", "type": "heading", "size": "large", "align": "center" },
+      { "name": "welcome", "type": "text", "align": "center", "shown": "before" },
+      { "name": "terms", "type": "terms" },
+      { "name": "voucher", "type": "voucher" },
+      { "name": "user", "type": "user" },
+      { "name": "accept", "type": "accept" },
+      { "name": "line", "type": "divider" },
+      { "name": "footer", "type": "text", "text": ["Protected by Kuvryn Guard"], "size": "small", "align": "center" }
+    ]
+  },
+  "minimal": {
+    "background": "#f3f5f8", "backgroundEnd": "#f3f5f8", "cardColor": "#ffffff", "cardOpacity": 100, "cardWidth": 420, "buttonColor": "#1f2937", "corners": 10, "font": "sans",
+    "blocks": [
+      { "name": "title", "type": "heading" },
+      { "name": "welcome", "type": "text", "shown": "before" },
+      { "name": "terms", "type": "terms" },
+      { "name": "voucher", "type": "voucher" },
+      { "name": "user", "type": "user" },
+      { "name": "accept", "type": "accept" }
+    ]
+  },
+  "hospitality": {
+    "background": "#f4ebdf", "backgroundEnd": "#cdb391", "cardColor": "#fffdf9", "cardOpacity": 100, "cardWidth": 480, "buttonColor": "#7a4a2b", "corners": 20, "font": "serif",
+    "blocks": [
+      { "name": "greeting", "type": "text", "text": ["Welcome to"], "align": "center", "size": "small" },
+      { "name": "title", "type": "heading", "size": "large", "align": "center" },
+      { "name": "line", "type": "divider" },
+      { "name": "welcome", "type": "text", "align": "center", "shown": "before" },
+      { "name": "voucher", "type": "voucher" },
+      { "name": "user", "type": "user" },
+      { "name": "terms", "type": "terms" },
+      { "name": "accept", "type": "accept" },
+      { "name": "stay", "type": "text", "text": ["Enjoy your stay."], "align": "center", "shown": "after" }
+    ]
+  },
+  "event": {
+    "background": "#3a0a68", "backgroundEnd": "#d4326b", "cardColor": "#1c0736", "cardOpacity": 60, "cardWidth": 520, "buttonColor": "#ffd43b", "corners": 28, "font": "rounded",
+    "blocks": [
+      { "name": "title", "type": "heading", "size": "large", "align": "center" },
+      { "name": "welcome", "type": "text", "size": "large", "align": "center", "shown": "before" },
+      { "name": "terms", "type": "terms" },
+      { "name": "accept", "type": "accept", "button": "Get online" },
+      { "name": "voucher", "type": "voucher" },
+      { "name": "user", "type": "user" }
+    ]
+  }
+}

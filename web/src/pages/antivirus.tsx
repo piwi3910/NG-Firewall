@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { client, type Config, take, useDraft } from "../api";
 import { Feature, type Mode, passing, PolicyModes, turn } from "../feature";
 import type { Field } from "../form";
+import { fileTypes } from "../known";
 import { LogLink } from "../logs";
 import { live as onFirewall } from "../scope";
 import { Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
@@ -20,6 +21,7 @@ const settings: Field[] = [
   },
   { key: "maxSize", label: "Maximum file size (MB)", type: "number", placeholder: "100", help: texts.maxSize },
   { key: "exceptHosts", label: "Scan exceptions (domains)", type: "list", placeholder: "example.com", help: texts.exceptHosts },
+  { key: "exceptFileTypes", label: "Scan exceptions (file types)", type: "list", only: true, any: "None", options: fileTypes, help: texts.exceptFileTypes },
   { key: "ports", label: "HTTP ports", type: "list", placeholder: "80", help: texts.ports },
 ];
 

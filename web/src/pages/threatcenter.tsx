@@ -60,7 +60,7 @@ function decisions(t: Threat) {
   if (t.source === "ips" && t.signature) out.push({ about: "signature", value: t.signature, label: `Signature ${t.signature}`, actions: ["allow", "block"] });
   if (t.source === "ips" && t.category && /^[a-z0-9][a-z0-9_.-]*$/.test(t.category)) out.push({ about: "category", value: t.category, label: `Category ${t.category}`, actions: ["allow", "block"] });
   if (t.remote) out.push({ about: "address", value: t.remote, label: `Address ${t.remote}`, actions: t.source === "reputation" ? ["allow"] : ["allow", "block"] });
-  if (t.source === "dns" && t.domain) out.push({ about: "domain", value: t.domain, label: `Domain ${t.domain}`, actions: ["allow"] });
+  if (t.source === "dns" && t.domain) out.push({ about: "domain", value: t.domain, label: `Domain ${t.domain}`, actions: ["allow", "block"] });
   return out;
 }
 
@@ -114,7 +114,12 @@ function Details({ t, onClose }: { t: Threat; onClose: () => void }) {
           ))}
         </ul>
       )}
-      <div className="mt-4 flex justify-end gap-2">
+      <div className="mt-4 flex justify-end gap-3">
+        {(t.remote || t.domain) && (
+          <Link className="self-center text-sm" to={`/threats?${new URLSearchParams({ lookup: (t.source === "dns" ? t.domain : t.remote) ?? t.domain ?? "" })}`}>
+            Look up in feeds
+          </Link>
+        )}
         {t.event && (
           <Link className="self-center text-sm" to={`/log?${new URLSearchParams({ search: t.signature ? `signature:${t.signature}` : t.remote ? `address:${t.remote}` : t.device ? `address:${t.device}` : "", ...(t.source === "blocklist" || t.source === "quarantine" || t.source === "honeypot" ? { kind: "system" } : {}) })}`}>
             Show in log

@@ -60,6 +60,11 @@ func PersistenceOf(s api.ServerPool) api.ServerPoolPersistence {
 // HealthOf says how the servers of a service are checked. A path alone is a check
 // of a website, and has no meaning for other services.
 func HealthOf(s api.PublishedService) api.ServerPoolHealthType {
+	// The portal is one service of ours, without another to send people to. A check would
+	// only keep them out for seconds after it starts again.
+	if s.Name == PortalService {
+		return api.ServerPoolHealthTypeNone
+	}
 	pool := PoolOf(s)
 	h := healthOf(pool)
 	if h == "" && Str(pool.HealthPath) != "" && Web(s) {

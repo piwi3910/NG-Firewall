@@ -24,11 +24,22 @@ type wayOut struct {
 // route_new and the lookup rules in internal/render.
 func chooseWay(c model.Config, sys System, matches func(api.PolicyRoute) bool, dst netip.Addr) *wayOut {
 	up := func(iface string) bool { return sys.Up == nil || sys.Up(iface) }
+	var decided *wayOut // by a policy without a way out
 	for _, r := range model.List(c.PolicyRoutes) {
-		if model.Bool(r.Disabled) || !matches(r) {
+		if model.Bool(r.Disabled) || decided != nil && !model.ByTag(r) || !matches(r) {
 			continue
 		}
-		w := &wayOut{all: len(model.List(r.Destinations)) > 0}
+		w := &wayOut{all: model.Replaces(r)}
+		who := func(name string) string {
+			s := model.SteeringOf(r)
+			switch {
+			case s == "":
+				return who(name)
+			case model.ByTag(r):
+				return "Steering rule " + s
+			}
+			return "Steering rule " + s + ", for the bandwidth of policy " + model.PolicyOf(name) + ","
+		}
 		strict := func() *wayOut {
 			if model.Bool(r.Strict) {
 				w.step = fmt.Sprintf("%s allows no other way", who(r.Name))
@@ -40,6 +51,10 @@ func chooseWay(c model.Config, sys System, matches func(api.PolicyRoute) bool, d
 		}
 		if model.Bool(r.Normal) {
 			w.all, w.step = true, fmt.Sprintf("%s leaves it to the routing table", who(r.Name))
+			if model.Passes(r) {
+				decided = w
+				continue
+			}
 			return w
 		}
 		if !model.Steered(r) {
@@ -81,7 +96,7 @@ func chooseWay(c model.Config, sys System, matches func(api.PolicyRoute) bool, d
 		w.step = fmt.Sprintf("%s sends it over %s", who(r.Name), strings.Join(names, " or "))
 		return w
 	}
-	return nil
+	return decided
 }
 
 func lower(s string) string { return strings.ToLower(s[:1]) + s[1:] }

@@ -179,7 +179,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var body []byte
 	more := false
 	free := func() {}
-	if r.Body != nil && r.Body != http.NoBody && kindOf(r.Header) != opaque {
+	if r.Body != nil && r.Body != http.NoBody && (kindOf(r.Header) != opaque || len(s.Files) > 0) {
 		var err error
 		c := http.NewResponseController(w)
 		_ = c.SetReadDeadline(time.Now().Add(bodyTime))
@@ -203,7 +203,16 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	v := func() verdict {
 		defer func() { <-p.turns }()
-		return inspect(s.waf, r, source, r.URL.RequestURI(), body[:min(len(body), bodyLimit)], more)
+		read := body[:min(len(body), bodyLimit)]
+		if kindOf(r.Header) == opaque {
+			read = nil
+		}
+		v := inspect(s.waf, r, source, r.URL.RequestURI(), read, more)
+		if f := uploaded(s.Files, r, body); f != nil {
+			v.findings = append([]api.WebFinding{*f}, v.findings...)
+			v.attack, v.status = true, http.StatusForbidden
+		}
+		return v
 	}()
 	if v.attack {
 		s.suspicious.Add(1)

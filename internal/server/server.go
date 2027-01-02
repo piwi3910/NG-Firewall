@@ -616,24 +616,30 @@ func (s *Server) object(name string, err error) (api.ObjectStatus, error) {
 }
 
 // Serve answers on the local socket and on the TLS listener until ctx ends.
-func (s *Server) Serve(ctx context.Context, socket, tls net.Listener) error {
-	serve := func(l net.Listener, local bool) (*http.Server, <-chan error) {
+// redirect, if any, gets what comes in on port 443.
+func (s *Server) Serve(ctx context.Context, socket, tls, redirect net.Listener) error {
+	serve := func(l net.Listener, handler http.Handler) (*http.Server, <-chan error) {
 		h := &http.Server{
-			Handler:           s.Handler(local),
+			Handler:           handler,
 			ReadHeaderTimeout: 10 * time.Second,
 			ReadTimeout:       60 * time.Second,
 			IdleTimeout:       2 * time.Minute,
 			ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelDebug),
 		}
-		if !local {
+		if l != socket {
 			h.ConnContext = withArrival
 		}
 		done := make(chan error, 1)
 		go func() { done <- h.Serve(l) }()
 		return h, done
 	}
-	a, aDone := serve(socket, true)
-	b, bDone := serve(tls, false)
+	a, aDone := serve(socket, s.Handler(true))
+	outside := s.Handler(false)
+	b, bDone := serve(tls, outside)
+	if redirect != nil {
+		r, _ := serve(redirect, toWeb(func() int { return model.WebPort(s.engine.View()) }, outside))
+		defer r.Close()
+	}
 	go func() {
 		t := time.NewTicker(30 * time.Second)
 		defer t.Stop()

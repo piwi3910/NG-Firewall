@@ -302,6 +302,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.block(ctx, ws[1:])
 	case "unblock":
 		return c.unblock(ctx, ws[1:])
+	case "portal-image":
+		return c.portalImage(ctx, ws[1:])
 	case "threat":
 		return c.threat(ctx, ws[1:])
 	case "voucher":
@@ -656,6 +658,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showThreats(ctx)
 	case "threat-center":
 		return c.showThreatCenter(ctx, ws[1:])
+	case "threat-lookup":
+		return c.showThreatLookup(ctx, ws[1:])
 	case "threat-sources":
 		return c.showThreatSources(ctx)
 	case "threat-feeds":
@@ -692,6 +696,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showWebFirewall(ctx)
 	case "services":
 		return c.showServices(ctx, strings.Join(ws[1:], " "))
+	case "file-types":
+		return c.showFileTypes(ctx, strings.Join(ws[1:], " "))
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[1:], " "))
 	case "measurements":
@@ -815,6 +821,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showVisitors(ctx)
 	case "guests":
 		return c.showGuests(ctx)
+	case "portal-images":
+		return c.showPortalImages(ctx)
 	case "vouchers":
 		return c.showVouchers(ctx)
 	case "audit":

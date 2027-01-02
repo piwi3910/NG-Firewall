@@ -159,6 +159,9 @@ var operational = []command{
 		{word: "threat-center", help: "Threats that all protections found in the last day", args: func(*CLI, []string) []Option {
 			return []Option{{"follow", "Show new threats as they come"}, {"<text>", "Only threats with these words, such as a device, country or signature"}}
 		}},
+		{word: "threat-lookup", help: "Which lists have an address, network, domain, URL or file", args: func(*CLI, []string) []Option {
+			return []Option{{"<value>", "IP address, network, domain, URL, or fingerprint such as SHA-1"}}
+		}},
 		leaf("threat-sources", "Signatures and lists in use, with their number and age"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses, and sources of signatures"),
 		{word: "hardware", help: "Health of the machine itself, or one part of it", next: []command{
@@ -167,6 +170,7 @@ var operational = []command{
 			leaf("sensors", "Temperatures, fans, power and voltages"),
 			leaf("drives", "The drives, and whether everything is mirrored"),
 			leaf("ports", "Network cards, their packets and errors, and modules in them"),
+			leaf("acceleration", "Offloads and other help for speed: what is there and what is in use"),
 			{word: "history", help: "Measurements of the hardware over time", next: historyRanges},
 		}},
 		leaf("capabilities", "What the hardware can do, and settings that lack it"),
@@ -179,6 +183,9 @@ var operational = []command{
 		leaf("modules", "Optional features and what they use"),
 		{word: "services", help: "Services that every firewall knows, besides your own", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only services with this in their name, use, category or ports"}}
+		}},
+		{word: "file-types", help: "File types that every firewall knows, besides your own", args: func(*CLI, []string) []Option {
+			return []Option{{"<text>", "Only file types with this in their name, use or extensions"}}
 		}},
 		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}
@@ -221,6 +228,7 @@ var operational = []command{
 		leaf("visitors", "Who signed in to reach published servers"),
 		leaf("guests", "Guest devices that are signed in"),
 		leaf("vouchers", "Codes for guests"),
+		leaf("portal-images", "Images that the login page for guests can show"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
 			return append([]Option{{"<number>", "How many entries, 30 if left out"}}, searchOptions[:2]...)
 		}},
@@ -362,6 +370,18 @@ var operational = []command{
 		{word: "add", help: "Make vouchers", args: settingOptions(voucherSettings)},
 		{word: "delete", help: "Take a voucher back, and end its devices", args: voucherCodes},
 	}},
+	{word: "portal-image", help: "Images for the login page for guests", next: []command{
+		{word: "add", help: "Upload a PNG, JPEG or WebP image of up to 1 MB", args: func(_ *CLI, ws []string) []Option {
+			return [][]Option{{{"<file>", "File on this computer"}}, nil}[min(len(ws), 1)]
+		}},
+		{word: "save", help: "Copy an image to a file", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 1 {
+				return []Option{{"<file>", "New file"}}
+			}
+			return portalImageNames(c, ws)
+		}},
+		{word: "delete", help: "Delete an image that no page shows", args: portalImageNames},
+	}},
 	{word: "incident", help: "Let the assistant look at an incident, or say whether it is real", next: []command{
 		{word: "analyze", help: "The assistant looks for the root cause and can propose a fix", args: incidentIDs},
 		{word: "real", help: "It was worth knowing", args: incidentIDs},
@@ -390,6 +410,7 @@ var operational = []command{
 	{word: "threat", help: "Always allow or block what a threat is about, at once", next: []command{
 		{word: "allow", help: "Make an exception", args: threatArgs},
 		{word: "block", help: "Always stop it", args: threatArgs},
+		{word: "refresh", help: "Download an address list now", args: threatFeedArgs},
 	}},
 	{word: "unblock", help: "Let a blocked sender back", args: blockedSenders},
 	{word: "central", help: "Manage firewalls from one place", next: []command{
@@ -621,6 +642,18 @@ func addressOptions(n *schema.Node, own []Option) []Option {
 	return out
 }
 
+// fileTypeOptions lists the file types that every firewall has, but for those that
+// the configuration has itself.
+func fileTypeOptions(own []Option) []Option {
+	var out []Option
+	for _, t := range model.KnownFileTypes() {
+		if !slices.ContainsFunc(own, func(o Option) bool { return o.Word == t.Name }) {
+			out = append(out, Option{t.Name, *t.Description})
+		}
+	}
+	return out
+}
+
 func (c *CLI) refOptions(n *schema.Node) []Option {
 	var out []Option
 	for _, r := range n.Refs {
@@ -649,6 +682,9 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 			out = append(out, own...)
 			if r == "services" {
 				out = append(out, serviceOptions(own)...)
+			}
+			if r == "fileTypes" {
+				out = append(out, fileTypeOptions(own)...)
 			}
 			// The address plan is left out where only dynamic objects fit.
 			if r == "addresses" && slices.Contains(n.Refs, "subnets") {

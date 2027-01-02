@@ -21,6 +21,7 @@ var switchLists = map[api.ActionKind]string{
 	api.ActionKindDnsHost:            "dns.hosts",
 	api.ActionKindSdwanLine:          "sdwan.lines",
 	api.ActionKindSdwanSite:          "sdwan.sites",
+	api.ActionKindSdwanSteering:      "sdwan.steering",
 	api.ActionKindShaping:            "shaping",
 	api.ActionKindDynamicDns:         "dynamicDns",
 	api.ActionKindContainer:          "containers",

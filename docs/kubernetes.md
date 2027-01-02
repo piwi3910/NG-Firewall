@@ -47,11 +47,13 @@ trust already, leave out `ca.crt` and `server-name`.
 ```
 kubectl create namespace kvguard-operator
 kubectl -n kvguard-operator create secret generic firewall \
-  --from-literal=url=https://192.168.1.1 \
+  --from-literal=url=https://192.168.1.1:4443 \
   --from-literal=token=... --from-literal=cluster=home \
   --from-file=ca.crt=ca.crt --from-literal=server-name=kvguard
 kubectl apply -f https://github.com/azrtydxb/Kuvryn-Guard/releases/latest/download/kvguard-operator.yaml
 ```
+
+Use the address with the [port of the API](install.md#port-of-the-web-interface-and-api). Port 443 only works while nothing is published on it.
 
 The image is `ghcr.io/azrtydxb/kvguard-operator`, for amd64 and arm64, with a tag for each version of the firewall.
 

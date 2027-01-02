@@ -26,7 +26,7 @@ func Managed(c model.Config) map[string][2]Way {
 	out := map[string][2]Way{}
 	for _, z := range c.Zones {
 		ways := [2]Way{
-			r.way(z.Name, 443, api.ZoneAccessHttps),
+			r.way(z.Name, model.WebPort(r.c), api.ZoneAccessHttps),
 			r.way(z.Name, 22, api.ZoneAccessSsh),
 		}
 		if ways == [2]Way{} {
@@ -53,7 +53,7 @@ var everywhere = func() (a model.Addresses) {
 func (r *reviewer) entrance(zone string, port int) []api.Policy {
 	return slices.DeleteFunc(slices.Clone(r.policies), func(p api.Policy) bool {
 		decides := p.Action == api.PolicyActionAllow || p.Action == api.PolicyActionDeny || p.Action == api.PolicyActionReject
-		return !decides || p.From != zone || p.To != model.Firewall || !model.PortsOf(r.c, model.List(p.Services)).Has(api.ServiceProtocolTcp, port)
+		return !decides || p.From != zone || p.To != model.Firewall || !model.DecidesAbout(r.c, p, api.ServiceProtocolTcp, port)
 	})
 }
 
@@ -103,7 +103,7 @@ func Entrance(c model.Config) string {
 		for _, a := range []api.ZoneAccess{api.ZoneAccessHttps, api.ZoneAccessSsh} {
 			out = append(out, z.Name, slices.Contains(model.List(z.Access), a))
 		}
-		for _, port := range []int{443, 22} {
+		for _, port := range []int{model.WebPort(r.c), 22} {
 			for _, p := range r.entrance(z.Name, port) {
 				out = append(out, z.Name, port, p.Action, p.Users, p.Apps, p.Tags, p.During)
 				for _, l := range [][]string{model.List(p.Sources), model.List(p.Destinations)} {

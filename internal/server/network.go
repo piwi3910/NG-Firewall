@@ -397,6 +397,7 @@ func (s *Server) CapturePackets(ctx context.Context, r api.CapturePacketsRequest
 		c.Protocol = string(*p.Protocol)
 	}
 	c.Text = p.Format != nil && *p.Format == "text"
+	c.Web = model.WebPort(s.engine.View())
 	c.Client, _ = netip.ParseAddr(from(ctx).addr)
 	if a, ok := ctx.Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {
 		c.Local = a.AddrPort().Addr().Unmap()

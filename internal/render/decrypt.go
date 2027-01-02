@@ -72,7 +72,7 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 			continue
 		}
 		x := decrypt.Policy{Label: label, Name: p.Name, Apps: model.List(p.Apps), Action: p.Action, Mark: marks[model.PolicyIps(c, p)],
-			Log: model.Bool(p.Log), Scan: model.PolicyScan(c, p), Ai: model.PolicyAi(c, p), Tenants: model.PolicyTenants(c, p)}
+			Log: model.Bool(p.Log), Scan: model.PolicyScan(c, p), Files: model.PolicyFiles(c, p), Ai: model.PolicyAi(c, p), Tenants: model.PolicyTenants(c, p)}
 		if t := model.PolicyTls(c, p); t != api.PolicyTlsOwnServers {
 			x.Tls = t
 		}
@@ -139,7 +139,7 @@ func portSet(c model.Config) string { return "{ " + strings.Join(model.DecryptPo
 
 // interceptSet has all ports that the proxy may get connections to.
 func interceptSet(c model.Config) string {
-	if !model.Scans(c) {
+	if !model.ReadsPlain(c) {
 		return portSet(c)
 	}
 	return "{ " + strings.Join(append(slices.Clone(model.WebPorts(c)), model.DecryptPorts(c)...), ", ") + " }"
@@ -208,7 +208,7 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 		n.line("    iifname %s jump guest_decrypt", quoted(ports))
 	}
 	closed := ""
-	if model.Scans(n.c) { // what is not encrypted anyway is still scanned
+	if model.ReadsPlain(n.c) { // what is not encrypted anyway is still read
 		closed = "tcp dport " + portSet(n.c) + " "
 	}
 	n.exceptions(closed, "accept")
@@ -364,7 +364,7 @@ func (n *nft) redirect(p api.Policy) string {
 		case scan != "":
 			port = model.ScanPortsOpen[scan]
 		}
-		if !model.Scans(n.c) {
+		if !model.ReadsPlain(n.c) {
 			return what + fmt.Sprintf("meta l4proto tcp redirect to :%d", port)
 		}
 		// Which ports go to the proxy depends on what the policy wants.

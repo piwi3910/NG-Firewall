@@ -462,6 +462,9 @@ func (m *Manager) Event(e api.Event) {
 	}
 	switch e.Kind {
 	case api.EventKindThreat:
+		if e.Action != nil && *e.Action == api.EventActionAlert {
+			return // the list only writes to the log
+		}
 		// Threat blocking has an alert of its own, and so has the scanner.
 		m.Report(Finding{Addr: a, Reason: Threat, quiet: true, Text: fmt.Sprintf("Tried to reach %s, which is on the list %s", model.Str(e.Destination), model.Str(e.List))})
 		return

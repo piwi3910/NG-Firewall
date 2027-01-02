@@ -264,6 +264,11 @@ func machine(c model.Config, x api.VirtualMachine, root string, dns []string) []
 	// names other servers for names, that is no reason to restart a machine.
 	hash := digest(b, where, sizes)
 	spec["dnsConfig"] = object{"nameservers": dns}
+	// Each processor of the machine gets a queue of its own, or one would handle all its
+	// packets. Not worth a restart either, so it counts from the next one.
+	if card == "virtio" && model.Processors(x) > 1 {
+		devices["networkInterfaceMultiqueue"] = true
+	}
 	return append(out, object{"apiVersion": "kubevirt.io/v1", "kind": "VirtualMachine", "metadata": meta(x.Name, UserNamespace), "spec": object{
 		"runStrategy": "Always",
 		"template": object{

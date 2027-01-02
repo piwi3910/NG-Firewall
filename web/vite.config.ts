@@ -6,5 +6,5 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   // The list of weak encryption is in internal/model.
-  server: { fs: { allow: [".."] }, proxy: Object.fromEntries(["/api", "/dns-filter/"].map((p) => [p, { target: process.env.KVGUARD ?? "https://localhost", secure: false, ws: true }])) },
+  server: { fs: { allow: [".."] }, proxy: Object.fromEntries(["/api", "/dns-filter/"].map((p) => [p, { target: process.env.KVGUARD ?? "https://localhost:4443", secure: false, ws: true }])) },
 });
