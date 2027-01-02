@@ -33,7 +33,7 @@ try at once. Without virtual machines nothing of KubeVirt is on the firewall, an
 - Where a router gives the firewall its address, only you know which are free: enter one that the router gives to
   nobody else. Gateway and DNS are then those that the router names.
 - **To keep a machine apart** from your other devices, add an interface with the type **Bridge**, a fixed address and no members, put
-  it in a zone of its own, and choose it as the network. Policies then decide who reaches the machine.
+  it in a zone of its own, and choose it as the network. Policies then decide who reaches the machine, also from other machines and containers there.
 - A Wi-Fi network that the firewall itself joins as a client can't hold machines, unless it uses four addresses.
 
 **Change the network or the address** at any time. The machine restarts at the commit and keeps its disks. IPAM, address objects
@@ -51,6 +51,24 @@ and policies for the machine follow:
     fw# set virtual-machine debian address 192.168.1.15
     fw# commit
     ```
+
+### Routers and clusters in a machine
+
+The firewall drops what a machine sends from another address than its own, so it can't pose as another device. A virtual router, a VPN
+gateway, or a cluster with addresses of its own (MetalLB, VRRP) needs more. Allow it only for a system that you trust: it can then
+take over the address of any device in its network. The [security check](security-check.md) lists such machines.
+
+=== "Web interface"
+
+    **Apps and modules › Virtual machines**: open the machine, and turn on **More settings › Allow other source addresses**.
+
+=== "Command line"
+
+    ```
+    fw# set virtual-machine router other-addresses
+    ```
+
+Also then, a machine can't be a DHCP server or an IPv6 router for its network.
 
 ## Ready-made systems
 

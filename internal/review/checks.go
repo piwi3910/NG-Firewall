@@ -34,6 +34,7 @@ var checks = []check{
 	{"dangerous-port", passing, high, "No remote desktop, file share or database is open to the internet", (*reviewer).dangerousPorts},
 	{"plain-website", passing, medium, "Published websites are encrypted", (*reviewer).plainWebsites},
 	{"unencrypted", passing, medium, "No policy is there for programs that send passwords without encryption", (*reviewer).unencrypted},
+	{"machine-other-addresses", passing, medium, "Virtual machines cannot pose as other devices", (*reviewer).machines},
 	{"no-limits-inside", passing, low, "Networks inside only reach what they need from each other", (*reviewer).inside},
 
 	{"incoming-not-inspected", protection, medium, "Traffic that comes in from the internet is checked for attacks", (*reviewer).incoming},
@@ -591,6 +592,25 @@ func (r *reviewer) snmp() bool {
 		r.add(found{importance: low, title: "SNMP sends its password in the clear", text: "Version 2c has no encryption. Use a user of version 3 if your monitoring program can.", path: []string{"telemetry", "snmp", "community"}})
 	}
 	return s != nil
+}
+
+// machines reports those that may use any address in their network.
+func (r *reviewer) machines() bool {
+	l := model.Machines(r.c)
+	for _, x := range l {
+		if model.Bool(x.OtherAddresses) && !model.Bool(x.Disabled) {
+			r.add(found{of: x.Name, importance: medium, title: "Virtual machine " + x.Name + " may use any address in its network",
+				text: "A router or a cluster needs that. Any other machine could take the traffic of a device next to it, so turn it off there.", path: []string{"virtualMachines", x.Name, "otherAddresses"},
+				fix: "Let " + x.Name + " only use its own address", do: func(c *model.Config) {
+					for i, y := range model.List(c.VirtualMachines) {
+						if y.Name == x.Name {
+							(*c.VirtualMachines)[i].OtherAddresses = nil
+						}
+					}
+				}})
+		}
+	}
+	return len(l) > 0
 }
 
 // encryption reports what is in the list of weak encryption, as far as no other

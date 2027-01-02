@@ -13542,7 +13542,7 @@ export interface components {
             files?: components["schemas"]["ContainerFile"][];
             /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
             sharedDirectories?: components["schemas"]["ContainerShare"][];
-            /** @description Most memory it may use. Empty means no limit */
+            /** @description Most memory it may use. Empty means half of the memory of the firewall */
             memoryMb?: number;
         };
         ContainerCompanion: {
@@ -13576,7 +13576,7 @@ export interface components {
             files?: components["schemas"]["ContainerFile"][];
             /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
             sharedDirectories?: components["schemas"]["ContainerShare"][];
-            /** @description Most memory it may use. Empty means no limit */
+            /** @description Most memory it may use. Empty means half of the memory of the firewall */
             memoryMb?: number;
         };
         ContainerFile: {

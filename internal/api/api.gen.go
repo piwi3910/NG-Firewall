@@ -9917,7 +9917,7 @@ type Container struct {
 	// Interface Bridge that connects the container. A bridge without members keeps containers apart from other devices
 	Interface string `json:"interface"`
 
-	// MemoryMb Most memory it may use. Empty means no limit
+	// MemoryMb Most memory it may use. Empty means half of the memory of the firewall
 	MemoryMb *int `json:"memoryMb,omitempty"`
 
 	// Name Small letters, digits and dashes
@@ -10018,7 +10018,7 @@ type ContainerCompanion struct {
 	// Image Image to run, such as docker.io/library/mongo:8.0.40
 	Image string `json:"image"`
 
-	// MemoryMb Most memory it may use. Empty means no limit
+	// MemoryMb Most memory it may use. Empty means half of the memory of the firewall
 	MemoryMb *int `json:"memoryMb,omitempty"`
 
 	// Name Small letters, digits and dashes, such as db

@@ -25,7 +25,8 @@ const behind = "1"
 func fence(link string, a render.Attachment, then string) [][]string {
 	address, _, _ := strings.Cut(a.Address, "/")
 	prio := 0
-	tc := [][]string{{"qdisc", "replace", "dev", link, "clsact"}, {"filter", "del", "dev", link, "ingress"}}
+	tc := [][]string{{"qdisc", "replace", "dev", link, "clsact"}, {"filter", "del", "dev", link, "ingress"},
+		{"filter", "del", "dev", link, "ingress", "chain", behind}}
 	on := func(protocol, match string) {
 		prio++
 		tc = append(tc, append([]string{"filter", "add", "dev", link, "ingress", "protocol", protocol, "prio", fmt.Sprint(prio)}, strings.Fields(match)...))

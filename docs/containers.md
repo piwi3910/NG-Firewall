@@ -30,6 +30,43 @@ the end of its address. An address object of the type `interface` with the same
 
 What this needs in memory is described in [Modules](modules.md).
 
+## What an app cannot do
+
+Everything you run here is treated as if it could be broken into: containers, apps of the catalogue, imported projects and
+virtual machines. A mistake in one, or an attacker inside, must not stop the firewall or open it.
+
+| An app that | Meets this |
+| --- | --- |
+| takes all memory or starts endless processes | All apps together never get the part that is reserved for the firewall: an eighth of the memory, 1 to 4 GB, and a quarter of the processes. A container without `memory-mb` may use half of the memory, and each pod 4096 processes. The kernel ends apps first, then modules such as intrusion prevention, never the firewall |
+| keeps all processors busy | All containers together get as much processor time as the services of the firewall when both want it. Modules come before your containers |
+| fills the disk | A tenth of the disk, 1 to 20 GB, stays free for logs and settings. An app then gets "Disk quota exceeded". Outside its volumes, a container may write 5 GB |
+| opens endless connections | 10000 open connections and 500 new ones each second for each app, after the first 5000. What is over that is dropped and logged |
+| wants the firewall itself | No web interface, SSH or API, also when its zone may use them. Kubernetes is never reachable. Root in a container is nobody on the firewall |
+| wants another app | On a bridge without members a policy must allow it. The containers of one imported project, and of one app of the catalogue, reach each other without |
+| poses as another device | Packets with another MAC or IP address than its own are dropped, as are its answers as DHCP server or IPv6 router |
+
+When Kubernetes itself hangs for 5 minutes, the firewall restarts it. Your containers keep running meanwhile.
+
+**Let apps reach each other**, such as Zigbee2MQTT and its broker Mosquitto, with a policy from their zone to the same zone:
+
+=== "Web interface"
+
+    **Policies**: **Add policy** with the zone of the apps as source and as destination, the address of the broker, and its service.
+
+=== "Command line"
+
+    ```
+    fw# set address mosquitto value 192.168.50.20
+    fw# set service mqtt protocol tcp port 1883
+    fw# set policy apps-mqtt from apps to apps destination mosquitto service mqtt action allow
+    ```
+
+An app that manages the firewall, such as a monitor of its web interface, needs a policy to the zone `firewall` with the service `https`.
+
+- On a bridge **with** members, and on a port, an app is a device like those next to it. They reach each other directly, without a policy.
+  Use a bridge without members for anything that you don't fully trust.
+- Between apps on a bridge without members only IPv4 works, also with a policy.
+
 ## Pods: containers that belong together
 
 Some programs need a second one, such as a database. Put it in the same pod as a companion:

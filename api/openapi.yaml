@@ -12766,7 +12766,7 @@ components:
           x-cli-key: path
           description: 'Directories that are kept on the firewall, and that several containers of the same pod can use'
           items: { $ref: '#/components/schemas/ContainerShare' }
-        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means half of the memory of the firewall }
     ContainerCompanion:
       type: object
       required: [name, image]
@@ -12810,7 +12810,7 @@ components:
           x-cli-key: path
           description: 'Directories that are kept on the firewall, and that several containers of the same pod can use'
           items: { $ref: '#/components/schemas/ContainerShare' }
-        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means half of the memory of the firewall }
     ContainerFile:
       type: object
       required: [path, text]

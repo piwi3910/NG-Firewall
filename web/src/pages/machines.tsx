@@ -111,6 +111,10 @@ export function VirtualMachines() {
         { key: "imageSha256", ...sum, label: "Disk image checksum (SHA-256)", help: texts.imageSha256 },
         { key: "installerSha256", ...sum, label: "Installer checksum (SHA-256)", help: texts.installerSha256 },
         { key: "tpm", label: "TPM 2.0", type: "check", more: true, help: texts.tpm },
+        {
+          key: "otherAddresses", label: "Allow other source addresses", type: "check", more: true, help: texts.otherAddresses,
+          below: (i) => (i.otherAddresses ? <Notice tone="warn">This machine can take over the address of any device in its network. Only allow it for a system that you trust.</Notice> : null),
+        },
         { ...disabledField, label: "Powered off" },
       ]}
       convert={addressAsIp}
