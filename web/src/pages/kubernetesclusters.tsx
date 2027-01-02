@@ -1,3 +1,4 @@
+import { texts } from "../texts/kubernetesclusters";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import { Link } from "react-router";
@@ -78,7 +79,7 @@ function Connect({ cluster, user, onClose }: { cluster: string; user: string; on
           </>
         ) : (
           <>
-            {draft.data && <Input field={{ key: "url", label: "Firewall URL", help: `As the cluster reaches it. Its zone needs access to the web interface. The operator signs in as ${user}` }} item={item} config={draft.data.config} onChange={(v) => setItem({ url: v })} />}
+            {draft.data && <Input field={{ key: "url", label: "Firewall URL", help: texts.url }} item={item} config={draft.data.config} onChange={(v) => setItem({ url: v })} />}
             <div className="flex justify-end gap-2 border-t border-line pt-5">
               <Button onClick={onClose}>Cancel</Button>
               <Button look="main" type="submit" disabled={!item.url || made.isPending || log.isPending || token.isPending}>Make token</Button>
@@ -96,7 +97,7 @@ function Services({ of, follows }: { of: Status[]; follows: (cluster: string, s:
   const rows = of.flatMap((k) => k.services.map((s) => ({ k, s })));
   if (!rows.length) return null;
   return (
-    <Panel title="Services" className="mt-6">
+    <Panel title="Services" about={texts.services} className="mt-6">
       <Table head={["Service", "Cluster", "Ports", "Ready endpoints", "Load balancer"]} empty="">
         {rows.map(({ k, s }) => (
           <tr key={`${k.name}/${s.namespace}/${s.name}`}>
@@ -124,7 +125,7 @@ function Routes({ of }: { of: Status[] }) {
   const rows = of.flatMap((k) => k.routes.map((r) => ({ k, r })));
   if (!rows.length) return null;
   return (
-    <Panel title="Ingresses and HTTPRoutes" className="mt-6">
+    <Panel title="Ingresses and HTTPRoutes" about={texts.routes} className="mt-6">
       <Table head={["Host and path", "Resource", "Service", "Reverse proxy", "Status"]} empty="">
         {rows.map(({ k, r }) => (
           <tr key={`${k.name}/${r.kind}/${r.namespace}/${r.name}/${r.host}${r.path}`}>
@@ -176,7 +177,7 @@ export function KubernetesClusters() {
         name="kubernetesClusters"
         noun="cluster"
         title="Kubernetes clusters"
-        about="Kubernetes clusters of your own, such as K3s, Talos or a managed one. An operator in the cluster tells this firewall about its services, pods, Ingresses, HTTPRoutes and certificates. Load balancers can follow its services, and a reverse proxy can answer for its Ingresses, both without a commit. When the operator is silent, the last known servers stay in use."
+        about={texts.about}
         empty="No clusters yet."
         fresh={() => ({ name: "", zone: "" })}
         columns={[
@@ -194,17 +195,17 @@ export function KubernetesClusters() {
         ]}
         fields={[
           nameField,
-          { key: "zone", label: "Node zone", type: "choice", options: names("zones"), help: { text: "The firewall only uses addresses of this zone, whatever the cluster says. So a cluster cannot open a way to other zones or to the firewall itself. Example: servers", doc: "kubernetes#install" } },
+          { key: "zone", label: "Node zone", type: "choice", options: names("zones"), help: texts.zone },
           {
             key: "user",
             label: "Operator user",
             type: "choice",
             none: "Any user with the role updater",
             options: making((c) => c.users.filter((u) => u.role === "updater").map((u) => ({ value: u.name })), { kind: "users", with: { role: "updater" } }),
-            help: { text: "The operator signs in with a token of this user, who needs the role updater. Nobody else can then change what the firewall knows about the cluster. Empty means every user with the role updater, and hides the button Connect", doc: "kubernetes#install" },
+            help: texts.user,
           },
           descriptionField,
-          { key: "disabled", label: "Turned off", type: "check" },
+          { key: "disabled", label: "Disabled", type: "check", help: texts.disabled },
         ]}
       />
       {!inDialog && (

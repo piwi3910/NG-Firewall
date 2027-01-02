@@ -74,6 +74,7 @@ var operational = []command{
 		}},
 		leaf("bandwidths", "What went through each bandwidth that policies use, since the last commit"),
 		leaf("traffic", "Traffic of each inside device now"),
+		{word: "flows", help: "Which device uses which app now, where it goes and how fast", args: func(*CLI, []string) []Option { return searchOptions }},
 		{word: "measurements", help: "Load of the firewall and its interfaces over time", next: historyRanges},
 		{word: "usage", help: "Devices, apps and destinations with the most traffic", next: []command{
 			leaf("hour", "The last hour"),
