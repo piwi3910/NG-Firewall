@@ -9,7 +9,8 @@ made it and where its traffic goes, and you can use every device in policies.
 
     **Network map** shows your internet lines, the ports of the firewall, the switches and access points behind
     them, and the devices at each. The number on a line is the port of the switch it comes from, and a line of
-    dashes goes over the air or is not certain. Choose a switch or access point to show or hide its devices.
+    dashes goes over the air or is not certain. The plus on a switch, access point or port shows the devices that
+    are connected there, and the minus hides them again. **Show all devices** does it for all at once.
     **By network** sorts the same devices by network instead.
 
     Dots run along the
