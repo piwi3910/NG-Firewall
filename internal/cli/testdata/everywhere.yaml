@@ -22,6 +22,7 @@ operations-on-the-command-line:
     getSamlMetadata: Signing in through another service happens in a browser
     getSetup: The setup assistant of the web interface uses it. Whoever can use the command line is past that
     getSignInOptions: Signing in through another service happens in a browser
+    previewPortalPage: The editor in the web interface draws the page with it. A command line cannot show it
     openTerminal: It opens this command line in the web interface
     openVirtualMachineScreen: A screen needs a browser. The guide says to use SSH otherwise
     replaceKubernetesCluster: The operator in the cluster calls it. People see the result with show kubernetes
@@ -38,6 +39,7 @@ operations-in-the-web-interface:
     finishSamlSignIn: The other service sends the browser there
     finishSignIn: The other service sends the browser there
     getChangeRequest: For programs that wait for the decision. The page Change requests has the whole list
+    getPortalImage: The editor of the login page shows the images inside the page that it draws
     getSamlMetadata: The other service reads it. The page Sign-in shows its address to copy
     replaceKubernetesCluster: The operator in the cluster calls it. The page Kubernetes clusters shows the result
     replaceObject: For programs that fill dynamic objects. The page Address objects edits them

@@ -298,6 +298,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.block(ctx, ws[1:])
 	case "unblock":
 		return c.unblock(ctx, ws[1:])
+	case "portal-image":
+		return c.portalImage(ctx, ws[1:])
 	case "voucher":
 		return c.voucher(ctx, ws[1:])
 	case "central":
@@ -797,6 +799,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showVisitors(ctx)
 	case "guests":
 		return c.showGuests(ctx)
+	case "portal-images":
+		return c.showPortalImages(ctx)
 	case "vouchers":
 		return c.showVouchers(ctx)
 	case "audit":

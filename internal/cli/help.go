@@ -210,6 +210,7 @@ var operational = []command{
 		leaf("visitors", "Who signed in to reach published servers"),
 		leaf("guests", "Guest devices that are signed in"),
 		leaf("vouchers", "Codes for guests"),
+		leaf("portal-images", "Images that the login page for guests can show"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
 			return append([]Option{{"<number>", "How many entries, 30 if left out"}}, searchOptions[:2]...)
 		}},
@@ -350,6 +351,18 @@ var operational = []command{
 	{word: "voucher", help: "Codes that let guests in", next: []command{
 		{word: "add", help: "Make vouchers", args: settingOptions(voucherSettings)},
 		{word: "delete", help: "Take a voucher back, and end its devices", args: voucherCodes},
+	}},
+	{word: "portal-image", help: "Images for the login page for guests", next: []command{
+		{word: "add", help: "Upload a PNG, JPEG or WebP image of up to 1 MB", args: func(_ *CLI, ws []string) []Option {
+			return [][]Option{{{"<file>", "File on this computer"}}, nil}[min(len(ws), 1)]
+		}},
+		{word: "save", help: "Copy an image to a file", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 1 {
+				return []Option{{"<file>", "New file"}}
+			}
+			return portalImageNames(c, ws)
+		}},
+		{word: "delete", help: "Delete an image that no page shows", args: portalImageNames},
 	}},
 	{word: "behaviour", help: "Say what is normal for a device", next: []command{
 		{word: "normal", help: "Something unusual counts as usual from now on", args: unusual},

@@ -3602,6 +3602,85 @@ paths:
       responses:
         '204': { description: Forgotten }
         default: { $ref: '#/components/responses/Error' }
+  /captive-portal/images:
+    get:
+      operationId: getPortalImages
+      tags: [Devices]
+      summary: Images that the login page of the captive portal can show
+      responses:
+        '200':
+          description: Images
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PortalImage' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: uploadPortalImage
+      tags: [Devices]
+      summary: Upload an image for the login page of the captive portal
+      description: |
+        A PNG, JPEG or WebP file of up to 1 MB. The answer has the name to use in `image` and `backgroundImage` of
+        `guestAccess.page`. It contains a hash of the file, so an image never changes under its name, and an earlier version of
+        the configuration shows what it showed then
+      parameters:
+        - { name: name, in: query, required: true, schema: { type: string, maxLength: 200 }, description: 'Name of the file, such as hotel.png. The name of the image begins with it' }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: The stored image
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalImage' }
+        default: { $ref: '#/components/responses/Error' }
+  /captive-portal/images/{name}:
+    get:
+      operationId: getPortalImage
+      tags: [Devices]
+      summary: Download an image of the captive portal
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of the image }
+      responses:
+        '200':
+          description: Image
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deletePortalImage
+      tags: [Devices]
+      summary: Delete an image of the captive portal
+      description: Refused while the running configuration or the draft uses it. Earlier versions of the configuration show the page without it
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of the image }
+      responses:
+        '204': { description: Deleted }
+        default: { $ref: '#/components/responses/Error' }
+  /captive-portal/preview:
+    post:
+      operationId: previewPortalPage
+      tags: [Devices]
+      summary: The login page of the captive portal with other settings
+      description: Makes the page as guests would see it, and changes nothing. Values that are not valid are left out
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortalPreviewRequest' }
+      responses:
+        '200':
+          description: Page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPreview' }
+        default: { $ref: '#/components/responses/Error' }
   /status/guests:
     get:
       operationId: getGuests
@@ -12344,6 +12423,7 @@ components:
           description: Terms that guests accept when they connect. Each entry is a paragraph
           items: { type: string }
         destination: { type: string, description: 'Web address that is offered after signing in, such as https://example.com' }
+        page: { $ref: '#/components/schemas/GuestPage' }
         certificate:
           type: string
           x-ref: [certificates]
@@ -12361,6 +12441,84 @@ components:
           x-ref: [devices]
           description: Devices that never have to sign in, such as a printer
           items: { type: string }
+    GuestPage:
+      type: object
+      x-cli-name: page
+      description: |
+        Look of the login page. Everything starts as the template has it. Without any of this, guests see the
+        template kuvryn-guard
+      properties:
+        template:
+          type: string
+          enum: [kuvryn-guard, minimal, hospitality, event]
+          description: Design that the page starts from. Empty means kuvryn-guard
+        background: { type: string, description: 'Background color, such as #0b1220' }
+        backgroundEnd: { type: string, x-cli-name: background-end, description: 'Second color, for a gradient from top to bottom. The same as background means no gradient' }
+        backgroundImage: { type: string, x-cli-name: background-image, description: Name of an uploaded image that fills the background }
+        cardColor: { type: string, x-cli-name: card-color, description: Color of the card with the contents }
+        cardOpacity: { type: integer, minimum: 0, maximum: 100, x-cli-name: card-opacity, description: Opacity of the card in percent. 0 shows the contents without a card }
+        cardWidth: { type: integer, minimum: 320, maximum: 960, x-cli-name: card-width, description: Maximum width of the card in pixels. On a phone it fills the screen }
+        textColor: { type: string, x-cli-name: text-color, description: Color of text. Empty chooses a light or a dark one that fits the card }
+        buttonColor: { type: string, x-cli-name: button-color, description: Color of buttons. Their text is black or white by itself }
+        corners: { type: integer, minimum: 0, maximum: 32, description: Radius of the corners in pixels }
+        font: { type: string, enum: [sans, serif, rounded, mono], description: Typeface. Phones and laptops use their own font of this kind }
+        blocks:
+          type: array
+          x-cli-name: block
+          x-cli-key: name
+          x-cli-ordered: true
+          description: |
+            Components of the page, from top to bottom. Empty means those of the template. What a chosen method needs for
+            signing in is always on the page, at the end if it is not listed
+          items: { $ref: '#/components/schemas/GuestBlock' }
+    GuestBlock:
+      type: object
+      required: [name, type]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        type:
+          type: string
+          enum: [image, heading, text, terms, voucher, user, accept, link, divider, space]
+          default: text
+          description: |
+            What it is. Voucher, user and accept are the forms of the methods voucher, user and terms. Terms is the box with
+            the terms of use
+        text:
+          type: array
+          description: |
+            Its text. Each entry is a paragraph. Empty means the title for a heading, and the welcome text for a text. For a
+            form, the label of its first input
+          items: { type: string }
+        passwordLabel: { type: string, x-cli-name: password-label, description: Label of the password in the form of the method user. Empty means Password }
+        button: { type: string, description: Text on the button of a form or link }
+        image: { type: string, description: Name of an uploaded image. Empty means the logo of Kuvryn Guard }
+        url: { type: string, description: Where a link goes. Before signing in, guests only reach what allow lists }
+        width: { type: integer, minimum: 3, maximum: 12, description: 'Width in twelfths of the card: 3, 4, 6, 8, 9 or 12. 6 is half. Empty means 12. On a phone everything has the full width' }
+        align: { type: string, enum: [left, center, right], description: Horizontal alignment. Empty means center for an image and left for the rest }
+        size: { type: string, enum: [small, medium, large], description: Size of the text. Empty means medium }
+        height: { type: integer, minimum: 8, maximum: 400, description: 'Height of an image or a space in pixels. Empty means 96 for an image and 24 for a space' }
+        color: { type: string, description: Color of the text or of the button. Empty means that of the page }
+        shown: { type: string, enum: [before, after], description: 'Show it only before or only after signing in. Empty means both. Forms are always shown before' }
+    PortalImage:
+      type: object
+      required: [name, size, used]
+      properties:
+        name: { type: string, description: 'Name to use in the configuration, such as hotel-1f0c9a3e.webp' }
+        size: { type: integer, format: int64, description: Bytes }
+        used: { type: boolean, description: The running configuration or the draft uses it }
+    PortalPreviewRequest:
+      type: object
+      required: [settings]
+      properties:
+        settings: { $ref: '#/components/schemas/GuestAccess' }
+        view: { type: string, enum: [login, connected, error], description: 'What the guest sees: the page before signing in, after it, or after a wrong code or password. Empty means login' }
+        editing: { type: boolean, description: Show a placeholder for components that have no contents yet }
+    PortalPreview:
+      type: object
+      required: [html]
+      properties:
+        html: { type: string, description: The page. Addresses of images begin with /image/ }
     GuestStatus:
       type: object
       required: [enabled, devices]
