@@ -47,6 +47,8 @@ type Stream struct {
 	Target           netip.Addr // who answers
 	SrcPort, DstPort int
 	Sent, Received   int64 // bits per second, seen from the source
+	SentBytes        int64 // since it began
+	ReceivedBytes    int64
 }
 
 // Devices measures the traffic of inside devices while somebody looks.
@@ -184,7 +186,7 @@ func (d *Devices) measure(inside []Inside, before map[string]count, passed time.
 		}
 		if sent+received > 0 && passed > 0 {
 			speed := func(n int64) int64 { return int64(float64(n*8) / passed.Seconds()) }
-			streams = append(streams, Stream{f.proto, f.src, f.dst, f.rsrc, f.sport, f.dport, speed(sent), speed(received)})
+			streams = append(streams, Stream{f.proto, f.src, f.dst, f.rsrc, f.sport, f.dport, speed(sent), speed(received), f.sent, f.received})
 		}
 	})
 	return after, now, streams, err

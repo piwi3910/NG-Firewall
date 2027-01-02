@@ -17,6 +17,8 @@ export const texts = {
       "- WPA2/WPA3-Enterprise (802.1X): accounts per user through RADIUS\n" +
       "- Open: no encryption",
   },
+  wifiRadius: { doc: "wifi-accounts#a-remote-radius-server", text: "RADIUS server that authenticates the clients of this SSID. The default follows the choice under 802.1X accounts. Choose Built-in or Remote for an SSID that has to differ from it.\n\nWith a remote server, policies cannot match the users of this SSID." },
+  wifiRadiusServers: { doc: "wifi-accounts#a-remote-radius-server", text: "Remote RADIUS servers for this SSID, in failover order: the next one is used when one does not answer. Empty means the default remote servers of the firewall. They need an IP address and the transport UDP." },
   password: { doc: "wifi#make-a-wi-fi-network", text: "Pre-shared key (PSK), 8 to 63 characters. Use at least 12, as a handshake with WPA2 can be recorded and attacked offline." },
   wifiCountry: { doc: "wifi#make-a-wi-fi-network", text: "Regulatory domain. It determines the channels, transmit power and radar detection (DFS). Choose the country in which the firewall is, as the law requires." },
   wifiBand: { doc: "wifi#make-a-wi-fi-network", text: "2.4 GHz has the longest range and the most interference. 5 GHz is faster at a shorter range. 6 GHz has the most free channels, but needs WPA3 and recent clients." },

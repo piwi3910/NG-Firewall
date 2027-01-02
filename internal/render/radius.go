@@ -99,7 +99,7 @@ func radiusInput(c model.Config) []string {
 	}
 	var ports []string
 	for _, z := range c.Zones {
-		for _, n := range model.List(c.Radius.From) {
+		for _, n := range model.List(model.RadiusSettings(c).From) {
 			if n == z.Name {
 				ports = append(ports, z.Interfaces...)
 			}

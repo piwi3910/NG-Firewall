@@ -151,8 +151,7 @@ for disk and network card. We have not tried Windows.
 - **Powered off** turns it off. A system that shuts itself down starts again, like a
   server after a power cut.
 - **When the firewall restarts**, it asks all machines to shut down first and waits up to 90 seconds.
-- **Deleting** a machine keeps its disks. **Apps and modules › App catalogue** lists them under data that is
-  left, and deletes them for good.
+- **A disk that you take out** of a machine stays as an orphaned volume, until you delete it there.
 
 ## Delete one
 
@@ -170,11 +169,51 @@ you made yourself. What serves something else as well stays. Nothing is gone bef
 
 === "Command line"
 
-    The list comes after the command. `discard` brings everything back.
+    The list comes after the command, with the size of its data. `discard` brings everything back.
 
     ```
     fw# delete virtual-machine desk
+    fw# app delete-data desk
+    fw# commit
+    fw# confirm
     ```
+
+    Without `app delete-data`, the disks stay. `app keep-data desk` keeps them after all, until the commit is confirmed.
+
+### Its disks and volumes
+
+- The web interface asks what to do with them, and says how large they are. **Delete permanently** is chosen at first.
+  A disk has the size that the machine sees, and uses only what was written to it.
+- They are deleted once the commit is confirmed. If it is rolled back, by you or by itself, nothing is lost.
+- After that, an earlier version of the configuration brings back the settings but not the data. Backups at
+  a [destination](vm-backup.md) stay, and can restore it.
+- Downloaded images that no container or machine uses any more, and KubeVirt after the last machine, are deleted once the commit is
+  confirmed. An earlier version downloads them again.
+- In a [cluster](cluster.md), the other member deletes its own copy when it gets the configuration.
+- A certificate that you made for an app stays, because others can use it.
+
+### Orphaned volumes
+
+What was deleted without its data is listed with its size, also from before:
+
+=== "Web interface"
+
+    **Orphaned volumes** stands on the pages **Apps and modules › App catalogue**, **Virtual machines** and **Containers**, as long as there are
+    any. The bin deletes one for good, at once and without a commit.
+
+    ![Orphaned volumes](images/gui/virtual-machines/virtual-machines~orphaned-volumes.png)
+
+=== "Command line"
+
+    ```
+    fw> show container-data
+    fw> clear container-data desk
+    ```
+
+    `desk/disk:data` stands for a single disk that was taken out of a machine, and `wiki/companion:db` for the data of a
+    companion.
+
+What the running configuration, the draft or a commit that waits for confirmation still needs cannot be deleted there.
 
 ## Disks, checksums and TPM
 
