@@ -1,15 +1,16 @@
-import { ArrowLeft, ExternalLink, FolderOpen, Globe, LogOut, Monitor, Moon, Search, SquareTerminal, Sun, UserRound } from "lucide-react";
+import { ArrowLeft, ExternalLink, FolderOpen, Globe, KeyRound, LogOut, Monitor, Moon, Search, SquareTerminal, Sun, UserRound } from "lucide-react";
 import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Console } from "../src/console";
 import "../src/index.css";
 import { applyTheme, useTheme } from "../src/theme";
+import { Code } from "./code";
 import { Desktop } from "./desktop";
 import { Files } from "./files";
 import { type App, Warning } from "./parts";
 import { Screen } from "./screen";
+import { Joined, Shell } from "./shell";
 
-type Page = { title: string; user: string; until: string; apps: App[] };
+type Page = { title: string; user: string; until: string; apps: App[]; ssh?: boolean };
 
 const kinds = {
   website: { icon: Globe, text: "Website" },
@@ -65,6 +66,11 @@ function Head({ page }: { page: Page }) {
         <button type="button" className="az-iconbtn" onClick={toggle} aria-label={theme === "dark" ? "Use light colours" : "Use dark colours"} title={theme === "dark" ? "Light" : "Dark"}>
           {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
         </button>
+        {page.ssh && (
+          <a href="/?ssh" className="az-iconbtn" aria-label="Sign in to SSH with a code" title="Sign in to SSH with a code">
+            <KeyRound size={16} />
+          </a>
+        )}
         <a href="/.ngfw/account" className="az-btn az-btn--ghost max-w-44" title="Your account">
           <UserRound size={16} aria-hidden /> <span className="sr-only">Your account:</span> <span className="truncate max-sm:sr-only">{page.user}</span>
         </a>
@@ -130,10 +136,6 @@ function Apps({ page }: { page: Page }) {
 
 const leave = () => (window.location.hash = "");
 
-function Shell({ app }: { app: App }) {
-  return <Console address={`/api/ssh?${new URLSearchParams({ name: app.name })}`} onExit={leave} trouble={(text, again) => <Warning again={again}>{text}</Warning>} />;
-}
-
 function Opened({ app }: { app: App }) {
   // Both stay open, so that a look at the files does not end the terminal.
   const [files, setFiles] = useState<boolean>();
@@ -157,7 +159,7 @@ function Opened({ app }: { app: App }) {
       {app.kind === "rdp" && <Desktop app={app} />}
       {app.kind === "ssh" && (
         <div className={files ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
-          <Shell app={app} />
+          <Shell app={app} onExit={leave} />
         </div>
       )}
       {files !== undefined && (
@@ -172,10 +174,13 @@ function Opened({ app }: { app: App }) {
 function Portal() {
   const { page, error } = usePage();
   const hash = useHash();
+  const query = new URLSearchParams(window.location.search);
+  const key = query.get("join");
   const app = page?.apps.find((a) => a.kind !== "website" && placeOf(a) === hash);
   const title = [app?.label, page?.title ?? "Portal"].filter(Boolean).join(" · ");
   useEffect(() => void (document.title = title), [title]);
   if (!page) return <div className="p-6">{error ? <Warning>{error}</Warning> : <p className="text-soft">Loading…</p>}</div>;
+  if (key) return <Joined at={key} />;
   if (app) return <Opened key={hash} app={app} />;
   return (
     <div className="flex min-h-dvh flex-col">
@@ -185,7 +190,7 @@ function Portal() {
           <Warning>{error}</Warning>
         </div>
       )}
-      <Apps page={page} />
+      {query.has("ssh") ? <Code user={page.user} /> : <Apps page={page} />}
     </div>
   );
 }

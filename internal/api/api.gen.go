@@ -4456,6 +4456,7 @@ func (e PortalAppServerTls) Valid() bool {
 // Defines values for PortalSessionKind.
 const (
 	PortalSessionKindFiles PortalSessionKind = "files"
+	PortalSessionKindJoin  PortalSessionKind = "join"
 	PortalSessionKindRdp   PortalSessionKind = "rdp"
 	PortalSessionKindSsh   PortalSessionKind = "ssh"
 	PortalSessionKindVnc   PortalSessionKind = "vnc"
@@ -4465,6 +4466,8 @@ const (
 func (e PortalSessionKind) Valid() bool {
 	switch e {
 	case PortalSessionKindFiles:
+		return true
+	case PortalSessionKindJoin:
 		return true
 	case PortalSessionKindRdp:
 		return true
@@ -14682,13 +14685,15 @@ type PortalAppServerTls string
 
 // PortalSession defines model for PortalSession.
 type PortalSession struct {
-	App     string            `json:"app"`
+	App string `json:"app"`
+
+	// Kind join is the terminal of another user, who shares it
 	Kind    PortalSessionKind `json:"kind"`
 	Started time.Time         `json:"started"`
 	User    string            `json:"user"`
 }
 
-// PortalSessionKind defines model for PortalSession.Kind.
+// PortalSessionKind join is the terminal of another user, who shares it
 type PortalSessionKind string
 
 // PortalStatus defines model for PortalStatus.
@@ -19847,6 +19852,12 @@ type GetSshRecordingParams struct {
 	Follow *bool `form:"follow,omitempty" json:"follow,omitempty"`
 }
 
+// TypeInSshSessionJSONBody defines body for TypeInSshSession for application/json ContentType.
+type TypeInSshSessionJSONBody struct {
+	// Text What a terminal sends, such as "ls\r"
+	Text string `json:"text"`
+}
+
 // UnblockSenderParams defines parameters for UnblockSender.
 type UnblockSenderParams struct {
 	// Address Its address, or the network in the list
@@ -20276,6 +20287,9 @@ type CompleteSetupJSONRequestBody = SetupRequest
 
 // DecideSshRequestJSONRequestBody defines body for DecideSshRequest for application/json ContentType.
 type DecideSshRequestJSONRequestBody = SshDecision
+
+// TypeInSshSessionJSONRequestBody defines body for TypeInSshSession for application/json ContentType.
+type TypeInSshSessionJSONRequestBody TypeInSshSessionJSONBody
 
 // BlockSenderJSONRequestBody defines body for BlockSender for application/json ContentType.
 type BlockSenderJSONRequestBody = QuarantineRequest
@@ -21721,6 +21735,26 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 	EndSshSession(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TypeInSshSessionWithBody Join an SSH session
+	//
+	// Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+	// reads who joins. Only for sessions with a screen on servers with `record`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /status/bastion/sessions/{id}/input (the `TypeInSshSession` operationId).
+	TypeInSshSessionWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TypeInSshSession Join an SSH session
+	//
+	// Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+	// reads who joins. Only for sessions with a screen on servers with `record`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /status/bastion/sessions/{id}/input (the `TypeInSshSession` operationId).
+	TypeInSshSession(ctx context.Context, id string, body TypeInSshSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBehaviour Devices that behave in another way than usual, and what is usual
 	//
@@ -25758,6 +25792,46 @@ func (c *Client) DecideSshRequest(ctx context.Context, id string, body DecideSsh
 // Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 func (c *Client) EndSshSession(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEndSshSessionRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TypeInSshSessionWithBody Join an SSH session
+//
+// Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+// reads who joins. Only for sessions with a screen on servers with `record`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /status/bastion/sessions/{id}/input (the `TypeInSshSession` operationId).
+func (c *Client) TypeInSshSessionWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTypeInSshSessionRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TypeInSshSession Join an SSH session
+//
+// Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+// reads who joins. Only for sessions with a screen on servers with `record`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /status/bastion/sessions/{id}/input (the `TypeInSshSession` operationId).
+func (c *Client) TypeInSshSession(ctx context.Context, id string, body TypeInSshSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTypeInSshSessionRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -33157,6 +33231,53 @@ func NewEndSshSessionRequest(server string, id string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewTypeInSshSessionRequest calls the generic TypeInSshSession builder with application/json body
+func NewTypeInSshSessionRequest(server string, id string, body TypeInSshSessionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTypeInSshSessionRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewTypeInSshSessionRequestWithBody constructs an http.Request for the TypeInSshSession method, with any body, and a specified content type
+func NewTypeInSshSessionRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/bastion/sessions/" + pathParam0 + "/input"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetBehaviourRequest constructs an http.Request for the GetBehaviour method
 func NewGetBehaviourRequest(server string) (*http.Request, error) {
 	var err error
@@ -39350,6 +39471,26 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 	EndSshSessionWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*EndSshSessionResponse, error)
+
+	// TypeInSshSessionWithBodyWithResponse Join an SSH session
+	//
+	// Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+	// reads who joins. Only for sessions with a screen on servers with `record`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/bastion/sessions/{id}/input (the `TypeInSshSession` operationId).
+	TypeInSshSessionWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TypeInSshSessionResponse, error)
+
+	// TypeInSshSessionWithResponse Join an SSH session
+	//
+	// Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+	// reads who joins. Only for sessions with a screen on servers with `record`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/bastion/sessions/{id}/input (the `TypeInSshSession` operationId).
+	TypeInSshSessionWithResponse(ctx context.Context, id string, body TypeInSshSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*TypeInSshSessionResponse, error)
 
 	// GetBehaviourWithResponse Devices that behave in another way than usual, and what is usual
 	//
@@ -46387,6 +46528,47 @@ func (r EndSshSessionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r EndSshSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TypeInSshSessionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r TypeInSshSessionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r TypeInSshSessionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TypeInSshSessionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TypeInSshSessionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TypeInSshSessionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -54643,6 +54825,38 @@ func (c *ClientWithResponses) EndSshSessionWithResponse(ctx context.Context, id 
 	return ParseEndSshSessionResponse(rsp)
 }
 
+// TypeInSshSessionWithBodyWithResponse Join an SSH session
+//
+// Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+// reads who joins. Only for sessions with a screen on servers with `record`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/bastion/sessions/{id}/input (the `TypeInSshSession` operationId).
+func (c *ClientWithResponses) TypeInSshSessionWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TypeInSshSessionResponse, error) {
+	rsp, err := c.TypeInSshSessionWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTypeInSshSessionResponse(rsp)
+}
+
+// TypeInSshSessionWithResponse Join an SSH session
+//
+// Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+// reads who joins. Only for sessions with a screen on servers with `record`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/bastion/sessions/{id}/input (the `TypeInSshSession` operationId).
+func (c *ClientWithResponses) TypeInSshSessionWithResponse(ctx context.Context, id string, body TypeInSshSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*TypeInSshSessionResponse, error) {
+	rsp, err := c.TypeInSshSession(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTypeInSshSessionResponse(rsp)
+}
+
 // GetBehaviourWithResponse Devices that behave in another way than usual, and what is usual
 //
 // Returns a wrapper object for the known response body format(s).
@@ -60820,6 +61034,35 @@ func ParseEndSshSessionResponse(rsp *http.Response) (*EndSshSessionResponse, err
 	return response, nil
 }
 
+// ParseTypeInSshSessionResponse parses an HTTP response from a TypeInSshSessionWithResponse call
+func ParseTypeInSshSessionResponse(rsp *http.Response) (*TypeInSshSessionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TypeInSshSessionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetBehaviourResponse parses an HTTP response from a GetBehaviourWithResponse call
 func ParseGetBehaviourResponse(rsp *http.Response) (*GetBehaviourResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -65190,6 +65433,9 @@ type ServerInterface interface {
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(w http.ResponseWriter, r *http.Request, id string)
+	// TypeInSshSession Join an SSH session
+	// (POST /status/bastion/sessions/{id}/input)
+	TypeInSshSession(w http.ResponseWriter, r *http.Request, id string)
 	// GetBehaviour Devices that behave in another way than usual, and what is usual
 	// (GET /status/behaviour)
 	GetBehaviour(w http.ResponseWriter, r *http.Request)
@@ -68370,6 +68616,32 @@ func (siw *ServerInterfaceWrapper) EndSshSession(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// TypeInSshSession operation middleware
+func (siw *ServerInterfaceWrapper) TypeInSshSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TypeInSshSession(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetBehaviour operation middleware
 func (siw *ServerInterfaceWrapper) GetBehaviour(w http.ResponseWriter, r *http.Request) {
 
@@ -71359,6 +71631,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/cluster/members/{name}/standby", wrapper.SetStandby)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion", wrapper.GetBastionStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/sessions/{id}", wrapper.EndSshSession)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/bastion/sessions/{id}/input", wrapper.TypeInSshSession)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/status/bastion/requests/{id}", wrapper.DecideSshRequest)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/host-keys/{name}", wrapper.ForgetSshHostKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings", wrapper.GetSshRecordings)
@@ -76363,6 +76636,40 @@ type EndSshSessiondefaultJSONResponse struct {
 }
 
 func (response EndSshSessiondefaultJSONResponse) VisitEndSshSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TypeInSshSessionRequestObject struct {
+	Id   string `json:"id"`
+	Body *TypeInSshSessionJSONRequestBody
+}
+
+type TypeInSshSessionResponseObject interface {
+	VisitTypeInSshSessionResponse(w http.ResponseWriter) error
+}
+
+type TypeInSshSession204Response struct {
+}
+
+func (response TypeInSshSession204Response) VisitTypeInSshSessionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type TypeInSshSessiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response TypeInSshSessiondefaultJSONResponse) VisitTypeInSshSessionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -81415,6 +81722,9 @@ type StrictServerInterface interface {
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(ctx context.Context, request EndSshSessionRequestObject) (EndSshSessionResponseObject, error)
+	// TypeInSshSession Join an SSH session
+	// (POST /status/bastion/sessions/{id}/input)
+	TypeInSshSession(ctx context.Context, request TypeInSshSessionRequestObject) (TypeInSshSessionResponseObject, error)
 	// GetBehaviour Devices that behave in another way than usual, and what is usual
 	// (GET /status/behaviour)
 	GetBehaviour(ctx context.Context, request GetBehaviourRequestObject) (GetBehaviourResponseObject, error)
@@ -85239,6 +85549,39 @@ func (sh *strictHandler) EndSshSession(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(EndSshSessionResponseObject); ok {
 		if err := validResponse.VisitEndSshSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TypeInSshSession operation middleware
+func (sh *strictHandler) TypeInSshSession(w http.ResponseWriter, r *http.Request, id string) {
+	var request TypeInSshSessionRequestObject
+
+	request.Id = id
+
+	var body TypeInSshSessionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TypeInSshSession(ctx, request.(TypeInSshSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TypeInSshSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TypeInSshSessionResponseObject); ok {
+		if err := validResponse.VisitTypeInSshSessionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

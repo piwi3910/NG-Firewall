@@ -2023,6 +2023,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/bastion/sessions/{id}/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join an SSH session
+         * @description Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+         *     reads who joins. Only for sessions with a screen on servers with `record`.
+         */
+        post: operations["typeInSshSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/bastion/requests/{id}": {
         parameters: {
             query?: never;
@@ -5573,8 +5594,11 @@ export interface components {
         PortalSession: {
             user: string;
             app: string;
-            /** @enum {string} */
-            kind: "ssh" | "files" | "vnc" | "rdp";
+            /**
+             * @description join is the terminal of another user, who shares it
+             * @enum {string}
+             */
+            kind: "ssh" | "join" | "files" | "vnc" | "rdp";
             /** Format: date-time */
             started: string;
         };
@@ -16615,6 +16639,35 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The session will end */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    typeInSshSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The `id` of a session in `/status/bastion` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description What a terminal sends, such as "ls\r" */
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description It is on its way to the server */
             204: {
                 headers: {
                     [name: string]: unknown;

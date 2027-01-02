@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -50,6 +51,8 @@ type session struct {
 	// the server is.
 	key   string
 	files *sftp.Client
+	// shared is the terminal, which the user can share.
+	shared *shared
 }
 
 // New returns a service that asks the control service on two sockets: its own, and
@@ -97,10 +100,12 @@ const policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/page", s.page)
+	mux.HandleFunc("POST /api/code", s.code)
 	mux.HandleFunc("GET /api/ssh", s.open(SSH))
 	mux.HandleFunc("GET /api/vnc", s.open(VNC))
 	mux.HandleFunc("GET /api/rdp", s.open(RDP))
 	mux.HandleFunc("GET /api/files", s.open(Files))
+	mux.HandleFunc("GET /api/join", s.open(Join))
 	mux.HandleFunc("GET /api/files/{key}", s.withFiles(list))
 	mux.HandleFunc("POST /api/files/{key}", s.withFiles(change))
 	mux.HandleFunc("GET /api/files/{key}/content", s.withFiles(download))
@@ -160,6 +165,38 @@ func (s *Service) page(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(p)
 }
 
+// code lets an SSH program in that shows a code to its user.
+func (s *Service) code(w http.ResponseWriter, r *http.Request) {
+	if elsewhere(w, r) {
+		return
+	}
+	q := Code{}
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&q) != nil {
+		http.Error(w, "The request is not valid.", http.StatusBadRequest)
+		return
+	}
+	q.Token = token(r)
+	var p Program
+	if err := s.control.Ask("/code", q, &p); err != nil {
+		refuse(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(p)
+}
+
+// elsewhere refuses requests of other websites. Those on the portal are on names next
+// to this one, so that browsers send the cookie along for them.
+func elsewhere(w http.ResponseWriter, r *http.Request) bool {
+	site := r.Header.Get("Sec-Fetch-Site")
+	origin, err := url.Parse(r.Header.Get("Origin"))
+	if (site == "" || site == "same-origin") && err == nil && (origin.Host == "" || origin.Host == r.Host) && r.Header.Get("Origin") != "null" {
+		return false
+	}
+	http.Error(w, "Another website asks for this.", http.StatusForbidden)
+	return true
+}
+
 // reasonOf is short enough for the end of a WebSocket.
 func reasonOf(err error) string {
 	s := "The firewall does not answer. Try again in a minute"
@@ -190,6 +227,14 @@ func (s *Service) open(kind Kind) http.HandlerFunc {
 		defer func() { _ = conn.CloseNow() }()
 		conn.SetReadLimit(4 << 20)
 		q := Open{Token: token(r), Kind: kind, Name: r.URL.Query().Get("name")}
+		var with *shared
+		if kind == Join {
+			if with = s.sharedAs(r.URL.Query().Get("key")); with == nil {
+				_ = conn.Close(websocket.StatusPolicyViolation, "This terminal is no longer shared")
+				return
+			}
+			q.Name, q.Of = with.server, with.user
+		}
 		var way Way
 		if err := s.control.Ask("/open", q, &way); err != nil {
 			_ = conn.Close(websocket.StatusPolicyViolation, reasonOf(err))
@@ -207,7 +252,9 @@ func (s *Service) open(kind Kind) http.HandlerFunc {
 		go alive(ctx, conn, cancel)
 		switch kind {
 		case SSH:
-			err = s.terminal(ctx, r.Context(), conn, way, q.Name)
+			err = s.terminal(ctx, r.Context(), conn, way, x)
+		case Join:
+			err = with.serve(ctx, r.Context(), conn, way.User)
 		case Files:
 			err = s.files(ctx, r.Context(), conn, way, x)
 		case RDP:
@@ -343,7 +390,7 @@ func size(b []byte) ([2]int, bool) {
 
 // terminal runs a shell. whole lasts until the reason for the end is sent, because
 // a connection ends with the context that a message waits with.
-func (s *Service) terminal(ctx, whole context.Context, conn *websocket.Conn, way Way, server string) error {
+func (s *Service) terminal(ctx, whole context.Context, conn *websocket.Conn, way Way, x *session) error {
 	first, stop := context.WithTimeout(whole, patience)
 	kind, b, err := conn.Read(first)
 	stop()
@@ -355,6 +402,22 @@ func (s *Service) terminal(ctx, whole context.Context, conn *websocket.Conn, way
 	defer cancel()
 	in, typed := io.Pipe()
 	resize := make(chan [2]int)
+	var sh *shared
+	sh = newShared(x, typed, func() { // draw the screen again for who joins
+		for _, d := range []int{1, 0} {
+			to := sh.sizeNow()
+			select {
+			case resize <- [2]int{to[0], to[1] - d}:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}, notes{whole, conn})
+	sh.size = at
+	s.mu.Lock()
+	x.shared = sh
+	s.mu.Unlock()
+	defer sh.stop()
 	go func() {
 		defer close(resize)
 		defer typed.Close()
@@ -369,17 +432,20 @@ func (s *Service) terminal(ctx, whole context.Context, conn *websocket.Conn, way
 					return
 				}
 			} else if at, ok := size(b); ok {
+				sh.resize(at)
 				select {
 				case resize <- at:
 				case <-ctx.Done():
 				}
+			} else {
+				sh.order(b)
 			}
 		}
 	}()
 	context.AfterFunc(ctx, func() { _ = in.CloseWithError(io.EOF) })
 	done := make(chan error, 1)
 	go func() {
-		done <- s.ssh.Open(way.SSH, server, way.Address, bastion.Terminal{ReadWriteCloser: keys{in, whole, conn, cancel}, Columns: at[0], Rows: at[1], Resize: resize})
+		done <- s.ssh.Open(way.SSH, x.Name, way.Address, bastion.Terminal{ReadWriteCloser: sh.watch(keys{in, whole, conn, cancel}), Columns: at[0], Rows: at[1], Resize: resize})
 	}()
 	select {
 	case err := <-done:

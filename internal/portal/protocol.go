@@ -24,6 +24,8 @@ const (
 	SSH     Kind = "ssh"
 	// Files are those of a server with SSH. It is not an app of its own on the page.
 	Files Kind = "files"
+	// Join is the terminal of somebody else who shares it.
+	Join Kind = "join"
 )
 
 // Visitor asks /page what somebody sees.
@@ -37,6 +39,22 @@ type Page struct {
 	User  string    `json:"user"`
 	Until time.Time `json:"until"`
 	Apps  []App     `json:"apps"`
+	// SSH says that the user may also sign in to the SSH bastion with a code.
+	SSH bool `json:"ssh,omitempty"`
+}
+
+// Code asks /code about the code that an SSH program shows to who wants to sign in.
+type Code struct {
+	Token string `json:"token"`
+	Code  string `json:"code"`
+	// Confirm lets the program in. Without it the answer only says where it is.
+	Confirm bool `json:"confirm,omitempty"`
+}
+
+// Program is the answer.
+type Program struct {
+	User    string `json:"user"`
+	Address string `json:"address"`
 }
 
 // App is something that the user may open.
@@ -54,6 +72,7 @@ type Open struct {
 	Token string `json:"token"`
 	Kind  Kind   `json:"kind"`
 	Name  string `json:"name"`
+	Of    string `json:"of,omitempty"` // the user who shares a terminal
 }
 
 // Way is the answer.

@@ -96,7 +96,7 @@ function Requests({ list }: { list: Request[] }) {
 }
 
 function Live() {
-  const [watching, setWatching] = useState<{ id: string; title: string }>();
+  const [watching, setWatching] = useState<{ id: string; title: string; joins: boolean }>();
   const s = useQuery({ queryKey: ["bastion"], queryFn: () => take(client.GET("/status/bastion")), refetchInterval: 5000, enabled: onFirewall });
   const end = useAction((id: string) => take(client.DELETE("/status/bastion/sessions/{id}", { params: { path: { id } } })));
   const forget = useAction((name: string) => take(client.DELETE("/status/bastion/host-keys/{name}", { params: { path: { name } } })));
@@ -152,7 +152,7 @@ function Live() {
               </Cell>
               <Cell className="w-0 py-1">
                 <div className="flex justify-end gap-2">
-                  {x.recorded && <Button onClick={() => setWatching({ id: x.id, title: `${x.user} on ${x.server}` })}>Watch</Button>}
+                  {x.recorded && <Button onClick={() => setWatching({ id: x.id, title: `${x.user} on ${x.server}`, joins: x.kind === "shell" })}>Watch</Button>}
                   <Button look="danger" disabled={end.isPending} onClick={() => end.mutate(x.id)}>
                     Disconnect
                   </Button>

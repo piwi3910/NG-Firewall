@@ -94,6 +94,11 @@ type Broker struct {
 	ending  map[string]string // sessions to end, and why
 	waiting map[string]*request
 	granted map[grant]time.Time // until when
+	codes   map[string]*browser // users who sign in with a browser, by their ID
+	wrong   map[string]wrongCodes
+	joined  map[[2]string]bool // sessions and the administrators who type there
+
+	typed [2]chan typed // for the bastion, and for the portal
 }
 
 // New makes a broker that keeps its keys in stateDir, listens in runDir and
@@ -102,7 +107,8 @@ func New(stateDir, runDir, recordings string) *Broker {
 	return &Broker{
 		path: filepath.Join(stateDir, "bastion.json"), socket: filepath.Join(runDir, "bastion.sock"), recordings: recordings,
 		tickets: map[string]*ticket{}, ending: map[string]string{},
-		waiting: map[string]*request{}, granted: map[grant]time.Time{},
+		waiting: map[string]*request{}, granted: map[grant]time.Time{}, joined: map[[2]string]bool{}, codes: map[string]*browser{}, wrong: map[string]wrongCodes{},
+		typed: [2]chan typed{make(chan typed, 256), make(chan typed, 256)},
 	}
 }
 
@@ -142,6 +148,7 @@ func (b *Broker) Running(c model.Config) {
 		b.server, b.reports = nil, [2]lastReport{}
 		clear(b.tickets)
 		clear(b.waiting)
+		clear(b.codes)
 		return
 	}
 	if err := b.listen(); err != nil {
@@ -212,10 +219,12 @@ func (b *Broker) listen() error {
 	mux := http.NewServeMux()
 	Handle(mux, "/settings", b.settings)
 	Handle(mux, "/login", b.login)
+	Handle(mux, "/browser", b.browser)
 	Handle(mux, "/servers", b.servers)
 	Handle(mux, "/connect", b.connect)
 	Handle(mux, "/host-key", b.hostKey)
 	Handle(mux, "/report", b.report)
+	handle(mux, "/typed", b.typing)
 	var err error
 	b.server, err = Serve(b.socket, mux)
 	return err
@@ -247,13 +256,20 @@ func Serve(socket string, h http.Handler) (*http.Server, error) {
 // Handle answers the questions of a bastion.Client at path. An error that is no
 // *bastion.Refusal stays in the log.
 func Handle[Q, A any](mux *http.ServeMux, path string, f func(Q) (A, error)) {
+	handle(mux, path, func(_ context.Context, q Q) (A, error) { return f(q) })
+}
+
+// handle is for a question whose answer can take long. The context ends when the
+// service does not wait any more.
+func handle[Q, A any](mux *http.ServeMux, path string, f func(context.Context, Q) (A, error)) {
 	mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
 		var q Q
 		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		a, err := f(q)
+		_, _ = io.Copy(io.Discard, r.Body) // only then the server sees who leaves
+		a, err := f(r.Context(), q)
 		w.Header().Set("Content-Type", "application/json")
 		var no *bastion.Refusal
 		if errors.As(err, &no) {
@@ -581,6 +597,7 @@ func (b *Broker) report(q bastion.Report) (bastion.Orders, error) {
 	for _, s := range last.sessions {
 		if !slices.ContainsFunc(q.Sessions, func(n bastion.Session) bool { return n.Id == s.Id }) {
 			gone = append(gone, s)
+			b.left(s.Id)
 		}
 	}
 	last.sessions, last.at = q.Sessions, now

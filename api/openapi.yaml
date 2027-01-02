@@ -1929,6 +1929,28 @@ paths:
       responses:
         '204': { description: The session will end }
         default: { $ref: '#/components/responses/Error' }
+  /status/bastion/sessions/{id}/input:
+    post:
+      operationId: typeInSshSession
+      tags: [Remote access]
+      summary: Join an SSH session
+      description: |
+        Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+        reads who joins. Only for sessions with a screen on servers with `record`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'The `id` of a session in `/status/bastion`' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 4096, description: 'What a terminal sends, such as "ls\r"' }
+      responses:
+        '204': { description: It is on its way to the server }
+        default: { $ref: '#/components/responses/Error' }
   /status/bastion/requests/{id}:
     put:
       operationId: decideSshRequest
@@ -5240,7 +5262,7 @@ components:
       properties:
         user: { type: string }
         app: { type: string }
-        kind: { type: string, enum: [ssh, files, vnc, rdp] }
+        kind: { type: string, enum: [ssh, join, files, vnc, rdp], description: 'join is the terminal of another user, who shares it' }
         started: { type: string, format: date-time }
     BastionStatus:
       type: object

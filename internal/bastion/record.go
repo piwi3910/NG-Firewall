@@ -140,6 +140,13 @@ func (r *recorder) resize(width, height int) error {
 	return r.line("r", fmt.Sprintf("%dx%d", width, height))
 }
 
+// note marks a moment, which players show on their time line.
+func (r *recorder) note(text string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_ = r.line("m", text)
+}
+
 func (r *recorder) close() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

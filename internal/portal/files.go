@@ -122,10 +122,7 @@ func explain(err error) problem {
 // the same visitor.
 func (s *Service) withFiles(do func(http.ResponseWriter, *http.Request, *sftp.Client, string) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// Websites on the portal are on names next to this one, so that browsers send
-		// the cookie along for them.
-		if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
-			http.Error(w, "Another website asks for this.", http.StatusForbidden)
+		if elsewhere(w, r) {
 			return
 		}
 		var c *sftp.Client

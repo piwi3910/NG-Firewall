@@ -71,6 +71,7 @@ func (b *Broker) Running(c model.Config) {
 	ssh.Handle(mux, "/page", b.page)
 	ssh.Handle(mux, "/open", b.open)
 	ssh.Handle(mux, "/report", b.report)
+	ssh.Handle(mux, "/code", b.code)
 	var err error
 	if b.server, err = ssh.Serve(b.socket, mux); err != nil {
 		slog.Error("the SSL VPN portal cannot work", "error", err)
@@ -143,13 +144,31 @@ func (b *Broker) page(q portal.Visitor) (portal.Page, error) {
 	if title == "" {
 		title = model.Str(set.HostName)
 	}
-	return portal.Page{Title: title, User: p.User, Until: p.Until, Apps: apps(c, p)}, nil
+	return portal.Page{Title: title, User: p.User, Until: p.Until, Apps: apps(c, p), SSH: withSSH(c, p)}, nil
+}
+
+// withSSH reports whether somebody may use the SSH bastion too.
+func withSSH(c model.Config, p visitors.Person) bool {
+	_, on := model.Bastion(c)
+	return on && model.MayUse(c, p.User, p.Groups, api.AccessBastion)
+}
+
+func (b *Broker) code(q portal.Code) (portal.Program, error) {
+	p, c, ok := b.Visitors.OnPortal(q.Token)
+	if !ok {
+		return portal.Program{}, errOver
+	}
+	if !withSSH(c, p) {
+		return portal.Program{}, refuse("you may not use the SSH bastion. Ask an administrator of the firewall")
+	}
+	from, err := b.SSH.Enter(auth.Login{User: p.User, Provider: p.Provider, Groups: p.Groups}, p.Address, q.Code, q.Confirm)
+	return portal.Program{User: p.User, Address: from}, err
 }
 
 // find returns the app that somebody wants, if they may.
 func find(c model.Config, p visitors.Person, kind portal.Kind, name string) bool {
 	return kind != portal.Website && slices.ContainsFunc(apps(c, p), func(a portal.App) bool {
-		return a.Name == name && (a.Kind == kind || kind == portal.Files && a.Kind == portal.SSH && a.Files)
+		return a.Name == name && (a.Kind == kind || kind == portal.Files && a.Kind == portal.SSH && a.Files || kind == portal.Join && a.Kind == portal.SSH)
 	})
 }
 
@@ -169,6 +188,14 @@ func (b *Broker) open(q portal.Open) (portal.Way, error) {
 		// The broker of the bastion writes the record, as soon as it says where to go.
 		way.SSH = b.SSH.Admit(auth.Login{User: p.User, Provider: p.Provider, Groups: p.Groups}, p.Address, q.Name)
 		return way, nil
+	}
+	if q.Kind == portal.Join {
+		var err error
+		if slices.ContainsFunc(model.PortalSSH(c), func(s api.SshServer) bool { return s.Name == q.Name && model.Bool(s.Approval) }) {
+			err = refuse("an administrator approves each session on this server, so its terminal cannot be shared")
+		}
+		b.Record(p.User, p.Address, "Join a terminal on the SSL VPN portal", q.Name+", of "+bastion.Clean(q.Of), err)
+		return way, err
 	}
 	for _, a := range model.PortalApps(c) {
 		if a.Name == q.Name {

@@ -212,6 +212,18 @@ func start(t *testing.T, own func(netip.Addr) bool) *world {
 	return w
 }
 
+// use makes a configuration the running one.
+func (w *world) use(c model.Config) {
+	w.Helper()
+	d, err := w.e.SetDraft(w.e.Draft().Revision, c)
+	if err != nil {
+		w.Fatal(err)
+	}
+	if _, err := w.e.Commit(w.Context(), "test", d.Revision, "", 0); err != nil {
+		w.Fatal(err, d.Problems)
+	}
+}
+
 // signIn returns the token of a new session.
 func (w *world) signIn(user string) string {
 	w.Helper()

@@ -453,7 +453,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         then("Session"),
         { icon: PanelsTopLeft, name: "Portal", to: "/ssl-vpn", ...service(c.portal?.enabled, live.portal?.enabled ? live.portal.running : undefined) },
         then("Proxied"),
-        { icon: Server, name: "Internal apps", parts: [count("Websites", apps.filter((a) => a.kind !== "vnc").length), count("VNC", apps.filter((a) => a.kind === "vnc").length), count("SSH", on(c.sshServers).filter((s) => s.portal).length, "/bastion")] },
+        { icon: Server, name: "Internal apps", parts: [count("Websites", apps.filter((a) => (a.kind ?? "website") === "website").length), count("Screens", apps.filter((a) => a.kind === "vnc" || a.kind === "rdp").length), count("SSH", on(c.sshServers).filter((s) => s.portal).length, "/bastion")] },
       ];
     },
   },
