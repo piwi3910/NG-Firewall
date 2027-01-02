@@ -81,7 +81,7 @@ does not need or keep its password.
 === "Web interface"
 
     1. On the computer: turn on **Remote Desktop** in the settings of Windows, and let the firewall reach port 3389.
-    2. **Remote access › SSL VPN**: choose **Add app**, the type **Remote desktop (RDP)**, the address and who sees it.
+    2. **Remote access › SSL VPN**: choose **Add application**, the type **Remote desktop (RDP)**, the address and who sees it.
     3. Choose **Allow file transfer** if files may be copied too.
 
     ![An app with remote desktop](images/gui/ssl-vpn/ssl-vpn+reception.png)
