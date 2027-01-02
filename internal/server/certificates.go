@@ -68,6 +68,9 @@ func (s *Server) GetMadeCertificates(context.Context, api.GetMadeCertificatesReq
 				if use == "web" {
 					// Only this block: the file can have the key too.
 					made.Chain = model.Ptr(string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: p.Bytes})))
+					if len(x.DNSNames) > 0 {
+						made.Host = &x.DNSNames[0]
+					}
 				}
 				out = append(out, made)
 			}

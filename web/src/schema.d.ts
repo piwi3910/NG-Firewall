@@ -6863,6 +6863,8 @@ export interface components {
             expires: string;
             /** @description For the web interface: the certificate itself in PEM, for programs that have to trust it */
             chain?: string;
+            /** @description For the web interface: a host name in it, which such programs have to expect */
+            host?: string;
         };
         CertificateFile: {
             /**

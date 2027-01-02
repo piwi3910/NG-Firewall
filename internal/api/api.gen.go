@@ -12627,6 +12627,9 @@ type MadeCertificate struct {
 	Chain   *string   `json:"chain,omitempty"`
 	Expires time.Time `json:"expires"`
 
+	// Host For the web interface: a host name in it, which such programs have to expect
+	Host *string `json:"host,omitempty"`
+
 	// Name The main name in it
 	Name string             `json:"name"`
 	Use  MadeCertificateUse `json:"use"`

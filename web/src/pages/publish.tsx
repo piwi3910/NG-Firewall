@@ -144,7 +144,7 @@ export function ServerPools() {
           options: (_, i) => servicesOf(i).map((s) => ({ value: `${s.namespace}/${s.name}` })),
           show: (i) => !!i.source && i.source !== own,
           path: ["kubernetes", "service"],
-          help: "Namespace and name. Its pods are followed while they change",
+          help: "Namespace and name of the Kubernetes service, such as shop/web. Without a namespace it is default. Pods that are ready become servers, up to 64, and follow without a commit",
         },
         {
           key: "port",
@@ -153,6 +153,7 @@ export function ServerPools() {
           options: (_, i) => (servicesOf(i).find((s) => `${s.namespace}/${s.name}` === i.service)?.ports ?? []).map((p) => ({ value: String(p.port), label: p.name })),
           show: (i) => !!i.source,
           path: ["kubernetes", "port"],
+          help: "Number or name of the port of the service, such as 80 or http. Empty works when the service has only one. A container or VM needs the number on which it listens",
         },
         {
           key: "reach",
@@ -166,6 +167,7 @@ export function ServerPools() {
           ],
           show: (i) => !!i.source && i.source !== own,
           path: ["kubernetes", "reach"],
+          help: "NodePort goes to the nodes where ready pods run. LoadBalancer goes to the address that the cluster gave the service. Pods directly needs a route to the pod network, such as over BGP. Automatic takes the first of these that the service has",
         },
         {
           key: "servers",

@@ -21,8 +21,8 @@ export const clusters = making((c) => (c.kubernetesClusters ?? []).map((k) => ({
 const guide = "https://github.com/azrtydxb/Kuvryn-Guard/blob/main/docs/kubernetes.md";
 
 /** What kubectl needs, so that the operator finds this firewall and may fill the cluster. */
-function secret(url: string, cluster: string, token: string, web?: { name: string; chain?: string }) {
-  const values: Record<string, string> = { url, cluster, token, ...(web?.chain ? { "server-name": web.name, "ca.crt": web.chain } : {}) };
+function secret(url: string, cluster: string, token: string, web?: { host?: string; chain?: string }) {
+  const values: Record<string, string> = { url, cluster, token, ...(web?.chain ? { ...(web.host ? { "server-name": web.host } : {}), "ca.crt": web.chain } : {}) };
   const line = ([k, v]: [string, string]) => (v.includes("\n") ? `  ${k}: |\n${v.trim().replace(/^/gm, "    ")}` : `  ${k}: ${JSON.stringify(v)}`);
   return `kubectl apply -f - <<'EOF'
 apiVersion: v1
@@ -168,7 +168,7 @@ export function KubernetesClusters() {
         name="kubernetesClusters"
         noun="cluster"
         title="Kubernetes clusters"
-        about="Their services become servers for load balancers, and their Ingresses become websites. An operator in the cluster keeps both up to date."
+        about="Kubernetes clusters of your own, such as K3s, Talos or a managed one. An operator in the cluster tells this firewall about its services, pods, Ingresses, HTTPRoutes and certificates. Load balancers can follow its services, and a reverse proxy can answer for its Ingresses, both without a commit. When the operator is silent, the last known servers stay in use."
         empty="No clusters yet."
         fresh={() => ({ name: "", zone: "" })}
         columns={[
@@ -186,14 +186,14 @@ export function KubernetesClusters() {
         ]}
         fields={[
           nameField,
-          { key: "zone", label: "Zone of its nodes", type: "choice", options: names("zones"), help: "Addresses in other zones are never used" },
+          { key: "zone", label: "Zone of its nodes", type: "choice", options: names("zones"), help: "The firewall only uses addresses of this zone, whatever the cluster says. So a cluster cannot open a way to other zones or to the firewall itself. Example: servers" },
           {
             key: "user",
             label: "User of its operator",
             type: "choice",
             none: "Every updater",
             options: making((c) => c.users.filter((u) => u.role === "updater").map((u) => ({ value: u.name })), { kind: "users", with: { role: "updater" } }),
-            help: "Only this user may fill the cluster. Needed for the button Connect",
+            help: "The operator signs in with a token of this user, who needs the role updater. Nobody else can then change what the firewall knows about the cluster. Empty means every user with the role updater, and hides the button Connect",
           },
           descriptionField,
           { key: "disabled", label: "Turned off", type: "check" },
