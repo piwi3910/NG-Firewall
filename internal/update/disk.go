@@ -33,8 +33,6 @@ type volume struct {
 var shared = []volume{
 	{"@log", "/var/log", 0o755, "nosuid,nodev,noexec"},
 	{"@volumes", "/var/lib/kvguard-volumes", 0o700, "nosuid,nodev"},
-	// Which volumes on a NAS are ours, and the name that it knows this firewall by.
-	{"@storage", "/var/lib/kvguard-storage", 0o700, "nosuid,nodev,noexec"},
 	{"@bastion", "/var/lib/kvguard-bastion", 0o700, "nosuid,nodev,noexec"},
 	{"@updates", Dir, 0o700, "nosuid,nodev,noexec"},
 }

@@ -21,15 +21,16 @@ func main() {
 	config := flag.String("config", "/etc/kvguard/generated/storage.json", "settings, written by kvguardd")
 	socket := flag.String("socket", storage.Socket, "where kvguardd asks for the state")
 	dir := flag.String("dir", storage.Dir, "where to mount")
+	state := flag.String("state", storage.StateDir, "what has to last")
 	run := flag.String("run", "/run/kvguard-storage", "what has to be known until the next start of the machine")
 	driver := flag.String("truenas-driver", storage.Driver, "the CSI driver for TrueNAS")
 	flag.Parse()
 	var err error
 	switch flag.Arg(0) {
 	case "":
-		err = serve(*config, *socket, worker.New(*dir, *run, *driver))
+		err = serve(*config, *socket, worker.New(*dir, *state, *run, *driver))
 	case "test":
-		err = test(*dir, *run)
+		err = test(*dir, *state, *run)
 	case "helper":
 		err = worker.Helper(flag.Arg(1), os.Stdin, os.Stdout)
 	default:
@@ -72,12 +73,12 @@ func serve(config, socket string, d *worker.Daemon) error {
 
 // test reads a profile, and tells whether it works. It runs in a unit of its own, whose
 // mounts end with it.
-func test(dir, run string) error {
+func test(dir, state, run string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	var p storage.Profile
 	if err := json.NewDecoder(os.Stdin).Decode(&p); err != nil {
 		return err
 	}
-	return json.NewEncoder(os.Stdout).Encode(worker.Test(ctx, dir, run, p))
+	return json.NewEncoder(os.Stdout).Encode(worker.Test(ctx, dir, state, run, p))
 }

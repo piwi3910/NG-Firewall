@@ -23,7 +23,7 @@ import (
 )
 
 // Test tries the connection of p, and changes nothing on the storage system.
-func Test(ctx context.Context, dir, run string, p storage.Profile) storage.Verdict {
+func Test(ctx context.Context, dir, state, run string, p storage.Profile) storage.Verdict {
 	var text string
 	var err error
 	s := p.Settings
@@ -31,7 +31,7 @@ func Test(ctx context.Context, dir, run string, p storage.Profile) storage.Verdi
 	case api.StorageProfileTypeNfs, api.StorageProfileTypeSmb:
 		text, err = testShare(s, run)
 	case api.StorageProfileTypeIscsi, api.StorageProfileTypeNvmeTcp:
-		text, err = testTarget(s, dir, run)
+		text, err = testTarget(s, dir, state, run)
 	default:
 		text, err = testTrueNAS(ctx, s)
 	}
@@ -60,8 +60,8 @@ func testShare(p api.StorageProfile, run string) (string, error) {
 }
 
 // testTarget asks for the list of targets. Connecting to one could disturb what uses it.
-func testTarget(p api.StorageProfile, dir, run string) (string, error) {
-	w := &worker{d: New(dir, run, "")}
+func testTarget(p api.StorageProfile, dir, state, run string) (string, error) {
+	w := &worker{d: New(dir, state, run, "")}
 	name, err := w.initiator(p.Type)
 	if err != nil {
 		return "", err

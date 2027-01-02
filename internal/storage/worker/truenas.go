@@ -201,7 +201,7 @@ func (w *worker) volumes() (index, error) {
 }
 
 func (w *worker) volumesFile() string {
-	return filepath.Join(w.d.dir, "volumes", w.id+".json")
+	return filepath.Join(w.d.state, "volumes", w.id+".json")
 }
 
 func (w *worker) keepVolumes(l index) error {

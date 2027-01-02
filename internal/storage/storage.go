@@ -22,6 +22,10 @@ const (
 	// Dir is where everything is mounted. It is not in the directory of the volumes, so
 	// nothing that walks through those ends up on a NAS.
 	Dir = "/var/lib/kvguard-storage"
+	// StateDir has which volumes on a NAS are ours, and the name that it knows this firewall
+	// by. It is next to the configuration, because an update starts another system that
+	// needs them too.
+	StateDir = "/var/lib/kvguard/storage"
 	// Socket is where kvguard-storage tells how the disks are.
 	Socket = "/run/kvguard-storage/control.sock"
 	// Program is kvguard-storage.

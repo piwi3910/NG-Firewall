@@ -62,7 +62,7 @@ type mounted struct {
 
 // Daemon connects profiles.
 type Daemon struct {
-	dir, run string
+	dir, state, run string
 	csi      *csiDriver
 
 	mu      sync.Mutex
@@ -73,9 +73,9 @@ type Daemon struct {
 	name    string
 }
 
-// New creates a daemon that mounts below dir. run is empty after a start of the machine.
-func New(dir, run, driver string) *Daemon {
-	d := &Daemon{dir: dir, run: run, workers: map[string]*worker{}, mounts: map[string]mounted{}}
+// New creates a daemon that mounts below dir, and keeps what has to last in state. run is empty after a start of the machine.
+func New(dir, state, run, driver string) *Daemon {
+	d := &Daemon{dir: dir, state: state, run: run, workers: map[string]*worker{}, mounts: map[string]mounted{}}
 	d.csi = newCSI(driver, run)
 	if b, err := os.ReadFile(d.mountsFile()); err == nil {
 		if err := json.Unmarshal(b, &d.mounts); err != nil {
@@ -263,7 +263,7 @@ func (d *Daemon) identity() (string, error) {
 	if d.name != "" {
 		return d.name, nil
 	}
-	file := filepath.Join(d.dir, "identity")
+	file := filepath.Join(d.state, "identity")
 	b, err := os.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) {
 		id := make([]byte, 16)

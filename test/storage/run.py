@@ -70,7 +70,7 @@ def configure():
 
 def start():
     global daemon
-    daemon = subprocess.Popen([program, "-config", config, "-socket", sock, "-dir", dir, "-run", run])
+    daemon = subprocess.Popen([program, "-config", config, "-socket", sock, "-dir", dir, "-state", work / "state", "-run", run])
     end = time.time() + 20
     while time.time() < end:
         try:
@@ -98,7 +98,7 @@ def ready(id, n):
 
 
 def test(settings):
-    r = subprocess.run([program, "-dir", dir, "-run", run, "test"], input=json.dumps({"id": "test", "settings": settings}), capture_output=True, text=True)
+    r = subprocess.run([program, "-dir", dir, "-state", work / "state", "-run", run, "test"], input=json.dumps({"id": "test", "settings": settings}), capture_output=True, text=True)
     return json.loads(r.stdout) if r.stdout else {"ok": False, "message": r.stderr}
 
 
@@ -251,7 +251,7 @@ def lun(id, settings, serve):
     wrong = test(settings | {"name": "x"})
     ok(f"{id}: the test says when nobody is there", not wrong["ok"], wrong)
     print("      " + wrong["message"])
-    uuid = (dir / "identity").read_text()
+    uuid = (work / "state/identity").read_text()
     serve("iqn.2026-12.io.github.azrtydxb:kvguard-" + uuid[-12:] if id == "iscsi" else "nqn.2014-08.org.nvmexpress:uuid:" + uuid)
     v = test(settings | {"name": "x"})
     ok(f"{id}: the test finds the target", v["ok"], v)
