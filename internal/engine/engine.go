@@ -121,7 +121,10 @@ type Engine struct {
 	// Lacks lists what a configuration asks of hardware that this machine does
 	// not have, and says nothing when it cannot tell. It must not call the
 	// engine. Set it before Start.
-	Lacks      func(c model.Config) []api.Problem
+	Lacks func(c model.Config) []api.Problem
+	// Images has the pictures that the configuration names and that are not in it, so that a
+	// backup has them too. Set it before Start. It may be nil.
+	Images     Images
 	identities *identity.Manager
 	follow     []Follower
 

@@ -119,7 +119,7 @@ func (s *Server) DeleteVoucher(ctx context.Context, r api.DeleteVoucherRequestOb
 
 // imageInUse reports whether the page shows an image now, or with the draft.
 func (s *Server) imageInUse(name string) bool {
-	return slices.Contains(model.GuestImages(s.engine.View()), name) || slices.Contains(model.GuestImages(s.engine.DraftConfig()), name)
+	return slices.Contains(model.KeptGuestImages(s.engine.View()), name) || slices.Contains(model.KeptGuestImages(s.engine.DraftConfig()), name)
 }
 
 func (s *Server) GetPortalImages(context.Context, api.GetPortalImagesRequestObject) (api.GetPortalImagesResponseObject, error) {

@@ -247,6 +247,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	e.Identities().Keep(filepath.Join(o.run, "identities.json"))
 	cen.Attach(e)
+	e.Images, cen.Images = guest, guest
 	clu.Attach(e)
 	clu.Central, clu.Certificates, clu.Monitors, clu.Guests, clu.Quarantine, clu.Honeypot = cen, certificates, mon, guest, isolated, trap
 	mon.Active, wan.Leads, fast.Leads = clu.Active, clu.Leads, clu.Leads

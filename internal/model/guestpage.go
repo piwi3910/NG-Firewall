@@ -110,6 +110,19 @@ func freeBlock(blocks []api.GuestBlock, name string) string {
 	}
 }
 
+// KeptGuestImages lists the uploaded images that the page shows here or, as part of a
+// shared configuration, on other firewalls.
+func KeptGuestImages(c Config) []string {
+	out := GuestImages(c)
+	for _, s := range SharedConfigs(c) {
+		if s.Config != nil {
+			out = append(out, GuestImages(*s.Config)...)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 // GuestImages lists the uploaded images that the page shows.
 func GuestImages(c Config) []string {
 	g, _ := Guests(c)
