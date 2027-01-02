@@ -4,6 +4,12 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.3.0](https://github.com/piwi3910/NG-Firewall/releases/tag/0.3.0), 2027-01-02
+
+The programs, services and folders of the firewall now have the name kvguard. This update needs a restart. The command ngfw and your API tokens go on working, and you can go back to the version before.
+
+- Name programs, services and folders kvguard ([#202](https://github.com/piwi3910/NG-Firewall/pull/202))
+
 ## [0.2.18](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.18), 2027-01-02
 
 OpenVPN, as a server for your users and as a client to a provider or another office. The server asks for a password and a second factor and gives each user a file for their device. The client reads the .ovpn file of a provider. The logo is smaller, and in the menu it stands beside the name of the firewall.
