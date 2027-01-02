@@ -73,7 +73,7 @@ function LookupForm({ onAsk }: { onAsk: (to: string) => void }) {
         onAsk(text.trim());
       }}
     >
-      <input aria-label="Destination address" className="field w-56! font-mono" spellCheck={false} autoCapitalize="none" placeholder="Route to 192.0.2.7" value={text} onChange={(e) => setText(e.target.value)} />
+      <input aria-label="Destination address" className="field w-40! font-mono sm:w-56!" spellCheck={false} autoCapitalize="none" placeholder="Route to 192.0.2.7" value={text} onChange={(e) => setText(e.target.value)} />
       <Button type="submit" disabled={!text.trim()}>
         <Search size={16} /> Route lookup
       </Button>
