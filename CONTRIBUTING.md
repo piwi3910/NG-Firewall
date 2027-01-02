@@ -272,6 +272,7 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   Add a new list with `CollectionPage` to `dialogs`. A page with editors of its own reads `at`
   from `Making`, as `vpn.tsx` does. Settings without a dialog open their page, if the menu
   says `of` which part of the configuration it is.
+- `zones.tsx`: `ZoneName` and `ZonePair` show a zone with its icon and always the same colour.
 - `index.css`: the only colours. Text: `text-ink`, `text-ink-2`, `text-soft`,
   `text-link`. Surfaces: `bg-panel`, `bg-raised`, `bg-hover`, `border-line`.
   Status: `text-good`, `text-warn`, `text-bad`, always together with a word.

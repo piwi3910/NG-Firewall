@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpToLine, ChevronDown, Copy, CornerDownRight, EllipsisVertical, List, Pencil, Plus, Power, SquareCheck, Stethoscope, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowDownToLine, ArrowUpToLine, Ban, Bot, Bug, Building2, CalendarClock, Check as CheckIcon, ChevronDown, Copy, CornerDownRight, EllipsisVertical, Filter, Gauge, Globe, Grid3x3, Hand, KeyRound, Layers, List, LockKeyhole, type LucideIcon, MapPin, Monitor, Network, Pencil, Plus, Power, Replace, Route, ScrollText, Server, ShieldAlert, ShieldCheck, SquareCheck, Stethoscope, Tag as TagIcon, Trash2, Users, X } from "lucide-react";
 import { Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -16,6 +16,7 @@ import { logPage, word } from "../search";
 import { addressNamed } from "../known";
 import { aboutService } from "../services";
 import { OffNote } from "../turn";
+import { ZoneMap, ZonePair } from "../zones";
 import { Button, Cell, Check, Choice, Dialog, IconButton, Notice, PageHead, Panel, Switch, Table, Tag, when } from "../ui";
 import { Act } from "./dashboard";
 import { useSecurityCheck } from "./securitycheck";
@@ -30,7 +31,7 @@ const list = (v: unknown) => (v as string[] | undefined) ?? [];
 const ago = (iso: string) => {
   const minutes = (Date.now() - Date.parse(iso)) / 60_000;
   const [n, unit] = minutes < 60 ? [minutes, "minute"] : minutes < 1440 ? [minutes / 60, "hour"] : [minutes / 1440, "day"];
-  return minutes < 1 ? "used just now" : `last ${new Intl.RelativeTimeFormat("en").format(-Math.floor(n as number), unit as "day")}`;
+  return minutes < 1 ? "hit just now" : `last ${new Intl.RelativeTimeFormat("en").format(-Math.floor(n as number), unit as "day")}`;
 };
 
 /** What the link to the settings of something takes along, for the way back. */
@@ -44,6 +45,9 @@ const filledBy: Record<string, string> = {
   dns: "follows host names", feed: "a list from the web", dynamic: "filled by programs, policies and monitors", interface: "follows an interface", zone: "follows a zone",
   device: "follows devices", user: "follows people", country: "follows a list of countries", tag: "follows routes",
 };
+
+/** What kind of thing an address object is, before one reads its name. */
+const objectIcons: Record<string, LucideIcon> = { static: Monitor, group: Layers, dns: Globe, feed: List, interface: Network, zone: Network, device: Monitor, user: Users, country: MapPin, tag: TagIcon };
 
 /** What is in an address object, without leaving the list. */
 function ObjectCard({ o, by }: { o: Config["addresses"][number]; by?: string }) {
@@ -133,7 +137,8 @@ function Objects({ of, config, policy }: { of: unknown; config: Config; policy: 
       {list(of).map((name) => {
         const o = addressNamed(config, name);
         const by = filledBy[o?.type ?? ""];
-        const label = <Tag mono>{by ? `${name} ↻` : name}</Tag>;
+        const Icon = objectIcons[o?.type ?? ""];
+        const label = <Tag mono>{Icon && <Icon size={12} aria-hidden className="text-soft" />}{by ? `${name} ↻` : name}</Tag>;
         if (!o) return <Fragment key={name}>{label}</Fragment>;
         return (
           <Hover key={name} card={() => <ObjectCard o={o} by={by} />}>
@@ -147,17 +152,17 @@ function Objects({ of, config, policy }: { of: unknown; config: Config; policy: 
   );
 }
 
-const Chip = ({ to, state, tone, title, children }: { to: string; state?: unknown; tone?: "good" | "warn" | "bad" | "plain"; title?: string; children: ReactNode }) => (
+const Chip = ({ icon: Icon, to, state, tone, title, children }: { icon: LucideIcon; to: string; state?: unknown; tone?: "good" | "warn" | "bad" | "plain"; title?: string; children: ReactNode }) => (
   <Link to={to} state={state} title={title ?? "Open the settings"} className="underline-offset-2 hover:underline">
-    <Tag tone={tone}>{children}</Tag>
+    <Tag tone={tone}><Icon size={12} aria-hidden />{children}</Tag>
   </Link>
 );
 
-const senderWords = (s: NonNullable<Policy["sender"]>) => (s.use === "keep" ? "no source NAT" : s.use === "address" ? `source NAT: ${s.address ?? "?"}` : "source NAT: outgoing interface");
+const senderWords = (s: NonNullable<Policy["sender"]>) => (s.use === "keep" ? "no source NAT" : s.use === "address" ? `source NAT: ${s.address ?? "?"}` : "source NAT: masquerade");
 const guardWords = (g: NonNullable<Policy["guard"]>) =>
-  `DoS protection, each source: ${[g.newPerMinute && `${g.newPerMinute} new a minute`, g.open && `${g.open} open`, g.scans && `${g.scans} targets a minute`].filter(Boolean).join(", ")}${g.then === "block" ? `, or blocked for ${g.minutes ?? 10} min` : ""}`;
+  `DoS protection per source: ${[g.newPerMinute && `${g.newPerMinute} sessions/min`, g.open && `${g.open} concurrent sessions`, g.scans && `${g.scans} destinations/min`].filter(Boolean).join(", ")}${g.then === "block" ? `, block source ${g.minutes ?? 10} min` : ""}`;
 const wayWords = (w: NonNullable<Policy["wayOut"]>) =>
-  w.normal ? "policy routing: routing table" : `policy routing: ${[w.lines?.join(", ") || w.interface || w.gateway || "any line", w.site && `through ${w.site}`, w.prefer && w.prefer !== "order" && prefer[w.prefer], w.quality].filter(Boolean).join(", ")}${w.strict ? ", or drop" : ""}`;
+  w.normal ? "policy routing: main table" : `policy routing: ${[w.lines?.join(", ") || w.interface || w.gateway || "any member", w.site && `through ${w.site}`, w.prefer && w.prefer !== "order" && prefer[w.prefer], w.quality].filter(Boolean).join(", ")}${w.strict ? ", no fallback" : ""}`;
 
 /** What a policy does besides its decision. Each part leads to its own settings. */
 function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { up: number; all: number } }) {
@@ -167,88 +172,94 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
   return (
     <span className="flex max-w-md flex-wrap gap-1.5">
       {p.sendTo?.reverseProxy && (
-        <Chip to={openAt("/reverse-proxy", "reverseProxies", p.sendTo.reverseProxy)} state={state}>
+        <Chip icon={Globe} to={openAt("/reverse-proxy", "reverseProxies", p.sendTo.reverseProxy)} state={state}>
           reverse proxy {p.sendTo.reverseProxy}
         </Chip>
       )}
       {p.sendTo?.pool && (
-        <Chip to={openAt("/server-pools", "serverPools", p.sendTo.pool)} state={state} tone={servers && servers.up === 0 ? "bad" : servers && servers.up < servers.all ? "warn" : "plain"}>
+        <Chip icon={Server} to={openAt("/server-pools", "serverPools", p.sendTo.pool)} state={state} tone={servers && servers.up === 0 ? "bad" : servers && servers.up < servers.all ? "warn" : "plain"}>
           → {p.sendTo.pool}
           {servers ? `, ${servers.up} of ${servers.all} up` : ""}
         </Chip>
       )}
       {p.sendTo?.address && (
         <Tag>
-          → {p.sendTo.address}
+          <Server size={12} aria-hidden />→ {p.sendTo.address}
           {p.sendTo.port ? `, port ${p.sendTo.port}` : ""}
         </Tag>
       )}
       {p.sendTo?.certificate && (
-        <Chip to={openAt("/certificates", "certificates", p.sendTo.certificate)} state={state}>
+        <Chip icon={KeyRound} to={openAt("/certificates", "certificates", p.sendTo.certificate)} state={state}>
           certificate {p.sendTo.certificate}
         </Chip>
       )}
       {p.webFirewall?.mode && (
-        <Chip to={p.webFirewall.profile ? openAt("/web-firewall", "webFirewall.profiles", p.webFirewall.profile) : "/web-firewall"} state={state} tone={p.webFirewall.mode === "block" ? "good" : "warn"}>
-          web firewall: {p.webFirewall.mode}
+        <Chip icon={ShieldCheck} to={p.webFirewall.profile ? openAt("/web-firewall", "webFirewall.profiles", p.webFirewall.profile) : "/web-firewall"} state={state} tone={p.webFirewall.mode === "block" ? "good" : "warn"}>
+          WAF: {p.webFirewall.mode === "block" ? "prevent" : p.webFirewall.mode}
         </Chip>
       )}
       {p.signIn?.enabled && (
-        <Chip to="/sign-in" state={state} tone="good">
+        <Chip icon={Users} to="/sign-in" state={state} tone="good">
           pre-authentication
         </Chip>
       )}
       {looks && (
-        <Chip to="/ips" state={state} tone={on ? "good" : "warn"} title={on ? undefined : "Intrusion prevention is turned off, so nothing is inspected"}>
-          {on ? `intrusions: ${p.ips}` : "intrusions: turned off"}
+        <Chip icon={ShieldAlert} to="/ips" state={state} tone={on ? "good" : "warn"} title={on ? undefined : "Intrusion prevention is disabled"}>
+          {on ? `IPS: ${p.ips === "block" ? "prevent" : p.ips}` : "IPS: engine disabled"}
         </Chip>
       )}
-      {p.ips === "off" && <Chip to="/ips" state={state}>intrusions: not inspected</Chip>}
+      {p.ips === "off" && <Chip icon={ShieldAlert} to="/ips" state={state}>IPS: disabled</Chip>}
       {p.antivirus && (
-        <Chip to="/antivirus" state={state} tone={config.antivirus?.enabled ? "good" : "warn"} title={config.antivirus?.enabled ? undefined : "Malware scanning is turned off, so nothing is scanned"}>
-          {config.antivirus?.enabled ? `malware: ${p.antivirus}` : "malware: turned off"}
+        <Chip icon={Bug} to="/antivirus" state={state} tone={config.antivirus?.enabled ? "good" : "warn"} title={config.antivirus?.enabled ? undefined : "Malware scanning is disabled"}>
+          {config.antivirus?.enabled ? `malware: ${p.antivirus}` : "malware: engine disabled"}
         </Chip>
       )}
       {p.webFilter && (
-        <Chip to={openAt("/web-filters", "webFilters", p.webFilter)} state={state} tone="good">
-          websites: {p.webFilter}
+        <Chip icon={Filter} to={openAt("/web-filters", "webFilters", p.webFilter)} state={state} tone="good">
+          web filter: {p.webFilter}
         </Chip>
       )}
       {p.tls && (
-        <Chip to="/decryption" state={state} tone={config.decryption?.enabled && (p.tls === "check" || on || (p.tls === "open" && p.antivirus && config.antivirus?.enabled)) ? "good" : "warn"}>
-          {config.decryption?.enabled ? `ssl: ${{ check: "certificates", open: "opened", "own-servers": "own servers" }[p.tls]}` : "ssl inspection turned off"}
+        <Chip icon={LockKeyhole} to="/decryption" state={state} tone={config.decryption?.enabled && (p.tls === "check" || on || (p.tls === "open" && p.antivirus && config.antivirus?.enabled)) ? "good" : "warn"}>
+          {config.decryption?.enabled ? `SSL: ${{ check: "certificate inspection", open: "full inspection", "own-servers": "inbound inspection" }[p.tls]}` : "SSL inspection disabled"}
         </Chip>
       )}
       {p.ai && (
-        <Chip to="/ai" state={state} tone={config.aiGateway?.enabled && config.decryption?.enabled ? "good" : "warn"}>
-          {!config.aiGateway?.enabled ? "ai gateway turned off" : p.ai === "gateway-only" ? "ai: only the gateway" : "ai: gateway"}
+        <Chip icon={Bot} to="/ai" state={state} tone={config.aiGateway?.enabled && config.decryption?.enabled ? "good" : "warn"}>
+          {!config.aiGateway?.enabled ? "AI gateway disabled" : p.ai === "gateway-only" ? "AI gateway, others blocked" : "AI gateway"}
         </Chip>
       )}
       {p.companyAccounts && (
-        <Chip to="/company-accounts" state={state} tone={config.decryption?.enabled ? "good" : "warn"}>
+        <Chip icon={Building2} to="/company-accounts" state={state} tone={config.decryption?.enabled ? "good" : "warn"}>
           tenant restrictions
         </Chip>
       )}
-      {p.bandwidth && <Chip to={openAt("/shaping", "bandwidths", p.bandwidth)} state={state}>shaping: {p.bandwidth}{p.bandwidthFor === "receiver" && " of the receiver"}</Chip>}
-      {p.wayOut && (p.wayOut.lines?.length || p.wayOut.site ? <Chip to="/sdwan" state={state}>{wayWords(p.wayOut)}</Chip> : <Tag>{wayWords(p.wayOut)}</Tag>)}
-      {p.sender && <Tag>{senderWords(p.sender)}</Tag>}
-      {p.guard && (p.guard.then === "block" ? <Chip to="/blocked" state={state} tone="good" title="Show who is blocked">{guardWords(p.guard)}</Chip> : <Tag>{guardWords(p.guard)}</Tag>)}
+      {p.bandwidth && <Chip icon={Gauge} to={openAt("/shaping", "bandwidths", p.bandwidth)} state={state}>shaping: {p.bandwidth}{p.bandwidthFor === "receiver" && " (destination)"}</Chip>}
+      {p.wayOut && (p.wayOut.lines?.length || p.wayOut.site ? <Chip icon={Route} to="/sdwan" state={state}>{wayWords(p.wayOut)}</Chip> : <Tag><Route size={12} aria-hidden />{wayWords(p.wayOut)}</Tag>)}
+      {p.sender && <Tag><Replace size={12} aria-hidden />{senderWords(p.sender)}</Tag>}
+      {p.guard && (p.guard.then === "block" ? <Chip icon={Hand} to="/blocked" state={state} tone="good" title="Show who is blocked">{guardWords(p.guard)}</Chip> : <Tag><Hand size={12} aria-hidden />{guardWords(p.guard)}</Tag>)}
       {(p.during ?? []).map((t) => (
-        <Chip key={t} to={openAt("/time-ranges", "timeRanges", t)} state={state}>
+        <Chip icon={CalendarClock} key={t} to={openAt("/time-ranges", "timeRanges", t)} state={state}>
           schedule: {t}
         </Chip>
       ))}
-      {p.setTag && <Chip to="/tags" state={state}>sets tag {p.setTag}</Chip>}
-      {p.addSourceTo && <Chip to={openAt("/addresses", "addresses", p.addSourceTo)} state={state}>adds source to {p.addSourceTo}</Chip>}
-      {p.log && (onFirewall ? <Chip to={logPage(p.logKeyword ? word("keyword", p.logKeyword) : word("policy", p.name))} state={state} title="Show its entries">log{p.logKeyword ? `: ${p.logKeyword}` : ""}</Chip> : <Tag>log</Tag>)}
+      {p.setTag && <Chip icon={TagIcon} to="/tags" state={state}>sets tag {p.setTag}</Chip>}
+      {p.addSourceTo && <Chip icon={Plus} to={openAt("/addresses", "addresses", p.addSourceTo)} state={state}>adds source to {p.addSourceTo}</Chip>}
+      {p.log && (onFirewall ? <Chip icon={ScrollText} to={logPage(p.logKeyword ? word("keyword", p.logKeyword) : word("policy", p.name))} state={state} title="Show its entries">log{p.logKeyword ? `: ${p.logKeyword}` : ""}</Chip> : <Tag><ScrollText size={12} aria-hidden />log</Tag>)}
     </span>
   );
 }
 
-const acts = { allow: { tone: "good", label: "allow" }, deny: { tone: "bad", label: "deny" }, reject: { tone: "bad", label: "reject" }, continue: { tone: "plain", label: "continue" }, apply: { tone: "plain", label: "rule set" } } as const;
+const acts = {
+  allow: { tone: "good", label: "allow", icon: CheckIcon, edge: "[&>td:first-child]:shadow-[inset_3px_0_0_var(--color-good)]" },
+  deny: { tone: "bad", label: "deny", icon: Ban, edge: "[&>td:first-child]:shadow-[inset_3px_0_0_var(--color-bad)]" },
+  reject: { tone: "bad", label: "reject", icon: X, edge: "[&>td:first-child]:shadow-[inset_3px_0_0_var(--color-bad)]" },
+  continue: { tone: "plain", label: "continue", icon: ArrowDown, edge: "" },
+  apply: { tone: "plain", label: "rule set", icon: Layers, edge: "" },
+} as const;
 const Decision = ({ p }: { p: Policy }) => {
-  const { tone, label } = acts[p.action];
-  return <Tag tone={tone}>{label}</Tag>;
+  const { tone, label, icon: Icon } = acts[p.action];
+  return <Tag tone={tone}><Icon size={12} strokeWidth={2.5} aria-hidden />{label}</Tag>;
 };
 
 /** The columns that rows of policies share, after the name. */
@@ -268,7 +279,7 @@ export function PolicyCells({ p, config, servers, onChange }: { p: Policy; confi
       </Cell>
       <Cell>
         <Changeable what={`the destination of ${p.name}`} onChange={to?.hostNames?.length ? undefined : at("destinations")}>
-          {to?.hostNames?.length ? <Words of={to.hostNames} /> : p.sendTo && !p.destinations?.length ? <span className="text-soft">this firewall</span> : <Objects of={p.destinations} config={config} policy={i} />}
+          {to?.hostNames?.length ? <Words of={to.hostNames} /> : p.sendTo && !p.destinations?.length ? <span className="text-soft">firewall</span> : <Objects of={p.destinations} config={config} policy={i} />}
           {to?.path && <p className="mt-1 text-xs text-soft">below {to.path}</p>}
         </Changeable>
       </Cell>
@@ -303,13 +314,13 @@ export const standardFields: Field[] = [
   nameField,
   descriptionField,
   { key: "from", label: "From zone", type: "choice", none: "Any zone", options: names("zones") },
-  { key: "to", label: "To zone", type: "choice", options: making((c, i) => [...names("zones")(c, i), { value: "firewall", label: "This firewall itself" }], "zones") },
-  ...senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: "Unchanged, no source NAT" } : f)).map((f) => ({ ...f, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
-  { ...ipsField, label: "Attacks in this traffic", none: "Do not look for them", show: (i) => i.to !== "firewall" },
-  { key: "bandwidth", label: "Traffic shaping", type: "choice", none: "Not limited", options: bandwidths, help: "For policies without a bandwidth of their own", show: (i) => i.to !== "firewall" },
+  { key: "to", label: "To zone", type: "choice", options: making((c, i) => [...names("zones")(c, i), { value: "firewall", label: "Firewall (local)" }], "zones") },
+  ...senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: "No source NAT" } : f)).map((f) => ({ ...f, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
+  { ...ipsField, label: "IPS action", none: "Disabled", show: (i) => i.to !== "firewall" },
+  { key: "bandwidth", label: "Traffic shaping", type: "choice", none: "Unlimited", options: bandwidths, help: "For policies without a traffic shaper", show: (i) => i.to !== "firewall" },
   ...wayOutFields.map((f) => ({ ...f, more: true, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
-  { key: "quiet", label: "Do not log what is blocked by default", type: "check", more: true },
-  { ...keywordField, help: "For what is blocked by default", more: true },
+  { key: "quiet", label: "Do not log implicit deny", type: "check", more: true },
+  { ...keywordField, help: "For implicit deny", more: true },
   disabledField,
 ];
 
@@ -322,7 +333,17 @@ const storedOrder = () => {
   }
 };
 
-const title = (zone: string, any: string) => (zone === "firewall" ? "this firewall" : zone || any);
+const mapKey = "kvguard-policies-map";
+/** What somebody chose, or else whether the map leaves room for the list. */
+const storedMap = () => {
+  try {
+    return localStorage.getItem(mapKey);
+  } catch {
+    return null;
+  }
+};
+
+const title = (zone: string, any: string) => (zone === "firewall" ? "firewall" : zone || any);
 
 export function Policies() {
   const draft = useDraft();
@@ -339,6 +360,7 @@ export function Policies() {
   const [picked, setPicked] = useState<string[]>([]);
   const [dropping, setDropping] = useState(false); // asks before it deletes several
   const [flat, setFlat] = useState(storedOrder);
+  const [map, setMap] = useState(storedMap);
   const go = useNavigate();
   const [standard, setStandard] = useState<Item | null>(null);
   const [leaving, setLeaving] = useState("");
@@ -449,15 +471,31 @@ export function Policies() {
       c.standards = all.filter((x) => !(x.quiet === false && Object.keys(x).every((k) => ["name", "from", "to", "quiet"].includes(k)) && !all.some((y) => y !== x && !y.from && y.to === x.to && y.quiet)));
       if (c.standards.length === 0) delete c.standards;
     });
+  const countOf = (name: string) => {
+    const h = hits.data?.find((x) => x.name === name);
+    return h && (h.total ?? h.matches);
+  };
+  const allMatches = policies.reduce((n, p) => n + (countOf(p.name) ?? 0), 0);
+  const mapped = own.length > 0 && (map ? map === "1" : own.length <= 8);
   const uses = (name: string) => {
+    const share = allMatches ? (countOf(name) ?? 0) / allMatches : 0;
     const h = hits.data?.find((h) => h.name === name);
     const hint = advice.data?.findings.find((f) => f.kind === "policy" && !f.accepted && f.path?.[1] === name.split(".")[0] && f.path?.[0] === "policies");
     return (
       <>
         {h && (
-          <p title={`${h.matches.toLocaleString()} new connections since the last commit${h.since ? `, ${(h.total ?? 0).toLocaleString()} since ${when(h.since)}` : ""}`}>{(h.total ?? h.matches).toLocaleString()}</p>
+          <div className="w-24 2xl:w-40">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-2 whitespace-nowrap">
+              <span title={`${h.matches.toLocaleString()} new connections since the last commit${h.since ? `, ${(h.total ?? 0).toLocaleString()} since ${when(h.since)}` : ""}`}>{(h.total ?? h.matches).toLocaleString()}</span>
+              {h.since && <span className="text-xs text-soft">{h.last ? ago(h.last) : "no hits"}</span>}
+            </p>
+            {allMatches > 0 && (
+              <div title={`${new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 }).format(share)} of all hits`} className="mt-1 h-1 overflow-hidden rounded-full bg-hover">
+                <div className="h-full rounded-full bg-receive" style={{ width: `${share * 100}%`, minWidth: share ? 2 : 0 }} />
+              </div>
+            )}
+          </div>
         )}
-        {h?.since && <p className="text-xs whitespace-nowrap text-soft">{h.last ? ago(h.last) : "never used"}</p>}
         {hint && (
           <Link className="text-xs whitespace-nowrap text-link" to="/security-check" title={hint.title}>
             Advice
@@ -473,13 +511,12 @@ export function Policies() {
   const span = 7 + (onFirewall ? 1 : 0);
 
   /** The rule at the end of each pair, which nobody can take away. */
-  const Blocked = ({ a, b }: { a: string; b: string }) => {
+  const Blocked = ({ a, b, short = false }: { a: string; b: string; /** Only its log. */ short?: boolean }) => {
     const quiet = !!standardOf(config, a, b, "quiet")?.quiet;
     return (
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Tag tone="bad">block</Tag>
-        <span>everything else</span>
-        <Check checked={!quiet} disabled={!operate || edit.isPending} aria-label={`Log what is blocked by default from ${a} to ${title(b, "")}`} onChange={(e) => setQuiet(a, b, !e.target.checked)}>
+        {!short && <Tag tone="bad"><Ban size={12} strokeWidth={2.5} aria-hidden />implicit deny</Tag>}
+        <Check checked={!quiet} disabled={!operate || edit.isPending} aria-label={`Log implicit deny from ${a} to ${title(b, "")}`} onChange={(e) => setQuiet(a, b, !e.target.checked)}>
           Log
         </Check>
       </span>
@@ -492,8 +529,8 @@ export function Policies() {
     const sender = standardOf(config, a, b, "sender");
     const way = standardOf(config, a, b, "wayOut");
     const ips = standardOf(config, a, b, "ips");
-    const said = [sender?.sender && senderWords(sender.sender), way?.wayOut && wayWords(way.wayOut), ips?.ips && ips.ips !== "off" && `intrusions: ${ips.ips}`].filter(Boolean);
-    return <span className="text-xs font-normal text-soft">{said.length > 0 && `Standard: ${said.join(" · ")}`}</span>;
+    const said = [sender?.sender && senderWords(sender.sender), way?.wayOut && wayWords(way.wayOut), ips?.ips && ips.ips !== "off" && `IPS: ${ips.ips === "block" ? "prevent" : ips.ips}`].filter(Boolean);
+    return <span className="text-xs font-normal text-soft">{said.length > 0 && `Zone defaults: ${said.join(" · ")}`}</span>;
   };
   const openStandard = (a: string, b: string) => {
     const mine = config.standards?.find((s) => s.from === a && s.to === b) ?? config.standards?.find((s) => !s.from && s.to === b);
@@ -507,20 +544,20 @@ export function Policies() {
     <CollectionPage
       part
       name="standards"
-      noun="standard"
-      title="Standards between zones"
+      noun="zone default"
+      title="Zone defaults"
       about="Used by all policies between two zones that say nothing else."
       ordered
-      empty="No standards. Traffic keeps its source address, follows the routing table and is not inspected."
+      empty="No zone defaults: no source NAT, main routing table, no inspection."
       fresh={() => ({ name: "", to: "" })}
       columns={[
         nameColumn,
         { head: "Zones", cell: (i) => `${title(String(i.from ?? ""), "any zone")} → ${title(String(i.to), "?")}` },
         { head: "Source NAT", cell: (i) => (i.sender ? senderWords(i.sender as NonNullable<Policy["sender"]>) : <span className="text-soft">none</span>) },
-        { head: "Policy routing", cell: (i) => (i.wayOut ? wayWords(i.wayOut as NonNullable<Policy["wayOut"]>) : <span className="text-soft">routing table</span>) },
-        { head: "Intrusions", cell: (i) => (i.ips ? String(i.ips) : <span className="text-soft">not inspected</span>) },
-        { head: "Traffic shaping", cell: (i) => (i.bandwidth ? String(i.bandwidth) : <span className="text-soft">not limited</span>) },
-        { head: "Default block", cell: (i) => (i.quiet ? "not logged" : i.logKeyword ? `logged: ${String(i.logKeyword)}` : <span className="text-soft">logged</span>) },
+        { head: "Policy routing", cell: (i) => (i.wayOut ? wayWords(i.wayOut as NonNullable<Policy["wayOut"]>) : <span className="text-soft">main table</span>) },
+        { head: "IPS", cell: (i) => (i.ips && i.ips !== "off" ? (i.ips === "block" ? "prevent" : String(i.ips)) : <span className="text-soft">disabled</span>) },
+        { head: "Traffic shaping", cell: (i) => (i.bandwidth ? String(i.bandwidth) : <span className="text-soft">unlimited</span>) },
+        { head: "Implicit deny", cell: (i) => (i.quiet ? "not logged" : i.logKeyword ? `logged: ${String(i.logKeyword)}` : <span className="text-soft">logged</span>) },
       ]}
       fields={standardFields}
     />
@@ -556,7 +593,7 @@ export function Policies() {
       data-order={i}
       data-policy={p.name}
       aria-selected={picked.includes(p.name)}
-      className={`${p.disabled ? "[&>td:not(:first-child):not(:last-child)]:opacity-50" : ""} ${picked.includes(p.name) ? "[&>td]:bg-[var(--az-selected-bg)]!" : ""}`}
+      className={`${p.disabled ? "" : acts[p.action].edge} ${p.disabled ? "[&>td:not(:first-child):not(:last-child)]:opacity-50" : ""} ${picked.includes(p.name) ? "[&>td]:bg-[var(--az-selected-bg)]!" : ""}`}
       onClick={(e) => {
         // A click on the row itself picks it, with Ctrl, ⌘ or Shift next to others.
         if (!mine || (e.target as Element).closest("a, button, input, dialog") || !e.currentTarget.contains(e.target as Node) || getSelection()?.toString()) return;
@@ -576,10 +613,10 @@ export function Policies() {
             <div className="flex items-start gap-1.5">
               {operate && !central && !narrowed && all.length > 1 && <Handle name={p.name} at={all.indexOf(i)} of={all} busy={edit.isPending} onMove={(to) => move(all, i, to)} />}
               <span className="flex h-6 shrink-0 items-center gap-1.5">
-              <Switch on={!p.disabled} label={`${p.name} is used`} title={p.disabled ? "Turned off. Click to use it" : "In use. Click to turn it off"} disabled={!mine || edit.isPending} onClick={() => turn([p.name], !!p.disabled)} />
+              <Switch on={!p.disabled} label={`${p.name} enabled`} title={p.disabled ? "Disabled. Click to enable" : "Enabled. Click to disable"} disabled={!mine || edit.isPending} onClick={() => turn([p.name], !!p.disabled)} />
               {flat && <span className="w-5 text-right text-xs text-soft tabular-nums">{i + 1}</span>}
             </span>
-            <div className="min-w-0 pt-0.5">
+            <div className="min-w-0 pt-0.5 2xl:min-w-32">
                 <span className="font-medium">{p.name}</span>
                 {touched && (
                   <span className="ml-2">
@@ -587,7 +624,7 @@ export function Policies() {
                   </span>
                 )}
                 <OffNote off={!!p.disabled} path={["policies", p.name]} className="ml-2" />
-                {flat && <p className="text-xs text-ink-2">{title(p.from, "any zone")} → {title(goal(p), p.sendTo ? "its servers" : "any zone")}</p>}
+                {flat && <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-2"><ZonePair config={config} from={p.from} to={goal(p)} other={p.sendTo ? "its servers" : "any zone"} /></p>}
               {p.description && <p className="text-xs text-soft">{p.description}</p>}
                 {central && (
                   <div className="mt-1.5">
@@ -656,6 +693,37 @@ export function Policies() {
     );
   };
 
+  type Group = (typeof groups)[number];
+  const bare = groups.filter((g) => g.all.length === 0);
+  const gap = (
+    <tr aria-hidden>
+      <td colSpan={span} className="h-3 bg-page p-0!" />
+    </tr>
+  );
+  const buttons = (g: Group) =>
+    operate && (
+      <span className="ml-auto flex shrink-0 items-center">
+        {!!g.from && !!g.to && g.to !== "firewall" && (
+          <Button look="quiet" className="py-1!" aria-label={`Zone defaults from ${g.from} to ${g.to}`} onClick={() => openStandard(g.from, g.to)}>
+            Zone defaults
+          </Button>
+        )}
+        <Button look="quiet" className="py-1!" aria-label={`Add policy: ${title(g.from, "any zone")} → ${title(g.to, g.from ? "its servers" : "any zone")}`} onClick={() => add({ from: g.from, to: g.to })}>
+          <Plus size={16} /> Add
+        </Button>
+      </span>
+    );
+  const opened = (g: Group) =>
+    g.to === "firewall" &&
+    access(g.from).length > 0 && (
+      <span className="flex flex-wrap items-center gap-2">
+        <Tag tone="good"><CheckIcon size={12} strokeWidth={2.5} aria-hidden />allow</Tag> {access(g.from).join(", ")}
+        <Link className="text-xs text-link" to={openAt("/zones", "zones", g.from)} state={{ back: { to: "/policies", label: "Policies" } }}>
+          local services of the zone
+        </Link>
+      </span>
+    );
+
   const filtered = narrowed || !!zones.from || !!zones.to;
   const inOrder = policies.flatMap((p, i) => (matches(p) && (!zones.from || !p.from || p.from === zones.from) && (!zones.to || !goal(p) || goal(p) === zones.to) ? i : []));
   const chosen = policies.filter((p) => picked.includes(p.name));
@@ -677,11 +745,11 @@ export function Policies() {
 
   return (
     <>
-      <PageHead title="Policies" about="The first match from the top decides. Each pair ends with a block.">
+      <PageHead title="Policies" about="The first match from the top decides. Each zone pair ends with an implicit deny.">
         {onFirewall && (
           <Link to="/troubleshoot" className="no-underline!">
             <Button tabIndex={-1}>
-              <Stethoscope size={16} /> Test a connection
+              <Stethoscope size={16} /> Policy lookup
             </Button>
           </Link>
         )}
@@ -715,7 +783,7 @@ export function Policies() {
           ]}
         />
         <Choice
-          label="Arrange"
+          label="View"
           value={flat ? "order" : "zones"}
           onChange={(v) => {
             setFlat(v === "order");
@@ -726,101 +794,127 @@ export function Policies() {
             }
           }}
           options={[
-            { value: "zones", label: "By zones" },
-            { value: "order", label: "In order" },
+            { value: "zones", label: "By zone pair" },
+            { value: "order", label: "By sequence" },
           ]}
         />
-        <Select label="From zone" className="w-auto!" value={zones.from} onChange={(from) => setZones({ ...zones, from })} options={[{ value: "", label: "From any zone" }, ...config.zones.map((z) => ({ value: z.name, label: `From ${z.name}` }))]} />
-        <Select label="To zone" className="w-auto!" value={zones.to} onChange={(to) => setZones({ ...zones, to })} options={[{ value: "", label: "To any zone" }, ...config.zones.map((z) => ({ value: z.name, label: `To ${z.name}` })), { value: "firewall", label: "To this firewall" }]} />
+        {own.length > 0 && (
+          <Button
+            aria-pressed={mapped}
+            className={mapped ? "bg-hover!" : ""}
+            onClick={() => {
+              setMap(mapped ? "0" : "1");
+              try {
+                localStorage.setItem(mapKey, mapped ? "0" : "1");
+              } catch {
+                // It lasts until the page is loaded again.
+              }
+            }}
+          >
+            <Grid3x3 size={16} /> Zone map
+          </Button>
+        )}
+        {!mapped && (
+          <>
+            <Select label="From zone" className="w-auto!" value={zones.from} onChange={(from) => setZones({ ...zones, from })} options={[{ value: "", label: "From any zone" }, ...config.zones.map((z) => ({ value: z.name, label: `From ${z.name}` }))]} />
+            <Select label="To zone" className="w-auto!" value={zones.to} onChange={(to) => setZones({ ...zones, to })} options={[{ value: "", label: "To any zone" }, ...config.zones.map((z) => ({ value: z.name, label: `To ${z.name}` })), { value: "firewall", label: "To firewall" }]} />
+          </>
+        )}
         <input aria-label="Search policies" type="search" className="field min-w-48 flex-1" placeholder="Name, address, server, check" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
-      <Panel>
-        <Table filtered head={["Name", "Source", "Destination", "Service or app", "Action", "Then", ...(onFirewall ? ["Matches"] : []), ""]} empty={narrowed ? (kind === "addresses" && !words.length && !zones.from && !zones.to ? "No policy translates addresses by itself. What holds for whole zones and networks is below." : "Nothing matches.") : "No zones yet. Add them on the page Zones, and each pair shows here."}>
+      {mapped && <ZoneMap config={config} goal={goal} hits={countOf} from={zones.from} to={zones.to} onPick={setZones} />}
+      {mapped && (zones.from || zones.to) && (
+        <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-ink-2">
+          Only <ZonePair config={config} from={zones.from} to={zones.to} />
+          <Button look="quiet" className="py-1!" onClick={() => setZones({ from: "", to: "" })}>
+            <X size={14} /> Show all
+          </Button>
+        </p>
+      )}
+      <Panel className="max-2xl:[&_td]:px-2 max-2xl:[&_th]:px-2">
+        <Table filtered head={["Name", "Source", "Destination", "Service or app", "Action", "Then", ...(onFirewall ? ["Hit count"] : []), ""]} empty={narrowed ? (kind === "addresses" && !words.length && !zones.from && !zones.to ? "No policy translates addresses by itself. What holds for whole zones and networks is below." : "No matching policies.") : "No zones yet. Add them on the page Zones, and each pair shows here."}>
           {flat
             ? [
                 ...inOrder.map((i) => row(i, filtered ? [] : inOrder)),
                 <tr key="block" data-block="all">
                   <td colSpan={span} className="py-2! text-sm text-soft shadow-[inset_3px_0_0_var(--az-bad-strong)]">
                     <span className="flex items-center gap-3 pl-6">
-                      <Tag tone="bad">block</Tag> everything else between zones
+                      <Tag tone="bad"><Ban size={12} strokeWidth={2.5} aria-hidden />implicit deny</Tag> between all zones
                     </span>
                   </td>
                 </tr>,
               ]
-            : groups.map((g) => {
-            const pair = `${title(g.from, "any zone")} → ${title(g.to, g.from ? "its servers" : "any zone")}`;
-            const real = !!g.from && !!g.to;
-            const fold = folded.includes(g.key);
-            const head = (
-              <button type="button" aria-expanded={!fold} disabled={!g.all.length} className="flex min-w-0 items-center gap-x-2 text-left font-medium text-ink" onClick={() => setFolded(fold ? folded.filter((f) => f !== g.key) : [...folded, g.key])}>
-                <ChevronDown size={16} aria-hidden className={`${fold ? "-rotate-90" : ""} ${g.all.length ? "" : "invisible"}`} />
-                {pair}
-              </button>
-            );
-            const buttons = operate && (
-              <span className="ml-auto flex shrink-0 items-center">
-                {real && g.to !== "firewall" && (
-                  <Button look="quiet" className="py-1!" aria-label={`Standard from ${g.from} to ${g.to}`} onClick={() => openStandard(g.from, g.to)}>
-                    Standard
-                  </Button>
-                )}
-                <Button look="quiet" className="py-1!" aria-label={`Add policy: ${pair}`} onClick={() => add({ from: g.from, to: g.to })}>
-                  <Plus size={16} /> Add
-                </Button>
-              </span>
-            );
-            const opened = g.to === "firewall" && access(g.from).length > 0 && (
-              <span className="flex flex-wrap items-center gap-2">
-                <Tag tone="good">allow</Tag> {access(g.from).join(", ")}
-                <Link className="text-xs text-link" to={openAt("/zones", "zones", g.from)} state={{ back: { to: "/policies", label: "Policies" } }}>
-                  set in the zone
-                </Link>
-              </span>
-            );
-            // A pair without policies takes one line, with its block in it.
-            if (g.all.length === 0)
-              return (
-                <tr key={g.key} data-group={g.key}>
-                  <td colSpan={span} className="bg-raised py-1!">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                      <span className="min-w-52">{head}</span>
-                      {opened}
-                      <Blocked a={g.from} b={g.to} />
-                      <Standards a={g.from} b={g.to} />
-                      {buttons}
-                    </div>
-                  </td>
-                </tr>
-              );
-            return (
-              <Fragment key={g.key}>
-                <tr data-group={g.key}>
-                  <td colSpan={span} className="bg-raised py-1!">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                      {head}
-                      <span className="text-xs text-soft">
-                        {real ? <Standards a={g.from} b={g.to} /> : g.from ? "The zone of the servers is not known" : "These also count for the pairs below, before their own policies"}
-                      </span>
-                      {fold && real && <Blocked a={g.from} b={g.to} />}
-                      {buttons}
-                    </div>
-                  </td>
-                </tr>
-                {!fold &&
-                  g.of.map((i) => row(i, g.all))}
-                {!fold && real && (
-                  <tr data-block={g.key}>
-                    <td colSpan={span} className="py-1.5! shadow-[inset_3px_0_0_var(--az-bad-strong)]">
-                      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 pl-6">
-                        {opened}
-                        <Blocked a={g.from} b={g.to} />
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            );
-          })}
+            : [
+                ...groups.filter((g) => g.all.length > 0).map((g, n) => {
+                  const real = !!g.from && !!g.to;
+                  const fold = folded.includes(g.key);
+                  return (
+                    <Fragment key={g.key}>
+                      {n > 0 && gap}
+                      <tr data-group={g.key}>
+                        <td colSpan={span} className="bg-raised py-1.5!">
+                          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                            <button type="button" aria-expanded={!fold} className="flex min-w-0 items-center gap-x-2 text-left font-semibold text-ink" onClick={() => setFolded(fold ? folded.filter((f) => f !== g.key) : [...folded, g.key])}>
+                              <ChevronDown size={16} aria-hidden className={fold ? "-rotate-90" : ""} />
+                              <ZonePair config={config} from={g.from} to={g.to} other={g.from ? "its servers" : "any zone"} />
+                            </button>
+                            <span className="text-xs text-soft">
+                              {real ? <Standards a={g.from} b={g.to} /> : g.from ? "Destination zone unknown" : "These also count for the pairs below, before their own policies"}
+                            </span>
+                            {fold && real && <Blocked a={g.from} b={g.to} />}
+                            {buttons(g)}
+                          </div>
+                        </td>
+                      </tr>
+                      {!fold && g.of.map((i) => row(i, g.all))}
+                      {!fold && real && (
+                        <tr data-block={g.key}>
+                          <td colSpan={span} className="bg-bad/6 py-1.5! shadow-[inset_3px_0_0_var(--color-bad)]">
+                            <div className="flex flex-wrap items-center gap-x-6 gap-y-1 pl-6">
+                              {opened(g)}
+                              <Blocked a={g.from} b={g.to} />
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                }),
+                // Pairs without policies stand together, so that they do not hide those that have some.
+                ...(bare.length > 0
+                  ? [
+                      <Fragment key="bare">
+                        {bare.length < groups.length && gap}
+                        <tr>
+                          <td colSpan={span} className="p-3!">
+                            <p className="mb-2 flex items-center gap-2 text-sm text-ink-2">
+                              <span className="font-medium text-ink">Zone pairs without policies</span>
+                              <Ban size={14} aria-hidden className="text-bad" /> implicit deny, except local services of the zone
+                            </p>
+                            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,26rem),1fr))] gap-2">
+                              {bare.map((g) => (
+                                <div key={g.key} data-group={g.key} className="flex flex-wrap items-center gap-x-3 rounded-md border border-line bg-raised py-0.5 pr-1 pl-3">
+                                  <span className="flex min-w-0 items-center gap-2 font-medium text-ink">
+                                    <ZonePair config={config} from={g.from} to={g.to} />
+                                  </span>
+                                  {g.to === "firewall" && access(g.from).length > 0 && (
+                                    <Link to={openAt("/zones", "zones", g.from)} state={{ back: { to: "/policies", label: "Policies" } }} title={`${g.from} allows the local services ${access(g.from).join(", ")}`} className="min-w-0 flex-1 basis-0 truncate text-xs text-good">
+                                      {access(g.from).join(", ")}
+                                    </Link>
+                                  )}
+                                  <span className="ml-auto flex items-center gap-1">
+                                    <Blocked a={g.from} b={g.to} short />
+                                    {buttons(g)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      </Fragment>,
+                    ]
+                  : []),
+              ]}
         </Table>
         {chosen.length > 0 && (
           <div role="toolbar" aria-label="Chosen policies" className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-line-strong bg-raised px-4 py-2 text-sm">
@@ -834,8 +928,8 @@ export function Policies() {
                 {onFirewall && <Button look="quiet" className="py-1!" onClick={() => void go(logPage(word("policy", chosen[0]!.name)))}><List size={14} /> Show in the log</Button>}
               </>
             )}
-            {chosen.some((p) => p.disabled) && <Button look="quiet" className="py-1!" onClick={() => turn(picked, true)}><Power size={14} /> Turn on</Button>}
-            {chosen.some((p) => !p.disabled) && <Button look="quiet" className="py-1!" onClick={() => turn(picked, false)}><Power size={14} /> Turn off</Button>}
+            {chosen.some((p) => p.disabled) && <Button look="quiet" className="py-1!" onClick={() => turn(picked, true)}><Power size={14} /> Enable</Button>}
+            {chosen.some((p) => !p.disabled) && <Button look="quiet" className="py-1!" onClick={() => turn(picked, false)}><Power size={14} /> Disable</Button>}
             <Button look="quiet" className="py-1!" onClick={() => (chosen.length === 1 ? setLeaving(chosen[0]!.name) : setDropping(true))}><Trash2 size={14} /> Delete</Button>
             <span className="ml-auto text-xs text-soft max-lg:hidden">Click with Ctrl, ⌘ or Shift to choose more</span>
             <IconButton label="Choose none" onClick={() => setPicked([])}><X size={16} /></IconButton>
@@ -848,7 +942,7 @@ export function Policies() {
       {menu && target && (
         <NearMenu label={`More for ${target.name}`} at={menu.at} onClose={() => setMenu(null)}>
           <Act icon={Pencil} onClick={() => setOpen({ item: target as unknown as Item, isNew: false })}>Edit</Act>
-          <Act icon={Power} onClick={() => turn([target.name], !!target.disabled)}>{target.disabled ? "Turn on" : "Turn off"}</Act>
+          <Act icon={Power} onClick={() => turn([target.name], !!target.disabled)}>{target.disabled ? "Enable" : "Disable"}</Act>
           <Act icon={Copy} onClick={() => copy(target.name)}>Duplicate</Act>
           <hr className="my-1 border-line" />
           <Act icon={ArrowUpToLine} onClick={() => insert(target, false)}>Add a policy above</Act>
@@ -893,14 +987,14 @@ export function Policies() {
           </div>
         </Dialog>
       )}
-      <p className="mt-3 text-xs text-soft">The block at the end of each pair cannot be removed. Services such as DHCP or a VPN open what they need on this firewall by themselves.{kind !== "addresses" && <> Networks that are swapped as a whole, and IPv4 for devices with only IPv6, are in the view <Link className="text-link" to="?view=addresses">Address translation</Link>.</>}</p>
+      <p className="mt-3 text-xs text-soft">The implicit deny of a zone pair cannot be removed. Services such as DHCP or a VPN open what they need on this firewall by themselves.{kind !== "addresses" && <> Networks that are swapped as a whole, and IPv4 for devices with only IPv6, are in the view <Link className="text-link" to="?view=addresses">Address translation</Link>.</>}</p>
       {standards}
       {kind === "addresses" && <NetworkTranslation />}
       {removal}
       {open && dialog(open.item, open.isNew, () => setOpen(null))}
       {standard && (
         <Editor
-          title={`Standard: ${title(String(standard.from ?? ""), "any zone")} → ${String(standard.to)}`}
+          title={`Zone defaults: ${title(String(standard.from ?? ""), "any zone")} → ${String(standard.to)}`}
           fields={standardFields}
           initial={standard}
           config={config}
