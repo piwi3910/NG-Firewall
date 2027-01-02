@@ -42,11 +42,21 @@ const Kind = ({ machine }: { machine: boolean }) => {
   );
 };
 
-/** The logo of an app, or a neutral picture where its makers do not let us show theirs. */
+/** The logo of an app, which leads to its makers as some of them ask, or a neutral picture where it has none. */
 const Logo = ({ app }: { app: App }) => {
   const Icon = app.machine ? Monitor : Box;
+  const box = "flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-raised text-soft";
+  if (!app.logo)
+    return (
+      <span className={box}>
+        <Icon size={20} aria-hidden />
+      </span>
+    );
+  // The link Website says the same in words, so keyboards and screen readers need only that one.
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-raised text-soft">{app.logo ? <img src={app.logo} alt="" className="size-8 object-contain" /> : <Icon size={20} aria-hidden />}</span>
+    <a href={app.website} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden className={box}>
+      <img src={app.logo} alt="" className="size-8 object-contain" />
+    </a>
   );
 };
 
@@ -432,6 +442,7 @@ export function Catalog() {
               </li>
             ))}
           </ul>
+          <p className="mt-4 text-xs text-soft">Names and logos belong to their owners, who are not connected to Kuvryn Guard and do not endorse it.</p>
         </section>
         {left.length > 0 && (
           <Panel title="Data left behind">
