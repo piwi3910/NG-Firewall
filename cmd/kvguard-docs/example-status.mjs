@@ -294,6 +294,15 @@ export const status = {
     { name: "eth3", mac: "02:00:00:00:00:04", up: true, kind: "sfp", card: "Intel X710 10GbE SFP+", speedMbps: 10000, addresses: [], rxBytes: 21e9, txBytes: 19e9 },
     { name: "wlan0", mac: "02:00:00:00:00:05", up: true, kind: "wifi", card: "MediaTek MT7922 802.11ax", addresses: [], rxBytes: 9e9, txBytes: 17e9 },
   ],
+  "/status/spanning-tree": () => [
+    {
+      bridge: "lab", protocol: "rstp", bridgeId: "61440/02:00:00:00:00:e2", rootId: "32768/02:00:00:00:10:01", root: false, rootPort: "eth2", rootCost: 20000, topologyChanges: 3, lastChange: ago(95), lastChangePort: "eth2",
+      ports: [
+        { name: "eth2", role: "root", state: "forwarding", edge: false, cost: 20000, neighbor: "rstp", designatedBridge: "32768/02:00:00:00:10:01", bpdusReceived: 2868, bpdusSent: 5 },
+        { name: "eth3", role: "designated", state: "forwarding", edge: true, cost: 20000, designatedBridge: "61440/02:00:00:00:00:e2", bpdusReceived: 0, bpdusSent: 2871 },
+      ],
+    },
+  ],
   "/status/wifi": [
     {
       name: "wlan0", driver: "mt7921e", device: "14c3:0616", active: true, state: "sending", country: "BE", roles: ["client", "access-point"], maxNetworks: 1, together: "any-channel", fourAddress: false, band: "5", channel: 36, width: 80,

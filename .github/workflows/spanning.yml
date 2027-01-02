@@ -1,0 +1,25 @@
+# Makes real loops around a bridge, with the spanning tree service as systemd starts it on a
+# firewall. Apart from the other traffic tests, because the kernel asks /sbin/bridge-stp only
+# outside of network namespaces.
+name: Spanning tree
+on:
+  pull_request:
+    paths: [internal/spanning/**, cmd/kvguard-stp/**, packaging/build-mstpd.sh, packaging/files/bridge-stp, packaging/units/kvguard-stp.service, test/spanning/**, .github/workflows/spanning.yml]
+  push:
+    tags: ['[0-9]+.[0-9]+.0'] # minor and major releases
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  loops:
+    concurrency: { group: "spanning-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - run: |
+          CGO_ENABLED=0 go build -o build/ ./cmd/kvguard-stp
+          packaging/build-mstpd.sh build/mstpd
+          sudo test/spanning/run.py

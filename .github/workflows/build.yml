@@ -86,7 +86,7 @@ jobs:
         run: REAL_LISTS=yes go test -count=1 -v -run RealLists ./internal/websites
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
-      - run: shellcheck operator/*.sh packaging/build-*.sh packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/zerotier-networks packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd packaging/modules/platform/former-paths test/security/*.sh test/storage/*.sh iso/*.sh test/iso/*.sh
+      - run: shellcheck operator/*.sh packaging/build-*.sh packaging/files/bridge-stp packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/zerotier-networks packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd packaging/modules/platform/former-paths test/security/*.sh test/storage/*.sh iso/*.sh test/iso/*.sh
       - run: shellcheck -x iso/board/build.sh
       - uses: actions/upload-artifact@v7
         with:

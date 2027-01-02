@@ -448,6 +448,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", n.Interface, model.Str(n.System), port, strings.Join(model.List(n.Kinds), ", "), model.Str(n.Address))
 			}
 		})
+	case "spanning-tree":
+		return c.showSpanningTree(ctx)
 	case "map":
 		var m api.NetworkMap
 		r, err := c.Client.GetNetworkMap(ctx)

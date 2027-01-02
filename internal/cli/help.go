@@ -41,6 +41,7 @@ var operational = []command{
 		leaf("acceleration", "Accelerated connections to other sites, and what compression saves"),
 		leaf("controllers", "Switches and access points, their ports and Wi-Fi networks"),
 		leaf("lldp", "Switches and other equipment at the ports"),
+		leaf("spanning-tree", "Root bridge, and role and state of each port, of the bridges with spanning tree"),
 		leaf("map", "Switches and access points, and how they are connected"),
 		leaf("mobile", "4G and 5G connections"),
 		{word: "wifi", help: "Wi-Fi cards, what they can do and who is connected", next: []command{
