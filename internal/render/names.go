@@ -88,10 +88,6 @@ forward-zone:
 		Answers: netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), unboundPort)})
 }
 
-func hasOption(d api.DhcpServer, code string) bool {
-	return slices.ContainsFunc(model.List(d.Options), func(o api.DhcpOption) bool { return o.Code == code })
-}
-
 func relayed(c model.Config) []string {
 	var out []string
 	for _, r := range model.List(c.DhcpRelay) {

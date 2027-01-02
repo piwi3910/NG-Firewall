@@ -14,4 +14,9 @@ export const texts = {
       "- API clients, Prometheus and the Kubernetes operator should have the port in their URL. Without it, they work until something is published on port 443",
   },
   power: { doc: "troubleshooting", text: "Restarts or powers off the firewall. All traffic stops, unless a cluster takes over. Shut down before you disconnect the power. A draft without a commit is kept." },
+  url: { doc: "users", text: 
+      "External URL of this web interface, such as `https://fw.example.com`. OpenID Connect and SAML providers send the browser back to it, so the redirect URIs under Authentication are made from it.\n" +
+      "\n" +
+      "Google and Microsoft accept only HTTPS with a real domain name, not an IP address. The name has to resolve for the browser, not on the internet.",
+  },
 } satisfies Record<string, Topic>;

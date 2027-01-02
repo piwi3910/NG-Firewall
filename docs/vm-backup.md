@@ -57,7 +57,7 @@ knows object storage such as S3. For the others, the firewall stands in between 
 - Each backup holds everything, but later ones only send and store what changed.
 - Older backups than those to keep are deleted. The last complete one always stays. The space at the destination is free a day or
   more later.
-- When you delete a container or machine, it leaves its schedules. A schedule that was only for it goes too. What is stored stays.
+- When you delete a container or machine, it leaves its schedules. A schedule that was only for it goes too. What is stored stays, also if you delete its data on the firewall.
 
 **Back up now** runs a schedule at once, and so does `workload-backup run nightly`.
 

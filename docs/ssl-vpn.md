@@ -14,7 +14,7 @@ of the firewall. The portal is off until you turn it on, and uses no memory whil
        [certificate](certificates.md) for both. A `*` needs a proof with DNS.
     2. **Remote access › SSL VPN**: choose **On**. Under **Settings**, enter the name, the certificate and the
        zones that may reach it, such as `outside`.
-    3. **Add app** for each thing to open, and choose who sees it.
+    3. **Add application** for each thing to open, and choose who sees it.
     4. Review and commit.
 
     ![The page SSL VPN](images/gui/ssl-vpn/ssl-vpn.png)
@@ -38,8 +38,8 @@ of the firewall. The portal is off until you turn it on, and uses no memory whil
 
 | What | Where you add it | How it opens |
 | --- | --- | --- |
-| A website inside | **Add app** on the page SSL VPN | In a new tab, under a name of its own such as `nas.vpn.example.com` |
-| The screen of a computer | **Add app**, with **Remote desktop (VNC)** | In the browser |
+| A website inside | **Add application** on the page SSL VPN | In a new tab, under a name of its own such as `nas.vpn.example.com` |
+| The screen of a computer | **Add application**, with **Remote desktop (VNC)** | In the browser |
 | A terminal on a server | A server of the [SSH bastion](ssh-bastion.md), with **Publish on the SSL VPN portal** | In the browser. The bastion itself can stay off |
 | A website that you already publish | A policy with [Pre-authentication](visitor-sign-in.md), with **Publish on the SSL VPN portal** | In a new tab |
 

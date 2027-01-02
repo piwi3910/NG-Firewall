@@ -44,6 +44,28 @@ until you set it:
 A destination that is away never slows the firewall down. Entries wait in memory,
 up to a limit, and `show telemetry` counts what was lost.
 
+## Traces of DNS queries
+
+While [DNS filtering](dns-filtering.md) is on, its resolver can send an OpenTelemetry trace of single queries, to see why a
+name resolves slowly. Traces hold the names that your devices look up.
+
+=== "Web interface"
+
+    **Alerts and automation › Telemetry**, part **DNS query tracing**: **Change**, and enter the **OTLP trace endpoint**.
+
+    ![DNS query tracing](images/gui/telemetry/telemetry~dns-query-tracing.png)
+
+=== "Command line"
+
+    ```
+    fw# set dns-filter enabled
+    fw# set dns-filter option resolver.otlp_endpoint value http://192.168.1.20:4317
+    fw# set dns-filter option resolver.trace_sample_one_in value 100
+    ```
+
+**Trace sampling** traces one of so many queries, and 0 none. Queries slower than **Trace threshold**, 100 ms unless set, are
+always traced.
+
 ## More settings
 
 In the web interface these are in the same form, rarely used ones under **More settings**.

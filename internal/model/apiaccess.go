@@ -50,7 +50,7 @@ type Section struct{ Name, Word, About string }
 func Sections() []Section {
 	var out []Section
 	for _, n := range schema.Root.Shown() {
-		if !accessPart(n.JSON) && n.JSON != "central" {
+		if !accessPath([]string{n.JSON}) && n.JSON != "central" {
 			out = append(out, Section{n.JSON, n.Name, n.Description})
 		}
 	}

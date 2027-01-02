@@ -18,7 +18,7 @@ You need an account with an API key at a service, or a server of your own.
        shows which of the next steps are missing.
     2. **Protection › AI gateway › Providers**: press **Add provider** and enter the API key of your account.
     3. **Protection › AI gateway › Models**: press **Add model**. Enter the name that programs ask for, and who answers.
-    4. **Protection › AI gateway › Access profiles**: press **Add profile**. Without further choices it lets everybody in those zones
+    4. **Protection › AI gateway › Access profiles**: press **Add access profile**. Without further choices it lets everybody in those zones
        use all models.
     5. Commit. The page then shows the addresses to enter in your programs, usually after one to two minutes.
 
@@ -117,7 +117,7 @@ The first profile that fits decides, from top to bottom. If none fits, the gatew
 
 === "Web interface"
 
-    1. **Protection › AI gateway › Access profiles**: press **Add profile**.
+    1. **Protection › AI gateway › Access profiles**: press **Add access profile**.
     2. Choose users, groups or devices, the models and the budget. Drag the profile above those it should come before.
 
     ![A profile with a budget](images/gui/ai-gateway/ai-profiles+children.png)
@@ -203,7 +203,7 @@ decides, from top to bottom. Without one, the model answers as usual. Rules can 
 
 === "Web interface"
 
-    1. **Protection › AI gateway › Routing rules**: press **Add rule**.
+    1. **Protection › AI gateway › Routing rules**: press **Add routing rule**.
     2. Choose when it counts, and under **Action** who answers, or that the gateway refuses. **More settings** has the length,
        the budget and how busy it is.
     3. Drag the rule above those it should come before, and commit.
@@ -265,7 +265,7 @@ them at one address of the firewall. Your keys stay there, and profiles say who 
 
 === "Web interface"
 
-    1. **Protection › AI gateway › MCP servers**: press **Add tool server**, and enter its address and key.
+    1. **Protection › AI gateway › MCP servers**: press **Add MCP server**, and enter its address and key.
     2. **Protection › AI gateway › Access profiles**: choose it under **MCP servers** in a profile. Nobody may use it before that.
     3. Commit. **Client configuration** shows what to enter in them.
 

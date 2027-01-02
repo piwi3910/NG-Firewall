@@ -96,6 +96,9 @@ type draft struct {
 	Config   model.Config `json:"config"`
 	// Known has the settings without hardware that a loaded configuration brought.
 	Known []string `json:"known,omitempty"`
+	// Erase has the uuids of deleted containers and virtual machines whose data goes
+	// too, once the commit is confirmed.
+	Erase []string `json:"erase,omitempty"`
 }
 
 type version struct {
@@ -131,6 +134,8 @@ type Engine struct {
 	// onKeep changes the draft once a timed Change is confirmed.
 	onKeep   func() *draft
 	onRename []func(entries []model.Renamed) error
+	// erase is what the commit that waits for confirmation deletes with its data.
+	erase []Gone
 	// linked says that the file lacked uuids when it was read.
 	linked bool
 	// undone are the names that came back because of a restart.
@@ -251,6 +256,9 @@ func (e *Engine) saveDraftWith(c model.Config, known []string) error {
 	if len(known) > 0 {
 		now := keysOf(e.lacks(c))
 		next.Known = slices.DeleteFunc(slices.Clone(known), func(k string) bool { return !slices.Contains(now, k) })
+	}
+	for _, x := range gone(e.base(), c, e.draft.Erase) {
+		next.Erase = append(next.Erase, x.UUID)
 	}
 	if err := store.WriteJSON(e.path("draft.json"), next); err != nil {
 		return err
@@ -468,6 +476,7 @@ func (e *Engine) Start(ctx context.Context) {
 	e.objects.Define(e.effective(e.running.Config))
 	e.setFault(e.sys.Apply(ctx, e.render(e.running.Config)))
 	e.tell()
+	e.settle(nil) // Open undid what was not confirmed
 	e.mu.Unlock()
 	go e.objects.Run(ctx)
 	go e.learn(ctx)
@@ -596,6 +605,10 @@ func (e *Engine) info(v version) api.Version {
 
 func (e *Engine) view() api.Draft {
 	refused, missing := e.judge(e.draft.Config, e.draft.Known)
+	var erase *[]string
+	for _, x := range gone(e.base(), e.draft.Config, e.draft.Erase) {
+		erase = model.Ptr(append(model.List(erase), x.Name))
+	}
 	return api.Draft{
 		Revision: e.draft.Revision,
 		Config:   model.MaskSecrets(e.draft.Config),
@@ -604,6 +617,7 @@ func (e *Engine) view() api.Draft {
 		Missing:  some(missing),
 
 		ServerZones: model.ServerZones(e.draft.Config),
+		DeleteData:  erase,
 	}
 }
 
@@ -623,11 +637,11 @@ func (e *Engine) DraftConfig() model.Config {
 
 // SetDraft replaces the draft if it still has the given revision.
 func (e *Engine) SetDraft(revision int, c model.Config, guards ...Guard) (api.Draft, error) {
-	return e.setDraft(revision, c, false, guards...)
+	return e.setDraft(revision, c, false, nil, guards...)
 }
 
 // setDraft is SetDraft. What a loaded configuration asks of missing hardware may stay.
-func (e *Engine) setDraft(revision int, c model.Config, loaded bool, guards ...Guard) (api.Draft, error) {
+func (e *Engine) setDraft(revision int, c model.Config, loaded bool, erase *[]string, guards ...Guard) (api.Draft, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if revision != e.draft.Revision {
@@ -651,11 +665,16 @@ func (e *Engine) setDraft(revision int, c model.Config, loaded bool, guards ...G
 	if err := ask(guards, e.draft.Config, c); err != nil {
 		return api.Draft{}, err
 	}
-	known := e.draft.Known
+	known, marks := e.draft.Known, e.draft.Erase
 	if loaded {
-		known = keysOf(e.lacks(c))
+		// Nobody was asked about the data of what this configuration does not have.
+		known, e.draft.Erase = keysOf(e.lacks(c)), nil
+	}
+	if erase != nil {
+		e.draft.Erase = e.marked(c, *erase)
 	}
 	if err := e.saveDraftWith(c, known); err != nil {
+		e.draft.Erase = marks
 		return api.Draft{}, err
 	}
 	return e.view(), nil
@@ -714,6 +733,7 @@ func (e *Engine) Load(n int, guards ...Guard) (api.Draft, error) {
 	if err := ask(guards, e.draft.Config, c); err != nil {
 		return api.Draft{}, err
 	}
+	e.draft.Erase = nil // nobody was asked about the data of what this version lacks
 	if err := e.saveDraftWith(c, keysOf(e.lacks(c))); err != nil {
 		return api.Draft{}, err
 	}
@@ -751,6 +771,9 @@ func (e *Engine) Restore(ctx context.Context, user string, n, revision int, comm
 	v, err := e.commit(ctx, user, comment, c, confirm, &draft{Revision: e.draft.Revision + 1, Config: model.Clone(c)})
 	if err == nil {
 		e.takeDraft()
+		if confirm == 0 {
+			e.settle(nil)
+		}
 	}
 	return v, err
 }
@@ -777,7 +800,14 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 	if err := ask(guards, e.running.Config, e.draft.Config); err != nil {
 		return none, err
 	}
-	return e.commit(ctx, user, comment, e.draft.Config, confirm, nil)
+	l := gone(e.running.Config, e.draft.Config, e.draft.Erase)
+	v, err := e.commit(ctx, user, comment, e.draft.Config, confirm, nil)
+	if err == nil && confirm > 0 {
+		e.erase = l
+	} else if err == nil {
+		e.settle(l)
+	}
+	return v, err
 }
 
 // Change commits what change does to the running configuration, without the
@@ -820,7 +850,7 @@ func (e *Engine) change(ctx context.Context, user, comment string, confirm time.
 			slog.Error("the draft did not get a change of the running configuration", "comment", comment, "error", err)
 			return nil
 		}
-		return &draft{Revision: e.draft.Revision + 1, Config: d, Known: e.draft.Known}
+		return &draft{Revision: e.draft.Revision + 1, Config: d, Known: e.draft.Known, Erase: e.draft.Erase}
 	}
 	if confirm > 0 {
 		v, err := e.commit(ctx, user, comment, next, confirm, nil)
@@ -832,6 +862,7 @@ func (e *Engine) change(ctx context.Context, user, comment string, confirm time.
 	v, err := e.commit(ctx, user, comment, next, 0, follow())
 	if err == nil {
 		e.takeDraft()
+		e.settle(nil)
 	}
 	return v, err
 }
@@ -897,7 +928,7 @@ func (e *Engine) commit(ctx context.Context, user, comment string, c model.Confi
 	if err := e.writeVersion(next); err != nil {
 		return none, err
 	}
-	e.onKeep = nil
+	e.onKeep, e.erase = nil, nil
 	oldState, oldRunning := e.state, e.running
 	e.state = state{Current: next.Version, Last: next.Version, Draft: d}
 	if confirm > 0 {
@@ -965,6 +996,7 @@ func (e *Engine) goBack(ctx context.Context) error {
 	if e.timer != nil {
 		e.timer.Stop()
 	}
+	e.erase = nil
 	e.state.Current, e.state.Pending = prev.Version, nil
 	given := model.Renames(e.running.Config, prev.Config)
 	e.objects.Rename(given)
@@ -974,6 +1006,7 @@ func (e *Engine) goBack(ctx context.Context) error {
 	e.objects.Define(e.effective(prev.Config))
 	e.setFault(e.sys.Apply(ctx, e.render(prev.Config)))
 	e.tell()
+	e.settle(nil)
 	return serr
 }
 
@@ -1001,6 +1034,10 @@ func (e *Engine) ConfirmVersion(n int, guards ...Guard) (api.Version, error) {
 	if err := e.writeFile(e.running.Config); err != nil {
 		return api.Version{}, err
 	}
+	// Whoever changed their mind since the commit has the data stay.
+	l := slices.DeleteFunc(slices.Clone(e.erase), func(x Gone) bool {
+		return !slices.Contains(e.draft.Erase, x.UUID) || slices.ContainsFunc(workloads(e.draft.Config), func(y Gone) bool { return y.UUID == x.UUID })
+	})
 	old := e.state
 	e.state.Pending = nil
 	if e.onKeep != nil {
@@ -1011,8 +1048,9 @@ func (e *Engine) ConfirmVersion(n int, guards ...Guard) (api.Version, error) {
 		return api.Version{}, err
 	}
 	e.timer.Stop()
-	e.onKeep = nil
+	e.onKeep, e.erase = nil, nil
 	e.takeDraft()
+	e.settle(l)
 	return e.info(e.running), nil
 }
 

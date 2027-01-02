@@ -8,6 +8,7 @@ import { scope } from "../scope";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, disabledField, nameField, names, offField } from "./collections";
+import { DnsTracing } from "./dns";
 import { fixedObjects } from "../objects";
 import { texts } from "../texts/telemetry";
 
@@ -282,6 +283,7 @@ export function TelemetryPage() {
       </Panel>
       <div className="mt-4 space-y-4">
         <Settings name="openTelemetry" title="OpenTelemetry" fields={openTelemetry} config={config} />
+        <DnsTracing config={config} />
         <Settings name="snmp" title="SNMP" fields={snmp} config={config} />
         <Panel title="Prometheus" about={{ doc: "telemetry", text: "Scrape endpoint in the Prometheus exposition format. It is reachable from zones with `https` in their management access. The scraper needs an API token as a bearer token. Create one on the page Your account with the role metrics, which can read nothing else." }}>
           <div className="space-y-3 p-4 text-sm">

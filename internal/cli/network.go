@@ -201,6 +201,41 @@ func (c *CLI) showTraffic(ctx context.Context) error {
 	return nil
 }
 
+// showFlows measures twice, because speeds need two looks.
+func (c *CLI) showFlows(ctx context.Context, ws []string) error {
+	q := api.GetFlowsParams{}
+	q.Search, q.Sort = searchText(ws)
+	var l api.FlowList
+	for try := range 2 {
+		r, err := c.Client.GetFlows(ctx, &q)
+		if err := read(r, err, &l); err != nil {
+			return err
+		}
+		if l.Connections > 0 || try > 0 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2500 * time.Millisecond):
+		}
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "DEVICE\tAPP\tDESTINATION\tCOUNTRY\tPOLICY\tRECEIVING\tSENDING")
+		for _, f := range l.Flows[:min(len(l.Flows), 100)] {
+			app := f.Protocol
+			if f.Port != nil {
+				app = fmt.Sprintf("%s %d", f.Protocol, *f.Port)
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", or(f.DeviceName, f.Device), or(f.App, app), or(f.Host, f.Peer), or(f.Country, "-"), or(f.Policy, "-"), speed(f.ReceiveBitsPerSecond), speed(f.SendBitsPerSecond))
+		}
+	})
+	if l.Total > 100 {
+		fmt.Fprintf(c.Out, "The first 100 of %d\n", l.Total)
+	}
+	return nil
+}
+
 func (c *CLI) showUsage(ctx context.Context, back string) error {
 	if back == "" {
 		back = "hour"
@@ -416,9 +451,9 @@ func (c *CLI) signIn(ctx context.Context, ws []string) error {
 }
 
 func (c *CLI) test(ctx context.Context, ws []string) error {
-	what, err := conf.Pick(arg(ws, 0), []string{"policy", "alert", "backup", "speed", "website", "report"})
+	what, err := conf.Pick(arg(ws, 0), []string{"policy", "alert", "backup", "speed", "radius", "website", "report"})
 	if err != nil {
-		return errors.New("use: test policy|alert|backup|speed|website|report ...")
+		return errors.New("use: test policy|alert|backup|speed|radius|website|report ...")
 	}
 	if what == "alert" {
 		if len(ws) != 2 {
@@ -442,6 +477,9 @@ func (c *CLI) test(ctx context.Context, ws []string) error {
 	}
 	if what == "speed" {
 		return c.testSpeed(ctx, ws[1:])
+	}
+	if what == "radius" {
+		return c.testRadius(ctx, ws[1:])
 	}
 	m, err := readSettings(ws[1:], policyTestSettings)
 	if err != nil {

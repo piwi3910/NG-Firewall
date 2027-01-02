@@ -60,7 +60,7 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 
 === "Web interface"
 
-    1. **Remote access › VPN servers**: **Add tunnel** with its zone.
+    1. **Remote access › VPN servers**: **Add VPN server** with its zone.
     2. **Policies and objects › Policies**: allow what the zone may reach.
     3. **Add peer** or **Add firewall** at the tunnel, and commit.
 
@@ -101,7 +101,7 @@ With WireGuard, each side needs the public key of the other. The firewall that o
 
     1. **Remote access › VPN servers**: **Add firewall** at the tunnel. Enter the public key of the other firewall and the
        networks behind it.
-    2. On the other firewall, **Remote access › VPN clients**: **Add tunnel**, then **Add server** at it, with the key that
+    2. On the other firewall, **Remote access › VPN clients**: **Add VPN client**, then **Add server** at it, with the key that
        the first one shows and where to connect to.
 
     When both can reach each other, both can be servers, each with **Remote server** filled in.
@@ -157,7 +157,7 @@ have a second factor, the app asks for the code too:
 
 === "Web interface"
 
-    1. **Remote access › VPN servers**: **Add tunnel** of the type **OpenVPN**, with its zone, its address in the tunnel
+    1. **Remote access › VPN servers**: **Add VPN server** of the type **OpenVPN**, with its zone, its address in the tunnel
        and the internet name of this firewall.
     2. **Add peer** at the tunnel for each device, and choose its user. Give the person the `.ovpn` file, and commit.
     3. **Policies and objects › Policies**: allow what the zone may reach.
@@ -237,7 +237,7 @@ Windows, macOS, iPhones and Android have an IPsec client built in, so nobody has
 
 === "Web interface"
 
-    1. **Remote access › VPN servers**: **Add tunnel** of the type **IPsec remote access**, with the internet name of this firewall and a network for users.
+    1. **Remote access › VPN servers**: **Add VPN server** of the type **IPsec remote access**, with the internet name of this firewall and a network for users.
     2. **Add peer** at the tunnel for each person, which shows the password once.
     3. **Policies and objects › Policies**: allow what the zone may reach.
 

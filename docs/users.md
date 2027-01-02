@@ -54,7 +54,7 @@ in through a service you add under Authentication:
 ![The page Authentication](images/gui/users/sign-in.png)
 
 - **Google and other OpenID Connect services.** The firewall needs a real domain
-  name, set as the address of the web interface. In the Google Cloud console make
+  name, set under **System › System** as **External URL**, or with `set sign-in url`. In the Google Cloud console make
   an OAuth client of the type web application with the redirect address that the
   Authentication page shows, and enter its ID and secret. Google does not send groups:
   give each user a mail address, or name your domain and a group for everyone.
@@ -72,7 +72,8 @@ in through a service you add under Authentication:
   the Authentication page shows.
 - **LDAP and Active Directory.** `ldaps://`, or `ldap://` which switches to TLS.
   A connection without TLS is refused.
-- **RADIUS.** The server must send a Message-Authenticator, because answers
+- **RADIUS.** Add the server under [Remote RADIUS servers](wifi-accounts.md#a-remote-radius-server)
+  first. The server must send a Message-Authenticator, because answers
   without one can be forged (CVE-2024-3596).
 
 Somebody from outside can sign in when the configuration has a user for them

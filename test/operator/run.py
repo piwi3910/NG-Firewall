@@ -246,6 +246,14 @@ def visit(host, path="/", ca="shop.example.com"):
     return sh(f"curl -s -m 5 --noproxy {host} -w ' %{{http_code}}' --cacert {state}/{ca}.crt --resolve {host}:8443:{fw_ip} https://{host}:8443{path}", check=False)
 
 
+def visits(code, what):
+    """waits for an answer, because the status tells about servers just before the file for the proxy has them"""
+    def says():
+        proxy()
+        return visit("shop.example.com").endswith(f" {code}")
+    wait(says, what, 15)
+
+
 def cluster():
     return next(k for k in api("GET", "/status/kubernetes") if k["name"] == "home")
 
@@ -281,9 +289,9 @@ def t_website():
     ingress("shop", "shop.example.com")
     ingress("bank", "bank.example.net")
     wait(lambda: (route("shop") or {}).get("accepted") and not route("shop").get("message"), "the route to be accepted")
-    proxy()
+    visits(200, "the website")
     answer = visit("shop.example.com")
-    assert answer.startswith("site-") and answer.endswith(" 200"), answer
+    assert answer.startswith("site-"), answer
     assert visit("else.example.com", ca="own.example.com").endswith(" 503"), "a name that the cluster does not have"
     assert not route("bank")["accepted"], "a name that the firewall does not allow"
     events = lambda: kubectl("-n shop get events --field-selector involvedObject.name=bank -o jsonpath='{.items[*].message}'")
@@ -296,13 +304,10 @@ def t_follows():
     ready = lambda: max(p["ready"] for s in cluster()["services"] if s["name"] == "site" for p in s["ports"])
     kubectl("-n shop scale deployment site --replicas=0")
     wait(lambda: ready() == 0, "the pods to go", 30)
-    def says(code):
-        proxy()
-        return visit("shop.example.com").endswith(f" {code}")
-    wait(lambda: says(503), "the website without servers", 15)
+    visits(503, "the website without servers")
     kubectl("-n shop scale deployment site --replicas=1")
     wait(lambda: ready() == 1, "a new pod", 30)
-    wait(lambda: says(200), "the website with the new pod", 15)
+    visits(200, "the website with the new pod")
     assert len(api("GET", "/config/history")) == commits, "it needed a commit"
 
 

@@ -143,7 +143,7 @@ export function Threats() {
             </Table>
           </Panel>
           <Panel title="Potentially compromised devices" className="xl:col-span-2">
-            <Table sorts head={["Device", "Destination", "Feed", "Attempts", "Last seen"]} empty="No device inside tried to reach an address on a list in the last seven days.">
+            <Table sorts head={["Device", "Destination", "Feed", "Attempts", "Last seen"]} empty="No internal device contacted a listed address in the last seven days.">
               {s.devices.map((d) => (
                 <tr key={d.address}>
                   <Cell className="font-mono text-xs">{d.address}</Cell>
