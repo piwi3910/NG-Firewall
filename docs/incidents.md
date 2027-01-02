@@ -29,7 +29,7 @@ It is on for a new firewall. After an update from an older version, turn it on:
 
 | Source | Signals |
 | --- | --- |
-| Event | What the firewall reports: links, internet lines, VPN sites, [monitors](monitoring.md#monitors), services, modules, containers, certificates, backups, [hardware](hardware.md), cluster members, attacks and [unusual behaviour](unusual-behaviour.md) |
+| Event | What the firewall reports: links, internet lines, VPN sites, [monitors](monitoring.md#monitors), services, [load balancers](load-balancer.md), modules, containers, certificates, backups, [hardware](hardware.md), cluster members, attacks and [unusual behaviour](unusual-behaviour.md) |
 | Metric | Deviations from the baseline: latency and packet loss of internet lines, SD-WAN lines and monitors, traffic that stops on a busy interface, packet errors, processor, memory, temperature, connections and blocked connections |
 | Log | An error of a service with a pattern that it never wrote before, and a burst of a known one |
 | Forecast | A file system that is full within 7 days, and latency that is higher than earlier in the week |

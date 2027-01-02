@@ -222,6 +222,9 @@ func (v *checker) times() {
 	for _, r := range WatchdogRules(v.c) {
 		during(r.During, "watchdog", "rules", r.Name, "during")
 	}
+	for _, s := range SSHServers(v.c) {
+		during(s.During, "sshServers", s.Name, "during")
+	}
 	for _, s := range WorkloadSchedules(v.c) {
 		if Str(s.Time) == "" {
 			begins(s.During, "workloadBackup", "schedules", s.Name, "during")

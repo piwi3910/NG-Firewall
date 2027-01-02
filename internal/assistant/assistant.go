@@ -25,7 +25,6 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
-	"github.com/azrtydxb/Kuvryn-Guard/internal/review"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
@@ -521,43 +520,7 @@ func (m *Manager) Apply(ctx context.Context, id string, number int, user string,
 	if slices.ContainsFunc(commands, func(s string) bool { return strings.Contains(s, model.SecretMask) }) {
 		return api.Version{}, ErrOutdated // something in it became a secret, see keep
 	}
-	first := true
-	var made model.Config
-	v, err := m.engine.Change(ctx, user, "Assistant: "+title, confirm, func(now *model.Config) error {
-		next, err := apply(*now, commands)
-		if err != nil {
-			if first {
-				return fmt.Errorf("%w (%v)", ErrOutdated, err)
-			}
-			return err
-		}
-		changes := model.Diff(*now, next)
-		if err := allowed(changes); err != nil {
-			return err
-		}
-		// The second time is for the draft, which can have other edits.
-		if first {
-			if !same(changes, shown) {
-				return ErrOutdated
-			}
-			// Something else can have closed the other ways in since.
-			if review.LocksOut(*now, next) {
-				return fmt.Errorf("%w (%v)", ErrOutdated, errLocksOut)
-			}
-			if err := guard(*now, next); err != nil {
-				return err
-			}
-		} else {
-			// Another key in the draft would replace this one at the next commit.
-			model.TakeSecrets(&next, made)
-		}
-		model.MakeSecrets(&next)
-		if first {
-			made, first = model.Clone(next), false
-		}
-		*now = next
-		return nil
-	})
+	v, err := Commit(ctx, m.engine, Commands{List: commands, Shown: shown}, user, "Assistant: "+title, confirm, guard)
 	if err != nil {
 		return v, err
 	}

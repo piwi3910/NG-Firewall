@@ -7,7 +7,7 @@ import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
 import { texts } from "../texts/system";
 
-export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "incidents" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "companyAccounts" | "watchdog" | "workloadBackup"; title: string; about?: About; fields: Field[] };
+export type Part = { key: "api" | "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "incidents" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "companyAccounts" | "watchdog" | "workloadBackup"; title: string; about?: About; fields: Field[] };
 
 // The one of this browser comes first.
 const here = Intl.DateTimeFormat().resolvedOptions().timeZone;

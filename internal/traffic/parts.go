@@ -25,9 +25,9 @@ var ofEvent = map[string]api.LogPart{
 	"threat": api.LogPartThreats, "malware": api.LogPartMalware, "attack": api.LogPartIps, "signatures": api.LogPartIps,
 	"behaviour": api.LogPartBehaviour, "quarantine": api.LogPartQuarantine, "sender": api.LogPartBlocks, "sign-in": api.LogPartBlocks,
 	"proxy-blocked": api.LogPartProxy, "guest": api.LogPartGuests, "device": api.LogPartDevices, "controller": api.LogPartSwitches,
-	"commit": api.LogPartConfiguration, "fault": api.LogPartConfiguration, "access": api.LogPartConfiguration,
+	"commit": api.LogPartConfiguration, "fault": api.LogPartConfiguration, "access": api.LogPartConfiguration, "api-key": api.LogPartConfiguration, "change-request": api.LogPartConfiguration,
 	"update": api.LogPartUpdates, "backup": api.LogPartBackups, "workload-backup-failed": api.LogPartWorkloadBackup, "workload-backup-works": api.LogPartWorkloadBackup,
-	"workload-backup-restored": api.LogPartWorkloadBackup, "workload-backup-restore-failed": api.LogPartWorkloadBackup, "certificate": api.LogPartCertificates, "ssh-host-key": api.LogPartBastion,
+	"workload-backup-restored": api.LogPartWorkloadBackup, "workload-backup-restore-failed": api.LogPartWorkloadBackup, "certificate": api.LogPartCertificates, "ssh-host-key": api.LogPartBastion, "ssh-request": api.LogPartBastion,
 	"module": api.LogPartModules, "container": api.LogPartContainers, "machine": api.LogPartContainers,
 	"cluster": api.LogPartCluster, "firewall": api.LogPartCentral, "shared": api.LogPartCentral, "assistant": api.LogPartAssistant,
 }

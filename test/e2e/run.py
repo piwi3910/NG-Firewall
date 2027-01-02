@@ -368,6 +368,33 @@ def t_manage():
     assert not reaches("wan", "203.0.113.2", 443) and not pings("wan", "203.0.113.2")
 
 
+def t_only_api():
+    "a zone with access api reaches the API with a key on the port of the web interface, and nothing else there"
+    before = api("GET", "/config/running")
+
+    def access(c):
+        for z in c["zones"]:
+            if z["name"] == "guest":
+                z["access"] = ["dns", "api"]
+    commit(access)
+    key = api("POST", "/users/admin/tokens", {"name": "only-api"})["token"]
+
+    def get(ns, host, path, *more):
+        return sh(f"curl -gsk -m 5 -o /dev/null -w '%{{http_code}}' {' '.join(more)} 'https://{host}{path}'", ns, check=False).stdout.strip()
+    bearer = [f"-H 'Authorization: Bearer {key}'"]
+    try:
+        wait(lambda: get("guest", "192.168.20.1", "/api/v1/status", *bearer) == "200", "the API")
+        assert get("guest", "192.168.20.1", "/") == "401", "the web interface is open to the guests"
+        assert get("guest", "192.168.1.1", "/") == "401", "another address of the firewall shows the web interface"
+        assert get("lan", "192.168.1.1", "/api/v1/status", *bearer) == "200"
+        assert get("lan", "192.168.1.1", "/oauth/authorize") != "403" and get("guest", "192.168.20.1", "/oauth/authorize") == "403"
+        assert get("lan", "[2001:db8:2::1]", "/oauth/authorize") != "403", "IPv6 inside"
+        assert not reaches("wan", "203.0.113.2", 443)
+    finally:
+        api("DELETE", "/users/admin/tokens/only-api")
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_dhcp_dns():
     "devices get an address and names from the firewall"
     conf = open(f"{tmp}/root/etc/kvguard/generated/dnsmasq.conf").read().replace("/var/lib/kvguard/", f"{tmp}/").replace("=/etc/kvguard/", f"={tmp}/root/etc/kvguard/")
@@ -1410,8 +1437,8 @@ def t_bastion():
     for k in ("host", "other", "ann", "bob"):
         sh(f"ssh-keygen -q -t ed25519 -N '' -f {d}/{k}")
     pub = lambda k: open(f"{d}/{k}.pub").read().strip()
-    def server(key):
-        return spawn(["/usr/sbin/sshd", "-D", "-e", "-f", "/dev/null", "-p", "2200", "-h", f"{d}/{key}", "-o", f"AuthorizedKeysFile={d}/authorized",
+    def server(key, *more):
+        return spawn(["/usr/sbin/sshd", "-D", "-e", "-f", "/dev/null", "-p", "2200", "-h", f"{d}/{key}", *more, "-o", f"AuthorizedKeysFile={d}/authorized",
                       "-o", "UsePAM=yes", "-o", "StrictModes=no", "-o", "PidFile=none", "-o", "PermitRootLogin=yes", "-o", "Subsystem=sftp internal-sftp"], "lan", "sshd")
     host = server("host")
     def f(c):
@@ -1421,7 +1448,8 @@ def t_bastion():
         c["bastion"] = {"enabled": True, "from": ["guest"]}
         c["sshServers"] = [{"name": "nas", "address": "192.168.1.10", "port": 2200, "login": "root", "users": ["admins"], "record": True, "description": "Storage"},
                            {"name": "jump", "address": "192.168.1.10", "port": 2200, "users": ["ann"], "tunnel": True},
-                           {"name": "gone", "address": "192.168.1.10", "port": 2299, "users": ["bob"]}]
+                           {"name": "gone", "address": "192.168.1.10", "port": 2299, "users": ["bob"]},
+                           {"name": "signed", "address": "192.168.1.10", "port": 2200, "login": "root", "users": ["ann"], "certificate": True, "approval": True}]
     commit(f)
     status = lambda: api("GET", "/status/bastion")
     open(f"{d}/authorized", "w").write(status()["publicKey"] + "\n" + pub("ann") + "\n")
@@ -1485,6 +1513,35 @@ def t_bastion():
         commit(lambda c: next(g for g in c["groups"] if g["name"] == "admins").update(members=[]))
         assert "no longer" in p.communicate(timeout=20)[0]
         commit(lambda c: next(g for g in c["groups"] if g["name"] == "admins").update(members=["ann"]))
+        # Each file is in the log.
+        said = open(f"{tmp}/bastion.log").read()
+        assert all(re.search(rf'file transfer.*user=ann server=nas.*action={w} file={d}/copy ok=true', said) for w in ("upload", "download")), said[-3000:]
+        # A session that is watched while it goes on.
+        p = held()
+        watcher = subprocess.Popen(["curl", "-sN", "--unix-socket", f"{tmp}/run/api.sock", f"http://x/api/v1/status/bastion/recordings/{status()['sessions'][0]['id']}?follow=true"], stdout=subprocess.PIPE, text=True)
+        assert json.loads(watcher.stdout.readline())["version"] == 2
+        assert watcher.poll() is None, "the recording does not go on"
+        api("DELETE", f"/status/bastion/sessions/{status()['sessions'][0]['id']}")
+        p.communicate(timeout=20)
+        assert "administrator ended" not in watcher.communicate(timeout=20)[0]
+        # A certificate instead of a key, after somebody approved it.
+        open(f"{d}/ca", "w").write(status()["authority"] + "\n")
+        host.terminate(); host.wait()
+        host = server("host", "-o", f"TrustedUserCAKeys={d}/ca", "-o", "AuthorizedKeysFile=none")
+        wait(lambda: reaches("fw", "192.168.1.10", 2200), "the server with certificates")
+        def decide(body):
+            p = subprocess.Popen(f"ip netns exec guest ssh {opts} -o BatchMode=yes -i {d}/ann -p 2222 ann+signed@192.168.20.1 whoami", shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            r = wait(lambda: status()["requests"], "the request", 20)[0]
+            assert (r["user"], r["server"], r["command"]) == ("ann", "signed", "whoami"), r
+            api("PUT", f"/status/bastion/requests/{r['id']}", body)
+            out, err = p.communicate(timeout=30)
+            return p.returncode, out, err
+        r = decide({"approve": False})
+        assert r[0] == 255 and "denied" in r[2], r
+        r = decide({"approve": True, "minutes": 5})
+        assert r[:2] == (0, "root\n") and "Waiting" in r[2], r
+        assert ssh("ann+signed", "whoami", "ann")[1] == "root\n", "the time that was approved does not count"
+        assert ssh("ann+nas", "whoami", "ann")[0] == 255, "the server takes the fixed key"
         # A server with another key than before.
         host.terminate(); host.wait()
         host = server("other")
@@ -6690,6 +6747,82 @@ cat ca.pem >>roots.pem""")
     zone.terminate()
     assert not os.path.exists(f"{tmp}/root/etc/kvguard/generated/haproxy.cfg")
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)
+
+
+def t_load_balancer():
+    "a load balancer keeps visitors on their server, drains servers, tells servers who visits, and shows a page when all are down"
+    before = api("GET", "/config/running")
+    one, two = web_server("lan", 8081, "one"), web_server("lan", 8082, "two")
+    # Two servers that answer with their name and the address in the PROXY header.
+    code = ("import socket,struct,sys\n"
+            "s=socket.create_server(('',int(sys.argv[1])))\n"
+            "while True:\n"
+            " c,_=s.accept(); c.settimeout(2)\n"
+            " try:\n"
+            "  b=c.recv(200); n=12\n"
+            "  a=(socket.inet_ntoa(b[16:20]) if b[13]>>4==1 else socket.inet_ntop(socket.AF_INET6,b[16:32])) if b[:12]==b'\\r\\n\\r\\n\\0\\r\\nQUIT\\n' and b[12]&15 else 'check'\n"
+            "  c.sendall((sys.argv[1]+' '+a+'\\n').encode())\n"
+            " except (OSError,IndexError): pass\n"
+            " c.close()\n")
+    plain = [spawn([sys.executable, "-c", code, str(p)], "lan", f"plain{p}") for p in (9001, 9002)]
+    def publish(c):
+        at = lambda name, port, **more: {"name": name, "address": "192.168.1.10", "port": port, **more}
+        c["serverPools"] = (c.get("serverPools") or []) + [
+            {"name": "site", "servers": [at("one", 8081, maxConnections=20), at("two", 8082)], "balance": "least-connections", "persistence": "cookie", "persistenceName": "node",
+             "healthType": "http", "healthPath": "/health", "healthText": "server", "healthSeconds": 1, "healthFall": 1, "healthRise": 1, "retries": 1, "errorPage": "<h1>Back \"soon\"</h1>"},
+            {"name": "plain", "servers": [at("a", 9001), at("b", 9002)], "balance": "round-robin", "persistence": "source", "proxyProtocol": "v2", "healthSeconds": 1}]
+        c["services"] = (c.get("services") or []) + [{"name": "site", "protocol": "tcp", "ports": ["8088"]}, {"name": "plain", "protocol": "tcp", "ports": ["2525"]}]
+        for n, mode in (("site", "http"), ("plain", "tcp")):
+            c["policies"].append({"name": n, "from": "outside", "services": [n], "action": "allow", "sendTo": {"pool": n, "mode": mode}})
+    commit(publish)
+    proxy, _ = start_proxy()
+    def visit(cookie=None):
+        status, headers, body = fetch("wan", "http://8088/", "any", "203.0.113.2", {"Cookie": cookie} if cookie else {})
+        assert status == 200, (status, body)
+        return json.loads(body)["server"], next((v.split(";")[0] for k, v in headers.items() if k.lower() == "set-cookie"), None)
+    status = lambda: api("GET", "/status/load-balancers")
+    backend = lambda n: next(b for b in status()["backends"] if b["name"] == n)
+    states = lambda n="site": {s["name"]: s["state"] for s in backend(n)["servers"]}
+    try:
+        wait(lambda: states() == {"one": "up", "two": "up"}, "the health checks")
+        cookies = dict(visit() for _ in range(6))
+        assert set(cookies) == {"one", "two"} and cookies["one"].startswith("node="), cookies
+        assert {visit(cookies["one"])[0] for _ in range(4)} == {"one"}, "the cookie does not count"
+
+        # Each visitor by address has one server, also after the proxy read a new configuration.
+        ask = lambda: sh("nc -w 2 203.0.113.2 2525", "wan", check=False).stdout.split()
+        first = ask()
+        assert first[1].replace("::ffff:", "") == "203.0.113.1", first
+        proxy.send_signal(signal.SIGUSR2)
+        time.sleep(2)
+        assert {ask()[0] for _ in range(4)} == {first[0]}, "the visitor lost their server"
+
+        # Draining keeps visitors and takes no new ones.
+        turn = lambda state: api("PUT", "/load-balancers/site/servers/one", {"state": state})
+        turn("drain")
+        proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
+        assert states() == {"one": "draining", "two": "up"}, states()
+        assert {visit()[0] for _ in range(4)} == {"two"} and visit(cookies["one"])[0] == "one"
+        turn("off")
+        proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
+        assert states() == {"one": "disabled", "two": "up"} and visit(cookies["one"])[0] == "two", states()
+        api("PUT", "/load-balancers/site/servers/three", {"state": "off"}, want=(404,))
+
+        # Nothing works any more.
+        two.terminate()
+        wait(lambda: states()["two"] == "down", "the failed check")
+        code, _, body = fetch("wan", "http://8088/", "any", "203.0.113.2")
+        assert code == 503 and body == '<h1>Back "soon"</h1>', (code, body)
+        st, b = status(), backend("site")
+        front = next(f for f in st["frontends"] if f["port"] == 8088)
+        assert st["running"] and front["up"] and front["zone"] == "outside" and front["services"] == ["site"] and front["totalConnections"] > 0, front
+        assert b["pool"] == "site" and b["answers"]["serverError"] >= 1 and next(s for s in b["servers"] if s["name"] == "two")["check"], b
+        assert wait(lambda: [p for p in api("GET", "/status/history?range=hour")["published"] if p["name"] == "site" and max(p["up"], default=-1) >= 0], "the measurements", 40)
+    finally:
+        proxy.terminate(); proxy.wait(); one.terminate(); two.terminate()
+        for p in plain:
+            p.terminate()
+        commit(lambda c: (c.clear(), c.update(before)))
 
 
 def t_visitors():

@@ -65,6 +65,8 @@ type Connect struct {
 	Port    int                `json:"port,omitempty"` // for a tunnel, whose server can be an address
 	Kind    api.SshSessionKind `json:"kind"`
 	Command string             `json:"command,omitempty"`
+	// Request is set to ask again about a session that waits for approval.
+	Request string `json:"request,omitempty"`
 }
 
 // Target is the answer to Connect.
@@ -76,6 +78,12 @@ type Target struct {
 	Key      []byte `json:"key,omitempty"`     // private key in PEM, when there is no password
 	KeyType  string `json:"keyType,omitempty"` // of the key the server is known by
 	Record   bool   `json:"record,omitempty"`
+	// Certificate belongs to Key, when the server trusts the authority of the bastion.
+	Certificate []byte `json:"certificate,omitempty"`
+	// Until is when the session has to end, if an administrator approved it for a while.
+	Until *time.Time `json:"until,omitempty"`
+	// Waiting is a request that nobody decided yet. Nothing else is set then.
+	Waiting string `json:"waiting,omitempty"`
 }
 
 // HostKey asks /host-key whether a server is the right one.

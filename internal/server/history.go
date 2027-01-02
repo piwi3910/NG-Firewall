@@ -62,6 +62,8 @@ func (p *Past) Save() {
 type gauge struct {
 	at   time.Time
 	last map[string]float64
+	// servers belongs to the measurements of the load balancer.
+	servers balancing
 }
 
 // speeds returns the growth per second of each counter since the last call.
@@ -116,6 +118,8 @@ func (s *Server) measure(now time.Time, g *gauge) map[string]float64 {
 			counters[history.Receive+i.Name], counters[history.Send+i.Name] = n*8, float64(readInt(dir+"/tx_bytes"))*8
 		}
 	}
+	own := map[string]float64{}
+	s.measureServers(&g.servers, own, counters)
 	busy, total := processor()
 	counters["busy"], counters["total"] = busy, total
 	out := g.speeds(now, counters)
@@ -138,6 +142,7 @@ func (s *Server) measure(now time.Time, g *gauge) map[string]float64 {
 	if v, ok := warmth("/sys/class/hwmon"); ok {
 		out[history.Temperature] = v
 	}
+	maps.Copy(out, own)
 	maps.Copy(out, s.Hardware.Values())
 	s.measureWays(out)
 	return out
@@ -255,12 +260,16 @@ func (s *Server) GetMeasurements(_ context.Context, r api.GetMeasurementsRequest
 	}
 	out := api.GetMeasurements200JSONResponse{
 		From: g.From, StepSeconds: int(g.Step.Seconds()), Interfaces: []api.InterfaceMeasurements{},
-		Machine: api.MachineMeasurements{Processor: of(history.Processor), Memory: of(history.Memory), Connections: of(history.Connections), Temperature: of(history.Temperature)},
-		Log:     api.LogMeasurements{Allowed: of(history.Allowed), Blocked: of(history.Blocked), Alerts: of(history.Alerts)},
+		Machine:   api.MachineMeasurements{Processor: of(history.Processor), Memory: of(history.Memory), Connections: of(history.Connections), Temperature: of(history.Temperature)},
+		Published: []api.PublishedMeasurements{},
+		Log:       api.LogMeasurements{Allowed: of(history.Allowed), Blocked: of(history.Blocked), Alerts: of(history.Alerts)},
 	}
 	for _, k := range slices.Sorted(maps.Keys(g.Values)) {
 		if name, ok := strings.CutPrefix(k, history.Receive); ok {
 			out.Interfaces = append(out.Interfaces, api.InterfaceMeasurements{Name: name, Receive: of(k), Send: of(history.Send + name)})
+		}
+		if name, ok := strings.CutPrefix(k, pastRequests); ok {
+			out.Published = append(out.Published, api.PublishedMeasurements{Name: name, Requests: of(k), Errors: of(pastErrors + name), Response: of(pastResponse + name), Up: of(pastServers + name)})
 		}
 	}
 	return out, nil

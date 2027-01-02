@@ -30,6 +30,7 @@ const (
 	onDevice      = "device"
 	onEquipment   = "equipment"
 	onService     = "service"
+	onBalancer    = "load-balancer"
 	onModule      = "module"
 	onContainer   = "container"
 	onCertificate = "certificate"
@@ -77,6 +78,10 @@ var meanings = map[string]meaning{
 	"monitor-up":                   {on: onMonitor, over: "monitor-down"},
 	"service-down":                 {on: onService, severity: severe, category: api.IncidentCategoryService, lasts: true},
 	"service-up":                   {on: onService, over: "service-down"},
+	"load-balancer-down":           {on: onBalancer, severity: severe, category: api.IncidentCategoryService, lasts: true},
+	"load-balancer-up":             {on: onBalancer, over: "load-balancer-down"},
+	"load-balancer-server-down":    {on: onBalancer, severity: strong, category: api.IncidentCategoryService, lasts: true},
+	"load-balancer-server-up":      {on: onBalancer, over: "load-balancer-server-down"},
 	"module-fault":                 {on: onModule, severity: strong, category: api.IncidentCategoryService, lasts: true},
 	"module-running":               {on: onModule, over: "module-fault"},
 	"container-fault":              {on: onContainer, severity: strong, category: api.IncidentCategoryService, lasts: true},

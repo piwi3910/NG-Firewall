@@ -28,6 +28,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/catalog"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/central"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/certs"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/changes"
 	clocks "github.com/azrtydxb/Kuvryn-Guard/internal/clock"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/cluster"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/controllers"
@@ -88,6 +89,9 @@ type Server struct {
 	Dir string
 	// inUse asks the networks which addresses devices have.
 	inUse *inuse.Asker
+	// requests are the changes that wait for approval.
+	requests *changes.Book
+	apiOnly  apiOnly
 	// VPN tells the state of the tunnels.
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
@@ -137,6 +141,8 @@ type Server struct {
 	Lines *linetest.Manager
 	// Catalog keeps the app catalogue up to date.
 	Catalog *catalog.Source
+	// Helm is the program that reads Helm charts.
+	Helm string
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Workloads backs up containers and virtual machines.
@@ -202,7 +208,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 	}
 	s := &Server{
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
-		inUse: inuse.New(),
+		inUse: inuse.New(), requests: changes.Open(filepath.Join(filepath.Dir(usersPath), "change-requests.json")),
 		desks: newDesks(filepath.Dir(usersPath)),
 		web:   web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {}, Hardware: hw.New(false),
 	}
@@ -212,6 +218,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 		s.audit.Add(api.AuditEntry{User: "system", Action: "Return to the previous version", Detail: model.Ptr(fmt.Sprintf("version %d, the commit was not confirmed in time", v)), Ok: true})
 		s.auth.Sweep()
 	}
+	s.auth.KeepKeys(filepath.Join(filepath.Dir(usersPath), "api-keys.json"))
 	s.auth.OnBlocked = func(addr string) {
 		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It has to wait before it can try again")
 		if s.Quarantine != nil {
@@ -280,6 +287,9 @@ func writeError(w http.ResponseWriter, err error) {
 		slog.Error("request failed", "error", err)
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if code == http.StatusTooManyRequests {
+		w.Header().Set("Retry-After", "5")
+	}
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(body)
 }
@@ -317,8 +327,8 @@ func early(next http.Handler) http.Handler {
 		c := from(r.Context())
 		switch {
 		case !c.signedIn && !openPath(r.URL.Path):
-			writeError(w, fail(http.StatusUnauthorized, "Sign in first"))
-		case !c.signedIn, c.Rights&(model.Operate|model.Objects|model.Manage) == 0:
+			writeError(w, c.refusal())
+		case !c.signedIn, c.Rights&(model.Operate|model.Configure|model.Objects|model.Manage) == 0:
 			small.ServeHTTP(w, r)
 		default:
 			next.ServeHTTP(w, r)
@@ -329,13 +339,11 @@ func early(next http.Handler) http.Handler {
 // Handler returns the handler for HTTPS, or for the local socket.
 func (s *Server) Handler(local bool) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/api/v1/", s.identify(local, s.routes()))
-	if s.Central != nil {
-		mux.Handle(firewallAPI, s.identify(local, http.MaxBytesHandler(http.HandlerFunc(s.passOn), maxBody)))
+	calls := s.calls()
+	mux.Handle("/api/", s.identify(local, calls))
+	if !local {
+		s.agents(mux, calls)
 	}
-	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
-		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
-	})
 	mux.Handle(dnsfilter.ScreensPath, s.identify(local, http.HandlerFunc(s.filterScreens)))
 	if s.web != nil {
 		mux.Handle("/", s.static())
@@ -346,7 +354,31 @@ func (s *Server) Handler(local bool) http.Handler {
 	// signed and tied to the browser.
 	cross := http.NewCrossOriginProtection()
 	cross.AddInsecureBypassPattern("POST /api/v1/sign-in/{provider}/acs")
-	return headers(cross.Handler(mux))
+	full := headers(cross.Handler(mux))
+	if local {
+		return full
+	}
+	keys := s.onlyKeys(calls)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.onlyAPI(r) {
+			keys.ServeHTTP(w, r)
+			return
+		}
+		full.ServeHTTP(w, r)
+	})
+}
+
+// calls answers the API, also that of managed firewalls, for a caller that is known.
+func (s *Server) calls() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/api/v1/", s.routes())
+	if s.Central != nil {
+		mux.Handle(firewallAPI, http.MaxBytesHandler(http.HandlerFunc(s.passOn), maxBody))
+	}
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
+	})
+	return mux
 }
 
 func headers(next http.Handler) http.Handler {
@@ -492,8 +524,13 @@ func (s *Server) RestoreVersion(ctx context.Context, r api.RestoreVersionRequest
 	return api.RestoreVersion200JSONResponse(v), err
 }
 
-func (s *Server) ConfirmCommit(context.Context, api.ConfirmCommitRequestObject) (api.ConfirmCommitResponseObject, error) {
-	v, err := s.engine.Confirm()
+func (s *Server) ConfirmCommit(ctx context.Context, _ api.ConfirmCommitRequestObject) (api.ConfirmCommitResponseObject, error) {
+	var guards []engine.Guard
+	if c := from(ctx); c.limited() {
+		// What somebody else changes is not for this key to keep.
+		guards = append(guards, func(old, next model.Config) error { return within(c.Sections, model.Diff(old, next)) })
+	}
+	v, err := s.engine.Confirm(guards...)
 	return api.ConfirmCommit200JSONResponse(v), err
 }
 
@@ -565,6 +602,9 @@ func (s *Server) Serve(ctx context.Context, socket, tls net.Listener) error {
 			IdleTimeout:       2 * time.Minute,
 			ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelDebug),
 		}
+		if !local {
+			h.ConnContext = withArrival
+		}
 		done := make(chan error, 1)
 		go func() { done <- h.Serve(l) }()
 		return h, done
@@ -592,5 +632,6 @@ func (s *Server) Serve(ctx context.Context, socket, tls net.Listener) error {
 	stop, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_, _ = a.Shutdown(stop), b.Shutdown(stop)
+	s.auth.SaveKeys()
 	return err
 }

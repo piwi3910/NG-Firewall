@@ -90,7 +90,7 @@ func (g Graph) device(name string) string {
 // kinds of things, as people read them.
 var words = map[string]string{
 	onInterface: "Interface", onLine: "SD-WAN line", onSite: "Site", onMonitor: "Monitor", onDevice: "Device", onEquipment: "Switch or access point", onService: "Service",
-	onModule: "Module", onContainer: "Container", onCertificate: "Certificate", onSource: "Time source", onBackup: "Backup", onMember: "Cluster member", onFirewall: "Managed firewall",
+	onBalancer: "Load balancer", onModule: "Module", onContainer: "Container", onCertificate: "Certificate", onSource: "Time source", onBackup: "Backup", onMember: "Cluster member", onFirewall: "Managed firewall",
 }
 
 // Say gives the name of a thing for people.

@@ -483,7 +483,7 @@ func listener(c model.Config, zone, in string, dst netip.Addr, port int) (model.
 			continue
 		}
 		z := c.Zones[slices.IndexFunc(c.Zones, func(z api.Zone) bool { return z.Name == zone })]
-		if i, ok := model.FindInterface(c, in); ok && !l.Address.IsValid() && model.Manages(z, port) &&
+		if i, ok := model.FindInterface(c, in); ok && !l.Address.IsValid() && model.Manages(c, z, port) &&
 			slices.ContainsFunc(model.List(i.Addresses), func(a string) bool { p, err := netip.ParsePrefix(a); return err == nil && p.Addr() == dst }) {
 			continue // where the zone manages the firewall, the firewall itself answers
 		}

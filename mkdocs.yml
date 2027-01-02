@@ -90,11 +90,13 @@ nav:
       - VPN: vpn.md
   - Publishing:
       - Published services: published-services.md
+      - Load balancer: load-balancer.md
       - Certificates: certificates.md
       - Web application firewall: web-firewall.md
       - Sign-in before servers: visitor-sign-in.md
   - Access:
       - Users and sign-in: users.md
+      - API keys and AI agents: api-access.md
       - Devices and the network map: devices.md
       - Captive portal: guest-wifi.md
       - 802.1X accounts: wifi-accounts.md

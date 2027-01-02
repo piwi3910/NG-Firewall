@@ -376,6 +376,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.UseIncidents(incident.New(o.state))
 	defer s.Incidents.Save()
 	s.Catalog = catalog.Open(filepath.Join(o.state, "catalogue.json"))
+	s.Helm = sys.Root + "/usr/lib/kvguard/kvguard-helm"
 	updates.Containers = s.ContainerUpdates
 	clu.Trial = updates.Trial
 	updates.Unconfirmed = func() bool {
