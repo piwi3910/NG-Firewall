@@ -3541,6 +3541,7 @@ const (
 	HostDeviceStatusKindAudio       HostDeviceStatusKind = "audio"
 	HostDeviceStatusKindBluetooth   HostDeviceStatusKind = "bluetooth"
 	HostDeviceStatusKindCamera      HostDeviceStatusKind = "camera"
+	HostDeviceStatusKindGpu         HostDeviceStatusKind = "gpu"
 	HostDeviceStatusKindInput       HostDeviceStatusKind = "input"
 	HostDeviceStatusKindNetwork     HostDeviceStatusKind = "network"
 	HostDeviceStatusKindOther       HostDeviceStatusKind = "other"
@@ -3561,6 +3562,8 @@ func (e HostDeviceStatusKind) Valid() bool {
 	case HostDeviceStatusKindBluetooth:
 		return true
 	case HostDeviceStatusKindCamera:
+		return true
+	case HostDeviceStatusKindGpu:
 		return true
 	case HostDeviceStatusKindInput:
 		return true
@@ -14496,7 +14499,7 @@ type HostDevice struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
-	// Device Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001 or bluetooth:0a12:0001.
+	// Device Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001, bluetooth:0a12:0001 or gpu:1002:13c0.
 	// It has the vendor, the product and the serial number, so it is found at any port. Without a serial number
 	// of its own, @ and the port tell it from others of the same kind, such as usb:10c4:ea60@1-2
 	Device string `json:"device"`
@@ -14533,7 +14536,7 @@ type HostDeviceStatus struct {
 	// Name Its name in the configuration. Left out when it is not there
 	Name *string `json:"name,omitempty"`
 
-	// Port Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1
+	// Port Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1. For a GPU its PCI address
 	Port *string `json:"port,omitempty"`
 
 	// Serial Serial number

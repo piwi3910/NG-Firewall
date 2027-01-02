@@ -19,6 +19,8 @@ deb [trusted=yes] file:/opt/kvguard-packages ./
 LIST
 in-target apt-get update
 in-target apt-get install -y --no-install-recommends kvguard kvguard-platform kvguard-ips kvguard-antivirus kvguard-dns-filter kvguard-ai-gateway kvguard-backup openssh-server
+# What a GPU needs before containers can use it.
+if [ "$(uname -m)" = x86_64 ]; then in-target apt-get install -y --no-install-recommends firmware-amd-graphics firmware-intel-graphics; fi
 rm -rf /target/opt/kvguard-packages /target/etc/apt/sources.list.d/kvguard-install.list
 cat >/target/etc/apt/sources.list <<LIST
 deb http://deb.debian.org/debian trixie main non-free-firmware

@@ -192,7 +192,7 @@ var operational = []command{
 		}},
 		leaf("containers", "Your containers"),
 		leaf("virtual-machines", "Your virtual machines"),
-		leaf("host-devices", "USB and Bluetooth devices for containers and virtual machines"),
+		leaf("host-devices", "USB, Bluetooth and GPU devices for containers and virtual machines"),
 		{word: "removal", help: "What goes along when a container or virtual machine is deleted from the draft", args: func(c *CLI, ws []string) []Option {
 			if len(ws) > 0 {
 				return nil

@@ -51,7 +51,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"updates":          {About: "Installed versions, newer ones, and how the last update ended", Read: source(s.GetUpdates, api.GetUpdatesRequestObject{})},
 		"modules":          {About: "Optional features, whether they run and what they use", Read: source(s.GetModules, api.GetModulesRequestObject{})},
 		"containers":       {About: "Containers of the administrator", Read: source(s.GetContainers, api.GetContainersRequestObject{})},
-		"host-devices":     {About: "USB and Bluetooth devices that containers and virtual machines could use, which are connected and who has them", Read: source(s.GetHostDevices, api.GetHostDevicesRequestObject{})},
+		"host-devices":     {About: "USB devices, Bluetooth adapters and GPUs that containers and virtual machines could use, which are connected and who has them", Read: source(s.GetHostDevices, api.GetHostDevicesRequestObject{})},
 		"virtual-machines": {About: "Virtual machines on the firewall, whether they run and what they use", Read: source(s.GetVirtualMachines, api.GetVirtualMachinesRequestObject{})},
 		"app-catalog":      {About: "Ready-made apps that can run as containers on the firewall", Read: source(s.describeApps, api.GetContainerAppsRequestObject{})},
 		"ips":              {About: "Engines and signatures of intrusion prevention", Read: source(s.GetIpsStatus, api.GetIpsStatusRequestObject{})},

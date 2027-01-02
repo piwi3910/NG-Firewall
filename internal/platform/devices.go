@@ -34,6 +34,9 @@ const (
 	devicesNote = "kvguard.local/devices"
 )
 
+// sharers is how many containers can have a device that they share. Kubernetes wants a number.
+const sharers = 64
+
 // attached is a device since it was plugged in. Its files stay those of the first look at
 // which nothing changed any more, so that a driver that comes or goes later does not
 // restart what uses it.
@@ -53,6 +56,7 @@ type devices struct {
 	given     map[string]attached // by the name in the configuration
 	before    map[string]attached // what the last look saw, until it is the same twice
 	here      map[string]bool     // what is connected now
+	idle      map[string]bool     // what is there without its driver
 	failed    string
 }
 
@@ -86,7 +90,7 @@ func mknod(path string, f hardware.DeviceFile, mode uint32) error {
 func taken(c model.Config) []api.HostDevice {
 	users := model.DeviceUsers(c)
 	return slices.DeleteFunc(model.UsedDevices(c), func(d api.HostDevice) bool {
-		return model.Shareable(d) && !slices.ContainsFunc(users[d.Name], func(u model.DeviceUser) bool { return u.Machine && !u.Off })
+		return model.IsBluetooth(d) && !slices.ContainsFunc(users[d.Name], func(u model.DeviceUser) bool { return u.Machine && !u.Off })
 	})
 }
 
@@ -109,14 +113,15 @@ func (d *devices) find(c model.Config) error {
 		all = d.look(c)
 	}
 	given, seen := map[string]attached{}, map[string]attached{}
-	d.here = map[string]bool{}
+	d.here, d.idle = map[string]bool{}, map[string]bool{}
 	for _, x := range used { // also those that BlueZ shares
 		h, ok, _ := hardware.FindDevice(all, x.Device)
 		d.here[x.Name] = ok && h.Held == ""
 	}
 	for _, x := range want {
 		h, ok, _ := hardware.FindDevice(all, x.Device)
-		ok = ok && h.Held == ""
+		d.idle[x.Name] = ok && model.IsGpu(x) && len(h.Files) == 0
+		ok = ok && h.Held == "" && !d.idle[x.Name]
 		old, had := d.given[x.Name]
 		// Linux gives the numbers of files to others when a device is gone. Whoever had
 		// them would reach a device that is not theirs.
@@ -167,7 +172,7 @@ func (d *devices) find(c model.Config) error {
 func reused(p attached, all []hardware.HostDevice) bool {
 	return slices.ContainsFunc(all, func(o hardware.HostDevice) bool {
 		return o.Stamp != p.Stamp && slices.ContainsFunc(o.Files, func(f hardware.DeviceFile) bool {
-			return slices.ContainsFunc(p.Files, func(g hardware.DeviceFile) bool { return g.Major == f.Major && g.Minor == f.Minor })
+			return f.Path != hardware.KfdFile && slices.ContainsFunc(p.Files, func(g hardware.DeviceFile) bool { return g.Major == f.Major && g.Minor == f.Minor })
 		})
 	})
 }
@@ -214,7 +219,11 @@ func (d *devices) offer(ctx context.Context, c model.Config) error {
 	for _, x := range taken(c) {
 		i := slices.IndexFunc(users[x.Name], func(u model.DeviceUser) bool { return !u.Off })
 		p, u := d.given[x.Name], users[x.Name][i]
-		want[x.Name] = deviceplugin.Device{Copies: 1, Give: func() (*deviceplugin.Answer, error) {
+		copies := 1
+		if model.Shareable(x) && !u.Machine {
+			copies = sharers
+		}
+		want[x.Name] = deviceplugin.Device{Copies: copies, Give: func() (*deviceplugin.Answer, error) {
 			if u.Machine {
 				return d.forMachine(x.Name, p)
 			}
@@ -286,6 +295,11 @@ func (d *devices) absent(x api.Container) *string {
 	for _, p := range append(model.Companions(x), model.MainProgram(x)) {
 		for _, y := range model.List(p.HostDevices) {
 			names = append(names, y.Device)
+		}
+	}
+	for _, n := range names {
+		if d.idle[n] {
+			return model.Ptr("The driver of " + n + " is not running. Device passthrough says why")
 		}
 	}
 	return notConnected(d.missing(names))

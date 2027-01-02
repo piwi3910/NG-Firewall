@@ -88,15 +88,18 @@ func (m *Monitor) HostDevices(c model.Config) []HostDevice {
 		}
 		out = append(out, d)
 	}
+	out = append(out, m.gpus()...)
 	for i := range out {
 		d := &out[i]
 		prefix := model.UsbDevice
 		if d.Kind == api.HostDeviceStatusKindBluetooth {
 			prefix = model.BluetoothDevice
+		} else if d.Kind == api.HostDeviceStatusKindGpu {
+			prefix = model.GpuDevice
 		}
 		same := func(serial bool) bool {
 			return slices.ContainsFunc(out, func(o HostDevice) bool {
-				return o.Port != d.Port && o.Model == d.Model && (!serial || o.Mark == d.Mark)
+				return o.Port != d.Port && o.Model == d.Model && (o.Kind == api.HostDeviceStatusKindGpu) == (d.Kind == api.HostDeviceStatusKindGpu) && (!serial || o.Mark == d.Mark)
 			})
 		}
 		d.ID = prefix + d.Model
@@ -124,7 +127,8 @@ func FindDevice(l []HostDevice, id string) (d HostDevice, ok, several bool) {
 	n := 0
 	for _, x := range l {
 		// Without its driver a Bluetooth adapter is still one, so only the numbers count.
-		if x.Model == parts[1]+":"+parts[2] && (len(parts) == 3 || x.Mark == parts[3]) && (port == "" || x.Port == port) {
+		// PCI and USB count their makers apart.
+		if x.Model == parts[1]+":"+parts[2] && (x.Kind == api.HostDeviceStatusKindGpu) == (parts[0]+":" == model.GpuDevice) && (len(parts) == 3 || x.Mark == parts[3]) && (port == "" || x.Port == port) {
 			d = x
 			n++
 		}
@@ -139,9 +143,12 @@ func (m *Monitor) usbTitle(dir, id string) string {
 	if s := deviceNames[id]; s != "" {
 		return s
 	}
-	vendor, product := text(dir+"/manufacturer"), text(dir+"/product")
-	// The database of udev knows many that say nothing themselves.
-	b, _ := os.ReadFile(m.path("run/udev/data/c" + text(dir+"/dev")))
+	return m.known("c"+text(dir+"/dev"), text(dir+"/manufacturer"), text(dir+"/product"), "USB device "+id)
+}
+
+// known names a device. The database of udev knows many that say nothing themselves.
+func (m *Monitor) known(file, vendor, product, otherwise string) string {
+	b, _ := os.ReadFile(m.path("run/udev/data/" + file))
 	for l := range strings.Lines(string(b)) {
 		k, v, _ := strings.Cut(strings.TrimSpace(l), "=")
 		if k == "E:ID_VENDOR_FROM_DATABASE" && vendor == "" {
@@ -151,7 +158,7 @@ func (m *Monitor) usbTitle(dir, id string) string {
 		}
 	}
 	if product == "" {
-		product = "USB device " + id
+		product = otherwise
 	}
 	if vendor == "" || strings.HasPrefix(strings.ToLower(product), strings.ToLower(vendor)) {
 		return words(product)
@@ -328,7 +335,13 @@ func (m *Monitor) HostDeviceStatus(c model.Config) []api.HostDeviceStatus {
 		if why := cmp.Or(d.Held, d.NotContained); why != "" {
 			s.Message = &why
 		}
-		if !s.Shared {
+		if d.Kind == api.HostDeviceStatusKindGpu {
+			s.Shared, s.ForVirtualMachines = true, false
+			if s.Message == nil && len(d.Files) == 0 {
+				s.Message = model.Ptr(m.driverless(d, len(s.UsedBy) > 0))
+			}
+		}
+		if d.Kind != api.HostDeviceStatusKindBluetooth {
 			for _, f := range d.Files {
 				s.Files = append(append(s.Files, f.Path), f.Links...)
 			}
@@ -368,7 +381,7 @@ func (m *Monitor) lacksDevices(c model.Config, add func(path []string, format st
 			add(at, "Nothing else can have this device. %s", d.Held)
 		case contained && d.NotContained != "":
 			add(at, "%s", d.NotContained)
-		case contained && model.Shareable(x) != (d.Kind == api.HostDeviceStatusKindBluetooth):
+		case contained && model.IsBluetooth(x) != (d.Kind == api.HostDeviceStatusKindBluetooth):
 			add(at, "This device is %s", d.ID)
 		}
 	}

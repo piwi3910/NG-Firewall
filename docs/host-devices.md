@@ -1,7 +1,8 @@
 # Device passthrough
 
 [Containers](containers.md) and [virtual machines](virtual-machines.md) can use USB devices and Bluetooth adapters that
-are plugged into the firewall. For example, Home Assistant needs a stick for Zigbee, and can use Bluetooth sensors.
+are plugged into the firewall, and containers can share its GPU. For example, Home Assistant needs a stick for Zigbee, and
+Frigate decodes cameras on the GPU.
 
 === "Web interface"
 
@@ -49,6 +50,8 @@ A USB device belongs to one container or virtual machine at a time. The firewall
 | Cameras, sound, TV and radio receivers, printers, smart cards | yes | yes |
 | Google Coral USB | yes | yes |
 | Bluetooth adapters on USB | shared, [see below](#bluetooth) | yes, for itself |
+| GPUs of AMD and Intel, also those inside the processor | shared, [see below](#gpu) | no |
+| GPUs of NVIDIA | no, because Debian has no signed driver for them | no |
 | USB drives and network cards | no | yes |
 | Keyboards | no, because they can read what you type on the console | yes |
 
@@ -60,7 +63,7 @@ console. They are in the list with the reason:
 Linux needs a driver for a device in a container. If there is none, only programs
 that talk to USB directly can use it.
 
-Graphics chips and cards in a slot, and virtual functions of network cards, can't be passed through yet.
+Other cards in a slot, and virtual functions of network cards, can't be passed through yet.
 
 ## Where a program finds it
 
@@ -111,6 +114,34 @@ adapter, and containers reach it over D-Bus at `/run/dbus`, as Home Assistant ex
 - They reach only BlueZ there, and nothing else of the firewall.
 - Some adapters need firmware from their maker, mostly those of Intel, MediaTek and Realtek. Without it, `show log` has a message of the kernel
   about it.
+
+## GPU
+
+Several containers can compute on one GPU: decode video, run AI models, or detect objects in the pictures of cameras. Each finds it at
+`/dev/dri/renderD128`, a second GPU at `/dev/dri/renderD129`, and GPUs of AMD also have `/dev/kfd` for ROCm.
+
+=== "Web interface"
+
+    **Apps and modules › Device passthrough**: **Add** at the GPU. Then choose it in each container at **Host devices**.
+
+    ![A GPU](images/gui/host-devices/host-devices+gpu.png)
+
+=== "Command line"
+
+    ```
+    fw# set host-device gpu device gpu:1002:13c0
+    fw# set container frigate image ghcr.io/blakeblackshear/frigate:stable interface apps address auto
+    fw# set container frigate host-device gpu
+    fw# commit
+    ```
+
+- The firewall loads no driver for graphics until a container has a GPU. With one of AMD it then has to
+  **restart once**, which Device passthrough tells you.
+- Once the driver runs, it also draws the console of the firewall. That ends with the first restart after no container has a GPU.
+- A GPU inside the processor uses memory of the firewall, at most a quarter of it.
+- Containers can't change what is on the screens, and can't use them.
+- There is no limit per container. One that is busy on the GPU slows down the others.
+- The container needs the libraries for the GPU, which images for Intel (VAAPI, OpenVINO) or AMD (VAAPI, ROCm) have.
 
 ## Virtual machines
 

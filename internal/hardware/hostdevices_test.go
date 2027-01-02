@@ -26,6 +26,44 @@ func (m machine) usb(port, numbers, serial string, more map[string]string) {
 	m.link("sys/bus/usb/devices/"+port, dir)
 }
 
+func TestGpus(t *testing.T) {
+	x, m, _ := example(t)
+	pci := func(at, vendor, class string) {
+		d := "sys/bus/pci/devices/" + at + "/"
+		x.put(map[string]string{d + "class": class + "\n", d + "vendor": "0x" + vendor + "\n", d + "device": "0x13c0\n"})
+	}
+	pci("0000:0a:00.0", "1002", "0x030000")
+	pci("0000:0b:00.0", "10de", "0x030200")
+	pci("0000:0c:00.0", "1a03", "0x030000") // the simple one of a server
+	pci("0000:0d:00.0", "8086", "0x020000")
+	x.put(map[string]string{"run/udev/data/+pci:0000:0a:00.0": "E:ID_VENDOR_FROM_DATABASE=AMD\nE:ID_MODEL_FROM_DATABASE=Raphael\n", "proc/cmdline": "ro nomodeset\n"})
+	x.usb("1-1", "1002:13c0", "", nil) // the same numbers mean something else on USB
+	c := model.Config{HostDevices: &[]api.HostDevice{{Name: "gpu", Device: "gpu:1002:13c0"}}}
+	status := func() api.HostDeviceStatus {
+		for _, s := range m.HostDeviceStatus(c) {
+			if model.Str(s.Name) == "gpu" {
+				return s
+			}
+		}
+		t.Fatal("it is not in the list")
+		return api.HostDeviceStatus{}
+	}
+	if all := m.HostDevices(c); len(all) != 3 {
+		t.Errorf("%+v", all)
+	}
+	if s := status(); s.Title != "AMD Raphael" || !s.Shared || !s.ForContainers || s.ForVirtualMachines || !strings.Contains(*s.Message, "when a container uses it") {
+		t.Errorf("%+v", s)
+	}
+	c.Containers = &[]api.Container{{Name: "frigate", HostDevices: &[]api.ContainerDevice{{Device: "gpu"}}}}
+	if s := status(); !strings.Contains(*s.Message, "Restart the firewall") {
+		t.Errorf("%+v", s)
+	}
+	x.put(map[string]string{"sys/bus/pci/devices/0000:0a:00.0/drm/renderD128/dev": "226:128\n", "sys/class/kfd/kfd/dev": "510:0\n"})
+	if s := status(); s.Message != nil || strings.Join(s.Files, " ") != "/dev/dri/renderD128 /dev/kfd" {
+		t.Errorf("%+v", s)
+	}
+}
+
 func TestHostDevices(t *testing.T) {
 	x, m, _ := example(t)
 	x.put(map[string]string{"dev/ttyUSB0": "", "proc/1/mountinfo": "30 1 8:1 / /var rw - ext4 /dev/sda1 rw\n"})

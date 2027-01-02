@@ -6877,10 +6877,10 @@ export interface components {
             /** @description Maker and model, such as Silicon Labs CP2102N USB to UART Bridge */
             title: string;
             /** @enum {string} */
-            kind: "serial" | "bluetooth" | "camera" | "audio" | "tuner" | "accelerator" | "printer" | "smart-card" | "input" | "storage" | "network" | "other";
+            kind: "serial" | "bluetooth" | "gpu" | "camera" | "audio" | "tuner" | "accelerator" | "printer" | "smart-card" | "input" | "storage" | "network" | "other";
             /** @description Serial number */
             serial?: string;
-            /** @description Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1 */
+            /** @description Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1. For a GPU its PCI address */
             port?: string;
             connected: boolean;
             /** @description Several containers can use it at the same time */
@@ -15128,7 +15128,7 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001 or bluetooth:0a12:0001.
+             * @description Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001, bluetooth:0a12:0001 or gpu:1002:13c0.
              *     It has the vendor, the product and the serial number, so it is found at any port. Without a serial number
              *     of its own, @ and the port tell it from others of the same kind, such as usb:10c4:ea60@1-2
              * @default

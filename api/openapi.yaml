@@ -6397,9 +6397,9 @@ components:
         name: { type: string, description: Its name in the configuration. Left out when it is not there }
         device: { type: string, description: 'What to enter as device of a host device, such as usb:10c4:ea60:0001' }
         title: { type: string, description: 'Maker and model, such as Silicon Labs CP2102N USB to UART Bridge' }
-        kind: { type: string, enum: [serial, bluetooth, camera, audio, tuner, accelerator, printer, smart-card, input, storage, network, other] }
+        kind: { type: string, enum: [serial, bluetooth, gpu, camera, audio, tuner, accelerator, printer, smart-card, input, storage, network, other] }
         serial: { type: string, description: Serial number }
-        port: { type: string, description: 'Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1' }
+        port: { type: string, description: 'Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1. For a GPU its PCI address' }
         connected: { type: boolean }
         shared: { type: boolean, description: Several containers can use it at the same time }
         forContainers: { type: boolean, description: Containers can use it }
@@ -14249,7 +14249,7 @@ components:
           default: ''
           x-ref: [builtinHostDevices]
           description: |
-            Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001 or bluetooth:0a12:0001.
+            Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001, bluetooth:0a12:0001 or gpu:1002:13c0.
             It has the vendor, the product and the serial number, so it is found at any port. Without a serial number
             of its own, @ and the port tell it from others of the same kind, such as usb:10c4:ea60@1-2
     ContainerFile:
