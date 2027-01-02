@@ -8,7 +8,7 @@ DNS names, VPN devices, SD-WAN lines, containers and more. What is off has no ef
 === "Web interface"
 
     Each row has a switch in front of its name. Like any change, it goes into the draft and works after you
-    commit. **Turn off without deleting** in the dialog of an entry does the same.
+    commit. **Disabled** in the dialog of an entry does the same.
 
     ![The interface guest is turned off](images/gui/turning-off/interfaces.png)
 

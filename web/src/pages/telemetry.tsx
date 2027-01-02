@@ -28,53 +28,53 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
       { key: "host", label: "Server", net: {}, options: fixedObjects, placeholder: "logs.example.com", help: "Host name or address of a syslog server" },
       {
         key: "protocol",
-        label: "How to send",
+        label: "Transport",
         type: "choice",
         options: () => [
-          { value: "tls", label: "Encrypted (TLS)" },
-          { value: "tcp", label: "TCP, not encrypted" },
-          { value: "udp", label: "UDP, not encrypted, entries can get lost" },
+          { value: "tls", label: "TLS" },
+          { value: "tcp", label: "TCP" },
+          { value: "udp", label: "UDP" },
         ],
       },
       {
         key: "format",
-        label: "Written for",
+        label: "Format",
         type: "choice",
-        none: "Any syslog server (plain fields)",
+        none: "Syslog (key=value)",
         options: () => [
-          { value: "splunk", label: "Splunk (Common Information Model)" },
-          { value: "cef", label: "Microsoft Sentinel or ArcSight (CEF)" },
-          { value: "ecs", label: "Elastic (ECS)" },
-          { value: "leef", label: "IBM QRadar (LEEF)" },
-          { value: "ocsf", label: "Amazon Security Lake and others (OCSF)" },
+          { value: "splunk", label: "Splunk CIM" },
+          { value: "cef", label: "CEF (Microsoft Sentinel, ArcSight)" },
+          { value: "ecs", label: "ECS (Elastic)" },
+          { value: "leef", label: "LEEF (IBM QRadar)" },
+          { value: "ocsf", label: "OCSF (Amazon Security Lake)" },
         ],
         help: "The format and field names that your security product (SIEM) expects",
       },
       { key: "port", label: "Port", type: "number", help: "Empty means 6514 for TLS, 601 for TCP and 514 for UDP" },
-      { key: "certificate", label: "Certificate to trust", show: is("protocol", "tls"), help: "Only if the server has a certificate of your own authority or one it made itself" },
-      { key: "kinds", label: "What to send", type: "list", only: true, options: kinds, help: "Empty means everything except connection, which is an entry for every connection when it ends" },
+      { key: "certificate", label: "CA certificate", show: is("protocol", "tls"), help: "Only if the server has a certificate of your own authority or one it made itself" },
+      { key: "kinds", label: "Log types", type: "list", only: true, options: kinds, help: "Empty means everything except connection, which is an entry for every connection when it ends" },
       {
         key: "header",
-        label: "Before each entry",
+        label: "Header",
         type: "choice",
-        none: "What the product expects",
+        none: "Default for the format",
         more: true,
         options: () => [
-          { value: "rfc5424", label: "Syslog header (RFC 5424)" },
-          { value: "rfc3164", label: "Older syslog header (RFC 3164)" },
-          { value: "none", label: "Nothing" },
+          { value: "rfc5424", label: "RFC 5424" },
+          { value: "rfc3164", label: "RFC 3164 (BSD)" },
+          { value: "none", label: "None" },
         ],
       },
       {
         key: "framing",
-        label: "Between entries",
+        label: "Framing",
         type: "choice",
-        none: "What the product expects",
+        none: "Default for the format",
         more: true,
         show: is("protocol", "tls", "tcp"),
         options: () => [
-          { value: "line", label: "A new line" },
-          { value: "length", label: "The length of each entry (RFC 5425)" },
+          { value: "line", label: "Newline (LF)" },
+          { value: "length", label: "Octet counting (RFC 5425)" },
         ],
       },
       disabledField,
@@ -95,33 +95,33 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
 };
 
 const openTelemetry: Field[] = [
-  { key: "enabled", label: "Send to an OpenTelemetry collector or cloud service", type: "check" },
-  { key: "url", label: "Address", placeholder: "https://collector.example.com:4318", show: on, help: "For OTLP over HTTP, without /v1/metrics" },
-  { key: "authorization", label: "Authorization", type: "password", show: on, help: "Value of the Authorization header, such as Bearer and a key" },
-  { key: "certificate", label: "Certificate to trust", show: on, help: "Only if the service has a certificate of your own authority or one it made itself" },
-  { key: "intervalSeconds", label: "Seconds between measurements", type: "number", placeholder: "60", show: on },
-  { key: "noMetrics", label: "Send no measurements", type: "check", show: on },
-  { key: "logs", label: "Log entries to send", type: "list", only: true, options: kinds, show: on, help: "Empty means none" },
+  { key: "enabled", label: "OTLP export", type: "check" },
+  { key: "url", label: "Endpoint", placeholder: "https://collector.example.com:4318", show: on, help: "For OTLP over HTTP, without /v1/metrics" },
+  { key: "authorization", label: "Authorization header", type: "password", show: on, help: "Value of the Authorization header, such as Bearer and a key" },
+  { key: "certificate", label: "CA certificate", show: on, help: "Only if the service has a certificate of your own authority or one it made itself" },
+  { key: "intervalSeconds", label: "Export interval (seconds)", type: "number", placeholder: "60", show: on },
+  { key: "noMetrics", label: "Do not export metrics", type: "check", show: on },
+  { key: "logs", label: "Log types", type: "list", only: true, options: kinds, show: on, help: "Empty means none" },
 ];
 
 const snmp: Field[] = [
-  { key: "enabled", label: "Answer SNMP", type: "check", help: "Monitoring programs can read the state of the firewall and change nothing" },
-  { key: "zones", label: "Zones that may ask", type: "list", only: true, options: names("zones"), show: on },
-  { key: "sources", label: "Addresses that may ask", type: "list", only: true, options: names("addresses"), show: on, help: "Empty means everyone in these zones" },
+  { key: "enabled", label: "SNMP agent", type: "check", help: "Monitoring programs can read the state of the firewall and change nothing" },
+  { key: "zones", label: "Allowed source zones", type: "list", only: true, options: names("zones"), show: on },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), show: on, help: "Empty means everyone in these zones" },
   {
     key: "users",
-    label: "Users of version 3",
+    label: "SNMPv3 users",
     type: "items",
     show: on,
     help: "Choose SHA-256 and AES-128 in the monitoring program. Without an encryption password, the first one is used for both",
     fields: [
       { key: "name", label: "Name" },
       { key: "password", label: "Password", type: "password" },
-      { key: "encryptionPassword", label: "Encryption password", type: "password" },
+      { key: "encryptionPassword", label: "Privacy password", type: "password" },
       offField,
     ],
   },
-  { key: "community", label: "Community of version 2c", type: "password", show: on, help: "Travels unencrypted. Use version 3 users where you can" },
+  { key: "community", label: "SNMPv2c community", type: "password", show: on, help: "Travels unencrypted. Use version 3 users where you can" },
   { key: "location", label: "Location", show: on },
   { key: "contact", label: "Contact", show: on },
 ];
@@ -223,7 +223,7 @@ export function TelemetryPage() {
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       </div>
       <Panel title="Destinations">
-        <Table head={["Name", "Type", "Server", "State", "Sent", "Lost", "Last sent", ""]} empty="Nothing is sent yet. Add a log server or a flow collector, or turn on OpenTelemetry below.">
+        <Table head={["Name", "Type", "Server", "State", "Sent", "Dropped", "Last sent", ""]} empty="Nothing is sent yet. Add a log server or a flow collector, or turn on OpenTelemetry below.">
           {[
             ...rows.map(({ list, item, at }) => {
               const s = status(lists[list].type, String(item.name));

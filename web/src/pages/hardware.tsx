@@ -19,11 +19,11 @@ type Kind = components["schemas"]["HardwareSeries"]["kind"];
 
 const parts = [
   { value: "summary", label: "Summary" },
-  { value: "processor", label: "Processor and memory" },
+  { value: "processor", label: "CPU and memory" },
   { value: "sensors", label: "Temperatures and fans" },
   { value: "drives", label: "Drives" },
-  { value: "ports", label: "Network cards" },
-  { value: "capabilities", label: "What it can do" },
+  { value: "ports", label: "Network adapters" },
+  { value: "capabilities", label: "Capabilities" },
 ] as const;
 type View = (typeof parts)[number]["value"];
 
@@ -92,18 +92,18 @@ function useHardwareHistory(range: Range): Past & { old: boolean; error: Error |
 function Which({ label, value, names, options = names.map((n) => ({ value: n })), onChange }: { label: string; value?: string; names: string[]; options?: Option[]; onChange: (v: string) => void }) {
   if (names.length < 2) return null;
   return (
-    <Select label={label} className="w-auto! max-w-64 py-1! text-xs!" value={value ?? ""} onChange={onChange} options={options} />
+    <Select label={label} className="w-auto! max-w-64 compact text-xs!" value={value ?? ""} onChange={onChange} options={options} />
   );
 }
 
 function ProcessorGraph({ past, className }: { past: Past; className: string }) {
   const series = [
     { label: "All", color: colors.receive, values: past.of("processor", "all") },
-    { label: "For packets", color: colors.send, values: past.of("processor", "network") },
+    { label: "Packet processing", color: colors.send, values: past.of("processor", "network") },
   ];
   return (
-    <Part title="Processor" className={className} more={<Legend series={series} />}>
-      <TimeChart label="How busy the processor is" series={series} from={past.from} step={past.step} format={(v) => `${Math.round(v * 10) / 10}%`} empty={past.empty} />
+    <Part title="CPU" className={className} more={<Legend series={series} />}>
+      <TimeChart label="CPU usage" series={series} from={past.from} step={past.step} format={(v) => `${Math.round(v * 10) / 10}%`} empty={past.empty} />
     </Part>
   );
 }
@@ -124,8 +124,8 @@ function DriveGraph({ past, h, className }: { past: Past; h: Hardware; className
   const names = h.drives.map((d) => d.name);
   const name = names.includes(chosen) ? chosen : names[0];
   const series = [
-    { label: "Reading", color: colors.receive, values: name ? past.of("read", name) : [] },
-    { label: "Writing", color: colors.send, values: name ? past.of("write", name) : [] },
+    { label: "Read", color: colors.receive, values: name ? past.of("read", name) : [] },
+    { label: "Write", color: colors.send, values: name ? past.of("write", name) : [] },
   ];
   return (
     <Part
@@ -138,7 +138,7 @@ function DriveGraph({ past, h, className }: { past: Past; h: Hardware; className
         </div>
       }
     >
-      <TimeChart label={`Reading and writing of ${name ?? "the drives"}`} series={series} from={past.from} step={past.step} format={(v) => perSecond(v)} empty={past.empty} />
+      <TimeChart label={`Disk throughput of ${name ?? "the drives"}`} series={series} from={past.from} step={past.step} format={(v) => perSecond(v)} empty={past.empty} />
     </Part>
   );
 }
@@ -177,7 +177,7 @@ function Summary({ h, past }: { h: Hardware; past: Past }) {
   return (
     <div className="grid gap-3 lg:grid-cols-12">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-12 xl:grid-cols-6">
-        <Tile label="Processor" value={percent(h.processor.percent)} about={h.processor.megahertz ? `at ${(h.processor.megahertz / 1000).toFixed(1)} GHz` : `${h.processor.threads.length} threads`} to="/hardware?part=processor">
+        <Tile label="CPU" value={percent(h.processor.percent)} about={h.processor.megahertz ? `at ${(h.processor.megahertz / 1000).toFixed(1)} GHz` : `${h.processor.threads.length} threads`} to="/hardware?part=processor">
           <Spark values={past.of("processor", "all")} top={100} />
         </Tile>
         <Tile label="Memory" value={percent((100 * h.memory.used) / h.memory.total)} about={`of ${bytes(h.memory.total)}`} share={h.memory.used / h.memory.total} to="/hardware?part=processor">
@@ -192,7 +192,7 @@ function Summary({ h, past }: { h: Hardware; past: Past }) {
         <Tile label="Drives" value={share === undefined ? "—" : `${Math.round(100 * share)}%`} share={share} about={fullest && `full, ${bytes(Math.max(0, fullest.size - fullest.used))} free`} to="/hardware?part=drives">
           <p className={`h-6 truncate text-xs ${worst?.health === "failing" ? "text-bad" : worst?.health === "warning" ? "text-warn" : "text-soft"}`}>{worst && `${worst.name}: health ${healths[worst.health].label}`}</p>
         </Tile>
-        <Tile label="Network cards" value={`${up.length} of ${h.ports.length} up`} to="/hardware?part=ports">
+        <Tile label="Network adapters" value={`${up.length} of ${h.ports.length} up`} to="/hardware?part=ports">
           <p className="h-6 truncate text-xs text-soft">{lost ? `${count(lost)} packets lost` : "no packets lost"}</p>
         </Tile>
       </div>
@@ -200,11 +200,11 @@ function Summary({ h, past }: { h: Hardware; past: Past }) {
       <TemperatureGraph past={past} h={h} className="h-56 lg:col-span-6" />
       <PacketGraph past={past} h={h} className="h-56 lg:col-span-4" />
       <DriveGraph past={past} h={h} className="h-56 lg:col-span-4" />
-      <Part title="Machine" className="lg:col-span-4">
+      <Part title="System" className="lg:col-span-4">
         <Facts
           rows={[
             ["Model", [m.vendor, m.product].filter(Boolean).join(" ") || (m.virtual ? "Virtual machine" : undefined)],
-            ["Processor", h.processor.model],
+            ["CPU", h.processor.model],
             ["Serial number", m.serial],
             ["BIOS", [m.firmware, m.firmwareDate].filter(Boolean).join(", ")],
             ["Secure Boot", m.secureBoot === undefined ? undefined : m.secureBoot ? "on" : "off"],
@@ -222,7 +222,7 @@ function ProcessorView({ h, past }: { h: Hardware; past: Past }) {
   return (
     <div className="grid gap-3 lg:grid-cols-12">
       <ProcessorGraph past={past} className="min-h-56 lg:col-span-8" />
-      <Part title="Processor now" className="lg:col-span-4">
+      <Part title="CPU" className="lg:col-span-4">
         <Facts
           rows={[
             ["Model", p.model],
@@ -230,13 +230,13 @@ function ProcessorView({ h, past }: { h: Hardware; past: Past }) {
             ["Clock", p.megahertz ? `${count(p.megahertz)} MHz${p.maxMegahertz ? ` of at most ${count(p.maxMegahertz)}` : ""}` : undefined],
             ["Load", p.load.map((v) => v.toFixed(2)).join(", ")],
             ["Used for", p.percent === undefined ? undefined : `programs ${percent(p.programs)}, Linux ${percent(p.system)}, packets ${percent(p.network)}`],
-            ["Waiting for drives", percent(p.waiting)],
-            ["Slowed down by heat", p.throttled === undefined ? undefined : `${count(p.throttled)} times`],
-            ["Packets lost", count(p.dropped)],
+            ["I/O wait", percent(p.waiting)],
+            ["Thermal throttling", p.throttled === undefined ? undefined : `${count(p.throttled)} times`],
+            ["Packets dropped", count(p.dropped)],
           ]}
         />
       </Part>
-      <Part title="Each thread" className="lg:col-span-8" more={<Legend series={[{ label: "Busy", color: colors.receive }, { label: "For packets", color: colors.send }]} />}>
+      <Part title="Per thread" className="lg:col-span-8" more={<Legend series={[{ label: "Usage", color: colors.receive }, { label: "Packet processing", color: colors.send }]} />}>
         <ul className="grid grid-cols-2 gap-x-6 gap-y-2 px-4 py-3 text-xs sm:grid-cols-3 xl:grid-cols-4">
           {p.threads.map((t) => (
             <li key={t.number} className="grid grid-cols-[1.5rem_minmax(0,1fr)_2.25rem] items-center gap-2 tabular-nums" title={t.megahertz ? `${count(t.megahertz)} MHz` : undefined}>
@@ -250,17 +250,17 @@ function ProcessorView({ h, past }: { h: Hardware; past: Past }) {
       <Part title="Memory" className="lg:col-span-4">
         <Facts
           rows={[
-            ["In use", `${bytes(m.used)} of ${bytes(m.total)}`],
-            ["Copies of files", `${bytes(m.cache)}, free when needed`],
+            ["Used", `${bytes(m.used)} of ${bytes(m.total)}`],
+            ["Page cache", `${bytes(m.cache)}, free when needed`],
             ["Free", bytes(m.free)],
             ["Swap", m.swapTotal ? `${bytes(m.swapUsed)} of ${bytes(m.swapTotal)}` : undefined],
-            ["Errors", m.corrected === undefined ? undefined : `${count(m.corrected)} corrected, ${count(m.uncorrected)} not corrected`],
+            ["ECC errors", m.corrected === undefined ? undefined : `${count(m.corrected)} corrected, ${count(m.uncorrected)} not corrected`],
             ...m.modules.map((x): [string, ReactNode] => [x.slot, [`${x.size / 2 ** 30} GiB`, x.type, x.megatransfers && `${x.megatransfers} MT/s`, x.vendor, x.part].filter(Boolean).join(", ")]),
           ]}
         />
       </Part>
-      <Part title="Programs that use the most" className="lg:col-span-12">
-        <Table head={["Program", "Running", "Processor", "Memory"]} empty="Loading…">
+      <Part title="Top processes" className="lg:col-span-12">
+        <Table head={["Process", "Uptime", "CPU", "Memory"]} empty="Loading…">
           {h.processes.map((x) => (
             <tr key={x.name}>
               <Cell className="font-mono text-xs">{x.name}</Cell>
@@ -280,12 +280,12 @@ function Sensors({ h, past }: { h: Hardware; past: Past }) {
   return (
     <div className="grid gap-3 lg:grid-cols-12">
       <Part title="Temperatures" className={others ? "lg:col-span-7" : "lg:col-span-12"}>
-        <Table head={["Sensor", "Now", "Limit", "Past"]} empty="This machine has no sensors that Linux can read. Virtual machines never have.">
+        <Table head={["Sensor", "Now", "Limit", "Maximum"]} empty="This machine has no sensors that Linux can read. Virtual machines never have.">
           {h.temperatures.map((t) => (
             <tr key={t.name}>
               <Cell>{t.name}</Cell>
               <Cell className="whitespace-nowrap tabular-nums">
-                {t.celsius.toFixed(1)} °C {t.hot && <Tag tone="bad">too hot</Tag>}
+                {t.celsius.toFixed(1)} °C {t.hot && <Tag tone="bad">overheating</Tag>}
               </Cell>
               <Cell className="whitespace-nowrap tabular-nums">{degrees(t.limit)}</Cell>
               <Cell className="w-48">
@@ -296,8 +296,8 @@ function Sensors({ h, past }: { h: Hardware; past: Past }) {
         </Table>
       </Part>
       {others && (
-        <Part title="Fans, power and voltages" className="lg:col-span-5">
-          <Table head={["Sensor", "Now", "Past"]} empty="">
+        <Part title="Fans, power and voltage" className="lg:col-span-5">
+          <Table head={["Sensor", "Now", "Maximum"]} empty="">
             {[
               ...h.fans.map((f) => (
                 <tr key={`fan ${f.name}`}>
@@ -336,7 +336,7 @@ function DrivesView({ h, past }: { h: Hardware; past: Past }) {
   return (
     <div className="grid gap-3 lg:grid-cols-12">
       <Part title="Health" className="lg:col-span-12" more={<Link to="/drives" className="text-xs">Mirror or replace a drive</Link>}>
-        <Table head={["Drive", "Health", "Used life", "Written", "Switched on", "Temperature", "Reading", "Writing", "Busy"]} empty="No drives.">
+        <Table head={["Drive", "Health", "Wear (percentage used)", "Data written (TBW)", "Power-on hours", "Temperature", "Read", "Write", "Usage"]} empty="No drives.">
           {h.drives.map((d) => (
             <tr key={d.name}>
               <Cell>
@@ -368,7 +368,7 @@ function DrivesView({ h, past }: { h: Hardware; past: Past }) {
         </Table>
       </Part>
       <Part title="Space" className="lg:col-span-7">
-        <Table head={["Used for", "On", "Full", "Free", "Size"]} empty="Nothing found.">
+        <Table head={["Used for", "Mounted on", "Full", "Free", "Size"]} empty="Nothing found.">
           {h.fileSystems.map((f) => {
             const full = f.size > 0 ? (100 * f.used) / f.size : 0;
             return (
@@ -403,7 +403,7 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
   return (
     <div className="space-y-3">
       <Part title="Ports">
-        <Table head={["Port", "Link", "Card", "Receiving", "Sending", "Damaged", "Missed", "Dropped", "Link lost"]} empty="No network cards.">
+        <Table head={["Port", "Link", "Adapter", "RX", "TX", "CRC errors", "RX missed", "Dropped", "Link flaps"]} empty="No network cards.">
           {h.ports.map((p) => (
             <tr key={p.name}>
               <Cell>
@@ -447,8 +447,8 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
       </Part>
       <PacketGraph past={past} h={h} className="h-56" />
       {modules.length > 0 && (
-        <Part title="Modules in the ports">
-          <Table head={["Port", "Module", "Serial number", "Temperature", "Light received", "Light sent", "Voltage"]} empty="">
+        <Part title="Transceivers (SFP)">
+          <Table head={["Port", "Transceiver", "Serial number", "Temperature", "RX power", "TX power", "Voltage"]} empty="">
             {modules.map((p) => {
               const x = p.module!;
               const weak = p.up && x.receiveDbm !== undefined && x.receiveLowDbm !== undefined && x.receiveDbm < x.receiveLowDbm;
@@ -459,7 +459,7 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
                   <Cell className="font-mono text-xs">{x.serial ?? "—"}</Cell>
                   <Cell className="tabular-nums">{degrees(x.celsius)}</Cell>
                   <Cell className="tabular-nums">
-                    {light(x.receiveDbm)} {weak && <Tag tone="warn">too weak</Tag>}
+                    {light(x.receiveDbm)} {weak && <Tag tone="warn">low signal</Tag>}
                   </Cell>
                   <Cell className="tabular-nums">{light(x.sendDbm)}</Cell>
                   <Cell className="tabular-nums">{some(x.volts, " V", 2)}</Cell>
@@ -477,7 +477,7 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
 function Capabilities() {
   const { all } = useHardware();
   return (
-    <Part title="What this machine can do">
+    <Part title="Hardware capabilities">
       <p className="px-4 py-3 text-sm text-soft">Pages leave out settings for hardware that is not here.</p>
       <Table head={["Capability", "Available", "Found"]} empty="Loading…">
         {all.map((c) => (
@@ -510,10 +510,10 @@ export function HardwarePage() {
     <>
       <PageHead title="Hardware" />
       <div className="mb-3 flex flex-wrap justify-between gap-3">
-        <Choice label="Part of the machine" value={view} options={[...parts]} onChange={(v) => setParams(v === "summary" ? {} : { part: v }, { replace: true })} />
+        <Choice label="Component" value={view} options={[...parts]} onChange={(v) => setParams(v === "summary" ? {} : { part: v }, { replace: true })} />
         {view !== "capabilities" && (
           <Choice
-            label="How far back"
+            label="Time range"
             value={range}
             options={ranges}
             onChange={(v) => {

@@ -17,8 +17,8 @@ Choose the format of the log server:
 === "Web interface"
 
     1. **Alerts and automation › Telemetry**: choose **Add log server**.
-    2. Give the address of your product or of its collector, and choose the product under **Written for**.
-    3. Under **What to send**, add **connection** if you also want an entry with the traffic of every connection. **Save to draft**, then commit.
+    2. Give the address of your product or of its collector, and choose the product under **Format**.
+    3. Under **Log types**, add **connection** if you also want an entry with the traffic of every connection. **Save to draft**, then commit.
 
     ![A log server for Splunk](images/gui/siem/telemetry+splunk.png)
 
@@ -60,7 +60,7 @@ Sentinel gets CEF through a Linux machine with the Azure Monitor Agent.
 
 === "Web interface"
 
-    **Alerts and automation › Telemetry**: **Add log server**, and choose **Microsoft Sentinel or ArcSight (CEF)** under **Written for**.
+    **Alerts and automation › Telemetry**: **Add log server**, and choose **CEF (Microsoft Sentinel, ArcSight)** under **Format**.
 
     ![A log server for Sentinel](images/gui/siem/telemetry+sentinel.png)
 
@@ -104,7 +104,7 @@ filebeat.inputs:
 
 === "Web interface"
 
-    **Alerts and automation › Telemetry**: **Add log server**, and choose **Elastic (ECS)** under **Written for**.
+    **Alerts and automation › Telemetry**: **Add log server**, and choose **ECS (Elastic)** under **Format**.
 
     ![A log server for Elastic](images/gui/siem/telemetry+elastic.png)
 
@@ -126,7 +126,7 @@ such as `ngfw.list` for the list of threat blocking.
 
 === "Web interface"
 
-    **Alerts and automation › Telemetry**: **Add log server**, and choose **IBM QRadar (LEEF)** under **Written for**.
+    **Alerts and automation › Telemetry**: **Add log server**, and choose **LEEF (IBM QRadar)** under **Format**.
 
     ![A log server for QRadar](images/gui/siem/telemetry+qradar.png)
 
@@ -144,7 +144,7 @@ of OCSF that Security Lake asks for, 1.1.0, so the collector does not need to tr
 
 === "Web interface"
 
-    **Alerts and automation › Telemetry**: **Add log server**, and choose **Amazon Security Lake and others (OCSF)** under **Written for**.
+    **Alerts and automation › Telemetry**: **Add log server**, and choose **OCSF (Amazon Security Lake)** under **Format**.
 
     ![A log server for Security Lake](images/gui/siem/telemetry+lake.png)
 

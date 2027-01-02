@@ -32,7 +32,7 @@ export function Actions({ label, children, className = "" }: { label: string; ch
   }, [open]);
   return (
     <div ref={ref} className={`relative ${className}`} data-open={open || undefined}>
-      <IconButton label={label} aria-expanded={open} className="size-6!" onClick={() => setOpen(!open)}>
+      <IconButton label={label} aria-expanded={open} onClick={() => setOpen(!open)}>
         <EllipsisVertical size={14} />
       </IconButton>
       {open && <div className="absolute top-full right-0 z-30 mt-1 w-56 rounded-md border border-line-strong bg-raised p-1.5 shadow-2xl">{children(() => setOpen(false))}</div>}
@@ -52,11 +52,11 @@ function Steps({ label, value, top, onChange }: { label: string; value: number; 
     <p className="flex items-center justify-between px-2 py-1 text-sm text-soft">
       {label}
       <span className="flex items-center gap-1">
-        <Button className="size-6! p-0!" aria-label={`${label}: less`} disabled={value <= 1} onClick={() => onChange(value - 1)}>
+        <Button className="compact w-[var(--control)] p-0!" aria-label={`${label}: less`} disabled={value <= 1} onClick={() => onChange(value - 1)}>
           −
         </Button>
         <span className="w-7 text-center text-ink tabular-nums">{value}</span>
-        <Button className="size-6! p-0!" aria-label={`${label}: more`} disabled={value >= top} onClick={() => onChange(value + 1)}>
+        <Button className="compact w-[var(--control)] p-0!" aria-label={`${label}: more`} disabled={value >= top} onClick={() => onChange(value + 1)}>
           +
         </Button>
       </span>
@@ -114,7 +114,7 @@ function Frame({ card, range, held, first, final, others, onHold, onSize, onMove
           >
             <GripVertical size={14} aria-hidden />
           </button>
-          <Actions label={`Settings of ${title}`}>
+          <Actions label={`Settings of ${title}`} className="compact">
             {(close) => {
               const run = (f: () => void) => () => {
                 close();

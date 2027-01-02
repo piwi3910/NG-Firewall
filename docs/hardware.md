@@ -26,11 +26,11 @@ Without a part, `show hardware` begins with what needs attention.
 
 ![Processor and memory](images/gui/hardware/_processor.png)
 
-**For packets** is the work of Linux for traffic. When one thread is at 100% with it while others rest, a
-single connection or a network card with one queue is the limit. **Packets lost** are those for which the
+**Packet processing** is the work of Linux for traffic. When one thread is at 100% with it while others rest, a
+single connection or a network card with one queue is the limit. **Packets dropped** are those for which the
 processor had no time.
 
-Memory in **Copies of files** is free when programs need it. The number of errors shows only with ECC memory.
+Memory in **Page cache** is free when programs need it. The number of errors shows only with ECC memory.
 
 ## Temperatures, fans and power
 
@@ -47,7 +47,7 @@ that were tried.
 
 ![Drives](images/gui/hardware/_drives.png)
 
-The firewall asks each drive about its health twice an hour. **Used life** is how much of the writing that the maker
+The firewall asks each drive about its health twice an hour. **Wear (percentage used)** is how much of the writing that the maker
 planned for is done. It can pass 100% while the drive still works. To keep everything on two
 drives, see [Mirrored drives](drives.md).
 

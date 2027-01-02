@@ -16,7 +16,7 @@ The firewall looks once a day, and installs nothing by itself unless you
 === "Web interface"
 
     1. **System › Updates**: **Check for updates**.
-    2. **Update** or **Install** next to the part. **Show the packages** lists what is newer in Debian.
+    2. **Update** or **Install** next to the part. **Show packages** lists what is newer in Debian.
     3. If a part needs a restart, choose **Switch to B**, or A, when it suits you.
 
     ![The page Updates](images/gui/updates/updates.png)
@@ -45,9 +45,9 @@ gateway, have such a list too. It is shown after an update of the module as well
 
 === "Web interface"
 
-    **System › Updates**: **What is new**.
+    **System › Updates**: **Release notes**.
 
-    ![What is new in each version](images/gui/updates/updates!what-is-new.png)
+    ![What is new in each version](images/gui/updates/updates!release-notes.png)
 
 === "Command line"
 
@@ -118,10 +118,10 @@ The channel decides which versions of Kuvryn Guard your firewall gets. The base 
 
 === "Web interface"
 
-    1. **System › Updates**, below **Channel and times**: choose the channel.
+    1. **System › Updates**, below **Release channel and schedule**: choose the channel.
     2. **Save to draft**, and then commit.
 
-    ![The channel](images/gui/updates/updates~channel-and-times--channel.png)
+    ![The channel](images/gui/updates/updates~release-channel-and-schedule--channel.png)
 
 === "Command line"
 
@@ -130,7 +130,7 @@ The channel decides which versions of Kuvryn Guard your firewall gets. The base 
     ```
 
 When a later version has security fixes that your channel leaves out, the page Updates, `show updates`
-and an alert say so. Install that version with **Install it anyway**, or with `update install held`.
+and an alert say so. Install that version with **Install anyway**, or with `update install held`.
 
 A firewall never goes back to an older version by itself. If you leave the channel `nightly`, it keeps
 its build until a later release is out.
@@ -142,11 +142,11 @@ installs and restarts in the night to Sunday:
 
 === "Web interface"
 
-    1. **System › Updates**, below **Channel and times**: enter when to look.
-    2. Choose what happens **When there is a new version**, and enter when to install it.
+    1. **System › Updates**, below **Release channel and schedule**: enter when to look.
+    2. Choose what happens **Update policy**, and enter when to install it.
     3. **Save to draft**, and then commit.
 
-    ![Channel and times](images/gui/updates/updates~channel-and-times.png)
+    ![Channel and times](images/gui/updates/updates~release-channel-and-schedule.png)
 
 === "Command line"
 

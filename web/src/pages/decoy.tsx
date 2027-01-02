@@ -14,7 +14,7 @@ const behind = (c: Config) => c.interfaces.filter((i) => i.mode === "dhcp" && ["
 const settings = (config: Config, networks: Net[]): Field[] => [
   {
     key: "addresses",
-    label: "Addresses of the decoys",
+    label: "Decoy addresses",
     // Nobody can look around in a bridge without members, such as the one for apps.
     net: { free: true, only: "ipv4", from: (n) => n.interface !== undefined && !config.interfaces.some((i) => i.name === n.interface && i.type === "bridge" && !i.members?.length) },
     type: "list",
@@ -27,9 +27,9 @@ const settings = (config: Config, networks: Net[]): Field[] => [
   },
   {
     key: "interface",
-    label: "Interface behind another router",
+    label: "Interface for routed subnets",
     type: "choice",
-    none: "Not needed",
+    none: "None",
     options: (c) => ports(c, behind(c)),
     show: () => behind(config).length > 0,
     help: "For addresses in a network where another router gives the firewall its own address. Choose ones that it gives to nobody else",
@@ -45,9 +45,9 @@ export function Decoy() {
   const reacts = config.quarantine?.enabled && config.quarantine.reasons?.includes("decoy");
   return (
     <>
-      <PageHead title="Decoy" about="A honeypot: whoever connects to an unused address is looking for something to attack." />
+      <PageHead title="Honeypot" about="A honeypot: whoever connects to an unused address is looking for something to attack." />
       <Feature
-        title="Catch who looks around"
+        title="Honeypot decoys"
         part="decoy"
         value={d?.enabled ? "on" : "off"}
         modes={[

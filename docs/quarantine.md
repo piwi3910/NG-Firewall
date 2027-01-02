@@ -9,7 +9,7 @@ nobody looks. Quarantine is off until you turn it on:
 === "Web interface"
 
     1. **Protection › Quarantine**: choose **On**. This picks the zones that are not the way to the internet.
-    2. Under **Settings**, change the zones, and add address objects to **Never in quarantine** for servers you cannot miss.
+    2. Under **Settings**, change the zones, and add address objects to **Exempt devices** for servers you cannot miss.
     3. **Protection › Intrusion prevention** finds the attacks, so turn it on as well.
 
     ![The page Quarantine](images/gui/quarantine/quarantine.png)
@@ -47,7 +47,7 @@ own network as well, so it can't infect its neighbours:
 
 === "Web interface"
 
-    **Protection › Quarantine**: under **Settings**, turn on **Also block at switches and access points**.
+    **Protection › Quarantine**: under **Settings**, turn on **Enforce on switches and access points**.
 
     ![Blocking at the switch too](images/gui/quarantine/quarantine~settings.png)
 
@@ -79,7 +79,7 @@ MikroTik, Meraki, Nebula, and for Wi-Fi OpenWrt. With the others, only the firew
 - With `reason country`, `volume` or `scan`, [unusual behaviour](unusual-behaviour.md) of
   that kind. Watch its alerts for some weeks first. `scan` and `flood` also count what
   goes over the [limits of a policy](limits.md).
-- You, with **Add device** on the page:
+- You, with **Quarantine device** on the page:
 
     ```
     fw> quarantine add 192.168.1.20 minutes 120 for "Opened a strange mail"

@@ -75,7 +75,7 @@ runs on a whole system.
     ```
 
 - Installing adds an ordinary virtual machine to the draft. On the command line it is in the network `apps` unless you name an
-  interface. **Who may open it** adds policies for zones other than that of its network.
+  interface. **Allowed source zones** adds policies for zones other than that of its network.
 - The systems come from their makers, with the newest updates of that version. Afterwards they update themselves, or you
   do it in them. The firewall does not.
 - **UniFi OS Server** installs itself at the first start, which takes a few minutes, and then opens at
@@ -98,9 +98,9 @@ runs on a whole system.
 
 ## The first start
 
-Images for clouds have no password of their own. The **First user** is made at the first start, with the password and the
+Images for clouds have no password of their own. The **Initial user (cloud-init)** is made at the first start, with the password and the
 SSH keys that you give, and may use `sudo`. This works with every image that has cloud-init, such as those of
-Ubuntu, Debian, Fedora, AlmaLinux and Rocky Linux. Under **More settings**, **Setup at the first start** takes a
+Ubuntu, Debian, Fedora, AlmaLinux and Rocky Linux. Under **More settings**, **Cloud-init user data** takes a
 script or settings for cloud-init, for example to install programs.
 
 The image is used once, when the disk is made. Afterwards the system in the machine updates itself as on
@@ -111,8 +111,8 @@ SHA-256.
 
 === "Web interface"
 
-    Put the address of the ISO file in **Installer**, and leave **Disk image** empty. After the commit, choose **Console** and install the
-    system. Then empty **Installer** and commit.
+    Put the address of the ISO file in **Installer ISO**, and leave **Disk image** empty. After the commit, choose **Console** and install the
+    system. Then empty **Installer ISO** and commit.
 
     ![A machine that starts from an ISO file](images/gui/virtual-machines/virtual-machines+desk.png)
 
@@ -123,7 +123,7 @@ SHA-256.
     fw# set virtual-machine desk installer https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.2.0-amd64-netinst.iso
     ```
 
-**Windows 11** also needs, under **More settings**: **UEFI with Secure Boot**, the **Security chip**, and **Common, for Windows as it comes**
+**Windows 11** also needs, under **More settings**: **UEFI with Secure Boot**, the **Security chip**, and **SATA and e1000e (emulated)**
 for disk and network card. We have not tried Windows.
 
 ## Use it
@@ -148,7 +148,7 @@ for disk and network card. We have not tried Windows.
 - **Changes** of a machine restart it when you commit them, except those of its first start, which is over.
 - **A larger disk** grows at that restart. The images for clouds then make their file system larger by themselves. A
   disk never becomes smaller.
-- **Shut down without deleting** turns it off. A system that shuts itself down starts again, like a
+- **Powered off** turns it off. A system that shuts itself down starts again, like a
   server after a power cut.
 - **When the firewall restarts**, it asks all machines to shut down first and waits up to 90 seconds.
 - **Deleting** a machine keeps its disks. **Apps and modules › App catalogue** lists them under data that is
