@@ -69,7 +69,7 @@ func TestSetMakesAValidConfig(t *testing.T) {
 		"set igmp-proxy upstream dsl downstream eth1",
 		"set alert me type webhook url https://example.com/x event link",
 		"delete address servers value 192.168.1.10",
-		"set subnet lab prefix 10.5.0.0/24 gateway 10.5.0.1 firewall ngfw",
+		"set subnet lab prefix 10.5.0.0/24 gateway 10.5.0.1 firewall kvguard",
 		"set allocation lab-dhcp subnet lab address 10.5.0.100-10.5.0.199 use dhcp",
 		"set interface lan.30 type vlan parent eth1 vlan-id 30 address lab",
 		"set dhcp lan.30",

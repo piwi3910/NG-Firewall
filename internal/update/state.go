@@ -12,19 +12,19 @@ import (
 
 const (
 	// Dir is shared by all systems on the disk.
-	Dir = "/var/lib/ngfw-updates"
+	Dir = "/var/lib/kvguard-updates"
 	// KeyDir has the public keys of those who may make updates.
-	KeyDir = "/usr/share/ngfw/update-keys"
+	KeyDir = "/usr/share/kvguard/update-keys"
 	// Command does the work, because the control service restarts meanwhile.
-	Command = "/usr/lib/ngfw/ngfw-update"
+	Command = "/usr/lib/kvguard/kvguard-update"
 	// jobFile tells the control service how far the work is.
-	jobFile = "/run/ngfw-update.json"
+	jobFile = "/run/kvguard-update.json"
 	// drivesFile does the same for work on the drives.
-	drivesFile = "/run/ngfw-drives.json"
+	drivesFile = "/run/kvguard-drives.json"
 	// configDir has a partition of its own. It also has the boot loader.
-	configDir = "/var/lib/ngfw"
+	configDir = "/var/lib/kvguard"
 	grubDir   = configDir + "/boot/grub"
-	logFile   = "/var/log/ngfw/update.log"
+	logFile   = "/var/log/kvguard/update.log"
 )
 
 func packagesDir() string           { return filepath.Join(Dir, "packages") }

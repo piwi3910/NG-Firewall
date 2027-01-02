@@ -17,7 +17,7 @@ import (
 )
 
 // Table is the nftables table that holds all our rules.
-const Table = "inet ngfw"
+const Table = "inet kvguard"
 
 type nft struct {
 	written map[string]bool // policies that have their chain
@@ -168,7 +168,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 			zones[z.Name] = z
 		}
 	}
-	n.line("# Written by ngfwd. Changes made here are lost.")
+	n.line("# Written by kvguardd. Changes made here are lost.")
 	n.line("table %s", Table)
 	n.line("delete table %s", Table)
 	n.line("table %s {", Table)

@@ -61,14 +61,14 @@ func antivirus(image string) object {
 		"hostNetwork":                   true,
 		"automountServiceAccountToken":  false,
 		"enableServiceLinks":            false,
-		"priorityClassName":             "ngfw-module",
+		"priorityClassName":             "kvguard-module",
 		"tolerations":                   always,
 		"terminationGracePeriodSeconds": 10,
 		"securityContext":               object{"runAsNonRoot": true, "runAsUser": antivirusUser, "runAsGroup": antivirusUser},
 		// The same as in /etc/resolv.conf, see render.OwnDNSUnit.
 		"dnsPolicy":      "None",
 		"dnsConfig":      object{"nameservers": []string{model.OwnDNS, "127.0.0.1"}},
-		"initContainers": []object{container("first-signatures", "16Mi", append([]string{"/usr/lib/ngfw/first-signatures", render.AntivirusDir}, download...)...)},
+		"initContainers": []object{container("first-signatures", "16Mi", append([]string{"/usr/lib/kvguard/first-signatures", render.AntivirusDir}, download...)...)},
 		"containers": []object{
 			container("scanner", "256Mi", "/usr/sbin/clamd", "--config-file="+render.ScannerFile),
 			container("signatures", "16Mi", append(download, "--daemon")...),

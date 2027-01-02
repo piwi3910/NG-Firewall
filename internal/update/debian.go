@@ -25,7 +25,7 @@ import (
 const (
 	debianResult  = "debian.json"
 	debianKeyring = "/usr/share/keyrings/debian-archive-keyring.gpg"
-	checkUnit     = "ngfw-debian-check.service"
+	checkUnit     = "kvguard-debian-check.service"
 	debianReason  = "it has newer parts of Debian"
 )
 

@@ -1,4 +1,4 @@
-// Package page has the look of the pages that ngfwd shows to people who are not
+// Package page has the look of the pages that kvguardd shows to people who are not
 // signed in to the web interface.
 package page
 

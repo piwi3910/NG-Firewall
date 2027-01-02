@@ -152,8 +152,8 @@ func TestRecordedBeatsDoNotCount(t *testing.T) {
 }
 
 func TestConntrackdConfig(t *testing.T) {
-	c := trackerConfig("/run/ngfw", 1)
-	for _, w := range []string{"IPv4_address 169.254.77.2\n", "IPv4_Destination_Address 169.254.77.1\n", "Interface ngfw-link\n", "Path /run/ngfw/conntrackd.ctl\n", "IPv4_address 169.254.77.0/30\n"} {
+	c := trackerConfig("/run/kvguard", 1)
+	for _, w := range []string{"IPv4_address 169.254.77.2\n", "IPv4_Destination_Address 169.254.77.1\n", "Interface kvguard-link\n", "Path /run/kvguard/conntrackd.ctl\n", "IPv4_address 169.254.77.0/30\n"} {
 		if !strings.Contains(c, w) {
 			t.Errorf("%q is not in\n%s", w, c)
 		}

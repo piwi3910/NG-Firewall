@@ -27,28 +27,28 @@ find /usr /opt -xdev -type f -perm /6000 | while read -r f; do
 done
 
 if [ -d /etc/ssh/sshd_config.d ]; then
-	install -m644 /usr/lib/ngfw/sshd.conf /etc/ssh/sshd_config.d/10-ngfw.conf
+	install -m644 /usr/lib/kvguard/sshd.conf /etc/ssh/sshd_config.d/10-ngfw.conf
 fi
 
 # On the console, users of the firewall sign in like on its web interface, and get
 # its command line. The passwords of Linux count for root alone.
-if ! grep -q ngfw-login /etc/pam.d/login; then
+if ! grep -q kvguard-login /etc/pam.d/login; then
 	sed -i -e '/^@include common-auth/i\
 auth [success=2 default=ignore] pam_succeed_if.so quiet user = root\
-auth requisite pam_exec.so quiet expose_authtok /usr/lib/ngfw/ngfw-login password\
+auth requisite pam_exec.so quiet expose_authtok /usr/lib/kvguard/kvguard-login password\
 auth sufficient pam_permit.so' \
 		-e '/^@include common-account/i\
 account sufficient pam_succeed_if.so quiet uid >= 50000 uid <= 59999' \
 		-e '/^@include common-session/i\
 session [success=done default=ignore] pam_succeed_if.so quiet uid >= 50000 uid <= 59999' /etc/pam.d/login
-	grep -q ngfw-login /etc/pam.d/login
+	grep -q kvguard-login /etc/pam.d/login
 fi
 
 # Debian confines some services with AppArmor, but does not know our directories.
 if [ -d /etc/apparmor.d/local ]; then
 	cat >/etc/apparmor.d/local/usr.sbin.unbound <<-'PROFILE'
-		# From /usr/lib/ngfw/harden
-		/etc/ngfw/generated/** r,
+		# From /usr/lib/kvguard/harden
+		/etc/kvguard/generated/** r,
 		/etc/ssl/certs/** r,
 		/usr/share/ca-certificates/** r,
 	PROFILE

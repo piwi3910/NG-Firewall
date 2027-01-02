@@ -39,7 +39,7 @@ const (
 	prices   = 24 * time.Hour // how often to look for new prices
 	retry    = 15 * time.Minute
 	patience = 2 * time.Minute // with a gateway that stops answering
-	service  = "ngfw"          // the name of the firewall itself in the gateway
+	service  = "kvguard"       // the name of the firewall itself in the gateway
 )
 
 // Secrets are what the parts of the gateway know each other by, and what the

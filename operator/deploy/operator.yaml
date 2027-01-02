@@ -1,12 +1,12 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: ngfw-operator
+  name: kvguard-operator
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: ngfw-operator
+  name: kvguard-operator
 rules:
   - apiGroups: [guard.kuvryn.io]
     resources: [firewallobjects]
@@ -27,36 +27,36 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: ngfw-operator
+  name: kvguard-operator
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: ngfw-operator
+  name: kvguard-operator
 subjects:
   - kind: ServiceAccount
-    name: ngfw-operator
-    namespace: ngfw-operator
+    name: kvguard-operator
+    namespace: kvguard-operator
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ngfw-operator
+  name: kvguard-operator
 spec:
   replicas: 1
   strategy: { type: Recreate } # two at once would do everything twice
   selector:
-    matchLabels: { app.kubernetes.io/name: ngfw-operator }
+    matchLabels: { app.kubernetes.io/name: kvguard-operator }
   template:
     metadata:
-      labels: { app.kubernetes.io/name: ngfw-operator }
+      labels: { app.kubernetes.io/name: kvguard-operator }
     spec:
-      serviceAccountName: ngfw-operator
+      serviceAccountName: kvguard-operator
       securityContext:
         runAsNonRoot: true
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: operator
-          image: ngfw-operator
+          image: kvguard-operator
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -68,7 +68,7 @@ spec:
             requests: { cpu: 10m, memory: 64Mi }
             limits: { memory: 256Mi }
           volumeMounts:
-            - { name: firewall, mountPath: /etc/ngfw-operator, readOnly: true }
+            - { name: firewall, mountPath: /etc/kvguard-operator, readOnly: true }
       volumes:
         - name: firewall
           secret: { secretName: firewall }

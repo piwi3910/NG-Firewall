@@ -43,7 +43,7 @@ const (
 	HostHeader   = "X-Ngfw-Host"
 )
 
-// State is what ngfwd tells the front. Without it, nobody gets an answer.
+// State is what kvguardd tells the front. Without it, nobody gets an answer.
 type State struct {
 	Secret   string    `json:"secret"`
 	Profiles []Profile `json:"profiles"`
@@ -318,7 +318,7 @@ func (f *Front) Set(s State) error {
 	return nil
 }
 
-// Control answers ngfwd: GET tells the hash of the state, PUT replaces it.
+// Control answers kvguardd: GET tells the hash of the state, PUT replaces it.
 func (f *Front) Control() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /state", func(w http.ResponseWriter, _ *http.Request) {
@@ -346,7 +346,7 @@ func local(socket string) (net.Listener, error) {
 	return net.Listen("unix", socket)
 }
 
-// Run listens for devices and for ngfwd until ctx ends.
+// Run listens for devices and for kvguardd until ctx ends.
 func (f *Front) Run(ctx context.Context, listen, socket, takenAt string, ready func()) error {
 	control, err := local(socket)
 	if err != nil {

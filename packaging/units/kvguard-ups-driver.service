@@ -1,0 +1,37 @@
+[Unit]
+Description=Driver of the UPS of Kuvryn Guard
+ConditionPathExists=/etc/kvguard/generated/ups.conf
+StartLimitIntervalSec=0
+
+[Service]
+Environment=NUT_CONFPATH=/etc/kvguard/generated NUT_STATEPATH=/run/kvguard-ups NUT_ALTPIDPATH=/run/kvguard-ups
+# The first line of the driver setting names the program.
+ExecStart=/bin/sh -c 'exec "/usr/lib/nut/$$(sed -n "s/.*driver = \\"\\(.*\\)\\"/\\1/p" /etc/kvguard/generated/ups.conf)" -a ups -F'
+Restart=always
+# Also when no UPS is connected.
+RestartSec=15
+# udev gives the group nut access to the UPS.
+User=nut
+Group=nut
+RuntimeDirectory=kvguard-ups
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=char-usb_device rw
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+ProtectKernelTunables=yes

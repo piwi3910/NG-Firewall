@@ -271,7 +271,7 @@ func TestChangesOnBothSides(t *testing.T) {
 func TestOnlyOneLeads(t *testing.T) {
 	a, b := two(t)
 	ctx := context.Background()
-	const pppoe = "ngfw-pppoe@dsl.service"
+	const pppoe = "kvguard-pppoe@dsl.service"
 	if a.Leads() || a.sys.runs(pppoe) || b.sys.runs(pppoe) {
 		t.Error("it works before the failover service said so")
 	}

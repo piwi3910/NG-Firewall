@@ -119,7 +119,7 @@ func TestSteering(t *testing.T) {
 	has(t, rules, "goto steer_calls", "symhash mod 4 < 1 ct mark set", "ct direction reply", "ct original ip saddr { 10.3.0.0/16 } accept",
 		"ct status and snat == 0", `iifname "sdw0-1-1"`)
 	script := render.SteerScript(c, s)
-	has(t, script, "flush chain inet ngfw steer_calls", "flush chain inet ngfw route_moved")
+	has(t, script, "flush chain inet kvguard steer_calls", "flush chain inet kvguard route_moved")
 	loads(t, rules, script)
 }
 

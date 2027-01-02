@@ -5,7 +5,7 @@
  */
 export type Scope = { kind: "own" } | { kind: "firewall" | "shared"; name: string };
 
-const key = "ngfw-scope";
+const key = "kvguard-scope";
 
 function load(): Scope {
   try {

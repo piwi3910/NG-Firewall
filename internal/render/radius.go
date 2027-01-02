@@ -16,14 +16,14 @@ import (
 
 // Files of the RADIUS server, which is FreeRADIUS with settings of our own.
 const (
-	RadiusUnit     = "ngfw-radius.service"
+	RadiusUnit     = "kvguard-radius.service"
 	RadiusConf     = GeneratedDir + "/radius.conf"
 	RadiusAccounts = GeneratedDir + "/radius-accounts"
 	RadiusDevices  = GeneratedDir + "/radius-devices"
 	RadiusCert     = GeneratedDir + "/radius-certificate.pem"
 	RadiusKey      = GeneratedDir + "/radius-key.pem"
 	// RadiusEvents is where the server writes what it answered.
-	RadiusEvents = "/run/ngfw-radius/events"
+	RadiusEvents = "/run/kvguard-radius/events"
 	// RadiusPort is for sign-ins, and the next one for reports.
 	RadiusPort = 1812
 )
@@ -129,7 +129,7 @@ func family(n netip.Prefix) string {
 // What a device says is escaped, so that it cannot add lines of its own.
 // The server does not read \t in messages, so real tabs take their place.
 const radiusConf = `prefix = /usr
-name = ngfw-radius
+name = kvguard-radius
 libdir = /usr/lib/freeradius
 run_dir = $ENV{RUNTIME_DIRECTORY}
 max_request_time = 30

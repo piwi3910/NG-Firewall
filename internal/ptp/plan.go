@@ -8,7 +8,7 @@ import (
 
 // Files of the service.
 const (
-	RunDir = "/run/ngfw-ptp"
+	RunDir = "/run/kvguard-ptp"
 	// StatusFile has what the ports do, as a list of api.PtpPort.
 	StatusFile = RunDir + "/status.json"
 	// ClockFile tells the service how right the clock of the firewall is, as a Clock.

@@ -47,7 +47,7 @@ func (t *tracker) file() string { return filepath.Join(t.dir, "conntrackd.conf")
 
 // linkName is a second name for the cable. conntrackd takes names such as a0
 // for the start of an IPv6 address.
-const linkName = "ngfw-link"
+const linkName = "kvguard-link"
 
 func trackerConfig(dir string, self int) string {
 	return fmt.Sprintf(`# Written by the failover service. Changes made here are lost.

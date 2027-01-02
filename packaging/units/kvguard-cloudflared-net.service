@@ -1,0 +1,11 @@
+[Unit]
+Description=Network of the Cloudflare Tunnel of Kuvryn Guard
+After=systemd-networkd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Already gone when it stops for good.
+EnvironmentFile=-/etc/kvguard/generated/cloudflared.env
+ExecStart=/usr/lib/kvguard/cloudflared-net up
+ExecStop=/usr/lib/kvguard/cloudflared-net down

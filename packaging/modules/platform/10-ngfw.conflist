@@ -1,5 +1,5 @@
 {
   "cniVersion": "1.0.0",
-  "name": "ngfw",
+  "name": "kvguard",
   "plugins": [{ "type": "ngfw-cni" }]
 }

@@ -28,14 +28,14 @@ func TestPTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []ptp.Port{
-		{Interface: "eth2", Name: "studio", Socket: ChronyRun + "/ngfw-studio.sock", Domain: 3, Transport: "ipv4", Neighbors: true},
+		{Interface: "eth2", Name: "studio", Socket: ChronyRun + "/kvguard-studio.sock", Domain: 3, Transport: "ipv4", Neighbors: true},
 		{Interface: "eth1", PerSecond: 8, Priority: 0, Transport: "ipv4"},
 		{Interface: "eth3", PerSecond: 1, Priority: 128, Transport: "ethernet"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v", got)
 	}
-	contains(t, r.Files[ChronyFile].Content, "refclock SOCK "+ChronyRun+"/ngfw-studio.sock ")
+	contains(t, r.Files[ChronyFile].Content, "refclock SOCK "+ChronyRun+"/kvguard-studio.sock ")
 	rules := r.Ruleset(nil)
 	contains(t, rules, "udp dport { 319, 320 } accept")
 	for _, l := range strings.Split(rules, "\n") {

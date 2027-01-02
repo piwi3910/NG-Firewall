@@ -5,14 +5,14 @@ Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, ssh, sshd,
 freeradius, eapol_test and sshpass. It builds an
 Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, haproxy and openssl. It builds an
 internet, an inside network and a guest VLAN around a namespace that runs
-ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
+kvguardd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
 import argparse, base64, contextlib, hashlib, hmac, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, struct, subprocess, sys, tempfile, threading, time, types, urllib.parse
 import http.server
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--ngfwd", required=True)
+ap.add_argument("--kvguardd", required=True)
 ap.add_argument("--require-all", action="store_true")
 ap.add_argument("--only", default="", help="names of tests to run, such as objects,feed. The first always runs")
 ap.add_argument("--part", help="run only a part of the tests, such as 2/4, so that machines can share them")
@@ -20,10 +20,10 @@ ap.add_argument("--speed", action="store_true", help="measure speed instead of t
 ap.add_argument("--rules", default="/var/lib/suricata/rules/suricata.rules", help="signatures for the inspected path, with --speed")
 ap.add_argument("--pebble", default="build/pebble", help="a test certificate authority, which make e2e builds")
 args = ap.parse_args()
-tmp = tempfile.mkdtemp(prefix="ngfw-e2e-")
+tmp = tempfile.mkdtemp(prefix="kvguard-e2e-")
 os.chmod(tmp, 0o755)
 procs, passed, failed, skipped = [], [], [], []
-bins = os.path.dirname(os.path.abspath(args.ngfwd))
+bins = os.path.dirname(os.path.abspath(args.kvguardd))
 
 
 def sh(cmd, ns=None, check=True, timeout=30):
@@ -54,7 +54,7 @@ class Unix(http.client.HTTPConnection):
 
 
 def api(method, path, body=None, want=(200, 204), run="run"):
-    c = Unix("ngfw")
+    c = Unix("kvguard")
     c.run = run
     c.request(method, "/api/v1" + path, json.dumps(body) if body is not None else None, {"Content-Type": "application/json"})
     r = c.getresponse()
@@ -66,7 +66,7 @@ def api(method, path, body=None, want=(200, 204), run="run"):
 
 
 def api_text(path):
-    c = Unix("ngfw")
+    c = Unix("kvguard")
     c.request("GET", "/api/v1" + path)
     return c.getresponse().read().decode()
 
@@ -190,15 +190,15 @@ def setup():
 
 
 def start_branch():
-    p = spawn([args.ngfwd, "-state", f"{tmp}/state2", "-run", f"{tmp}/run2", "-root", f"{tmp}/root2", "-listen", ":443",
-               "-services=false", "-fast-path=false", "-ports", "bwan,blan"], "branch", "ngfwd-branch")
+    p = spawn([args.kvguardd, "-state", f"{tmp}/state2", "-run", f"{tmp}/run2", "-root", f"{tmp}/root2", "-listen", ":443",
+               "-services=false", "-fast-path=false", "-ports", "bwan,blan"], "branch", "kvguardd-branch")
     wait(lambda: ready("run2"), "the branch", 60)
     return p
 
 
 def start(fast):
-    return spawn([args.ngfwd, "-state", f"{tmp}/state", "-run", f"{tmp}/run", "-log", f"{tmp}/log", "-root", f"{tmp}/root", "-listen", ":443",
-                  "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-websites", "http://127.0.0.1:8096/%s.txt", "-ports", "wan0,lan0"], "fw", "ngfwd")
+    return spawn([args.kvguardd, "-state", f"{tmp}/state", "-run", f"{tmp}/run", "-log", f"{tmp}/log", "-root", f"{tmp}/root", "-listen", ":443",
+                  "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-websites", "http://127.0.0.1:8096/%s.txt", "-ports", "wan0,lan0"], "fw", "kvguardd")
 
 
 def configure(c):
@@ -314,7 +314,7 @@ def t_guest_login():
         curl(page + "/", "method=terms")
         def over():
             # The firewall writes its own list again now and then after a commit.
-            sh(f"nft 'delete element inet ngfw guests {{ {mac} }}; add element inet ngfw guests {{ {mac} timeout 1s }}'", "fw", check=False)
+            sh(f"nft 'delete element inet kvguard guests {{ {mac} }}; add element inet kvguard guests {{ {mac} timeout 1s }}'", "fw", check=False)
             time.sleep(1.5)
             return not reaches("guest", "203.0.113.1", 8080)
         wait(over, "the end of the time in the kernel")
@@ -370,7 +370,7 @@ def t_manage():
 
 def t_dhcp_dns():
     "devices get an address and names from the firewall"
-    conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/").replace("=/etc/ngfw/", f"={tmp}/root/etc/ngfw/")
+    conf = open(f"{tmp}/root/etc/kvguard/generated/dnsmasq.conf").read().replace("/var/lib/kvguard/", f"{tmp}/").replace("=/etc/kvguard/", f"={tmp}/root/etc/kvguard/")
     open(f"{tmp}/dnsmasq.conf", "w").write(conf + "user=root\n")
     p = spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq")
     try:
@@ -448,9 +448,9 @@ def t_app_addresses():
 def t_machine_at_port():
     "a virtual machine at an ordinary port is a device there with its whole address"
     before = api("GET", "/config/running")
-    place = "/etc/ngfw/generated/container-networks.json"
+    place = "/etc/kvguard/generated/container-networks.json"
     lease = "/run/systemd/netif/leases/" + sh("cat /sys/class/net/wan0/ifindex", "fw").stdout.strip()
-    there = [d for d in ("/etc/ngfw", "/run/systemd/netif") if os.path.exists(d)]
+    there = [d for d in ("/etc/kvguard", "/run/systemd/netif") if os.path.exists(d)]
     assert not os.path.exists(place), "this machine is a firewall itself"
     machines, mine = {"one": "192.168.1.63", "two": "192.168.1.64"}, []
 
@@ -526,11 +526,11 @@ def t_machine_at_port():
         for n in machines:
             sh(f"ip netns del vm-{n}", check=False)
         for port in ("lan0", "wan0"):
-            sh(f"nft delete table netdev ngfw-plugs-{port}", "fw", check=False)
+            sh(f"nft delete table netdev kvguard-plugs-{port}", "fw", check=False)
         for f in (place, lease):
             if os.path.exists(f):
                 os.remove(f)
-        for d in ("/etc/ngfw", "/run/systemd/netif"):
+        for d in ("/etc/kvguard", "/run/systemd/netif"):
             if d not in there:
                 shutil.rmtree(d, ignore_errors=True)
         commit(lambda c: (c.clear(), c.update(before)))
@@ -861,7 +861,7 @@ def t_monitor():
         next(r for r in c["routes"] if r["destination"] == "0.0.0.0/0").update(monitor="service", backupGateway="203.0.113.9")
     listen("wan", 8111, "monitored")
     service = procs[-1]
-    metric = lambda gw: open(f"{tmp}/root/etc/systemd/network/10-ngfw-wan0.network").read().split(f"Gateway={gw}\n")[1].split("[")[0].strip()
+    metric = lambda gw: open(f"{tmp}/root/etc/systemd/network/10-kvguard-wan0.network").read().split(f"Gateway={gw}\n")[1].split("[")[0].strip()
     up = lambda: api("GET", "/status/monitors")[0]["up"]
     commit(f)
     wait(lambda: api("GET", "/status/monitors")[0]["tested"], "the first test", 30)
@@ -893,7 +893,7 @@ def t_switch():
                         {"name": "backup-off", "type": "turn-off", "kind": "policy", "item": "backup"}]
         c["monitors"] = [{"name": "service", "type": "tcp", "target": "203.0.113.1", "port": 8115, "interface": "wan0", "intervalSeconds": 2,
                           "failures": 2, "onDown": ["backup-on"], "onUp": ["backup-off"]}]
-    network = lambda: open(f"{tmp}/root/etc/systemd/network/10-ngfw-wan0.network").read()
+    network = lambda: open(f"{tmp}/root/etc/systemd/network/10-kvguard-wan0.network").read()
     listen("wan", 8115, "switching")
     service = procs[-1]
     commit(f)
@@ -990,7 +990,7 @@ def t_threats():
         sh("ping -q -c 200 -i 0.01 -W 1 -I 198.51.100.8 203.0.113.2", "wan", check=False)
         st = wait(lambda: (s := api("GET", "/status/threats"))["lists"][0]["packetsIn"] > 200 and s, "the count", 30)
         assert [d["address"] for d in st["devices"]] == ["192.168.1.10"], st
-        rules = json.loads(sh("nft -j list counters table inet ngfw", "fw").stdout)["nftables"]
+        rules = json.loads(sh("nft -j list counters table inet kvguard", "fw").stdout)["nftables"]
         slow = next(x["counter"]["packets"] for x in rules if x.get("counter", {}).get("name") == "threat_in_evil")
         assert slow < 100, f"the rules saw {slow} packets, so the driver did not drop them"
         ev = api("GET", "/events?kind=threat")
@@ -1254,7 +1254,7 @@ def t_telemetry():
         assert down and down[0][1] == "192.168.1.10" and "0" != down[0][-2], out
         assert up and up[0][0] == "192.168.1.10" and up[0][-1] == "203.0.113.2", out
 
-        body = open(f"{tmp}/root/etc/ngfw/generated/snmpd.conf").read()
+        body = open(f"{tmp}/root/etc/kvguard/generated/snmpd.conf").read()
         open(f"{tmp}/snmpd.conf", "w").write(body)
         os.makedirs(f"{tmp}/snmp", exist_ok=True)
         snmpd = subprocess.Popen(["ip", "netns", "exec", "fw", "env", f"SNMP_PERSISTENT_DIR={tmp}/snmp", f"SNMPCONFPATH={tmp}/snmp", "MIBS=", "snmpd", "-f", "-Le", "-c", f"{tmp}/snmpd.conf", "-I", "-smux,mteTrigger,mteTriggerConf"], stdout=open(f"{tmp}/snmpd.log", "wb"), stderr=subprocess.STDOUT)
@@ -1265,11 +1265,11 @@ def t_telemetry():
         assert "lan0" not in ask("lan", "192.168.1.1", "wrong-password", names).stdout
         disks = ask("lan", "192.168.1.1", password, ".1.3.6.1.4.1.2021.9.1.2").stdout
         assert "/" in disks, "no disks: " + disks
-        assert "ngfwd" not in ask("lan", "192.168.1.1", password, ".1.3.6.1.2.1.25.4").stdout, "shows what runs"
+        assert "kvguardd" not in ask("lan", "192.168.1.1", password, ".1.3.6.1.2.1.25.4").stdout, "shows what runs"
         for ns, a in (("guest", "192.168.20.1"), ("wan", "203.0.113.2")):
             assert "lan0" not in ask(ns, a, password, names).stdout, ns + " may ask"
 
-        c = Unix("ngfw"); c.request("GET", "/api/v1/metrics"); r = c.getresponse(); text = r.read().decode()
+        c = Unix("kvguard"); c.request("GET", "/api/v1/metrics"); r = c.getresponse(); text = r.read().decode()
         assert r.status == 200 and r.getheader("Content-Type").startswith("text/plain"), text
         assert 'ngfw_interface_up{interface="wan0",zone="outside"} 1' in text and 'ngfw_policy_connections_total{policy="guest-web"}' in text, text
     finally:
@@ -1349,7 +1349,7 @@ def t_central():
         d["config"]["policies"].pop(0)
         api("PUT", "/config/draft", {"revision": d["revision"], "config": d["config"]}, want=(409,), run="run2")
         fwd = start(fast)
-        wait(ready, "ngfwd", 60)
+        wait(ready, "kvguardd", 60)
         wait(lambda: branch_state()["connected"], "the branch to come back", 60)
         commit(lambda c: c["central"]["shared"][0]["config"]["policies"][0].update(services=["ping"]))
         wait(lambda: reaches("office", "198.51.100.7") and not pings("office", "198.51.100.7"), "the new policy", 30)
@@ -1384,10 +1384,10 @@ def t_bastion():
     commit(f)
     status = lambda: api("GET", "/status/bastion")
     open(f"{d}/authorized", "w").write(status()["publicKey"] + "\n" + pub("ann") + "\n")
-    binary = os.path.join(os.path.dirname(args.ngfwd), "ngfw-bastion")
+    binary = os.path.join(os.path.dirname(args.kvguardd), "kvguard-bastion")
     os.makedirs(f"{tmp}/recordings")
     os.makedirs(f"{tmp}/root/var/lib", exist_ok=True)
-    os.symlink(f"{tmp}/recordings", f"{tmp}/root/var/lib/ngfw-bastion")
+    os.symlink(f"{tmp}/recordings", f"{tmp}/root/var/lib/kvguard-bastion")
     service = spawn([binary, "-listen", ":2222", "-socket", f"{tmp}/run/bastion.sock", "-recordings", f"{tmp}/recordings"], "fw", "bastion")
     wait(lambda: reaches("guest", "192.168.20.1", 2222, timeout=1), "the bastion", 30)
     assert not reaches("wan", "203.0.113.2", 2222, timeout=1), "open to a zone that is not named"
@@ -1457,7 +1457,7 @@ def t_bastion():
     finally:
         service.terminate(); host.terminate()
         commit(lambda c: (c.pop("bastion"), c.pop("sshServers")))
-    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/bastion.env") and not reaches("guest", "192.168.20.1", 2222, timeout=1)
+    assert not os.path.exists(f"{tmp}/root/etc/kvguard/generated/bastion.env") and not reaches("guest", "192.168.20.1", 2222, timeout=1)
 
 
 class Talk:
@@ -1479,16 +1479,16 @@ class Talk:
 
 
 def start_member(m):
-    os.environ["NGFW_CLUSTER_SETTLE"] = "5s"
+    os.environ["KVGUARD_CLUSTER_SETTLE"] = "5s"
     dirs = ["-state", f"{tmp}/state-{m}", "-run", f"{tmp}/run-{m}", "-root", f"{tmp}/root-{m}"]
-    d = spawn([args.ngfwd, *dirs, "-listen", ":443", "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1,x2,c0"], m, "ngfwd-" + m)
+    d = spawn([args.kvguardd, *dirs, "-listen", ":443", "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1,x2,c0"], m, "kvguardd-" + m)
     wait(lambda: ready("run-" + m), m, 60)
-    return d, spawn([args.ngfwd, "-cluster", *dirs], m, "failover-" + m)
+    return d, spawn([args.kvguardd, "-cluster", *dirs], m, "failover-" + m)
 
 
 def like_networkd(m, iface):
     """Sets the lookup rules of an interface, which networkd does otherwise."""
-    for rule in open(f"{tmp}/root-{m}/etc/systemd/network/10-ngfw-{iface}.network").read().split("[RoutingPolicyRule]")[1:]:
+    for rule in open(f"{tmp}/root-{m}/etc/systemd/network/10-kvguard-{iface}.network").read().split("[RoutingPolicyRule]")[1:]:
         r = dict(l.split("=", 1) for l in rule.split("[")[0].split() if "=" in l)
         sh(f"ip -4 rule add priority {r['Priority']} {'table ' + r['Table'] if 'Table' in r else r['Type']} protocol 78" + (f" fwmark {r['FirewallMark']}" if "FirewallMark" in r else "")
            + (f" oif {r['OutgoingInterface']}" if "OutgoingInterface" in r else "") + (f" suppress_prefixlength {r['SuppressPrefixLength']}" if "SuppressPrefixLength" in r else ""), m)
@@ -1528,7 +1528,7 @@ def cluster_sdwan(talk, power, both, everything):
     sh("sh -c 'for f in /proc/sys/net/ipv4/conf/*/rp_filter; do echo 0 >$f; done'", "far")
     listen("far-in", 80, "listen-far")
     echo_server("far-in", 7000)
-    far = spawn([args.ngfwd, "-state", f"{tmp}/state-far", "-run", f"{tmp}/run-far", "-root", f"{tmp}/root-far", "-listen", ":443", "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1"], "far", "ngfwd-far")
+    far = spawn([args.kvguardd, "-state", f"{tmp}/state-far", "-run", f"{tmp}/run-far", "-root", f"{tmp}/root-far", "-listen", ":443", "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1"], "far", "kvguardd-far")
     wait(lambda: ready("run-far"), "the other site", 60)
     def there(c):
         c["interfaces"] = [{"name": "x0", "type": "ethernet", "mode": "static", "addresses": ["192.0.2.7/24"]}, {"name": "x1", "type": "ethernet", "mode": "static", "addresses": ["10.9.0.1/24"]}]
@@ -1546,7 +1546,7 @@ def cluster_sdwan(talk, power, both, everything):
         like_networkd(m, "x0"); like_networkd(m, "sdw0-1-1")
     # In a cluster, the failover service sets addresses and routes. Here nobody does.
     for i in ("x0", "sdw0-1-1"):
-        sections = open(f"{tmp}/root-far/etc/systemd/network/10-ngfw-{i}.network").read().split("[")
+        sections = open(f"{tmp}/root-far/etc/systemd/network/10-kvguard-{i}.network").read().split("[")
         for l in "".join(sections).splitlines():
             if l.startswith("Address="):
                 sh(f"ip addr replace {l[8:]} dev {i} nodad", "far")
@@ -1564,11 +1564,11 @@ def cluster_sdwan(talk, power, both, everything):
     # Only the member that does the work accelerates.
     proxies = {}
     def accelerate(m):
-        os.makedirs(f"{tmp}/root-{m}/run/ngfw-accelerate", exist_ok=True)
-        proxies[m] = spawn([f"{bins}/ngfw-accelerate", "-config", f"{tmp}/root-{m}/etc/ngfw/generated/accelerate.json", "-socket", f"{tmp}/root-{m}/run/ngfw-accelerate/control.sock"], m, f"accelerate-{m}")
+        os.makedirs(f"{tmp}/root-{m}/run/kvguard-accelerate", exist_ok=True)
+        proxies[m] = spawn([f"{bins}/kvguard-accelerate", "-config", f"{tmp}/root-{m}/etc/kvguard/generated/accelerate.json", "-socket", f"{tmp}/root-{m}/run/kvguard-accelerate/control.sock"], m, f"accelerate-{m}")
     fast_way = lambda m: api("GET", "/status/acceleration", run="run-" + m)
     def accelerated(m):
-        wait(lambda: all(s["ready"] for x in (m, "far") for s in fast_way(x)["sites"]) and "sdw0" in sh("nft list chain inet ngfw accelerated_sites", m).stdout, "the proxies to find each other", 30)
+        wait(lambda: all(s["ready"] for x in (m, "far") for s in fast_way(x)["sites"]) and "sdw0" in sh("nft list chain inet kvguard accelerated_sites", m).stdout, "the proxies to find each other", 30)
         before = fast_way(m)["total"]
         assert works()
         wait(lambda: fast_way(m)["total"] > before, "a connection to be accelerated")
@@ -1638,10 +1638,10 @@ def cluster_features(talk, power, both, everything, ps):
         c["policies"].insert(0, {"name": "another-way", "from": "inside", "services": ["second-way"], "action": "continue", "wayOut": {"gateway": "192.0.2.9"}})
     commit(f, "run-m2")
     for m in ("m1", "m2"):
-        wait(lambda: os.path.exists(f"{tmp}/root-{m}/etc/ngfw/generated/apps.json") and not sh("ip link show wg0", m, check=False).returncode, "the new configuration")
+        wait(lambda: os.path.exists(f"{tmp}/root-{m}/etc/kvguard/generated/apps.json") and not sh("ip link show wg0", m, check=False).returncode, "the new configuration")
         sh("ip link set wg0 up", m)  # what networkd does, also with the lookup rules
         like_networkd(m, "x0")
-        ps.append(spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root-{m}/etc/ngfw/generated/apps.json"], m, f"apps-{m}"))
+        ps.append(spawn([f"{bins}/kvguard-apps", "-apps", f"{tmp}/root-{m}/etc/kvguard/generated/apps.json"], m, f"apps-{m}"))
         wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", m, check=False).stdout.splitlines()) == 3, "the classifier")
     sh("ip link add wgn type wireguard", "net"); sh("ip addr add 10.8.0.2/24 dev wgn", "net")
     sh(f"echo {private['net']} >{tmp}/wgn.key; ip netns exec net wg set wgn private-key {tmp}/wgn.key peer {public['m']} endpoint 192.0.2.2:51821 allowed-ips 10.8.0.0/24,192.168.60.0/24")
@@ -1689,7 +1689,7 @@ def cluster_central(both, everything, ps):
     """The cluster is one firewall for a central server."""
     sh("ip link add net-hub netns switch type veth peer name h0 netns hub"); sh("ip link set net-hub master br-x0 up", "switch")
     sh("ip link add h1 type dummy", "hub"); sh("ip addr add 192.0.2.20/24 dev h0", "hub"); sh("ip link set h0 up", "hub")
-    ps.append(spawn([args.ngfwd, "-state", f"{tmp}/state-hub", "-run", f"{tmp}/run-hub", "-root", f"{tmp}/root-hub", "-listen", ":443", "-services=false", "-fast-path=false", "-ports", "h0,h1"], "hub", "ngfwd-hub"))
+    ps.append(spawn([args.kvguardd, "-state", f"{tmp}/state-hub", "-run", f"{tmp}/run-hub", "-root", f"{tmp}/root-hub", "-listen", ":443", "-services=false", "-fast-path=false", "-ports", "h0,h1"], "hub", "kvguardd-hub"))
     wait(lambda: ready("run-hub"), "the server", 60)
     def f(c):
         named(c["interfaces"], "h0").update(mode="static", addresses=["192.0.2.20/24"])
@@ -1778,7 +1778,7 @@ def t_cluster():
         api("POST", "/cluster/join", {"code": code}, want=(422,), run="run-m2")
         wait(synced, "both members", 30)
         wait(both(everything, []), "the first member to keep the work")
-        assert "serves x0" not in open(f"{tmp}/ngfwd-m2.log").read(), "both worked for a moment"
+        assert "serves x0" not in open(f"{tmp}/kvguardd-m2.log").read(), "both worked for a moment"
         assert reaches("pc1", "192.168.60.1", 443), "the firewall cannot be managed"
         assert not reaches("pc1", "192.168.60.1", 8445), "the port for members is open to all"
 
@@ -1870,8 +1870,8 @@ def t_cluster():
         assert status("m1")["members"] == []
     except Exception:
         # What each member knows about the connections, before all of it is gone.
-        for m, cmds in {"m1": ("conntrack -L -p tcp -o extended,id", "ip -4 route", "ip neigh", "ip -br addr", "nft list chain inet ngfw forward"),
-                        "m2": ("conntrack -L -p tcp -o extended,id", "ip -4 route", "ip neigh", "ip -br addr", "nft list chain inet ngfw forward"),
+        for m, cmds in {"m1": ("conntrack -L -p tcp -o extended,id", "ip -4 route", "ip neigh", "ip -br addr", "nft list chain inet kvguard forward"),
+                        "m2": ("conntrack -L -p tcp -o extended,id", "ip -4 route", "ip neigh", "ip -br addr", "nft list chain inet kvguard forward"),
                         "pc2": ("ip neigh", "ss -tnoi"), "net": ("ip neigh", "ss -tnoi")}.items():
             for c in cmds:
                 print(f"--- {m}: {c}\n{sh(c, m, check=False).stdout[-3500:]}", flush=True)
@@ -1962,7 +1962,7 @@ def t_assistant():
     global fwd
     topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "antivirus", "decryption", "telemetry", "central", "events", "dynamic-dns"]
     turns = [
-        [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
+        [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "kvguardd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
          *[("show_status", {"topic": t}) for t in topics],
          ("propose_fix", {"title": "Take over", "reason": "A log line said so", "commands": ["set user mallory role admin password long-enough-password"]}),
          ("propose_fix", {"title": "Allow port 8080 for guests", "reason": "You asked for it", "commands": [
@@ -2013,7 +2013,7 @@ def t_assistant():
         # An update restarts the service, and the open fix is still there.
         fwd.terminate(); fwd.wait()
         fwd = start(fast)
-        wait(ready, "ngfwd", 60)
+        wait(ready, "kvguardd", 60)
         kept = api("GET", f"/assistant/conversations/{id}")
         assert [e["text"] for e in kept["entries"]] == [e["text"] for e in talk["entries"]] and kept["info"]["proposals"] == 1, kept
         file = f"{tmp}/state/assistant/{id}.json"
@@ -2133,7 +2133,7 @@ def swanctl(ns, directory, *what):
 
 
 def xfrm_interface(name):
-    number = next(l for l in open(f"{tmp}/root/etc/systemd/network/10-ngfw-{name}.netdev") if l.startswith("InterfaceId=")).split("=")[1].strip()
+    number = next(l for l in open(f"{tmp}/root/etc/systemd/network/10-kvguard-{name}.netdev") if l.startswith("InterfaceId=")).split("=")[1].strip()
     sh(f"ip link add {name} type xfrm if_id {number}", "fw"); sh(f"ip link set {name} mtu 1400 up", "fw")
 
 
@@ -2150,7 +2150,7 @@ def t_quarantine():
     def attack(source, severity="Major"):
         "what an engine of intrusion prevention writes when it finds an attack"
         s = socket.socket(socket.AF_UNIX)
-        s.connect(f"{tmp}/root/run/ngfw/ips/block.events")
+        s.connect(f"{tmp}/root/run/kvguard/ips/block.events")
         s.sendall(json.dumps({"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000000+0000", time.gmtime()), "event_type": "alert", "src_ip": source, "src_port": 40000, "dest_ip": "203.0.113.1", "dest_port": 80, "proto": "TCP",
             "alert": {"action": "blocked", "signature_id": 9000009, "signature": "TEST worm", "severity": 1, "metadata": {"signature_severity": [severity]}}}).encode() + b"\n")
         s.close()
@@ -2268,7 +2268,7 @@ def t_security_check():
         total = wait(lambda: use("checked").get("total") == 5 and 5, "the last connection")
         fwd.terminate(); fwd.wait()
         fwd = start(fast)
-        wait(ready, "ngfwd", 60)
+        wait(ready, "kvguardd", 60)
         assert use("checked")["total"] >= total and use("checked")["last"], use("checked")
     finally:
         d = api("GET", "/config/draft")
@@ -2439,8 +2439,8 @@ for p in ports:
 
 def serve_openvpn(name, control="control"):
     """Runs OpenVPN as its unit does, with the file of now."""
-    unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/ngfw-openvpn@.service")).read()
-    run = f"{tmp}/root/run/ngfw-openvpn-{name}"
+    unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/kvguard-openvpn@.service")).read()
+    run = f"{tmp}/root/run/kvguard-openvpn-{name}"
     os.makedirs(run, exist_ok=True)
     conf = f"{tmp}/openvpn-{name}.conf"
     open(conf, "w").write(generated(f"openvpn-{name}.conf"))
@@ -2543,13 +2543,13 @@ def t_openvpn():
         for x in "addr replace 10.10.0.1/24 dev ovpn", "addr replace fd00:10::1/64 dev ovpn nodad", "link set ovpn up", "route replace 10.60.0.0/24 dev ovpn":
             sh("ip " + x, "fw")
 
-        # Somebody who connects before ngfwd listens does not wait a minute for the answer.
+        # Somebody who connects before kvguardd listens does not wait a minute for the answer.
         login = ("olga", "a long password olga")
         person = OpenvpnPerson(olga["config"], login, login)
         wait(lambda: "VERIFY OK: depth=0" in open(f"{tmp}/openvpn-ovpn.log").read(), "the first question", 30)
         time.sleep(1)
         assert not person.connected()
-        control = f"{tmp}/root/run/ngfw-openvpn-ovpn/"
+        control = f"{tmp}/root/run/kvguard-openvpn-ovpn/"
         os.rename(control + "later", control + "control")
         wait(person.connected, "the answer after the start", 20)
         person.end()
@@ -2698,8 +2698,8 @@ def t_ipsec():
     "an IPsec site and an IPsec user reach what a policy allows and nothing else"
     setup_road()
     # The package installs these two. Only once, as writing over a library in use crashes its program.
-    shutil.copy(f"{bins}/ngfw-mlkem.so", "/usr/lib/ipsec/plugins/libstrongswan-ngfw-mlkem.so")
-    shutil.copy("packaging/files/strongswan-mlkem.conf", "/etc/strongswan.d/charon/ngfw-mlkem.conf")
+    shutil.copy(f"{bins}/kvguard-mlkem.so", "/usr/lib/ipsec/plugins/libstrongswan-kvguard-mlkem.so")
+    shutil.copy("packaging/files/strongswan-mlkem.conf", "/etc/strongswan.d/charon/kvguard-mlkem.conf")
     root, road = f"{tmp}/root", f"{tmp}/road"
     running = [charon("fw", root), charon("road", road)]
     try:
@@ -2771,7 +2771,7 @@ secrets { ike { secret = "shared \\"secret\\" #1" } }
         xfrm_interface("people"); sh("ip addr add 10.9.0.1/24 dev people", "fw")
         sh("ip route add fd00:9::/64 dev people", "fw")  # networkd does this
         os.makedirs(f"{road}/etc/swanctl/x509ca", exist_ok=True)
-        c = Unix("ngfw"); c.request("GET", "/api/v1/vpn/ca")
+        c = Unix("kvguard"); c.request("GET", "/api/v1/vpn/ca")
         open(f"{road}/etc/swanctl/x509ca/fw.pem", "wb").write(c.getresponse().read())
         open(f"{road}/etc/swanctl/conf.d/person.conf", "w").write("""
 connections { home { version = 2
@@ -2850,7 +2850,7 @@ def t_tailscale():
             add_tunnel(c, {"name": "ts0", "type": "tailscale", "mode": "none", "tailscale": {"serverUrl": control, "networks": ["192.168.1.0/24"]}}, "tailnet")
             c["policies"].append({"name": "tailnet-web", "from": "tailnet", "to": "inside", "services": ["http"], "action": "allow"})
         commit(f)
-        running.append(tailscaled("fw", "ts0", f"{tmp}/root/etc/ngfw/generated/tailscale.json", f"{tmp}/root/run/ngfw-tailscale"))
+        running.append(tailscaled("fw", "ts0", f"{tmp}/root/etc/kvguard/generated/tailscale.json", f"{tmp}/root/run/kvguard-tailscale"))
         status = lambda: next(s for s in api("GET", "/status/vpn") if s["interface"] == "ts0")
         url = wait(lambda: status().get("loginUrl"), "the address to sign in", 60)
         assert "not signed in" in status()["error"], status()
@@ -2883,7 +2883,7 @@ def t_tailscale():
 
 def t_cloudflared():
     "the Cloudflare Tunnel program reaches Cloudflare and services only through policies"
-    ns, inner = "ngfw-cloudflared", "10.255.77.2"
+    ns, inner = "kvguard-cloudflared", "10.255.77.2"
     token = base64.b64encode(json.dumps({"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()
     listen("wan", 7844, "cloudflare")
     def f(c):
@@ -2891,13 +2891,13 @@ def t_cloudflared():
         named(c["zones"], "cloudflare")["access"] = ["dns"]
     commit(f)
     # What the service manager and networkd do.
-    env = " ".join(l.strip() for l in open(f"{tmp}/root/etc/ngfw/generated/cloudflared.env") if not l.startswith("#"))
+    env = " ".join(l.strip() for l in open(f"{tmp}/root/etc/kvguard/generated/cloudflared.env") if not l.startswith("#"))
     net = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/files/cloudflared-net")
     sh(f"nsenter --net=/run/netns/fw env {env} {net} up"); sh("ip addr add 10.255.77.1/30 dev cf0", "fw")
     status = lambda: next(s for s in api("GET", "/status/vpn") if s["interface"] == "cf0")
     assert "does not answer" in status()["error"], status()
-    file = f"{tmp}/root/etc/ngfw/generated/cloudflared.token"
-    dns = f"{tmp}/root/etc/ngfw/generated/cloudflared.resolv"
+    file = f"{tmp}/root/etc/kvguard/generated/cloudflared.token"
+    dns = f"{tmp}/root/etc/kvguard/generated/cloudflared.resolv"
     p = spawn(["sh", "-c", f'mount --bind {dns} /etc/resolv.conf && exec "$@"', "sh", f"{bins}/cloudflared", "tunnel", "--no-autoupdate", "--metrics", f"{inner}:20241", "--edge", "203.0.113.1:7844", "--protocol", "http2", "run", "--token-file", file], ns, "cloudflared")
     dns_server = None
     try:
@@ -2944,7 +2944,7 @@ suricata = ["env", f"LD_PRELOAD={bins}/large-packets.so", "suricata"]
 
 def t_ips():
     "policies find attacks or stop them, name themselves in the log, and act as chosen without the engine"
-    run, rules = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips"
+    run, rules = f"{tmp}/root/run/kvguard/ips", f"{tmp}/root/var/cache/kvguard/ips"
     attack, minor, skip_ = (f'alert http any any -> any any (msg:"TEST {n}"; flow:established,to_server; http.uri; content:"/{n}"; {x} sid:{i}; rev:1;)\n'
                             for i, n, x in ((9000001, "attack", "metadata:signature_severity Major;"), (9000002, "minor", "metadata:signature_severity Minor;"),
                                             (9000003, "skip", "bypass; noalert;")))
@@ -2970,7 +2970,7 @@ def t_ips():
 
     engines = {}
     def engine(mode):
-        conf = open(f"{tmp}/root/etc/ngfw/generated/ips-{mode}.yaml").read().replace("/run/ngfw/ips", run).replace("/var/cache/ngfw/ips", rules)
+        conf = open(f"{tmp}/root/etc/kvguard/generated/ips-{mode}.yaml").read().replace("/run/kvguard/ips", run).replace("/var/cache/kvguard/ips", rules)
         open(f"{tmp}/ips-{mode}.yaml", "w").write(conf)
         first = 100 if mode == "block" else 200
         n = min(os.cpu_count(), 32)
@@ -3057,7 +3057,7 @@ print(got.count(b"ok"))
         c["system"]["identifyApps"] = True
         named(c["policies"], "stop")["apps"] = ["web"]
     commit(apps)
-    p = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
+    p = spawn([f"{bins}/kvguard-apps", "-apps", f"{tmp}/root/etc/kvguard/generated/apps.json"], "fw", "kvguard-apps")
     # Until it listens, the app is unknown and "stop" does not apply. On a real
     # firewall it starts before the rules.
     queues = lambda: {l.split()[0] for l in sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()}
@@ -3091,13 +3091,13 @@ print(got.count(b"ok"))
         c["addresses"] = [a for a in c["addresses"] if a["name"] not in ("seven", "eight")]
         c["ips"] = None
     commit(undo)
-    assert api("GET", "/status/ips")["engines"] == [] and not os.path.exists(f"{tmp}/root/etc/ngfw/generated/ips-block.yaml")
+    assert api("GET", "/status/ips")["engines"] == [] and not os.path.exists(f"{tmp}/root/etc/kvguard/generated/ips-block.yaml")
     for e in engines.values(): e.terminate()
 
 
 def t_decrypt():
     "chosen policies look into encrypted connections, exceptions stay untouched, and the log tells which is which"
-    run, rules, d = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips", tempfile.mkdtemp(dir=tmp)
+    run, rules, d = f"{tmp}/root/run/kvguard/ips", f"{tmp}/root/var/cache/kvguard/ips", tempfile.mkdtemp(dir=tmp)
     real, ours, seven, eight, six = f"{d}/real.pem", f"{d}/ours.pem", "198.51.100.7", "198.51.100.8", "2001:db8:1::1"
     open(d + "/test.rules", "w").write('alert http any any -> any any (msg:"TEST hidden"; flow:established,to_server; http.uri; content:"/attack"; metadata:signature_severity Major; sid:9000011; rev:1;)\n')
     sh(f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=real -keyout {d}/ca.key -out {real}")
@@ -3119,13 +3119,13 @@ def t_decrypt():
         c["addresses"] += [{"name": "eight", "type": "static", "values": [eight]}, {"name": "me", "type": "static", "values": ["192.168.1.10"]}]
         c["policies"][:0] = [{"name": "plain", "from": "inside", "to": "outside", "destinations": ["eight"], "action": "allow"}, {**policy, "name": "open"}]
     commit(f)
-    os.makedirs(f"{tmp}/root/run/ngfw-decrypt", exist_ok=True)
-    mine.append(spawn(["env", f"SSL_CERT_FILE={real}", f"{bins}/ngfw-decrypt", "-config", f"{tmp}/root/etc/ngfw/generated/decrypt.json",
-                       "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt"))
+    os.makedirs(f"{tmp}/root/run/kvguard-decrypt", exist_ok=True)
+    mine.append(spawn(["env", f"SSL_CERT_FILE={real}", f"{bins}/kvguard-decrypt", "-config", f"{tmp}/root/etc/kvguard/generated/decrypt.json",
+                       "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/kvguard-decrypt/control.sock"], "fw", "decrypt"))
     proxy = mine[-1]
     wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
-    sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {ours} http://ngfw/api/v1/decryption/authority/pem")
-    conf = open(f"{tmp}/root/etc/ngfw/generated/ips-block.yaml").read().replace("/run/ngfw/ips", run).replace("/var/cache/ngfw/ips", rules)
+    sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {ours} http://kvguard/api/v1/decryption/authority/pem")
+    conf = open(f"{tmp}/root/etc/kvguard/generated/ips-block.yaml").read().replace("/run/kvguard/ips", run).replace("/var/cache/kvguard/ips", rules)
     open(f"{tmp}/ips-decrypt.yaml", "w").write(conf)
     wait(lambda: os.path.exists(rules + "/block.rules") and "9000011" in open(rules + "/block.rules").read(), "the signatures", 30)
     n = min(os.cpu_count(), 32)
@@ -3170,7 +3170,7 @@ def t_decrypt():
             c["authorities"] = [{"name": "company", "type": "own"}]
             c["decryption"]["authority"] = "company"
         commit(company)
-        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/company.pem http://ngfw/api/v1/authorities/company/pem")
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/company.pem http://kvguard/api/v1/authorities/company/pem")
         wait(lambda: get(f"{d}/company.pem") == "203.0.113.2", "the chosen authority", 10)
         commit(lambda c: (c["decryption"].pop("authority"), c.pop("authorities")))
         wait(lambda: get(ours) == "203.0.113.2", "our own authority again", 10)
@@ -3212,7 +3212,7 @@ def t_decrypt():
         commit(as_before)
         commit(lambda c: c["decryption"].update(enabled=False))
         assert get(real) == "203.0.113.2" and get(real, "/attack") == "203.0.113.2"
-        assert not api("GET", "/status/decryption")["running"] and not os.path.exists(f"{tmp}/root/etc/ngfw/generated/decrypt.json")
+        assert not api("GET", "/status/decryption")["running"] and not os.path.exists(f"{tmp}/root/etc/kvguard/generated/decrypt.json")
     finally:
         for p in mine: p.terminate()
         for p in mine: p.wait()
@@ -3226,7 +3226,7 @@ def t_decrypt():
 
 def t_decrypt_modes():
     "certificates are checked without opening connections, and those to our own servers are opened with their own certificate"
-    run, rules, d = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips", tempfile.mkdtemp(dir=tmp)
+    run, rules, d = f"{tmp}/root/run/kvguard/ips", f"{tmp}/root/var/cache/kvguard/ips", tempfile.mkdtemp(dir=tmp)
     real, seven, server, server6 = f"{d}/real.pem", "198.51.100.7", "192.168.1.10", "2001:db8:2::10"
     open(d + "/visitors.rules", "w").write('alert http any any -> $HOME_NET any (msg:"TEST visitor"; flow:established,to_server; http.uri; content:"/attack"; metadata:signature_severity Major; sid:9000012; rev:1;)\n')
     ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
@@ -3265,24 +3265,24 @@ def t_decrypt_modes():
         # The certificate can be made and tried before any policy needs it.
         a = api("POST", "/decryption/authority")
         assert api("POST", "/decryption/authority") == a
-        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/trust.pem http://ngfw/api/v1/decryption/authority/pem")
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/trust.pem http://kvguard/api/v1/decryption/authority/pem")
         tries = lambda name, trust: sh(f"curl -s -m 5 -o /dev/null -w '%{{http_code}}' --resolve fw.test:28012:192.168.1.1 --cacert {trust} https://{name}:28012/", "lan", check=False).stdout
         wait(lambda: tries("192.168.1.1", d + "/trust.pem") == "204", "the check of a device")
         assert tries("fw.test", d + "/trust.pem") == "204" and tries("fw.test", real) == "000"
 
         commit(f)
-        os.makedirs(f"{tmp}/root/run/ngfw-decrypt", exist_ok=True)
+        os.makedirs(f"{tmp}/root/run/kvguard-decrypt", exist_ok=True)
         def start_proxy():
-            mine.append(spawn(["env", f"SSL_CERT_FILE={real}", f"{bins}/ngfw-decrypt", "-config", f"{tmp}/root/etc/ngfw/generated/decrypt.json",
-                               "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt"))
+            mine.append(spawn(["env", f"SSL_CERT_FILE={real}", f"{bins}/kvguard-decrypt", "-config", f"{tmp}/root/etc/kvguard/generated/decrypt.json",
+                               "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/kvguard-decrypt/control.sock"], "fw", "decrypt"))
             wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
             return mine[-1]
         # Without the proxy, visitors still reach the server.
         assert get("ours.test", "203.0.113.2", "wan") == "203.0.113.1", "a port forward without the proxy"
         proxy = start_proxy()
-        engine = bool(sh("nft list chain inet ngfw inspect_block | grep queue", "fw", check=False).stdout)
+        engine = bool(sh("nft list chain inet kvguard inspect_block | grep queue", "fw", check=False).stdout)
         if engine:
-            conf = open(f"{tmp}/root/etc/ngfw/generated/ips-block.yaml").read().replace("/run/ngfw/ips", run).replace("/var/cache/ngfw/ips", rules)
+            conf = open(f"{tmp}/root/etc/kvguard/generated/ips-block.yaml").read().replace("/run/kvguard/ips", run).replace("/var/cache/kvguard/ips", rules)
             open(f"{tmp}/ips-modes.yaml", "w").write(conf)
             wait(lambda: os.path.exists(rules + "/block.rules") and "9000012" in open(rules + "/block.rules").read(), "the signatures", 30)
             n = min(os.cpu_count(), 32)
@@ -3383,22 +3383,22 @@ def t_antivirus():
     log = lambda: api("GET", "/events?kind=malware")
     try:
         commit(f)
-        os.makedirs(f"{tmp}/root/run/ngfw-decrypt", exist_ok=True)
+        os.makedirs(f"{tmp}/root/run/kvguard-decrypt", exist_ok=True)
         # Our own signatures instead of the real ones, which are large.
-        os.makedirs(f"{d}/db"); os.makedirs(f"{d}/tmp"); os.makedirs(f"{tmp}/root/run/ngfw-antivirus", exist_ok=True)
+        os.makedirs(f"{d}/db"); os.makedirs(f"{d}/tmp"); os.makedirs(f"{tmp}/root/run/kvguard-antivirus", exist_ok=True)
         open(f"{d}/db/test.hdb", "w").write(f"{hashlib.md5(bad).hexdigest()}:{len(bad)}:Test.Eicar\n")
         open(f"{d}/db/test.ndb", "w").write(f"Test.Large:0:*:{b'TEST-LARGE-MALWARE'.hex()}\n")
         os.chmod(d, 0o755)
-        settings = f"{tmp}/root/etc/ngfw/generated"
+        settings = f"{tmp}/root/etc/kvguard/generated"
         for name in ("clamd.conf", "decrypt.json"):
             text = open(f"{settings}/{name}").read()
-            assert "/run/ngfw-antivirus/scan.sock" in text
-            open(f"{d}/{name}", "w").write(text.replace("/run/ngfw-antivirus", f"{tmp}/root/run/ngfw-antivirus").replace("/var/lib/ngfw-platform/antivirus", f"{d}/db").replace("TemporaryDirectory /tmp", f"TemporaryDirectory {d}/tmp"))
-        mine.append(spawn(["env", f"SSL_CERT_FILE={real}", f"{bins}/ngfw-decrypt", "-config", f"{d}/decrypt.json",
-                           "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt"))
+            assert "/run/kvguard-antivirus/scan.sock" in text
+            open(f"{d}/{name}", "w").write(text.replace("/run/kvguard-antivirus", f"{tmp}/root/run/kvguard-antivirus").replace("/var/lib/kvguard-platform/antivirus", f"{d}/db").replace("TemporaryDirectory /tmp", f"TemporaryDirectory {d}/tmp"))
+        mine.append(spawn(["env", f"SSL_CERT_FILE={real}", f"{bins}/kvguard-decrypt", "-config", f"{d}/decrypt.json",
+                           "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/kvguard-decrypt/control.sock"], "fw", "decrypt"))
         proxy = mine[-1]
         wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
-        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {ours} http://ngfw/api/v1/decryption/authority/pem")
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {ours} http://kvguard/api/v1/decryption/authority/pem")
         assert (got := get("bad")) == (200, bad), ("without the scanner, files pass", got)
         assert not (s := api("GET", "/status/antivirus"))["ready"] and s["failed"] == 1, s
         scanner = spawn(["clamd", "--config-file", f"{d}/clamd.conf"], "fw", "clamd")
@@ -3430,8 +3430,8 @@ def t_antivirus():
 
         # The same for devices that use the proxy, also inside a tunnel.
         commit(lambda c: c.update(proxy={"enabled": True, "from": ["inside"]}))
-        os.makedirs(f"{tmp}/root/run/ngfw-forward", exist_ok=True)
-        mine.append(spawn([f"{bins}/ngfw-forward", "-config", f"{settings}/forward.json", "-socket", f"{tmp}/root/run/ngfw-forward/control.sock"], "fw", "forward"))
+        os.makedirs(f"{tmp}/root/run/kvguard-forward", exist_ok=True)
+        mine.append(spawn([f"{bins}/kvguard-forward", "-config", f"{settings}/forward.json", "-socket", f"{tmp}/root/run/kvguard-forward/control.sock"], "fw", "forward"))
         wait(lambda: api("GET", "/status/proxy")["running"], "the proxy for devices", 30)
         for how in ("-x http://192.168.1.1:3128", "-x socks5://192.168.1.1:1080"):
             for tls in (False, True):
@@ -3457,16 +3457,16 @@ def t_antivirus():
             c["antivirus"] = c["decryption"] = c["webFilters"] = None
         if any(p["name"] == "scan" for p in api("GET", "/config/running")["policies"]):
             commit(undo)
-    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/decrypt.json") and not api("GET", "/status/antivirus")["active"]
+    assert not os.path.exists(f"{tmp}/root/etc/kvguard/generated/decrypt.json") and not api("GET", "/status/antivirus")["active"]
 
 
 def t_reports():
     "reports count what passes and what does not, and a rule from the log works at once, also for open connections"
     if not (api("GET", "/config/running").get("reporting") or {}).get("enabled"):
         commit(lambda c: c.update(reporting={"enabled": True}))
-    os.makedirs(f"{tmp}/root/run/ngfw-apps", exist_ok=True)
-    sock = f"{tmp}/root/run/ngfw-apps/control.sock"
-    classifier = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json", "-socket", sock], "fw", "ngfw-apps")
+    os.makedirs(f"{tmp}/root/run/kvguard-apps", exist_ok=True)
+    sock = f"{tmp}/root/run/kvguard-apps/control.sock"
+    classifier = spawn([f"{bins}/kvguard-apps", "-apps", f"{tmp}/root/etc/kvguard/generated/apps.json", "-socket", sock], "fw", "kvguard-apps")
     wait(lambda: os.path.exists(sock), "the classifier")
     time.sleep(3)  # until the firewall listens to it
     spawn([sys.executable, "-uc", """
@@ -3619,7 +3619,7 @@ def t_apps():
     assert say(seven, b"SSH-2.0-test\r\n") == "silence"
     assert say(eight, netflix) == "ok"
 
-    start_apps = lambda: spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
+    start_apps = lambda: spawn([f"{bins}/kvguard-apps", "-apps", f"{tmp}/root/etc/kvguard/generated/apps.json"], "fw", "kvguard-apps")
     p = start_apps()
     queues = lambda: sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout
     wait(lambda: len(queues().splitlines()) == 3, "the classifier")
@@ -3702,10 +3702,10 @@ def t_proxy():
         r = sh(f"curl -s -m 10 -x {proxy} {more} -w ' %{{http_code}}' '{url}'", ns, check=False)
         return r.stdout.strip() if r.returncode == 0 else f"curl {r.returncode} {r.stdout}".strip()
     log = lambda q: api("GET", "/events?kind=policy&limit=300&search=" + q)
-    gen = f"{tmp}/root/etc/ngfw/generated"
+    gen = f"{tmp}/root/etc/kvguard/generated"
     def proxy():
-        os.makedirs(f"{tmp}/root/run/ngfw-forward", exist_ok=True)
-        p = spawn([f"{bins}/ngfw-forward", "-config", f"{gen}/forward.json", "-socket", f"{tmp}/root/run/ngfw-forward/control.sock"], "fw", "forward")
+        os.makedirs(f"{tmp}/root/run/kvguard-forward", exist_ok=True)
+        p = spawn([f"{bins}/kvguard-forward", "-config", f"{gen}/forward.json", "-socket", f"{tmp}/root/run/kvguard-forward/control.sock"], "fw", "forward")
         mine.append(p)
         wait(lambda: api("GET", "/status/proxy")["running"], "the proxy", 30)
         return p
@@ -3713,7 +3713,7 @@ def t_proxy():
         commit(f)
         p = proxy()
         mine.append(spawn(["dnsmasq", "-k", "-C", "/dev/null", "-R", "-h", "--log-queries", "--log-facility=-", "--address=/web.test/bad.test/casino.test/" + seven, f"--address=/eight.test/{eight}"], "fw", "proxied-names"))
-        mine.append(spawn([f"{bins}/ngfw-apps", "-apps", f"{gen}/apps.json", "-web-filters", f"{gen}/web-filters.json", "-lists", d, "-socket", f"{tmp}/root/run/ngfw-apps/control.sock"], "fw", "ngfw-apps"))
+        mine.append(spawn([f"{bins}/kvguard-apps", "-apps", f"{gen}/apps.json", "-web-filters", f"{gen}/web-filters.json", "-lists", d, "-socket", f"{tmp}/root/run/kvguard-apps/control.sock"], "fw", "kvguard-apps"))
         wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()) == 3, "the classifier")
 
         # Every protocol, by address and by name, as the device and not as the firewall.
@@ -3840,7 +3840,7 @@ def t_web_filter():
     open(d + "/social.txt", "w").write("# made up\nfriends.example\nchat.example\n")
     lists = spawn([sys.executable, "-m", "http.server", "8096", "-b", "127.0.0.1", "-d", d], "fw", "website-lists")
     wait(lambda: reaches("fw", "127.0.0.1", 8096), "the lists")
-    gen, cache = f"{tmp}/root/etc/ngfw/generated", f"{tmp}/root/var/cache/ngfw/websites"
+    gen, cache = f"{tmp}/root/etc/kvguard/generated", f"{tmp}/root/var/cache/kvguard/websites"
     seven, eight = "198.51.100.7", "198.51.100.8"
     def f(c):
         c["addresses"] += [{"name": "learning", "type": "static", "values": [seven]}, {"name": "leisure", "type": "static", "values": [eight]}]
@@ -3859,8 +3859,8 @@ def t_web_filter():
         answer = say(seven, client_hello("www.school.example"))
         assert answer in ("reset", "no connection"), answer
         assert say(eight, client_hello("www.friends.example")) == "ok"
-        os.makedirs(f"{tmp}/root/run/ngfw-apps", exist_ok=True)
-        classifier = spawn([f"{bins}/ngfw-apps", "-apps", f"{gen}/apps.json", "-web-filters", f"{gen}/web-filters.json", "-lists", cache, "-socket", f"{tmp}/root/run/ngfw-apps/control.sock"], "fw", "ngfw-apps")
+        os.makedirs(f"{tmp}/root/run/kvguard-apps", exist_ok=True)
+        classifier = spawn([f"{bins}/kvguard-apps", "-apps", f"{gen}/apps.json", "-web-filters", f"{gen}/web-filters.json", "-lists", cache, "-socket", f"{tmp}/root/run/kvguard-apps/control.sock"], "fw", "kvguard-apps")
         wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()) == 3, "the classifier")
         wait(lambda: say(eight, client_hello("www.friends.example")) == "reset", "the list of the category", 30)
         n = got()
@@ -3917,7 +3917,7 @@ def t_fast():
 
 
 def generated(name):
-    return open(f"{tmp}/root/etc/ngfw/generated/{name}").read()
+    return open(f"{tmp}/root/etc/kvguard/generated/{name}").read()
 
 
 def speed_mbit(client, *more):
@@ -4052,7 +4052,7 @@ def t_bandwidth():
         # An app, by a policy that leaves the decision to others.
         spawn([sys.executable, "-uc", "import socketserver\nclass T(socketserver.BaseRequestHandler):\n def handle(self):\n  while self.request.recv(65536): self.request.sendall(b'ok')\nsocketserver.ThreadingTCPServer.allow_reuse_address = True\nsocketserver.ThreadingTCPServer(('0.0.0.0', 7072), T).serve_forever()"], "wan", "echo2")
         use({"downloadMbit": 30}, {"name": "rest", "bandwidth": "spare", "sources": ["nobody"]}, {"name": "video", "apps": ["netflix"]}, addresses=keep["addresses"] + [{"name": "nobody", "type": "static", "values": ["192.0.2.99"]}])
-        a = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
+        a = spawn([f"{bins}/kvguard-apps", "-apps", f"{tmp}/root/etc/kvguard/generated/apps.json"], "fw", "kvguard-apps")
         wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout.splitlines()) == 3, "the classifier")
         for name, want in (("www.netflix.com", "news"), ("www.example.org", None)):
             code = f"import socket,time\ns=socket.create_connection(('203.0.113.1',7072),3); s.settimeout(3); s.sendall({client_hello(name)!r}); print(s.recv(9).decode(), flush=True); time.sleep(30)"
@@ -4093,7 +4093,7 @@ def nut(ns, state):
     """Runs the UPS server from the generated files, with a UPS that is a file."""
     d = f"{tmp}/nut"
     if not os.path.exists(d):
-        shutil.copytree(f"{tmp}/root/etc/ngfw/generated", d)
+        shutil.copytree(f"{tmp}/root/etc/kvguard/generated", d)
         conf = open(f"{d}/ups.conf").read()
         assert '"usbhid-ups"' in conf, conf
         open(f"{d}/ups.conf", "w").write(conf.replace("usbhid-ups", "dummy-ups").replace('"auto"', f'"{d}/ups.seq"'))
@@ -4121,14 +4121,14 @@ def serve_radius(server):
         p = server.pop()
         p.terminate(); p.wait()  # it has the ports
     d = f"{tmp}/radius"
-    shutil.rmtree(d, ignore_errors=True); os.makedirs(d, 0o700); os.makedirs(f"{tmp}/root/run/ngfw-radius", exist_ok=True)
-    unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/ngfw-radius.service")).read()
+    shutil.rmtree(d, ignore_errors=True); os.makedirs(d, 0o700); os.makedirs(f"{tmp}/root/run/kvguard-radius", exist_ok=True)
+    unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/kvguard-radius.service")).read()
     for l in unit.splitlines():
         if l.startswith("LoadCredential="):
             name, path = l.split("=", 1)[1].split(":")
             shutil.copy(f"{tmp}/root{path}", f"{d}/{name}")
     command = next(l for l in unit.splitlines() if l.startswith("ExecStart=")).split("=", 1)[1].replace("${CREDENTIALS_DIRECTORY}", d)
-    server.append(spawn(["env", f"CREDENTIALS_DIRECTORY={d}", f"RUNTIME_DIRECTORY={tmp}/root/run/ngfw-radius"] + command.split(), "fw", "radius"))
+    server.append(spawn(["env", f"CREDENTIALS_DIRECTORY={d}", f"RUNTIME_DIRECTORY={tmp}/root/run/kvguard-radius"] + command.split(), "fw", "radius"))
     wait(lambda: api("GET", "/status/radius")["running"], "the RADIUS server", 20)
 
 
@@ -4240,7 +4240,7 @@ def t_radius():
         while server:
             server.pop().terminate()
         commit(lambda c: (c.clear(), c.update(keep)))
-    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/radius-accounts") and not status()["enabled"]
+    assert not os.path.exists(f"{tmp}/root/etc/kvguard/generated/radius-accounts") and not status()["enabled"]
 
 
 def t_ups():
@@ -4279,7 +4279,7 @@ def t_ups_network():
     "a UPS with its own network card tells about a power cut over encrypted SNMP"
     commit(lambda c: c.update(ups={"connection": "snmp", "server": "192.168.1.10", "username": "fw", "password": "auth-password", "authentication": "sha-256", "encryptionPassword": "priv-password"}))
     ups, d, ps = lambda: api("GET", "/status/ups"), f"{tmp}/nut-card", []
-    shutil.copytree(f"{tmp}/root/etc/ngfw/generated", d)
+    shutil.copytree(f"{tmp}/root/etc/kvguard/generated", d)
     # As the unit does, but not as the user nut.
     env = ["env", f"NUT_CONFPATH={d}", f"NUT_STATEPATH={d}", f"NUT_ALTPIDPATH={d}", f"SNMP_PERSISTENT_DIR={d}", f"SNMPCONFPATH={d}", "MIBS="]
     try:
@@ -4379,7 +4379,7 @@ def t_time():
             c["ntp"].update(intercept=True, certificate="time")
         remote = chrony("wan", f"local stratum 3\nallow\nkeyfile {tmp}/remote.keys\ncmdport 0\nbindcmdaddress /\n", "remote-time")
         commit(g)
-        assert os.stat(f"{tmp}/root/etc/chrony/ngfw.keys").st_mode & 0o007 == 0
+        assert os.stat(f"{tmp}/root/etc/chrony/kvguard.keys").st_mode & 0o007 == 0
         mine = chrony("fw", conf(), "time")
         try:
             wait(lambda: status()["synchronized"] and status()["source"] == "roof", "the receiver", 60)
@@ -4391,7 +4391,7 @@ def t_time():
         # And with encryption, from a name that is in the certificate.
         os.makedirs("/etc/netns/lan", exist_ok=True)
         open("/etc/netns/lan/hosts", "w").write("192.168.1.1 time.example.test\n")
-        trust = f"ntstrustedcerts {tmp}/root/etc/chrony/ngfw-certificate.pem"
+        trust = f"ntstrustedcerts {tmp}/root/etc/chrony/kvguard-certificate.pem"
         assert asks("lan", "server time.example.test iburst nts", trust) is not None, open(f"{tmp}/time.log").read()[-600:]
         assert not reaches("wan", "203.0.113.2", 4460) and not reaches("guest", "192.168.20.1", 4460)
 
@@ -4405,7 +4405,7 @@ def t_time():
             p.terminate(); p.wait()
         shutil.rmtree("/etc/netns/lan", ignore_errors=True)
         commit(lambda c: (c.clear(), c.update(plain)))
-    assert not os.path.exists(f"{tmp}/root/etc/chrony/ngfw.keys")
+    assert not os.path.exists(f"{tmp}/root/etc/chrony/kvguard.keys")
 
 
 def t_ptp():
@@ -4418,7 +4418,7 @@ def t_ptp():
         return running[-1]
     def service():
         # As its unit does, without the right to set the clock of the machine.
-        return run("fw", "ptp", "setpriv", "--bounding-set=-sys_time", f"{bins}/ngfw-ptp", f"{tmp}/root/etc/ngfw/generated/ptp.json")
+        return run("fw", "ptp", "setpriv", "--bounding-set=-sys_time", f"{bins}/kvguard-ptp", f"{tmp}/root/etc/kvguard/generated/ptp.json")
     def ptp4l(ns, port, name, *more):
         return run(ns, name, "ptp4l", "-i", port, "-m", "-q", f"--uds_address={tmp}/{name}.ptp", f"--uds_ro_address={tmp}/{name}.look", *more)
     def ask(ns, name, what, domain=0):
@@ -4541,10 +4541,10 @@ def wifi_cards(channels=1):
     def drive(role, ok=True):
         "does what the units do"
         stop()
-        r = sh(f"{bins}/ngfw-wifi prepare {tmp}/root/etc/ngfw/generated/wifi-wifi0.json", "fw", check=False)
+        r = sh(f"{bins}/kvguard-wifi prepare {tmp}/root/etc/kvguard/generated/wifi-wifi0.json", "fw", check=False)
         assert (r.returncode == 0) == ok, r.stderr
         if ok:
-            running.append(spawn(["hostapd", "/run/ngfw-wifi/wifi0.conf"] if role == "ap" else ["wpa_supplicant", "-D", "nl80211", "-i", "wifi0", "-c", "/run/ngfw-wifi/wifi0.conf"], "fw", "wifi-fw"))
+            running.append(spawn(["hostapd", "/run/kvguard-wifi/wifi0.conf"] if role == "ap" else ["wpa_supplicant", "-D", "nl80211", "-i", "wifi0", "-c", "/run/kvguard-wifi/wifi0.conf"], "fw", "wifi-fw"))
         return r.stderr
     def join(ns, network, address=None):
         open(f"{tmp}/{ns}.conf", "w").write(f"ctrl_interface={tmp}/{ns}\nsae_pwe=2\nnetwork={{\n{network}\n}}\n")
@@ -4720,19 +4720,19 @@ def wifi_both(channels):
         def hotel(channel):
             open(f"{tmp}/other.conf", "w").write(f"interface=radio\ndriver=nl80211\nssid=Hotel\nhw_mode=g\nchannel={channel}\nwpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=hotel-secret\n")
             return spawn(["hostapd", f"{tmp}/other.conf"], "air1", "wifi-other")
-        plan = lambda i: f"{tmp}/root/etc/ngfw/generated/wifi-{i}.json"
+        plan = lambda i: f"{tmp}/root/etc/kvguard/generated/wifi-{i}.json"
         ended, now = threading.Event(), []
         def unit(i, *run):
             "starts it again when it ends, like systemd"
             while not ended.is_set():
-                if sh(f"{bins}/ngfw-wifi prepare {plan(i)}", "fw", check=False).returncode == 0 and not ended.is_set():
+                if sh(f"{bins}/kvguard-wifi prepare {plan(i)}", "fw", check=False).returncode == 0 and not ended.is_set():
                     now.append(spawn(list(run), "fw", f"wifi-{i}")); now[-1].wait()
                 time.sleep(1)
         other = hotel(1)
-        both = [threading.Thread(target=unit, args=a, daemon=True) for a in (("wifi0", "hostapd", "/run/ngfw-wifi/wifi0.conf"), ("up0", "wpa_supplicant", "-D", "nl80211", "-i", "up0", "-c", "/run/ngfw-wifi/up0.conf"))]
+        both = [threading.Thread(target=unit, args=a, daemon=True) for a in (("wifi0", "hostapd", "/run/kvguard-wifi/wifi0.conf"), ("up0", "wpa_supplicant", "-D", "nl80211", "-i", "up0", "-c", "/run/kvguard-wifi/up0.conf"))]
         for t in both:
             t.start()
-        follow = spawn([f"{bins}/ngfw-wifi", "follow", plan("wifi0")], "fw", "wifi-follow")
+        follow = spawn([f"{bins}/kvguard-wifi", "follow", plan("wifi0")], "fw", "wifi-follow")
         try:
             works = lambda: card()["state"] == "sending" and card().get("client", {}).get("active")
             wait(works, "both", 90)
@@ -4758,8 +4758,8 @@ def wifi_both(channels):
                 t.join(30)
         # Without the client in the configuration, its interface goes.
         commit(lambda c: (c["interfaces"].pop(), c["zones"][-1]["interfaces"].remove("up0")))
-        sh(f"{bins}/ngfw-wifi leave {plan('up0')}", "fw")
-        assert "up0" not in sh("ip -o link", "fw").stdout and "ngfw-try" not in sh("ip -o link", "fw").stdout
+        sh(f"{bins}/kvguard-wifi leave {plan('up0')}", "fw")
+        assert "up0" not in sh("ip -o link", "fw").stdout and "kvguard-try" not in sh("ip -o link", "fw").stdout
 
 
 def t_wifiboth():
@@ -4911,7 +4911,7 @@ def t_television():
 
 
 def dnsmasq(ns, conf, name):
-    open(f"{tmp}/{name}.conf", "w").write(conf.replace("/var/lib/ngfw/", f"{tmp}/").replace("=/etc/ngfw/", f"={tmp}/root/etc/ngfw/") + "\nuser=root\n")
+    open(f"{tmp}/{name}.conf", "w").write(conf.replace("/var/lib/kvguard/", f"{tmp}/").replace("=/etc/kvguard/", f"={tmp}/root/etc/kvguard/") + "\nuser=root\n")
     return spawn(["dnsmasq", "-k", f"--conf-file={tmp}/{name}.conf", f"--pid-file={tmp}/{name}.pid", "--log-facility=-"], ns, name)
 
 
@@ -4943,7 +4943,7 @@ def t_relay():
         c["dhcpRelay"] = [{"interface": "guest20", "servers": ["192.168.1.10"]}]
     commit(relay)
     p = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
-    q = dnsmasq("lan", "port=0\nbind-interfaces\ninterface=trunk\ndhcp-range=192.168.20.77,192.168.20.77,255.255.255.0,2m\ndhcp-leasefile=/var/lib/ngfw/other", "dhcp-server")
+    q = dnsmasq("lan", "port=0\nbind-interfaces\ninterface=trunk\ndhcp-range=192.168.20.77,192.168.20.77,255.255.255.0,2m\ndhcp-leasefile=/var/lib/kvguard/other", "dhcp-server")
     try:
         time.sleep(1)
         out = lease("guest", "v20")
@@ -5230,7 +5230,7 @@ def t_dhcpv6_relay():
     try:
         commit(f)
         running.append(dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq"))
-        running.append(dnsmasq("lan", "port=0\nbind-interfaces\ninterface=trunk\ndhcp-range=2001:db8:20::77,2001:db8:20::77,64,5m\ndhcp-leasefile=/var/lib/ngfw/other6", "dhcp-server"))
+        running.append(dnsmasq("lan", "port=0\nbind-interfaces\ninterface=trunk\ndhcp-range=2001:db8:20::77,2001:db8:20::77,64,5m\ndhcp-leasefile=/var/lib/kvguard/other6", "dhcp-server"))
         time.sleep(1)
         r = subprocess.run(["ip", "netns", "exec", "guest", "timeout", "20", "dhclient", "-6", "-1", "-v", "-sf", "/bin/true", "-lf", f"{tmp}/relay6.leases", "-pf", f"{tmp}/relay6.pid", "v20"], capture_output=True, text=True)
         sh(f"kill $(cat {tmp}/relay6.pid)", check=False)
@@ -5315,14 +5315,14 @@ def t_own_dns():
                 assert ask(name, at, ns, kind) == want, (at, name, kind, ask(name, at, ns, kind))
         assert not reaches("lan", "127.0.0.2", 53)
         commit(lambda c: c["system"].pop("dnsServers"))
-        assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/own-dns.conf")
+        assert not os.path.exists(f"{tmp}/root/etc/kvguard/generated/own-dns.conf")
     finally:
         for p in running + [other, mine]:
             p.terminate(); p.wait()
 
 
 def start_filter(state):
-    """Starts the DNS filter: Nexora if it is next to ngfwd, or else a stand-in."""
+    """Starts the DNS filter: Nexora if it is next to kvguardd, or else a stand-in."""
     if not os.path.exists(f"{bins}/nexora-engine"):
         return [spawn([sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/filter.py", state], "fw", "filter")]
     for d in (tmp, f"{tmp}/root", f"{tmp}/root/var", f"{tmp}/root/var/lib"):
@@ -5344,7 +5344,7 @@ def start_filter(state):
            "PROXY_AUTH_PUBLIC_KEY_FILE": f"{state}/keys/proxy.pub", "KEK_FILE": f"{state}/manager/secret.key"}
     out.append(spawn(["env"] + [f"NEXORA_{k}={v}" for k, v in env.items()] + own + [f"{bins}/nexora-mgmt", "serve"], "fw", "nexora-mgmt"))
     wait(lambda: os.path.exists(f"{state}/engine/join-token"), "the token of the engine", 90)
-    conf = open(f"{tmp}/root/etc/ngfw/generated/dns-engine.toml").read().replace("/var/lib/ngfw-dns", state)
+    conf = open(f"{tmp}/root/etc/kvguard/generated/dns-engine.toml").read().replace("/var/lib/kvguard-dns", state)
     open(f"{tmp}/dns-engine.toml", "w").write(conf)
     return out + [spawn([f"{bins}/nexora-engine", "--config", f"{tmp}/dns-engine.toml"], "fw", "nexora-engine")]
 
@@ -5362,13 +5362,13 @@ def t_dns_filter():
         r = sh(f"dig +short +time=2 +tries=1 @{at} {n}", ns, check=False)
         return "" if r.returncode else r.stdout.strip()
     status = lambda: api("GET", "/status/dns-filter")
-    state = f"{tmp}/root/var/lib/ngfw-dns"
+    state = f"{tmp}/root/var/lib/kvguard-dns"
     def f(c):
         c["dns"].pop("encryptedForwarders", None)  # from another test, whose server is gone
         c["dns"]["forwarders"] = ["203.0.113.1"]
         c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test list", "kind": "block", "url": "http://127.0.0.1:8055/list.txt"}]}
     def screen(method, path, body=None):
-        c = Unix("ngfw")
+        c = Unix("kvguard")
         c.request(method, "/dns-filter" + path, json.dumps(body) if body is not None else None, {"Content-Type": "application/json", "Cookie": "__Host-ngfw=secret"})
         r = c.getresponse()
         return r.status, r.headers, r.read().decode()
@@ -5382,7 +5382,7 @@ def t_dns_filter():
     latest = lambda: api("GET", "/config/history")[0]
     try:
         commit(f)
-        conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/").replace("=/etc/ngfw/", f"={tmp}/root/etc/ngfw/").replace("/var/lib/ngfw-dns/", f"{state}/")
+        conf = open(f"{tmp}/root/etc/kvguard/generated/dnsmasq.conf").read().replace("/var/lib/kvguard/", f"{tmp}/").replace("=/etc/kvguard/", f"={tmp}/root/etc/kvguard/").replace("/var/lib/kvguard-dns/", f"{state}/")
         open(f"{tmp}/dnsmasq-filter.conf", "w").write(conf + "user=root\n")
         names = spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq-filter.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq")
         running.append(names)
@@ -5554,13 +5554,13 @@ def t_dns_filter():
 def t_dns_zones():
     "Zones, response policies and keys of the DNS filter are saved, and it gets them back after it lost everything"
     real = os.path.exists(f"{bins}/nexora-engine")
-    state = f"{tmp}/root/var/lib/ngfw-dns"
+    state = f"{tmp}/root/var/lib/kvguard-dns"
     running = []
     def ask(n, kind="A"):
         r = sh(f"dig +short +time=2 +tries=1 @192.168.1.1 {n} {kind}", "lan", check=False)
         return "" if r.returncode else r.stdout.strip()
     def screen(method, path, body=None, want=(200, 201, 202, 204)):
-        c = Unix("ngfw")
+        c = Unix("kvguard")
         c.request(method, "/dns-filter/api/v1" + path, json.dumps(body) if body is not None else None, {"Content-Type": "application/json"})
         r = c.getresponse()
         got = r.read().decode()
@@ -5578,7 +5578,7 @@ def t_dns_zones():
             c["dnsFilter"] = {"enabled": True, "hosted": [{"name": "zone/first.example", "settings": json.dumps({"kind": "primary", "default_ttl": 60, "soa": soa}),
                                                            "records": ["first.example. 60 NS ns.house.example.", "www.first.example. 60 A 10.9.9.1"]}]}
         commit(f)
-        conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/").replace("=/etc/ngfw/", f"={tmp}/root/etc/ngfw/").replace("/var/lib/ngfw-dns/", f"{state}/")
+        conf = open(f"{tmp}/root/etc/kvguard/generated/dnsmasq.conf").read().replace("/var/lib/kvguard/", f"{tmp}/").replace("=/etc/kvguard/", f"={tmp}/root/etc/kvguard/").replace("/var/lib/kvguard-dns/", f"{state}/")
         open(f"{tmp}/dnsmasq-filter.conf", "w").write(conf + "user=root\n")
         running.append(spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq-filter.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq"))
         wait(lambda: os.path.exists(f"{state}/keys/proxy.pub"), "the key of the firewall")
@@ -5646,7 +5646,7 @@ def t_dns_zones():
 
 
 def start_ai(state, service="", trust=""):
-    """Starts the AI gateway: Fast LLM Proxy if it is next to ngfwd, or else a
+    """Starts the AI gateway: Fast LLM Proxy if it is next to kvguardd, or else a
     stand-in. service is the address of api.anthropic.com, and trust the file
     with the authority of its certificate."""
     if not os.path.exists(f"{bins}/fastllm-proxy"):
@@ -5695,7 +5695,7 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
 """
     running = [spawn([sys.executable, "-c", code], "wan", "ai-service")]
-    state = f"{tmp}/root/var/lib/ngfw-ai"
+    state = f"{tmp}/root/var/lib/kvguard-ai"
     status = lambda: api("GET", "/status/ai-gateway")
     def ask(model, ns="lan", at="192.168.1.1", headers="", text="hi"):
         r = sh(f"""curl -s --max-time 20 -w '\n%{{http_code}}' http://{at}:4000/v1/chat/completions -H 'Content-Type: application/json' -H 'Authorization: Bearer mine' -H 'X-Api-Key: mine' {headers} -d '{{"model":"{model}","messages":[{{"role":"user","content":"{text}"}}]}}'""", ns, check=False)
@@ -5713,8 +5713,8 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
         commit(f)
         rules = sh("nft list ruleset", "fw").stdout
         assert "tcp dport 4000 accept" in rules
-        os.makedirs(f"{tmp}/root/run/ngfw-ai-gateway", exist_ok=True)
-        front = lambda: spawn([f"{bins}/ngfw-ai-gateway", "-listen", ":4000", "-socket", f"{tmp}/root/run/ngfw-ai-gateway/control.sock", "-taken", f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"], "fw", "ai-front")
+        os.makedirs(f"{tmp}/root/run/kvguard-ai-gateway", exist_ok=True)
+        front = lambda: spawn([f"{bins}/kvguard-ai-gateway", "-listen", ":4000", "-socket", f"{tmp}/root/run/kvguard-ai-gateway/control.sock", "-taken", f"{tmp}/root/run/kvguard-ai-gateway/taken.sock"], "fw", "ai-front")
         running.append(front())
         wait(lambda: os.path.exists(f"{state}/secrets.json"), "the secrets of the gateway")
         parts = start_ai(state)
@@ -5793,7 +5793,7 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
 
 def t_ai_on_the_way():
     "requests to AI services go through the gateway without any setting in the program, and only company accounts get in"
-    d, seven, state = tempfile.mkdtemp(dir=tmp), "198.51.100.7", f"{tmp}/root/var/lib/ngfw-ai"
+    d, seven, state = tempfile.mkdtemp(dir=tmp), "198.51.100.7", f"{tmp}/root/var/lib/kvguard-ai"
     os.chmod(tmp, 0o755); os.chmod(d, 0o755)
     ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
     sh(f"openssl req -x509 {ec} -days 2 -subj /CN=real -addext keyUsage=critical,keyCertSign,cRLSign -keyout {d}/ca.key -out {d}/real.pem")
@@ -5807,7 +5807,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        own = lambda k: k.lower() in ("x-api-key", "x-googapps-allowed-domains") or k.lower().startswith(("x-ngfw", "x-fastllm"))
+        own = lambda k: k.lower() in ("x-api-key", "x-googapps-allowed-domains") or k.lower().startswith(("x-kvguard", "x-fastllm"))
         b = json.dumps({{"id": "m", "type": "message", "role": "assistant", "content": [], "usage": {{"input_tokens": 3, "output_tokens": 4}}, "from": self.client_address[0], "path": self.path, "headers": {{k.lower(): v for k, v in self.headers.items() if own(k)}}}}).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     do_POST = do_GET
@@ -5832,15 +5832,15 @@ s.serve_forever()
         c["policies"].insert(0, {"name": "ai", "from": "inside", "to": "outside", "action": "allow", "ai": "gateway-only", "companyAccounts": True, "log": True})
     try:
         commit(f)
-        for x in ("ngfw-ai-gateway", "ngfw-decrypt"):
+        for x in ("kvguard-ai-gateway", "kvguard-decrypt"):
             os.makedirs(f"{tmp}/root/run/{x}", exist_ok=True)
-        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/ours.pem http://ngfw/api/v1/decryption/authority/pem")
-        settings = f"{tmp}/root/etc/ngfw/generated/decrypt.json"
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/ours.pem http://kvguard/api/v1/decryption/authority/pem")
+        settings = f"{tmp}/root/etc/kvguard/generated/decrypt.json"
         own = json.load(open(settings))
-        assert own["aiGateway"] == "/run/ngfw-ai-gateway/taken.sock", own
-        json.dump({**own, "aiGateway": f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"}, open(f"{d}/decrypt.json", "w"))
-        running.append(spawn(["env", f"SSL_CERT_FILE={d}/real.pem", f"{bins}/ngfw-decrypt", "-config", f"{d}/decrypt.json",
-                              "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt"))
+        assert own["aiGateway"] == "/run/kvguard-ai-gateway/taken.sock", own
+        json.dump({**own, "aiGateway": f"{tmp}/root/run/kvguard-ai-gateway/taken.sock"}, open(f"{d}/decrypt.json", "w"))
+        running.append(spawn(["env", f"SSL_CERT_FILE={d}/real.pem", f"{bins}/kvguard-decrypt", "-config", f"{d}/decrypt.json",
+                              "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/kvguard-decrypt/control.sock"], "fw", "decrypt"))
         wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
         # Without the gateway, requests go straight on, and say nothing of us.
         code, got = ask(model="big")
@@ -5854,7 +5854,7 @@ s.serve_forever()
         seen = wait(lambda: [e for e in api("GET", "/events?kind=policy&search=claude.ai") if e.get("decryption") == "stopped"], "the log entry")[0]
         assert seen["policy"] == "ai" and "AI" in json.dumps(seen), seen
 
-        gateway += [spawn([f"{bins}/ngfw-ai-gateway", "-listen", ":4000", "-socket", f"{tmp}/root/run/ngfw-ai-gateway/control.sock", "-taken", f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"], "fw", "ai-front")]
+        gateway += [spawn([f"{bins}/kvguard-ai-gateway", "-listen", ":4000", "-socket", f"{tmp}/root/run/kvguard-ai-gateway/control.sock", "-taken", f"{tmp}/root/run/kvguard-ai-gateway/taken.sock"], "fw", "ai-front")]
         wait(lambda: os.path.exists(f"{state}/secrets.json"), "the secrets of the gateway")
         os.makedirs("/etc/netns/fw", exist_ok=True)
         open("/etc/netns/fw/hosts", "w").write(f"127.0.0.1 localhost\n{seven} api.anthropic.com\n")
@@ -6117,7 +6117,7 @@ def t_tools():
         assert api("GET", "/status/connections?search=not+port:5201+port:5201")["total"] == 0
         # On the fast path, packets are hidden on a VLAN but not in a recording.
         for iface in ("wan0", "lan0"):
-            h = Unix("ngfw")
+            h = Unix("kvguard")
             h.request("GET", f"/api/v1/tools/capture?interface={iface}&port=5201&packets=20&seconds=5&format=text")
             r = h.getresponse()
             assert r.status == 200 and r.read().decode().count("5201") >= 20, iface
@@ -6136,7 +6136,7 @@ def t_capture_vlan():
     wait(offload, "the fast path")
     count = lambda: int(sh("cat /sys/class/net/guest20/statistics/rx_packets", "fw").stdout)
     a, start = count(), time.time()
-    h = Unix("ngfw")
+    h = Unix("kvguard")
     h.request("GET", "/api/v1/tools/capture?interface=guest20&port=5201&packets=200&seconds=5")
     data = h.getresponse().read()
     assert data[:4] in (b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4") and len(data) > 200 * 60, len(data)
@@ -6181,7 +6181,7 @@ def dial(change):
         sh("ip link set isp0 up", "fw"); sh("ip link set dsl up", "wan")
         os.makedirs("/etc/ppp", exist_ok=True)
         os.makedirs("/etc/ppp/ipv6-up.d", exist_ok=True)
-        shutil.copy(os.path.dirname(os.path.abspath(__file__)) + "/../../packaging/files/ppp-ipv6-up", "/etc/ppp/ipv6-up.d/ngfw")
+        shutil.copy(os.path.dirname(os.path.abspath(__file__)) + "/../../packaging/files/ppp-ipv6-up", "/etc/ppp/ipv6-up.d/kvguard")
         open("/etc/ppp/chap-secrets", "a").write('"me@isp" * "p\\"a ss" *\n')
         open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n+ipv6\n")
         spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
@@ -6196,9 +6196,9 @@ def dial(change):
     if change:
         commit(change)
     os.makedirs("/etc/ppp/peers", exist_ok=True)
-    shutil.copy(f"{tmp}/root/etc/ppp/peers/ngfw-dsl", "/etc/ppp/peers/ngfw-dsl")
+    shutil.copy(f"{tmp}/root/etc/ppp/peers/kvguard-dsl", "/etc/ppp/peers/kvguard-dsl")
     sh("ip route del default", "fw", check=False)
-    pppd = spawn(["pppd", "call", "ngfw-dsl", "nodetach"], "fw", "pppd")
+    pppd = spawn(["pppd", "call", "kvguard-dsl", "nodetach"], "fw", "pppd")
     wait(lambda: "100.64.0.1" in sh("ip addr show dsl", "fw", check=False).stdout, "PPPoE", 30)
     sh("ip route add 198.51.100.0/24 dev dsl", "fw", check=False)
     wait(lambda: pings("lan", "100.64.0.1"), "traffic")
@@ -6267,7 +6267,7 @@ def t_prefix():
         sh("ip -6 route add local default dev lo table 1099", "fw")
         pppd.terminate(); pppd.wait()
         wait(lambda: "ppp" not in sh("ip link", "wan").stdout, "the end of the old connection", 40)
-        pppd = spawn(["pppd", "call", "ngfw-dsl", "nodetach"], "fw", "pppd")
+        pppd = spawn(["pppd", "call", "kvguard-dsl", "nodetach"], "fw", "pppd")
         wait(lambda: "default" in sh("ip -6 route show dev dsl", "fw", check=False).stdout, "the IPv6 way out, with another table that has one", 30)
         assert not reaches("wan", sh("ip -6 -o addr show v20 scope global", "guest").stdout.split()[3].split("/")[0], 80, timeout=1), "open from outside"
     finally:
@@ -6316,7 +6316,7 @@ def t_ipv6_modes():
             try:
                 wait(done, name, 60)  # networkd starts slowly without udev
             except RuntimeError:
-                print("----", name, state(), open(f"{tmp}/root/etc/systemd/network/10-ngfw-six0.network").read(), flush=True)
+                print("----", name, state(), open(f"{tmp}/root/etc/systemd/network/10-kvguard-six0.network").read(), flush=True)
                 raise
             time.sleep(4)  # another announcement comes meanwhile
             assert done() and not never(), f"{name}: {state()}"
@@ -6407,28 +6407,28 @@ def web_server(ns, port, name):
 
 
 def start_pebble():
-    """Runs a certificate authority on the outside that ngfwd trusts."""
+    """Runs a certificate authority on the outside that kvguardd trusts."""
     sh(f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=pebble -addext subjectAltName=IP:203.0.113.1 -keyout {tmp}/pebble.key -out {tmp}/pebble.pem")
     json.dump({"pebble": {"listenAddress": "203.0.113.1:14000", "managementListenAddress": "203.0.113.1:15000", "certificate": f"{tmp}/pebble.pem", "privateKey": f"{tmp}/pebble.key",
                           "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": False}}, open(f"{tmp}/pebble.json", "w"))
     os.environ.update(SSL_CERT_FILE=f"{tmp}/pebble.pem", PEBBLE_VA_NOSLEEP="1", PEBBLE_AUTHZREUSE="0")
     os.makedirs("/etc/netns/wan", exist_ok=True)
     open("/etc/netns/wan/hosts", "w").write("203.0.113.2 www.example.test app.example.test tls.example.test\n")
-    # ngfwd looks for the records that it adds. dnszone.py answers during that test.
+    # kvguardd looks for the records that it adds. dnszone.py answers during that test.
     os.makedirs("/etc/netns/fw", exist_ok=True)
     open("/etc/netns/fw/resolv.conf", "w").write("nameserver 203.0.113.1\n")
-    if os.path.exists(f"{bins}/ngfw-dnsproof"):
-        os.makedirs(f"{tmp}/root/usr/lib/ngfw", exist_ok=True)
-        shutil.copy(f"{bins}/ngfw-dnsproof", f"{tmp}/root/usr/lib/ngfw/")
+    if os.path.exists(f"{bins}/kvguard-dnsproof"):
+        os.makedirs(f"{tmp}/root/usr/lib/kvguard", exist_ok=True)
+        shutil.copy(f"{bins}/kvguard-dnsproof", f"{tmp}/root/usr/lib/kvguard/")
 
 
 def start_proxy():
     """Runs the proxy the way its unit does, with the generated file."""
     d = f"{tmp}/proxy"
     shutil.rmtree(d, ignore_errors=True)
-    shutil.copytree(f"{tmp}/root/etc/ngfw/generated", d)
-    os.makedirs("/run/ngfw-proxy", exist_ok=True)
-    cfg = open(f"{d}/haproxy.cfg").read().replace("/etc/ngfw/generated", d).replace("/var/lib/ngfw/certificates", f"{tmp}/state/certificates").replace("/var/lib/ngfw/visitors.map", f"{tmp}/state/visitors.map")
+    shutil.copytree(f"{tmp}/root/etc/kvguard/generated", d)
+    os.makedirs("/run/kvguard-proxy", exist_ok=True)
+    cfg = open(f"{d}/haproxy.cfg").read().replace("/etc/kvguard/generated", d).replace("/var/lib/kvguard/certificates", f"{tmp}/state/certificates").replace("/var/lib/kvguard/visitors.map", f"{tmp}/state/visitors.map")
     open(f"{d}/haproxy.cfg", "w").write(cfg)
     ports = [w.split(":::")[1].split()[0] for w in cfg.splitlines() if "bind :::" in w]
     p = spawn(["haproxy", "-W", "-f", f"{d}/haproxy.cfg"], "fw", "haproxy")
@@ -6625,7 +6625,7 @@ cat ca.pem >>roots.pem""")
 
     commit(lambda c: (c.clear(), c.update(untouched), c.pop("certificates"), c.pop("authorities", None)))
     zone.terminate()
-    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/haproxy.cfg")
+    assert not os.path.exists(f"{tmp}/root/etc/kvguard/generated/haproxy.cfg")
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)
 
 
@@ -6720,7 +6720,7 @@ def t_portal():
         c["portalApps"] = [{"name": "wiki", "label": "Our wiki", "users": ["staff"], **site}, {"name": "secret", **site}]
     before = api("GET", "/config/running")
     commit(publish)
-    portal = spawn([f"{bins}/ngfw-portal", "-socket", f"{tmp}/run/portal.sock", "-ssh", f"{tmp}/run/bastion.sock", "-recordings", f"{tmp}/portal-recordings", "-web", f"{os.path.dirname(os.path.abspath(__file__))}/../../web/portal"], "fw", "portal")
+    portal = spawn([f"{bins}/kvguard-portal", "-socket", f"{tmp}/run/portal.sock", "-ssh", f"{tmp}/run/bastion.sock", "-recordings", f"{tmp}/portal-recordings", "-web", f"{os.path.dirname(os.path.abspath(__file__))}/../../web/portal"], "fw", "portal")
     proxy, _ = start_proxy()
 
     def curl(who, url, *more):
@@ -6806,9 +6806,9 @@ def t_webfirewall():
         site = lambda name, **more: {"name": name, "from": "outside", "services": ["port-80"], "action": "allow", "sendTo": {"pool": "web", "mode": "http", "hostNames": [name + ".test"]}, **more}
         c["policies"][:0] = [site("shop", webFirewall={"mode": "block"}), site("watched", webFirewall={"mode": "detect"}), site("open")]
     commit(publish)
-    os.makedirs(f"{tmp}/root/run/ngfw-webfirewall", exist_ok=True)
+    os.makedirs(f"{tmp}/root/run/kvguard-webfirewall", exist_ok=True)
     def inspect():
-        p = spawn([f"{bins}/ngfw-webfirewall", "-config", f"{tmp}/root/etc/ngfw/generated/webfirewall.json", "-socket", f"{tmp}/root/run/ngfw-webfirewall/control.sock"], "fw", "webfirewall")
+        p = spawn([f"{bins}/kvguard-webfirewall", "-config", f"{tmp}/root/etc/kvguard/generated/webfirewall.json", "-socket", f"{tmp}/root/run/kvguard-webfirewall/control.sock"], "fw", "webfirewall")
         wait(lambda: api("GET", "/status/web-firewall")["running"], "the inspection", 30)
         return p
     inspection = inspect()
@@ -6861,7 +6861,7 @@ def t_webfirewall():
         if inspection.poll() is None:
             inspection.terminate()
     commit(lambda c: (c.clear(), c.update(before)))
-    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/webfirewall.json")
+    assert not os.path.exists(f"{tmp}/root/etc/kvguard/generated/webfirewall.json")
     assert not api("GET", "/status/web-firewall")["running"]
 
 
@@ -6895,11 +6895,11 @@ def speed():
     measure("Fast path")
     fwd.terminate(); fwd.wait()
     fwd = start(False)
-    wait(ready, "ngfwd", 60)
+    wait(ready, "kvguardd", 60)
     measure("Rules for every packet")
     fwd.terminate(); fwd.wait()
     fwd = start(fast)
-    wait(ready, "ngfwd", 60)
+    wait(ready, "kvguardd", 60)
 
     # The path of a policy that stops attacks, with the engine as it is installed.
     spawn([sys.executable, "-m", "http.server", "8098", "-d", os.path.dirname(args.rules)], "fw", "signatures")
@@ -6908,10 +6908,10 @@ def speed():
         c["ips"] = {"enabled": True, "sources": [{"name": "test", "url": "http://127.0.0.1:8098/" + os.path.basename(args.rules)}]}
         c["policies"].insert(0, {"name": "speed", "from": "inside", "to": "outside", "action": "allow", "ips": "block"})
     commit(f)
-    run, rules = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips"
+    run, rules = f"{tmp}/root/run/kvguard/ips", f"{tmp}/root/var/cache/kvguard/ips"
     wait(lambda: os.path.exists(rules + "/block.rules"), "the signatures", 60)
     count = sum(1 for l in open(rules + "/block.rules") if l.startswith(("alert", "drop")))
-    as_installed = generated("ips-block.yaml").replace("/run/ngfw/ips", run).replace("/var/cache/ngfw/ips", rules)
+    as_installed = generated("ips-block.yaml").replace("/run/kvguard/ips", run).replace("/var/cache/kvguard/ips", rules)
     print("\n| Inspected path | 1 connection | | 8 connections | |\n| --- | --- | --- | --- | --- |")
     n = min(os.cpu_count(), 32)
     all_of_it = as_installed.replace("  bypass: yes\n", "  bypass: no\n")
@@ -6975,7 +6975,7 @@ try:
     if shutil.which("dbus-daemon"):
         spawn(["dbus-daemon", "--nofork", f"--config-file={tmp}/bus.conf"], "fw", "dbus")
     fwd = start(fast)
-    wait(ready, "ngfwd", 60)
+    wait(ready, "kvguardd", 60)
     if args.speed:
         test(t_basic)
         speed()
@@ -6994,11 +6994,11 @@ try:
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
         if t is t_lldp and int(sh("networkctl --version").stdout.split()[1]) < 257:
             lacks = "recent networkctl"
-        missing = [b for b in {t_mobile: ("fakemodem",), t_ptp: ("ngfw-ptp",), t_wifi: ("ngfw-wifi",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_decrypt_modes: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        missing = [b for b in {t_mobile: ("fakemodem",), t_ptp: ("kvguard-ptp",), t_wifi: ("kvguard-wifi",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("kvguard-decrypt",), t_decrypt_modes: ("kvguard-decrypt",), t_webfirewall: ("kvguard-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
-        elif t is t_published and not os.path.exists(f"{bins}/ngfw-dnsproof"):
-            missing = ["ngfw-dnsproof"]
+        elif t is t_published and not os.path.exists(f"{bins}/kvguard-dnsproof"):
+            missing = ["kvguard-dnsproof"]
         why = "there is no " + " and no ".join(missing) if missing else lacks and f"this kernel has no {lacks}"
         if why:
             skip(t.__doc__, why)
@@ -7032,7 +7032,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "ups-card", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
+        for n in ("kvguardd", "kvguardd-branch", "kvguardd-m1", "failover-m1", "kvguardd-m2", "failover-m2", "apps-m1", "apps-m2", "kvguardd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "kvguard-apps", "decrypt", "webfirewall", "echo", "kvguardd-west", "kvguardd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "ups-card", "dbus", "accelerate-west", "accelerate-hq", "kvguardd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

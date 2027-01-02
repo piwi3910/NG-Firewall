@@ -10,7 +10,7 @@ board device-trees  put the device trees of the running kernel on the card,
 import glob, http.client, json, os, socket, subprocess, sys
 
 BOOT = "/boot/efi"
-SETUP = BOOT + "/ngfw-setup.txt"
+SETUP = BOOT + "/kvguard-setup.txt"
 
 
 def run(*cmd, **kw):
@@ -73,7 +73,7 @@ def complete_disk():
         run("partx", "--update", "/dev/" + disk)
         run("udevadm", "settle")
     two = os.path.exists(number(6))
-    run("/usr/lib/ngfw/ngfw-update", "disk", number(5) if two else "-", number(6 if two else 5))
+    run("/usr/lib/kvguard/kvguard-update", "disk", number(5) if two else "-", number(6 if two else 5))
     run("systemctl", "reboot")
     sys.exit(0)
 
@@ -83,9 +83,9 @@ def root_password(value):
 
 
 def admin_password(value):
-    c = http.client.HTTPConnection("ngfw", timeout=180)
+    c = http.client.HTTPConnection("kvguard", timeout=180)
     c.sock = socket.socket(socket.AF_UNIX)
-    c.sock.connect("/run/ngfw/api.sock")
+    c.sock.connect("/run/kvguard/api.sock")
     # Root on the machine itself may do this without the current password.
     c.request("POST", "/api/v1/password", json.dumps({"current": "", "new": value}), {"Content-Type": "application/json"})
     r = c.getresponse()

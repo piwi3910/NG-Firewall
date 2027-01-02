@@ -30,13 +30,13 @@ var firstQueue = map[api.IpsMode]int{api.IpsModeBlock: 100, api.IpsModeDetect: 2
 // Queues is how many packets each engine can look at together.
 var Queues = min(runtime.NumCPU(), 32)
 
-// LogGroup is the kernel log group that ngfwd listens to.
+// LogGroup is the kernel log group that kvguardd listens to.
 const LogGroup = 7
 
-// Where the engines find their signatures and talk to ngfwd.
+// Where the engines find their signatures and talk to kvguardd.
 const (
-	IpsRulesDir = "/var/cache/ngfw/ips"
-	IpsRunDir   = "/run/ngfw/ips"
+	IpsRulesDir = "/var/cache/kvguard/ips"
+	IpsRunDir   = "/run/kvguard/ips"
 )
 
 // IpsCacheDir is where the engine for m keeps its signatures ready to use.
@@ -50,7 +50,7 @@ const NotePrefix = "N"
 // website.
 const WebsitePrefix = "W"
 
-// logTo sends the packet to ngfwd. show says whether to list it; without that
+// logTo sends the packet to kvguardd. show says whether to list it; without that
 // it only tells which policy the connection belongs to, for later alerts.
 func logTo(show bool, policy string, action api.EventAction) string {
 	kind := "I"
@@ -203,7 +203,7 @@ logging:
   default-log-level: notice
   outputs:
     - console: { enabled: yes }
-# Alerts go straight to ngfwd, not to a disk.
+# Alerts go straight to kvguardd, not to a disk.
 outputs:
   - eve-log:
       enabled: yes

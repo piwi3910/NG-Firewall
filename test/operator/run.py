@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """Tests the Kubernetes operator with a real cluster and a real firewall.
 
-Needs root, docker, nft, dnsmasq, openssl and curl. K3s and ngfwd run in containers on one network. The
+Needs root, docker, nft, dnsmasq, openssl and curl. K3s and kvguardd run in containers on one network. The
 operator is installed the way the documentation says.
 """
 import argparse, json, os, signal, subprocess, sys, time
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--ngfwd", required=True)
+ap.add_argument("--kvguardd", required=True)
 ap.add_argument("--image", required=True, help="image of the operator, in the local docker")
 ap.add_argument("--k3s", default="rancher/k3s:v1.36.2-k3s1")
 ap.add_argument("--keep", action="store_true", help="leave everything running")
 args = ap.parse_args()
 top = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-NET, FW, K3S = "ngfw-optest", "ngfw-optest-fw", "ngfw-optest-k3s"
+NET, FW, K3S = "kvguard-optest", "kvguard-optest-fw", "kvguard-optest-k3s"
 PAUSE = "rancher/mirrored-pause:3.6"  # what K3s wants for every pod
 failed = []
 
@@ -39,7 +39,7 @@ def kubectl(cmd, input=None, check=True):
 
 def api(method, path, body=None):
     data = f"-H 'Content-Type: application/json' -d '{json.dumps(body)}'" if body is not None else ""
-    out = sh(f"curl -sS --fail-with-body --unix-socket {state}/run/api.sock -X {method} {data} http://ngfw/api/v1{path}")
+    out = sh(f"curl -sS --fail-with-body --unix-socket {state}/run/api.sock -X {method} {data} http://kvguard/api/v1{path}")
     return json.loads(out) if out else None
 
 
@@ -94,7 +94,7 @@ def fwo(name, sources, **spec):
 
 
 cleanup()
-state = sh("mktemp -d /tmp/ngfw-optest.XXXXXX")
+state = sh("mktemp -d /tmp/kvguard-optest.XXXXXX")
 sh(f"docker network create {NET}")
 # Machines that are containers themselves may not lower the priority of the
 # out-of-memory killer, so tell containerd to do without.
@@ -105,7 +105,7 @@ sh(f"docker run -d --name {K3S} --privileged --network {NET} --tmpfs /run --tmpf
    f"-v {state}/containerd:/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d:ro {args.k3s} server "
    "--disable traefik,metrics-server,local-storage --kubelet-arg=fail-cgroupv1=false")
 sh(f"docker run -d --name {FW} --privileged --network {NET} --entrypoint chroot -v /:/host {args.k3s} /host "
-   f"{os.path.abspath(args.ngfwd)} -state {state}/state -run {state}/run -root {state}/root -services=false -fast-path=false -ports eth0")
+   f"{os.path.abspath(args.kvguardd)} -state {state}/state -run {state}/run -root {state}/root -services=false -fast-path=false -ports eth0")
 fw_ip = sh(f"docker inspect -f '{{{{(index .NetworkSettings.Networks \"{NET}\").IPAddress}}}}' {FW}")
 
 
@@ -128,10 +128,10 @@ def t_install():
     sh(f"docker exec {K3S} sed -i 's|newName:.*|newName: docker.io/library/{name}|; s|newTag:.*|newTag: {tag}|' /tmp/deploy/kustomization.yaml")
     kubectl("apply -f /tmp/deploy/namespace.yaml")
     sh(f"openssl x509 -in {state}/state/web.pem | docker exec -i {K3S} sh -c 'cat >/tmp/ca.crt'")
-    kubectl(f"-n ngfw-operator create secret generic firewall --from-literal=url=https://{fw_ip} --from-literal=token={token} "
-            "--from-literal=server-name=ngfw --from-file=ca.crt=/tmp/ca.crt")
+    kubectl(f"-n kvguard-operator create secret generic firewall --from-literal=url=https://{fw_ip} --from-literal=token={token} "
+            "--from-literal=server-name=kvguard --from-file=ca.crt=/tmp/ca.crt")
     kubectl("apply -k /tmp/deploy")
-    kubectl("-n ngfw-operator rollout status deployment ngfw-operator --timeout=60s")
+    kubectl("-n kvguard-operator rollout status deployment kvguard-operator --timeout=60s")
 
 
 def t_nodes():
@@ -223,7 +223,7 @@ def t_gateways():
 
 def t_token():
     "the token of the operator cannot change the configuration"
-    t = kubectl("-n ngfw-operator get secret firewall -o jsonpath='{.data.token}' | base64 -d")
+    t = kubectl("-n kvguard-operator get secret firewall -o jsonpath='{.data.token}' | base64 -d")
     code = lambda m, p: sh(f"curl -sk -o /dev/null -w '%{{http_code}}' -X {m} -H 'Authorization: Bearer {t}' https://{fw_ip}/api/v1{p}")
     assert code("GET", "/objects") == "200"
     assert code("GET", "/config/running") == "403" and code("DELETE", "/config/draft") == "403"
@@ -248,8 +248,8 @@ try:
         if failed and t is t_install:
             break
     if failed:
-        print(kubectl("-n ngfw-operator get pods", check=False))
-        print(kubectl("-n ngfw-operator logs deployment/ngfw-operator --tail=60", check=False))
+        print(kubectl("-n kvguard-operator get pods", check=False))
+        print(kubectl("-n kvguard-operator logs deployment/kvguard-operator --tail=60", check=False))
         print(kubectl("get firewallobjects -o wide", check=False))
         print(sh(f"docker logs --tail 40 {FW} 2>&1; docker logs --tail 15 {K3S} 2>&1", check=False))
 finally:

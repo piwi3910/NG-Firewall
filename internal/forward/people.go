@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	// provenFor is how long a password counts before ngfwd checks it again.
+	// provenFor is how long a password counts before kvguardd checks it again.
 	provenFor = 4 * time.Minute
-	// PersonFor is how long ngfwd takes an address for that of a person who
+	// PersonFor is how long kvguardd takes an address for that of a person who
 	// was not checked again. It is longer, so there is no gap.
 	PersonFor = 3 * provenFor
 	// answerWithin includes the time that an LDAP or RADIUS service takes.
@@ -29,7 +29,7 @@ var (
 	errNoAnswer = errors.New("nobody can sign in at the moment")
 )
 
-// Question asks ngfwd whether a password is right.
+// Question asks kvguardd whether a password is right.
 type Question struct {
 	ID       uint64 `json:"id"`
 	Address  string `json:"address"`
@@ -37,7 +37,7 @@ type Question struct {
 	Password string `json:"password"`
 }
 
-// Answer is what ngfwd says to it.
+// Answer is what kvguardd says to it.
 type Answer struct {
 	ID uint64 `json:"id"`
 	OK bool   `json:"ok"`
@@ -182,7 +182,7 @@ func (p *people) again(ctx context.Context, wanted bool, busy func(netip.Addr) b
 	}
 }
 
-// handler answers ngfwd, which is the only one that can open the socket.
+// handler answers kvguardd, which is the only one that can open the socket.
 func (p *Proxy) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(p.Status()) })

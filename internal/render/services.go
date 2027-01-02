@@ -18,11 +18,11 @@ import (
 const (
 	NetworkDir   = "/etc/systemd/network"
 	PeerDir      = "/etc/ppp/peers"
-	FilePrefix   = "10-ngfw-"
-	PeerPrefix   = "ngfw-"
-	GeneratedDir = "/etc/ngfw/generated"
+	FilePrefix   = "10-kvguard-"
+	PeerPrefix   = "kvguard-"
+	GeneratedDir = "/etc/kvguard/generated"
 	DnsmasqFile  = GeneratedDir + "/dnsmasq.conf"
-	LeaseFile    = "/var/lib/ngfw/dhcp.leases"
+	LeaseFile    = "/var/lib/kvguard/dhcp.leases"
 	// DhcpHostsFile has the devices with an address of their own.
 	DhcpHostsFile = GeneratedDir + "/dhcp-hosts"
 	// DnsHostsFile has the names of the configuration and the address plan.
@@ -30,7 +30,7 @@ const (
 )
 
 // Dnsmasq is the DHCP and DNS server.
-var Dnsmasq = Unit{Name: "ngfw-dnsmasq.service", Files: []string{DnsmasqFile}, Check: []string{"dnsmasq", "--test", "-C"},
+var Dnsmasq = Unit{Name: "kvguard-dnsmasq.service", Files: []string{DnsmasqFile}, Check: []string{"dnsmasq", "--test", "-C"},
 	Reread: map[string]string{DhcpHostsFile: "dhcp-host=", DnsHostsFile: ""}, Answers: netip.MustParseAddrPort("127.0.0.1:53"), Dhcp: true}
 
 // File is a generated file.
@@ -137,7 +137,7 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 			r.PPPoEPorts[port] = true
 			peer := PeerDir + "/" + PeerPrefix + i.Name
 			r.Files[peer] = File{Content: pppoe(i, c), Mode: 0o600}
-			r.Units = append(r.Units, Unit{Name: "ngfw-pppoe@" + i.Name + ".service", Files: []string{peer}, Interface: i.Name})
+			r.Units = append(r.Units, Unit{Name: "kvguard-pppoe@" + i.Name + ".service", Files: []string{peer}, Interface: i.Name})
 		}
 	}
 	r.Files[DnsmasqFile] = File{Content: dnsmasq(c), Mode: 0o644}
@@ -157,7 +157,7 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 	return r
 }
 
-const header = "# Written by ngfwd. Changes made here are lost.\n"
+const header = "# Written by kvguardd. Changes made here are lost.\n"
 
 func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 	bridgeOf := map[string]string{}
@@ -192,7 +192,7 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			continue
 		}
 		if i.Type == api.InterfaceTypeMobile {
-			// ngfwd gets its address from the modem.
+			// kvguardd gets its address from the modem.
 			mtu := ""
 			if i.Mtu != nil {
 				mtu = fmt.Sprintf("MTUBytes=%d\n", *i.Mtu)
@@ -260,7 +260,7 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			p("LinkLocalAddressing=ipv6")
 		}
 		if model.OpenvpnClientOf(i) {
-			p("KeepConfiguration=yes") // ngfwd gives it the address that the server assigned
+			p("KeepConfiguration=yes") // kvguardd gives it the address that the server assigned
 		}
 		if !clustered {
 			for _, a := range model.List(i.Addresses) {

@@ -67,7 +67,7 @@ func TestProgramForProviders(t *testing.T) {
 	os.Chmod(filepath.Dir(dir), 0o755)
 	program := filepath.Join(dir, "proof")
 	script := `#!/bin/sh
-[ -z "$SECRET_OF_NGFWD" ] || exit 3
+[ -z "$SECRET_OF_KVGUARDD" ] || exit 3
 echo '{"timeout":30,"interval":5,"sequential":7}'
 read x; case "$x" in *present*one.example.com*) echo '{}';; *) exit 4;; esac
 read x; echo '{"error":"the zone is locked"}'
@@ -76,7 +76,7 @@ read x; exec >&-; sleep 0.2; echo "it broke" >&2
 	if err := os.WriteFile(program, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("SECRET_OF_NGFWD", "yes")
+	t.Setenv("SECRET_OF_KVGUARDD", "yes")
 	d, err := ACME{Dir: dir, DNSProof: program}.dnsProvider(t.Context(), api.DnsAccount{Name: "a", Provider: "cloudflare", Token: model.Ptr("t")})
 	if err != nil {
 		t.Fatal(err)

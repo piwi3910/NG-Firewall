@@ -41,7 +41,7 @@ the connection takes the fast path like any other.
 - Protocols such as SSH, PostgreSQL or Modbus are recognized by what they say. Some that say
   little, such as SNMP or RADIUS, only on their usual port.
 - `set system identify-apps` finds the app of every connection for the log.
-- When the classifier, `ngfw-apps`, does not run, connections count as `unknown`:
+- When the classifier, `kvguard-apps`, does not run, connections count as `unknown`:
   policies that need an app do not match, the others go on.
 - A browser that encrypts the server name (ECH) shows only the name of its
   provider, such as Cloudflare. Apps that make calls directly between two people

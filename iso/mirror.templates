@@ -1,4 +1,4 @@
-Template: ngfw/mirror
+Template: kvguard/mirror
 Type: select
 Choices-C: none, ${drives}
 Choices: No, ${names}

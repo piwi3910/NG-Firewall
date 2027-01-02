@@ -1,5 +1,5 @@
 // Package engine inspects requests with OWASP Coraza and the OWASP Core Rule
-// Set. Only the program ngfw-webfirewall uses it.
+// Set. Only the program kvguard-webfirewall uses it.
 package engine
 
 import (

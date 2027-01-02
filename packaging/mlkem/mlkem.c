@@ -186,7 +186,7 @@ static key_exchange_t *mlkem_create(key_exchange_method_t method)
 
 METHOD(plugin_t, get_name, char*, plugin_t *this)
 {
-	return "ngfw-mlkem";
+	return "kvguard-mlkem";
 }
 
 METHOD(plugin_t, get_features, int, plugin_t *this, plugin_feature_t *features[])
@@ -207,7 +207,7 @@ METHOD(plugin_t, plugin_destroy, void, plugin_t *this)
 }
 
 /* strongSwan finds the plugin by this name. */
-plugin_t *ngfw_mlkem_plugin_create()
+plugin_t *kvguard_mlkem_plugin_create()
 {
 	plugin_t *this;
 

@@ -148,7 +148,7 @@ func TestChosenCertificates(t *testing.T) {
 		}
 		return x
 	}
-	leaf, issuer := read(render.IPsecCert), read(render.IPsecIssuers+"/ngfw-1.pem")
+	leaf, issuer := read(render.IPsecCert), read(render.IPsecIssuers+"/kvguard-1.pem")
 	if leaf.VerifyHostname("vpn.example.com") != nil || leaf.CheckSignatureFrom(issuer) != nil || !strings.Contains(r.Files[render.IPsecKey].Content, "PRIVATE KEY") {
 		t.Error("the VPN does not show the chosen certificate")
 	}

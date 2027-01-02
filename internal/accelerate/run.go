@@ -70,7 +70,7 @@ func (p *Proxy) Run(ctx context.Context, socket string, ready func()) error {
 	}
 }
 
-// handler answers ngfwd, which is the only one that can open the socket.
+// handler answers kvguardd, which is the only one that can open the socket.
 func (p *Proxy) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(p.Status()) })

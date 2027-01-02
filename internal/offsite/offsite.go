@@ -145,7 +145,7 @@ func (m *Manager) identity() (ssh.Signer, error) {
 		if err != nil {
 			return nil, err
 		}
-		b, err := ssh.MarshalPrivateKey(k, "ngfw")
+		b, err := ssh.MarshalPrivateKey(k, "kvguard")
 		if err != nil {
 			return nil, err
 		}
@@ -431,7 +431,7 @@ func (m *Manager) Status() (api.BackupsStatus, error) {
 	if err != nil {
 		return out, err
 	}
-	out.PublicKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k.PublicKey()))) + " ngfw"
+	out.PublicKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k.PublicKey()))) + " kvguard"
 	for _, p := range active(c) {
 		out.Places = append(out.Places, m.status(p.Name, records[p.Name]))
 	}

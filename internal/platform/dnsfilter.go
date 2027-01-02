@@ -38,7 +38,7 @@ func dnsFilter(image string) []object {
 	pod := func(user int, more object) object {
 		p := object{
 			"hostNetwork": true, "automountServiceAccountToken": false, "enableServiceLinks": false,
-			"priorityClassName": "ngfw-module", "tolerations": always, "terminationGracePeriodSeconds": 15,
+			"priorityClassName": "kvguard-module", "tolerations": always, "terminationGracePeriodSeconds": 15,
 			"securityContext": object{"runAsNonRoot": true, "runAsUser": user, "runAsGroup": user},
 			// Lists come from the internet, by names that dnsmasq looks up.
 			"dnsPolicy": "None", "dnsConfig": object{"nameservers": []string{"127.0.0.1"}},
@@ -51,7 +51,7 @@ func dnsFilter(image string) []object {
 	recreate := object{"strategy": object{"type": "Recreate"}} // both copies would want the same ports
 
 	state := mount("state", "/state", false)
-	database := container("database", []string{"/usr/lib/ngfw/database"}, []string{"/usr/share/ngfw/database", "/state/database", "/state/run"}, state, mount("tmp", "/tmp", false))
+	database := container("database", []string{"/usr/lib/kvguard/database"}, []string{"/usr/share/kvguard/database", "/state/database", "/state/run"}, state, mount("tmp", "/tmp", false))
 	database["restartPolicy"] = "Always" // it runs next to the manager, and starts first
 	database["startupProbe"] = object{"exec": object{"command": []string{render.PostgresBin + "/pg_isready", "-q", "-h", "/state/run"}}, "periodSeconds": 1, "failureThreshold": 120, "timeoutSeconds": 5}
 	manager := container("manager", []string{"/usr/bin/nexora-mgmt"}, []string{"serve"}, state, mount("keys", "/keys", true), mount("tmp", "/tmp", false))

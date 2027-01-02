@@ -202,7 +202,7 @@ function System() {
 
 function Space({ card }: CardProps) {
   const h = useMachine();
-  const names: Record<string, string> = { "/": "System", "/var/lib/ngfw": "Configuration", "/var/log": "Logs" };
+  const names: Record<string, string> = { "/": "System", "/var/lib/kvguard": "Configuration", "/var/log": "Logs" };
   return (
     <ul className="h-full space-y-2.5 overflow-y-auto px-4 py-3 text-sm">
       {h.data?.fileSystems.slice(0, fits(card, 40)).map((f) => {

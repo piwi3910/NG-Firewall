@@ -12,7 +12,7 @@ import (
 func TestWiring(t *testing.T) {
 	a, b := plug{"ctr-a", "52:54:00:00:00:0a"}, plug{"ctr-b", "52:54:00:00:00:0b"}
 	rules, tc := wiring("eth1", "02:00:00:00:00:01", []plug{a, b})
-	for _, want := range []string{"delete table netdev ngfw-plugs-eth1\n", `hook ingress device "eth1"`, `hook egress device "eth1"`, `ether daddr 52:54:00:00:00:0a fwd to "ctr-a"`,
+	for _, want := range []string{"delete table netdev kvguard-plugs-eth1\n", `hook ingress device "eth1"`, `hook egress device "eth1"`, `ether daddr 52:54:00:00:00:0a fwd to "ctr-a"`,
 		`dup to "ctr-b"`, "{ 8021q, 8021ad } return", "ether saddr { 52:54:00:00:00:0a, 52:54:00:00:00:0b } return"} {
 		if !strings.Contains(rules, want) {
 			t.Errorf("no %q in\n%s", want, rules)

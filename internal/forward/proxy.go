@@ -54,7 +54,7 @@ type client struct {
 	ZoneSettings
 }
 
-// Status is what ngfwd asks for.
+// Status is what kvguardd asks for.
 type Status struct {
 	Open    map[Protocol]int   `json:"open"`
 	Total   map[Protocol]int64 `json:"total"`

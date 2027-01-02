@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	ForwardUnit   = "ngfw-forward.service"
+	ForwardUnit   = "kvguard-forward.service"
 	ForwardFile   = GeneratedDir + "/forward.json"
-	ForwardSocket = "/run/ngfw-forward/control.sock"
+	ForwardSocket = "/run/kvguard-forward/control.sock"
 )
 
 func init() {

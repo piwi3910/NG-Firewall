@@ -16,7 +16,7 @@ import (
 // Questions during a restart of the DNS server all get an answer. It runs in a
 // network of its own.
 func TestNoQuestionIsRefused(t *testing.T) {
-	if os.Getenv("NGFW_HOLD") == "" {
+	if os.Getenv("KVGUARD_HOLD") == "" {
 		if os.Getuid() != 0 {
 			t.Skip("needs root")
 		}
@@ -26,7 +26,7 @@ func TestNoQuestionIsRefused(t *testing.T) {
 			}
 		}
 		cmd := exec.Command("unshare", "-n", os.Args[0], "-test.run=^TestNoQuestionIsRefused$", "-test.v")
-		cmd.Env = append(os.Environ(), "NGFW_HOLD=yes")
+		cmd.Env = append(os.Environ(), "KVGUARD_HOLD=yes")
 		out, err := cmd.CombinedOutput()
 		if strings.Contains(string(out), "SKIP") {
 			t.Skip(string(out))
@@ -113,7 +113,7 @@ func TestNoQuestionIsRefused(t *testing.T) {
 	}
 	close(over)
 	wg.Wait()
-	if out, err := run(t.Context(), "", "nft", "list", "chain", "inet", "ngfw_hold", "input"); err != nil || strings.Contains(out, "queue") {
+	if out, err := run(t.Context(), "", "nft", "list", "chain", "inet", "kvguard_hold", "input"); err != nil || strings.Contains(out, "queue") {
 		t.Errorf("questions still wait: %v %s", err, out)
 	}
 }

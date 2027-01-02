@@ -129,7 +129,7 @@ stand at the top of the page Hardware and of every dashboard. Full disks have th
 ## Send it elsewhere
 
 Fans, power, drive health and errors of the ports are among the measurements for Prometheus and
-OpenTelemetry, with names that begin with `ngfw_`. See [Telemetry](telemetry.md).
+OpenTelemetry, with names that begin with `kvguard_`. See [Telemetry](telemetry.md).
 
 ## Limits
 

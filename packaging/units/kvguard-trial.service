@@ -1,0 +1,17 @@
+[Unit]
+Description=Kuvryn Guard health check of a new system
+DefaultDependencies=no
+After=kvguard-boot.service
+Conflicts=shutdown.target
+Before=shutdown.target
+RequiresMountsFor=/usr /var/lib/kvguard /var/lib/kvguard-updates
+ConditionKernelCommandLine=ngfw.trial
+# Restarting brings the old system back.
+FailureAction=reboot
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/kvguard/kvguard-update judge
+
+[Install]
+WantedBy=sysinit.target

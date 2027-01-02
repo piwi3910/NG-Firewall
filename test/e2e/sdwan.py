@@ -1,4 +1,4 @@
-"""Tests of SD-WAN, for run.py: three firewalls, each with its own ngfwd and
+"""Tests of SD-WAN, for run.py: three firewalls, each with its own kvguardd and
 systemd-networkd, and an internet between them.
 
   hq     the hub, with two lines
@@ -22,7 +22,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 class Firewall:
     def __init__(self, name):
         self.name, self.dir, self.networkd, self.files = name, f"{tmp}/{name}", None, None
-        # networkd reads what ngfwd writes, and sees nothing of this machine.
+        # networkd reads what kvguardd writes, and sees nothing of this machine.
         for d in ("root/etc/systemd/network", "conf.d", "run"):
             os.makedirs(f"{self.dir}/{d}", exist_ok=True)
         shutil.copy(here + "/../../packaging/files/networkd.conf", f"{self.dir}/conf.d/")
@@ -32,9 +32,9 @@ class Firewall:
 
     def start(self):
         name, ports = self.name, ",".join([*LINES[self.name], "lan"])
-        self.process = spawn([args.ngfwd, "-state", f"{self.dir}/state", "-run", f"{self.dir}/run", "-log", f"{self.dir}/log", "-root", f"{self.dir}/root",
-               "-services=false", "-tunnels", f"-fast-path={'true' if has_flowtable() else 'false'}", "-ports", ports], name, f"ngfwd-{name}")
-        wait(self.ready, f"ngfwd at {name}", 60)
+        self.process = spawn([args.kvguardd, "-state", f"{self.dir}/state", "-run", f"{self.dir}/run", "-log", f"{self.dir}/log", "-root", f"{self.dir}/root",
+               "-services=false", "-tunnels", f"-fast-path={'true' if has_flowtable() else 'false'}", "-ports", ports], name, f"kvguardd-{name}")
+        wait(self.ready, f"kvguardd at {name}", 60)
 
     def ready(self):
         try:
@@ -43,7 +43,7 @@ class Firewall:
             return False
 
     def api(self, method, path, body=None):
-        c = http.client.HTTPConnection("ngfw")
+        c = http.client.HTTPConnection("kvguard")
         c.sock = socket.socket(socket.AF_UNIX)
         c.sock.settimeout(60)
         c.sock.connect(f"{self.dir}/run/api.sock")
@@ -409,15 +409,15 @@ class Accelerated:
         return self
 
     def run(self, s):
-        os.makedirs(f"{fw[s].dir}/root/run/ngfw-accelerate", exist_ok=True)
-        self.procs[s] = spawn([f"{bins}/ngfw-accelerate", "-config", f"{fw[s].dir}/root/etc/ngfw/generated/accelerate.json",
-                               "-socket", f"{fw[s].dir}/root/run/ngfw-accelerate/control.sock"], s, f"accelerate-{s}")
+        os.makedirs(f"{fw[s].dir}/root/run/kvguard-accelerate", exist_ok=True)
+        self.procs[s] = spawn([f"{bins}/kvguard-accelerate", "-config", f"{fw[s].dir}/root/etc/kvguard/generated/accelerate.json",
+                               "-socket", f"{fw[s].dir}/root/run/kvguard-accelerate/control.sock"], s, f"accelerate-{s}")
 
     def end(self, s):
         self.procs[s].terminate(); self.procs[s].wait()
 
     def ready(self):
-        wait(lambda: all(x["ready"] for s in fw for x in self.status(s)["sites"]) and all("sdw1" in (r := sh("nft list chain inet ngfw accelerated_sites", s).stdout) or "sdw0" in r for s in fw), "the proxies to find each other", 60)
+        wait(lambda: all(x["ready"] for s in fw for x in self.status(s)["sites"]) and all("sdw1" in (r := sh("nft list chain inet kvguard accelerated_sites", s).stdout) or "sdw0" in r for s in fw), "the proxies to find each other", 60)
 
     def status(self, s):
         return fw[s].api("GET", "/status/acceleration")

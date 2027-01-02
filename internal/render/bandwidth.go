@@ -157,7 +157,7 @@ func (n *nft) bandwidths(zones map[string]api.Zone) {
 
 // bandwidthAgain writes the chains that ask the policies for the bandwidth of
 // connections that are open already, after a change or when the time of a policy
-// starts or ends. ngfwd marks those connections.
+// starts or ends. kvguardd marks those connections.
 func (n *nft) bandwidthAgain(zones map[string]api.Zone) {
 	last := map[pair]int{}
 	pairs := slices.DeleteFunc(n.pairs(zones, false), func(k pair) bool {
@@ -174,7 +174,7 @@ func (n *nft) bandwidthAgain(zones map[string]api.Zone) {
 		n.line("  chain b_from_%s_to_%s {", k.from, k.to)
 		var here []api.Policy
 		for _, p := range n.c.Policies[:last[k]+1] {
-			// The app of an open connection is not known any more. ngfwd leaves those that such a policy decided about alone.
+			// The app of an open connection is not known any more. kvguardd leaves those that such a policy decided about alone.
 			if !k.about(p) || len(model.List(p.Apps)) > 0 || p.Action == api.PolicyActionContinue && model.PolicyBandwidth(n.c, p) == 0 {
 				continue
 			}

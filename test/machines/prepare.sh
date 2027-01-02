@@ -1,26 +1,26 @@
 #!/bin/bash
-# Puts Kubernetes on this machine as the package ngfw-platform does, for
+# Puts Kubernetes on this machine as the package kvguard-platform does, for
 # test/machines/run.sh. For a machine that is thrown away afterwards.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-bin=/usr/lib/ngfw/platform
-mkdir -p "$bin" /opt/cni/bin /etc/cni/net.d /etc/ngfw/generated
-docker build -q --target k3s -t ngfw-k3s packaging/modules
+bin=/usr/lib/kvguard/platform
+mkdir -p "$bin" /opt/cni/bin /etc/cni/net.d /etc/kvguard/generated
+docker build -q --target k3s -t kvguard-k3s packaging/modules
 docker build -q --target pause -t ngfw.local/pause:2 packaging/modules
-id=$(docker create ngfw-k3s)
+id=$(docker create kvguard-k3s)
 for f in k3s runc containerd-shim-runc-v2; do docker cp -q "$id:/bin/$f" "$bin/$f"; done
 docker rm "$id" >/dev/null
 for f in containerd ctr kubectl; do ln -sf k3s "$bin/$f"; done
 ln -sf "$(command -v apparmor_parser)" "$bin/apparmor_parser"
-install -m755 packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd "$bin/"
+install -m755 packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd packaging/modules/platform/former-paths "$bin/"
 install -m644 packaging/modules/platform/kubelet.yaml "$bin/"
 install -m644 packaging/modules/platform/*.service /etc/systemd/system/
 install -m644 packaging/modules/platform/10-ngfw.conflist /etc/cni/net.d/
 CGO_ENABLED=0 go build -o /opt/cni/bin/ngfw-cni ./cmd/ngfw-cni
 ln -sf ngfw-cni /opt/cni/bin/loopback
-mkdir -p /usr/share/ngfw/modules
-docker save ngfw.local/pause:2 -o /usr/share/ngfw/modules/platform.tar
-echo '{ "image": "ngfw.local/pause:2", "version": "test", "archive": "platform.tar" }' >/usr/share/ngfw/modules/platform.json
+mkdir -p /usr/share/kvguard/modules
+docker save ngfw.local/pause:2 -o /usr/share/kvguard/modules/platform.tar
+echo '{ "image": "ngfw.local/pause:2", "version": "test", "archive": "platform.tar" }' >/usr/share/kvguard/modules/platform.json
 systemctl daemon-reload
 
 # The network that the firewall would make.

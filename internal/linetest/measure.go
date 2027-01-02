@@ -188,7 +188,7 @@ func (t target) push(ctx context.Context, c *http.Client) error {
 }
 
 func (t target) do(c *http.Client, r *http.Request) error {
-	r.Header.Set("User-Agent", "ngfw-speed-test")
+	r.Header.Set("User-Agent", "kvguard-speed-test")
 	if t.origin != "" {
 		r.Header.Set("Referer", t.origin+"/")
 	}

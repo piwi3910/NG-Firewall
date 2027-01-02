@@ -16,7 +16,7 @@ func TestInterfaceThatIsOff(t *testing.T) {
 	c := home()
 	render := func() (Rendered, func(string) string) {
 		r := Render(c, objects.Contents{})
-		return r, func(name string) string { return r.Files[NetworkDir+"/10-ngfw-"+name+".network"].Content }
+		return r, func(name string) string { return r.Files[NetworkDir+"/10-kvguard-"+name+".network"].Content }
 	}
 	on, network := render()
 	lan := network("lan")
@@ -55,9 +55,9 @@ func TestInterfaceThatIsOff(t *testing.T) {
 
 // Writes the files for test/watchdog/off.sh, which gives them to systemd-networkd.
 func TestInterfaceOffLive(t *testing.T) {
-	dir := os.Getenv("NGFW_OFF_DIR")
+	dir := os.Getenv("KVGUARD_OFF_DIR")
 	if dir == "" {
-		t.Skip("needs NGFW_OFF_DIR")
+		t.Skip("needs KVGUARD_OFF_DIR")
 	}
 	static, none := api.InterfaceModeStatic, api.InterfaceModeNone
 	c := model.Config{
@@ -73,7 +73,7 @@ func TestInterfaceOffLive(t *testing.T) {
 		Routes: []api.Route{{Destination: "10.9.0.0/16", Gateway: "10.1.0.254"}},
 	}
 	for i := range c.Interfaces {
-		if slices.Contains(strings.Fields(os.Getenv("NGFW_OFF")), c.Interfaces[i].Name) {
+		if slices.Contains(strings.Fields(os.Getenv("KVGUARD_OFF")), c.Interfaces[i].Name) {
 			c.Interfaces[i].Disabled = model.Ptr(true)
 		}
 	}

@@ -31,12 +31,12 @@ const (
 	healthEvery = 30 * time.Minute
 	moduleEvery = 5 * time.Minute
 
-	healthUnit  = "ngfw-drive-health.service"
-	sensorsUnit = "ngfw-sensors.service"
+	healthUnit  = "kvguard-drive-health.service"
+	sensorsUnit = "kvguard-sensors.service"
 	// sensorsDir is where that unit writes what became of each driver.
-	sensorsDir = "run/ngfw-sensors"
+	sensorsDir = "run/kvguard-sensors"
 	// HealthDir is where that unit writes what the drives say.
-	HealthDir = "/run/ngfw-drive-health"
+	HealthDir = "/run/kvguard-drive-health"
 )
 
 // Monitor remembers the last look at the machine.

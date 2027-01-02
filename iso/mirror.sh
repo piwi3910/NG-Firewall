@@ -1,7 +1,7 @@
 #!/bin/sh
 # Asks for a second drive and makes it a mirror of the first one, which the
 # installer has just filled. An answer can be on the kernel command line, such as
-# ngfw.mirror=sdb.
+# kvguard.mirror=sdb.
 set -e
 # shellcheck source=/dev/null # it is in the installer
 . /usr/share/debconf/confmodule
@@ -21,18 +21,18 @@ done
 [ -n "$drives" ] || exit 0
 # shellcheck disable=SC2013 # words are what is wanted
 for word in $(cat /proc/cmdline); do
-	case $word in ngfw.mirror=*) answer=/dev/${word#*=} ;; esac
+	case $word in kvguard.mirror=*) answer=/dev/${word#*=} ;; esac
 done
 if [ -z "$answer" ]; then
-	debconf-loadtemplate ngfw /cdrom/ngfw/mirror.templates
-	db_subst ngfw/mirror drives "${drives#, }"
-	db_subst ngfw/mirror names "${names#, }"
-	db_input critical ngfw/mirror || true
+	debconf-loadtemplate kvguard /cdrom/kvguard/mirror.templates
+	db_subst kvguard/mirror drives "${drives#, }"
+	db_subst kvguard/mirror names "${names#, }"
+	db_input critical kvguard/mirror || true
 	db_go || true
-	db_get ngfw/mirror
+	db_get kvguard/mirror
 	answer=$RET
 fi
 case $answer in /dev/?*) ;; *) exit 0 ;; esac
 anna-install md-modules || true
 for m in raid1 vfat; do modprobe "$m" || in-target modprobe "$m"; done
-in-target /usr/lib/ngfw/ngfw-update mirror -installing "$answer"
+in-target /usr/lib/kvguard/kvguard-update mirror -installing "$answer"

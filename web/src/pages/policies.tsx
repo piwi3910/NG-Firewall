@@ -313,7 +313,7 @@ export const standardFields: Field[] = [
   disabledField,
 ];
 
-const orderKey = "ngfw-policies-in-order";
+const orderKey = "kvguard-policies-in-order";
 const storedOrder = () => {
   try {
     return localStorage.getItem(orderKey) === "1";

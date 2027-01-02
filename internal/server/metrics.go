@@ -378,7 +378,7 @@ func machine(m *measures) {
 		m.gauge("ngfw_connections_max", "Connections that can be tracked", float64(n))
 	}
 	seen := map[uint64]bool{}
-	for _, dir := range []string{"/", "/var/lib/ngfw", "/var/log"} {
+	for _, dir := range []string{"/", "/var/lib/kvguard", "/var/log"} {
 		var st syscall.Stat_t
 		var fs syscall.Statfs_t
 		if syscall.Stat(dir, &st) != nil || seen[uint64(st.Dev)] || syscall.Statfs(dir, &fs) != nil {

@@ -17,7 +17,7 @@ import (
 )
 
 // Our modules are in a namespace of their own. Nothing in the configuration
-// can name it, and only ngfwd and root on the firewall have access to
+// can name it, and only kvguardd and root on the firewall have access to
 // Kubernetes at all.
 const (
 	SystemNamespace = "ngfw-system"
@@ -43,7 +43,7 @@ func base() []object {
 	return []object{
 		{"apiVersion": "v1", "kind": "Namespace", "metadata": meta(SystemNamespace, "")},
 		{"apiVersion": "v1", "kind": "Namespace", "metadata": meta(UserNamespace, "")},
-		{"apiVersion": "scheduling.k8s.io/v1", "kind": "PriorityClass", "metadata": meta("ngfw-module", ""), "value": 1000000,
+		{"apiVersion": "scheduling.k8s.io/v1", "kind": "PriorityClass", "metadata": meta("kvguard-module", ""), "value": 1000000,
 			"description": "Modules of the firewall stay when memory runs out, user containers go first"},
 	}
 }
@@ -107,7 +107,7 @@ func ips(m api.IpsMode, image string) object {
 		"hostNetwork":                   true,
 		"automountServiceAccountToken":  false,
 		"enableServiceLinks":            false,
-		"priorityClassName":             "ngfw-module",
+		"priorityClassName":             "kvguard-module",
 		"tolerations":                   always,
 		"terminationGracePeriodSeconds": 10,
 		"containers": []object{{

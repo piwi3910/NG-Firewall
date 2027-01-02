@@ -1,0 +1,29 @@
+[Unit]
+Description=Channel of the Wi-Fi card %i, for its access point and its client
+After=systemd-networkd.service
+ConditionPathExists=/etc/kvguard/generated/wifi-%i.json
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/lib/kvguard/kvguard-wifi follow /etc/kvguard/generated/wifi-%i.json
+Restart=on-failure
+RestartSec=10
+RuntimeDirectory=kvguard-wifi
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectClock=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK AF_PACKET
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+UMask=0077

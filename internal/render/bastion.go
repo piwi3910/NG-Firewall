@@ -12,7 +12,7 @@ import (
 // that a change of the servers does not end the sessions.
 const (
 	BastionFile = GeneratedDir + "/bastion.env"
-	BastionUnit = "ngfw-bastion.service"
+	BastionUnit = "kvguard-bastion.service"
 )
 
 func init() {

@@ -167,7 +167,7 @@ func (c *conn) fourAddress(x Card) bool {
 	if !x.Client {
 		return false
 	}
-	const name = "ngfw-try"
+	const name = "kvguard-try"
 	_, err := c.ask(unix.NL80211_CMD_NEW_INTERFACE, 0, u32(unix.NL80211_ATTR_WIPHY, x.index), text(unix.NL80211_ATTR_IFNAME, name),
 		u32(unix.NL80211_ATTR_IFTYPE, unix.NL80211_IFTYPE_STATION), attr{unix.NL80211_ATTR_4ADDR, []byte{1}})
 	if err == nil {

@@ -1,0 +1,14 @@
+[Unit]
+Description=PPPoE connection %I
+After=systemd-networkd.service
+ConditionPathExists=/etc/ppp/peers/kvguard-%I
+
+[Service]
+ExecStart=/usr/sbin/pppd call kvguard-%I nodetach
+Restart=always
+RestartSec=5
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+ProtectControlGroups=yes
+ProtectHome=yes

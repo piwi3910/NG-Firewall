@@ -32,9 +32,9 @@ func TestTime(t *testing.T) {
 	r := Render(c, objects.Contents{})
 	TimeEncrypted(&r, c, []byte("pem"))
 	s := r.Files[ChronyFile].Content
-	contains(t, s, "server 192.0.2.1 iburst key 7 prefer\n", "server time.example.com iburst nts\n", "nocerttimecheck 1\n", "refclock SOCK /run/chrony/ngfw-roof.sock refid T02 ",
-		"refclock SOCK /run/chrony/ngfw-roof-pulse.sock refid P02 ", "ngfw-host.sock refid T03 ", "ngfw-atom-pulse.sock refid P04 ", "local stratum 10\n", "allow all\n", "ntsservercert "+ChronyCertificate)
-	for _, no := range []string{"old.example.com", "ngfw-host-pulse", "ngfw-atom.sock"} {
+	contains(t, s, "server 192.0.2.1 iburst key 7 prefer\n", "server time.example.com iburst nts\n", "nocerttimecheck 1\n", "refclock SOCK /run/chrony/kvguard-roof.sock refid T02 ",
+		"refclock SOCK /run/chrony/kvguard-roof-pulse.sock refid P02 ", "kvguard-host.sock refid T03 ", "kvguard-atom-pulse.sock refid P04 ", "local stratum 10\n", "allow all\n", "ntsservercert "+ChronyCertificate)
+	for _, no := range []string{"old.example.com", "kvguard-host-pulse", "kvguard-atom.sock"} {
 		if strings.Contains(s, no) {
 			t.Errorf("%q is in\n%s", no, s)
 		}

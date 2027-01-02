@@ -26,7 +26,7 @@ const ConfigFile = "ngfw.conf"
 const fileHeader = `# Configuration of Kuvryn Guard.
 #
 # Every commit writes this file again, without comments added by hand. After
-# changing it, run: systemctl restart ngfwd
+# changing it, run: systemctl restart kvguardd
 # A file with a mistake is kept as ngfw.conf.rejected, and the last good
 # configuration stays in force. A new password can be typed as it is.
 # An entry with the same uuid and another name was renamed: what uses it follows by
