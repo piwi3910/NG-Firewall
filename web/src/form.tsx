@@ -1,4 +1,4 @@
-import { Plus, Upload, X } from "lucide-react";
+import { Plus, TriangleAlert, Upload, X } from "lucide-react";
 import { Lines, wholeLine } from "./lines";
 import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -11,12 +11,16 @@ import { offers, useNetworks, type Wants } from "./networks";
 import { Picker, PortState, Suggest } from "./picker";
 import { propose } from "./propose";
 import { scope } from "./scope";
+import { weakness } from "./weak";
 import { Button, Check, Dialog, IconButton, Notice } from "./ui";
 
 export type Item = Record<string, unknown>;
 
 /** Whether inputs belong to an entry of a list. Such entries are shared as a whole. */
 const InEntry = createContext(false);
+
+/** The part of the configuration that inputs are in, such as backups or telemetry.snmp. Inputs then warn about weak encryption. */
+export const PartOf = createContext("");
 
 /** The entry that holds the list of entries an input is in. */
 const Around = createContext<Item>({});
@@ -213,6 +217,8 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
   const named = field.options?.(config, item, around) ?? [];
   const options = net ? offers(net, networks, known.unused, named, config) : named;
   const invalid = problems.length > 0;
+  const part = useContext(PartOf);
+  const weak = part ? weakness(`${part}.${field.key}`, value, item, config) : undefined;
   const common = { id, disabled, "aria-invalid": invalid, "aria-describedby": `${id}-help`, className: "field" };
   const help = (
     <div id={`${id}-help`}>
@@ -221,6 +227,12 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
           {p}
         </p>
       ))}
+      {weak && (
+        <p className="mt-1.5 flex gap-1.5 text-xs text-ink-2">
+          <TriangleAlert size={14} aria-hidden className="mt-px shrink-0 text-warn" />
+          <span className="min-w-0">{weak}</span>
+        </p>
+      )}
       {field.help && <span className="sr-only">{plain(field.help)}</span>}
     </div>
   );
@@ -280,9 +292,11 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
     case "items":
       input = (
         <InEntry value={true}>
-          <Around value={item}>
-            <Items field={field} value={(value as Item[]) ?? []} onChange={onChange} config={config} />
-          </Around>
+          <PartOf value={part && `${part}.${field.key}`}>
+            <Around value={item}>
+              <Items field={field} value={(value as Item[]) ?? []} onChange={onChange} config={config} />
+            </Around>
+          </PartOf>
         </InEntry>
       );
       break;
@@ -601,6 +615,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
         }}
       >
         <InEntry value={Boolean(keyField)}>
+          <PartOf value={of ?? (keyField ? path.slice(0, -1) : path).join(".")}>
           <div className="space-y-4">
             {error && <Notice tone="bad">{error}</Notice>}
             <Lines grid={grid} fields={first < 0 ? usual : usual.slice(0, first)}>{input}</Lines>
@@ -625,6 +640,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
               </details>
             )}
           </div>
+          </PartOf>
         </InEntry>
         {children && <div className="mt-4">{children}</div>}
         <div className="sticky bottom-0 z-10 -mx-6 mt-4 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">

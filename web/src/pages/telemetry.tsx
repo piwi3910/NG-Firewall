@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { type Config, client, drop, samePath, take, useDraft, useEdit, useRights } from "../api";
-import { choices, Editor, type Field, Input, type Item, same } from "../form";
+import { choices, Editor, type Field, Input, type Item, PartOf, same } from "../form";
 import { Lines, wholeLine } from "../lines";
 import { scope } from "../scope";
 import { offRow, setOff, Turn } from "../turn";
@@ -167,9 +167,9 @@ function Settings({ name, title, fields, config }: { name: "openTelemetry" | "sn
             {p.message}
           </Notice>
         ))}
-        <Lines fields={shown}>{(f) => (
+        <PartOf value={`telemetry.${name}`}><Lines fields={shown}>{(f) => (
           <div key={f.key} className={wholeLine(f) ? "col-span-full" : "min-w-0"}><Input field={f} item={now} config={config} disabled={!operate} onChange={(v) => setItem({ ...now, [f.key]: v })} problems={own.filter((p) => same(now[f.key], saved[f.key]) && p.path[2] === f.key).map((p) => (p.path.length > 4 ? `${p.path[3]}: ${p.message}` : p.message))} /></div>
-        )}</Lines>
+        )}</Lines></PartOf>
       </form>
     </Panel>
   );
