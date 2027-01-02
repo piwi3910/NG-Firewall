@@ -222,7 +222,7 @@ fw> dns-zone house.example renew-key
   firewall only for your own names,
   devices and domains with other servers. Then the DNS servers of your network, their encryption and the protection against
   outside names with inside addresses no longer count for your devices. The filter has a switch of its own for the last, under
-  **Resolver settings**. On the command line:
+  **Resolver settings**. Tracing of queries is under [Telemetry](telemetry.md#traces-of-dns-queries). On the command line:
 
     ```
     fw# set dns-filter upstream quad9 protocol dot address 9.9.9.9:853 tls-name dns.quad9.net
