@@ -73,6 +73,7 @@ settings-in-the-web-interface:
     policy decrypt: Earlier way to write tls open, which pages offer
     ptp-server delay end-to-end: The same as no choice, which the menu has in words
     ptp-server transport ipv4: The same as no choice, which the menu has in words
+    reverse-proxy tls minimum 1.2: The same as no choice, which the menu has in words
     rule-set policy decrypt: Earlier way to write tls open, which pages offer
     sdwan private-key: The firewall makes the key itself
     server-pool balance round-robin: The same as no choice, which the menu has in words
