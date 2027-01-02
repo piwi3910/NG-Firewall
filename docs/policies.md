@@ -437,7 +437,7 @@ same network, or when IPv6 addresses inside should stay the same with every prov
 
 === "Web interface"
 
-    **Policies and objects › Policies**, view **NAT**: **Add translation** under **1:1 NAT (NETMAP)**.
+    **Policies and objects › Policies**, view **NAT**: **Add NAT mapping** under **1:1 NAT (NETMAP)**.
 
     ![A network that others see under other addresses](images/gui/policies/policies.addresses+partner-net.png)
 

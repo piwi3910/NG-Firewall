@@ -50,10 +50,10 @@ function UsedBy({ name }: { name: string }) {
 export const Shaping = () => (
   <CollectionPage
     name="bandwidths"
-    noun="bandwidth"
+    noun="traffic shaper"
     title="Traffic shaping"
     about={texts.trafficShaping}
-    empty="No bandwidth yet. Add one, then choose it in a policy."
+    empty="No traffic shapers yet."
     fresh={() => ({ name: "" })}
     columns={[
       nameColumn,
@@ -124,7 +124,7 @@ export function DynamicDns() {
       keyField="hostname"
       title="Dynamic DNS"
       about={texts.dynamicDns}
-      empty="No names yet."
+      empty="No dynamic DNS names yet."
       fresh={() => ({ hostname: "", interface: "", provider: "cloudflare" })}
       columns={[
         { head: "Name", cell: (i) => <span className="font-mono">{String(i.hostname)}</span> },

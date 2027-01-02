@@ -9,8 +9,8 @@ account can end without a change for the others. It is off until you turn it on.
 === "Web interface"
 
     1. **Users and devices › 802.1X accounts**: choose **On**. Under **Settings**, choose the zone of the access points. **Save to draft**.
-    2. **Add access point or switch** with its address and a secret.
-    3. **Add account** for each person.
+    2. **Add RADIUS client** with its address and a secret.
+    3. **Add 802.1X account** for each person.
     4. **Users and devices › Devices**: a device can join without a password, with a VLAN of its own.
 
     ![The page 802.1X accounts](images/gui/wifi-accounts/radius.png)

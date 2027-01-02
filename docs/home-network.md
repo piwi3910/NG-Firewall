@@ -67,7 +67,7 @@ See [Changing the configuration](configuration.md).
     1. **Network › Interfaces**: edit `eth0`. Set **IPv4 address** to **Static** and enter the address. **IPv6 address** is a
        choice of its own: **Off** without IPv6, or what your provider offers.
     2. Without IPv6, edit `eth1` and set **IPv6 address** to **Link-local only**.
-    3. **Network › Static routes**: choose **Add route** to `0.0.0.0/0` with the gateway of the provider.
+    3. **Network › Static routes**: choose **Add static route** to `0.0.0.0/0` with the gateway of the provider.
 
     ![The internet port with a fixed address](images/gui/home-network/interfaces=eth0.png)
 
@@ -118,7 +118,7 @@ same numbers. This makes one for guests that reaches only the internet:
 
     1. **Network › Interfaces**: **Add interface** with the type **VLAN**.
     2. **Policies and objects › Zones**: **Add zone** with this interface. It may use `dns` and `ping` of the firewall.
-    3. **Network › DHCP**: **Add server** for the interface.
+    3. **Network › DHCP**: **Add DHCP server** for the interface.
     4. **Policies and objects › Policies**: **Add policy** from the new zone to `outside`.
 
     ![The VLAN for guests](images/gui/home-network/interfaces+guest.png)
@@ -214,7 +214,7 @@ requests on to it instead of answering them:
 === "Web interface"
 
     1. **Network › DHCP**: delete the server of that interface.
-    2. Under **DHCP relay** on the same page, **Add relay** with the interface of the devices and the address of the server.
+    2. Under **DHCP relay** on the same page, **Add DHCP relay** with the interface of the devices and the address of the server.
 
     ![Requests go to another server](images/gui/home-network/dhcp+guest--relay.png)
 
@@ -346,7 +346,7 @@ downloads or let calls go first, see [Bandwidth and priority](bandwidth.md).
 
 === "Web interface"
 
-    **Network › DNS › Dynamic DNS**: **Add name**.
+    **Network › DNS › Dynamic DNS**: **Add dynamic DNS name**.
 
     ![A name at Cloudflare](images/gui/home-network/dynamic-dns+home.example.com.png)
 
@@ -381,7 +381,7 @@ date, so the token is stored once. Azure, Google Cloud, TransIP and the interfac
 
 === "Web interface"
 
-    In **Add name**, choose the service and then the **DNS account**. Its menu can also add one.
+    In **Add dynamic DNS name**, choose the service and then the **DNS account**. Its menu can also add one.
 
     ![A name that uses a DNS account](images/gui/home-network/dynamic-dns+office.example.com.png)
 
@@ -445,7 +445,7 @@ and use it as `upstream`.
 
 === "Web interface"
 
-    **Alerts and automation › Notifications**: **Add channel**. **Send test** in the list tries it.
+    **Alerts and automation › Notifications**: **Add notification channel**. **Send test** in the list tries it.
 
     ![An alert by mail](images/gui/home-network/notifications+me.png)
 

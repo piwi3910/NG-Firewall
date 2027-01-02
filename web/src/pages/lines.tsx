@@ -181,7 +181,7 @@ export function InternetLines() {
       keyField="interface"
       title="Speedtest"
       about={texts.speedtest}
-      empty="No line is measured yet. Add your internet connection."
+      empty="No WAN interfaces yet."
       fresh={() => ({ interface: "", test: "daily" })}
       columns={[
         { head: "Interface", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },

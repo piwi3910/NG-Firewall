@@ -195,7 +195,7 @@ export function SecurityCheck() {
         ]}
         fields={acceptFields}
         fresh={() => ({ finding: "" })}
-        empty="Nothing is accepted."
+        empty="No accepted risks."
       />
     </>
   );

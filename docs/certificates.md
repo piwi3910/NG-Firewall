@@ -105,7 +105,7 @@ For a provider that is not in the list, use `acmedns` or `httpreq` with a server
 
 === "Web interface"
 
-    **Policies and objects › Certificates**, part **More CAs**: **Add authority**, and choose **A service with ACME**.
+    **Policies and objects › Certificates**, part **More CAs**: **Add CA**, and choose **A service with ACME**.
     ZeroSSL, Google Trust Services and others are in the list, and **Custom ACME server**
     takes any address. A certificate then has a menu **Certificate authority (CA)**.
 

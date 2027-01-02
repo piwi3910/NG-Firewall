@@ -74,10 +74,10 @@ export const reads = (c: Config, p: Policy) => {
 const Profiles = () => (
   <CollectionPage
     name="webFirewall.profiles"
-    noun="profile"
+    noun="WAF profile"
     title="WAF profiles"
     about={texts.wafProfiles}
-    empty="No profiles. Policies look for attacks in the usual way, without exceptions."
+    empty="No WAF profiles. Policies use the default rules without exclusions."
     fresh={() => ({ name: "" })}
     columns={[
       nameColumn,
@@ -195,7 +195,7 @@ export function WebFirewall() {
       </div>
       {onFirewall && <div className="mt-4">
         <Panel title="WAF events" about={{ doc: "web-firewall", text: "Requests that matched rules of the OWASP Core Rule Set, with the rule and the parameter. The values are never stored, as they can contain passwords." }}>
-          <Table sorts head={["Time", "Result", "Request", "Matched rules"]} empty={events.isPending ? "Loading…" : "Nothing suspicious so far."}>
+          <Table sorts head={["Time", "Result", "Request", "Matched rules"]} empty={events.isPending ? "Loading…" : "No WAF events yet."}>
             {(events.data ?? []).map((e) => (
               <tr key={e.id}>
                 <Cell sort={e.time} className="whitespace-nowrap">{when(e.time)}</Cell>

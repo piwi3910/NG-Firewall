@@ -15,7 +15,7 @@ It also restarts the firewall when that hangs.
 
 === "Web interface"
 
-    **Alerts and automation › Watchdog**: **Add rule**. On the left is what has to work, on the right
+    **Alerts and automation › Watchdog**: **Add watchdog rule**. On the left is what has to work, on the right
     what happens otherwise.
 
     ![A rule for an internet line](images/gui/watchdog/watchdog+line.png)
