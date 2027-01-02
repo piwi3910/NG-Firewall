@@ -4282,6 +4282,8 @@ def t_remoteradius():
         who = json.dumps({"username": name, "password": password})
         return sh(f"curl -sk -m 15 -o /dev/null -w '%{{http_code}}' -H 'Content-Type: application/json' -d '{who}' https://192.168.1.1/api/v1/session", "lan", check=False).stdout
     def f(c):
+        # Outside sign-in services need an administrator with a password here.
+        next(u for u in c["users"] if u["name"] == "admin")["password"] = "a password of the administrator"
         c["groups"] = [*c.get("groups", []), {"name": "helpers", "role": "viewer", "external": ["it"]}]
         c["radiusServers"] = [{"name": "down", "address": "192.168.1.99", "secret": "a-shared-secret", "timeoutSeconds": 1},
                               {"name": "office", "address": "192.168.1.10", "secret": "a-shared-secret"},

@@ -172,7 +172,8 @@ func (a *Auth) TestRadius(ctx context.Context, c model.Config, s api.RadiusServe
 	switch {
 	case errors.As(err, &silent):
 		out.Milliseconds = nil
-		out.Message = "No valid answer: " + err.Error()
+		// Servers say nothing to a client they do not know, or one with another secret.
+		out.Message = "No valid answer: " + err.Error() + ". Check the address and the secret, and that this firewall is a client on the server"
 	case err != nil && made:
 		out.Answered, out.Message = true, "The server answers, and the secret is right. It refused a made-up user, as it should"
 	case err != nil:
