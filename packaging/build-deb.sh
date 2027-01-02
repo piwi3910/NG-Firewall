@@ -44,8 +44,21 @@ install -Dm644 "$(go -C tailscale list -m -f '{{.Dir}}' tailscale.com)/LICENSE" 
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C cloudflared build -trimpath -buildvcs=false \
 	-ldflags "-s -w -X main.Version=kvguard" -o "$root/usr/lib/kvguard/cloudflared" github.com/cloudflare/cloudflared/cmd/cloudflared
 install -Dm644 "$(go -C cloudflared list -m -f '{{.Dir}}' github.com/cloudflare/cloudflared)/LICENSE" "$root/usr/share/doc/kvguard/cloudflared.txt"
+newt=$(go -C pangolin list -m -f '{{.Version}}' github.com/fosrl/newt)
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C pangolin build -trimpath -buildvcs=false \
+	-ldflags "-s -w -X main.newtVersion=${newt#v}" -o "$root/usr/lib/kvguard/newt" github.com/fosrl/newt
+# Its license asks to say where the source is.
+{
+	echo "Newt $newt, the connector of Pangolin, comes unchanged from https://github.com/fosrl/newt/tree/$newt"
+	echo
+	cat "$(go -C pangolin list -m -f '{{.Dir}}' github.com/fosrl/newt)/LICENSE"
+} >"$root/usr/share/doc/kvguard/newt.txt"
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C ngrok build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-ngrok" .
+install -Dm644 "$(go -C ngrok list -m -f '{{.Dir}}' golang.ngrok.com/ngrok/v2)/LICENSE.txt" "$root/usr/share/doc/kvguard/ngrok.txt"
 # Not built with Go, so another architecture needs a compiler for it.
-[ "$arch" = "$(dpkg --print-architecture)" ] || : "${CC:?set CC to a C compiler for $arch that finds OpenSSL}"
+[ "$arch" = "$(dpkg --print-architecture)" ] || : "${CC:?set CC to a C compiler for $arch that finds OpenSSL}" "${CXX:?set CXX to a C++ compiler for $arch}"
+packaging/build-zerotier.sh "$root/usr/lib/kvguard/zerotier-one" "$root/usr/share/doc/kvguard/zerotier.txt"
+install -Dm755 packaging/files/zerotier-networks "$root/usr/lib/kvguard/zerotier-networks"
 plugin=usr/lib/ipsec/plugins/libstrongswan-kvguard-mlkem.so
 packaging/build-mlkem.sh "$root/$plugin"
 chmod 644 "$root/$plugin"

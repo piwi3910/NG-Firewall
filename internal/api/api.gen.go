@@ -3125,7 +3125,9 @@ const (
 	InterfaceTypeMapT        InterfaceType = "map-t"
 	InterfaceTypeMobile      InterfaceType = "mobile"
 	InterfaceTypeN6rd        InterfaceType = "6rd"
+	InterfaceTypeNgrok       InterfaceType = "ngrok"
 	InterfaceTypeOpenvpn     InterfaceType = "openvpn"
+	InterfaceTypePangolin    InterfaceType = "pangolin"
 	InterfaceTypePppoe       InterfaceType = "pppoe"
 	InterfaceTypeSit         InterfaceType = "sit"
 	InterfaceTypeTailscale   InterfaceType = "tailscale"
@@ -3133,6 +3135,7 @@ const (
 	InterfaceTypeVxlan       InterfaceType = "vxlan"
 	InterfaceTypeWifi        InterfaceType = "wifi"
 	InterfaceTypeWireguard   InterfaceType = "wireguard"
+	InterfaceTypeZerotier    InterfaceType = "zerotier"
 )
 
 // Valid indicates whether the value is a known member of the InterfaceType enum.
@@ -3166,7 +3169,11 @@ func (e InterfaceType) Valid() bool {
 		return true
 	case InterfaceTypeN6rd:
 		return true
+	case InterfaceTypeNgrok:
+		return true
 	case InterfaceTypeOpenvpn:
+		return true
+	case InterfaceTypePangolin:
 		return true
 	case InterfaceTypePppoe:
 		return true
@@ -3181,6 +3188,8 @@ func (e InterfaceType) Valid() bool {
 	case InterfaceTypeWifi:
 		return true
 	case InterfaceTypeWireguard:
+		return true
+	case InterfaceTypeZerotier:
 		return true
 	default:
 		return false
@@ -3832,6 +3841,30 @@ func (e MonitorType) Valid() bool {
 	case MonitorTypeTcp:
 		return true
 	case MonitorTypeUps:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NgrokEndpointProtocol.
+const (
+	NgrokEndpointProtocolHttp  NgrokEndpointProtocol = "http"
+	NgrokEndpointProtocolHttps NgrokEndpointProtocol = "https"
+	NgrokEndpointProtocolTcp   NgrokEndpointProtocol = "tcp"
+	NgrokEndpointProtocolTls   NgrokEndpointProtocol = "tls"
+)
+
+// Valid indicates whether the value is a known member of the NgrokEndpointProtocol enum.
+func (e NgrokEndpointProtocol) Valid() bool {
+	switch e {
+	case NgrokEndpointProtocolHttp:
+		return true
+	case NgrokEndpointProtocolHttps:
+		return true
+	case NgrokEndpointProtocolTcp:
+		return true
+	case NgrokEndpointProtocolTls:
 		return true
 	default:
 		return false
@@ -11777,9 +11810,15 @@ type Interface struct {
 	// Name Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface
 	Name string `json:"name"`
 
+	// Ngrok Settings of an ngrok agent, which publishes services on the cloud of ngrok without an open port. The agent lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface
+	Ngrok *NgrokSettings `json:"ngrok,omitempty"`
+
 	// Openvpn Settings of an OpenVPN tunnel. As a server, the interface address is the address of the
 	// firewall inside the tunnel, and clients get theirs from the same network
 	Openvpn *OpenvpnSettings `json:"openvpn,omitempty"`
+
+	// Pangolin Settings of a site of Pangolin, a self-hosted reverse proxy on a server of your own. It publishes services without an open port. Its connector, Newt, lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface
+	Pangolin *PangolinSettings `json:"pangolin,omitempty"`
 
 	// Parent Interface that carries this VLAN or PPPoE connection. For wifi, the Wi-Fi card that sends this network as well as its own. Empty for the card itself
 	Parent *string `json:"parent,omitempty"`
@@ -11799,7 +11838,7 @@ type Interface struct {
 	// RequestPrefix Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For the interface with the address of the internet connection
 	RequestPrefix *int `json:"requestPrefix,omitempty"`
 
-	// Tailscale Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
+	// Tailscale Settings of the connection to a Tailscale network, or to one of Headscale. That network gives the interface its addresses and routes
 	Tailscale *TailscaleSettings `json:"tailscale,omitempty"`
 
 	// Tunnel Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface
@@ -11824,6 +11863,9 @@ type Interface struct {
 
 	// Wireguard Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel
 	Wireguard *WireguardSettings `json:"wireguard,omitempty"`
+
+	// Zerotier Settings of the membership in a ZeroTier network. Its controller gives the interface its addresses and routes
+	Zerotier *ZerotierSettings `json:"zerotier,omitempty"`
 }
 
 // InterfaceBondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
@@ -12821,6 +12863,41 @@ type NewToken struct {
 	Token   string     `json:"token"`
 }
 
+// NgrokEndpoint defines model for NgrokEndpoint.
+type NgrokEndpoint struct {
+	// Address Host name or IP address of the server
+	Address string `json:"address"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Port TCP port of the server
+	Port int `json:"port"`
+
+	// Protocol How ngrok passes the traffic on. http and https carry websites, and https does not check the certificate of the server. tcp carries any TCP service. tls leaves the encryption to the server
+	Protocol *NgrokEndpointProtocol `json:"protocol,omitempty"`
+
+	// Url Public address, such as https://shop.example.com, tcp://1.tcp.ngrok.io:12345 or tls://shop.example.com. With https://shop.internal only other endpoints of the ngrok account reach it. Empty lets ngrok choose one
+	Url *string `json:"url,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// NgrokEndpointProtocol How ngrok passes the traffic on. http and https carry websites, and https does not check the certificate of the server. tcp carries any TCP service. tls leaves the encryption to the server
+type NgrokEndpointProtocol string
+
+// NgrokSettings Settings of an ngrok agent, which publishes services on the cloud of ngrok without an open port. The agent lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface
+type NgrokSettings struct {
+	// Authtoken Authtoken from the ngrok dashboard
+	Authtoken *string `json:"authtoken,omitempty"`
+
+	// Endpoints Services to publish
+	Endpoints *[]NgrokEndpoint `json:"endpoints,omitempty"`
+}
+
 // NotificationRule If this happens, then tell these. It looks at events of the firewall or at entries of the log
 type NotificationRule struct {
 	// Count Only after so many of them. Empty means 1
@@ -13157,6 +13234,18 @@ type OverriddenSetting struct {
 	// Own The commands for what the firewall had itself. It comes back once the server no longer sets this
 	Own  []string `json:"own"`
 	Path []string `json:"path"`
+}
+
+// PangolinSettings Settings of a site of Pangolin, a self-hosted reverse proxy on a server of your own. It publishes services without an open port. Its connector, Newt, lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface
+type PangolinSettings struct {
+	// Endpoint Web address of the Pangolin server, such as https://pangolin.example.com
+	Endpoint *string `json:"endpoint,omitempty"`
+
+	// Secret Secret of the site. Pangolin shows it once when it creates a site
+	Secret *string `json:"secret,omitempty"`
+
+	// SiteId ID of the site. Pangolin shows it as Newt ID when it creates a site
+	SiteId *string `json:"siteId,omitempty"`
 }
 
 // PasswordChange defines model for PasswordChange.
@@ -15912,12 +16001,12 @@ type TagRule struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
-// TailscaleSettings Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
+// TailscaleSettings Settings of the connection to a Tailscale network, or to one of Headscale. That network gives the interface its addresses and routes
 type TailscaleSettings struct {
 	// AcceptRoutes Use the networks that other devices offer
 	AcceptRoutes *bool `json:"acceptRoutes,omitempty"`
 
-	// AuthKey Key from the Tailscale admin page. Without one an administrator signs in at the address that the status shows
+	// AuthKey Key from the admin page of Tailscale, or from headscale preauthkeys create. Without one an administrator signs in at the address that the status shows
 	AuthKey *string `json:"authKey,omitempty"`
 
 	// ExitNode Offer other devices to use the internet through this firewall
@@ -15926,7 +16015,7 @@ type TailscaleSettings struct {
 	// Networks Networks behind this firewall that the Tailscale network can reach. Approve them there too
 	Networks *[]string `json:"networks,omitempty"`
 
-	// ServerUrl Address of your own coordination server, such as https://headscale.example.com. Empty means Tailscale
+	// ServerUrl Address of your own Headscale server, such as https://headscale.example.com. Empty means Tailscale
 	ServerUrl *string `json:"serverUrl,omitempty"`
 }
 
@@ -17215,7 +17304,7 @@ type VpnPeerStatus struct {
 
 // VpnStatus defines model for VpnStatus.
 type VpnStatus struct {
-	// Addresses Addresses that the Tailscale network or the OpenVPN server gave this firewall
+	// Addresses Addresses that the Tailscale or ZeroTier network or the OpenVPN server gave this firewall
 	Addresses *[]string `json:"addresses,omitempty"`
 
 	// Error Why the state is not known
@@ -17225,6 +17314,9 @@ type VpnStatus struct {
 	// LoginUrl Open this address to add the firewall to the Tailscale network
 	LoginUrl *string `json:"loginUrl,omitempty"`
 
+	// NodeId ID of this firewall as a member of a ZeroTier network. Authorize it on the controller of the network
+	NodeId *string `json:"nodeId,omitempty"`
+
 	// Offered Networks that the OpenVPN server offers to its clients. They are not used unless they are set as remote networks
 	Offered *[]string       `json:"offered,omitempty"`
 	Peers   []VpnPeerStatus `json:"peers"`
@@ -17232,7 +17324,7 @@ type VpnStatus struct {
 	// PublicKey Key that WireGuard peers need for this firewall
 	PublicKey *string `json:"publicKey,omitempty"`
 
-	// Type wireguard, ipsec, openvpn, tailscale or cloudflared
+	// Type wireguard, ipsec, openvpn, tailscale, cloudflared, zerotier, pangolin or ngrok
 	Type string `json:"type"`
 }
 
@@ -17993,6 +18085,15 @@ type WorkloadScheduleStatus struct {
 
 	// Next When it runs next
 	Next *time.Time `json:"next,omitempty"`
+}
+
+// ZerotierSettings Settings of the membership in a ZeroTier network. Its controller gives the interface its addresses and routes
+type ZerotierSettings struct {
+	// NetworkId ID of the network, 16 hexadecimal digits
+	NetworkId *string `json:"networkId,omitempty"`
+
+	// Networks Managed routes to accept, such as 10.147.17.0/24. The firewall ignores addresses and routes outside of them, so the controller cannot redirect other traffic. The network with the address of this firewall must be among them
+	Networks *[]string `json:"networks,omitempty"`
 }
 
 // Zone defines model for Zone.

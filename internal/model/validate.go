@@ -470,7 +470,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 					}
 				}
 			}
-		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale, api.InterfaceTypeCloudflared, api.InterfaceTypeOpenvpn:
+		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale, api.InterfaceTypeCloudflared, api.InterfaceTypeOpenvpn, api.InterfaceTypeZerotier, api.InterfaceTypePangolin, api.InterfaceTypeNgrok:
 			if i.Mode == api.InterfaceModeDhcp {
 				v.add(p("mode"), "A VPN tunnel has a fixed address or none")
 			}
@@ -797,6 +797,8 @@ func (v *checker) staticRoutes(vrf string, routes []api.Route, addrs map[string]
 				v.add(p("interface"), "%s uses another routing table", out)
 			} else if ok && i.Type == api.InterfaceTypeTailscale {
 				v.add(p("interface"), "Tailscale makes its own routes. Turn on accept-routes on %s instead", out)
+			} else if ok && i.Type == api.InterfaceTypeZerotier {
+				v.add(p("interface"), "ZeroTier makes its own routes. Add a managed route on the controller and accept it on %s instead", out)
 			}
 			if r.Gateway != "" {
 				v.add(p("gateway"), "Give a gateway or an interface, not both")

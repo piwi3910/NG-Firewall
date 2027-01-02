@@ -2924,6 +2924,216 @@ def t_cloudflared():
     assert sh("ip link show cf0", "fw", check=False).returncode, "the interface is still there"
 
 
+def publisher(name, interface, program):
+    """Does what the service manager and networkd do for a program that publishes services.
+    Returns its namespace and a function that ends it."""
+    ns, generated = f"kvguard-{name}", f"{tmp}/root/etc/kvguard/generated"
+    env = " ".join(l.strip() for l in open(f"{generated}/{name}.env") if not l.startswith("#"))
+    net = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/files/cloudflared-net")
+    sh(f"nsenter --net=/run/netns/fw env NS={ns} {env} {net} up"); sh(f"ip addr add {own(interface)} dev {interface}", "fw")
+    running = [spawn(["sh", "-c", f'mount --bind {generated}/{name}.resolv /etc/resolv.conf && exec "$@"', "sh", *program], ns, name)]
+    def end():
+        for p in running:  # dnsmasq of later tests needs the port
+            p.terminate(); p.wait()
+        sh(f"nsenter --net=/run/netns/fw env NS={ns} {net} down")
+        assert sh(f"ip link show {interface}", "fw", check=False).returncode, "the interface is still there"
+    gateway = own(interface).split("/")[0]
+    if not reaches("fw", gateway, 53):  # only another test starts dnsmasq
+        running.append(listen("fw", 53, "dns"))
+        wait(lambda: reaches("fw", gateway, 53), "a DNS server")
+    return ns, end
+
+
+def own(interface):
+    return named(api("GET", "/config/running")["interfaces"], interface)["addresses"][0]
+
+
+def server_certificate(address):
+    """Makes a certificate for a server on the internet and returns its file and that of its key."""
+    at = f"{tmp}/server-{address}"
+    if not os.path.exists(at + ".pem"):
+        sh(f"openssl req -x509 -newkey rsa:2048 -nodes -days 9 -subj /CN={address} -addext subjectAltName=IP:{address} -keyout {at}.key -out {at}.pem")
+    return at + ".pem", at + ".key"
+
+
+def vpn_status(interface):
+    return next(s for s in api("GET", "/status/vpn") if s["interface"] == interface)
+
+
+def published_through(name, inner, address, port):
+    """Checks that a published service follows the policies of the zone that is called like the program."""
+    ns = f"kvguard-{name}"
+    assert not reaches("road", address, port) or not seen_as("road", address, port), "published without a policy"
+    commit(lambda c: c["policies"].append({"name": f"{name}-web", "from": name, "to": "inside", "services": ["http"], "action": "allow"}))
+    wait(lambda: seen_as("road", address, port) == inner, "the published service", 30)
+    assert not reaches(ns, "192.168.1.10", 8443), "a port without a policy"
+    assert reaches(ns, inner.rsplit(".", 1)[0] + ".1", 53) and not reaches(ns, inner.rsplit(".", 1)[0] + ".1", 443), "the firewall itself"
+
+
+def t_pangolin():
+    "a Pangolin server reaches services through Newt only as the policies say, and never the firewall itself"
+    setup_road()
+    # WireGuard answers from the first address of the machine, so the server is at that one.
+    cert, key = server_certificate("203.0.113.1")
+    server = spawn([f"{bins}/pangolin-standin", "203.0.113.1:8444", cert, key, "testsite", "testsecret", "192.168.1.10:80"], "wan", "pangolin-server")
+    def f(c):
+        add_tunnel(c, {"name": "pg0", "type": "pangolin", "mode": "static", "addresses": ["10.255.78.1/30"],
+                       "pangolin": {"endpoint": "https://203.0.113.1:8444", "siteId": "testsite", "secret": "testsecret"}}, "pangolin")
+        named(c["zones"], "pangolin")["access"] = ["dns"]
+    commit(f)
+    health = f"{tmp}/root/run/kvguard-pangolin/health"
+    os.makedirs(os.path.dirname(health), exist_ok=True)
+    assert "does not answer" in vpn_status("pg0")["error"], vpn_status("pg0")
+    _, end = publisher("pangolin", "pg0", ["env", "NEWT_SYSTEM_SUBSTRATE=CONTAINER", f"SSL_CERT_FILE={cert}", f"{bins}/newt", "--config-file",
+                                           f"{tmp}/root/etc/kvguard/generated/pangolin.json", "--health-file", health])
+    try:
+        wait(lambda: "Not connected" in vpn_status("pg0").get("error", ""), "its state", 30)
+        commit(lambda c: c["policies"].append({"name": "pangolin-out", "from": "pangolin", "to": "outside", "action": "allow"}))
+        wait(lambda: not vpn_status("pg0").get("error"), "the connection to the server", 60)
+        published_through("pangolin", "10.255.78.2", "203.0.113.1", 8081)
+        sh("echo hello | timeout 3 nc -q 1 203.0.113.1 8081", "road", check=False)
+        counted = lambda: (p := named(vpn_status("pg0")["peers"], "Pangolin"))["connected"] and p["rxBytes"] and p["txBytes"]
+        wait(counted, "the counted traffic", 20)
+        # The stand-in asks for a shell as root whenever a site connects.
+        log = open(f"{tmp}/pangolin-server.log").read()
+        assert "credential store not initialized" in log, log
+        assert not reaches("lan", "10.255.78.2", 20242), "others can ask for its state"
+        commit(lambda c: drop_tunnel(c, "pg0"))
+    finally:
+        server.terminate()
+        end()
+
+
+def t_ngrok():
+    "ngrok publishes HTTP and TCP services as the policies say, and the status has their public addresses"
+    setup_road()
+    cert, key = server_certificate("198.51.100.65")
+    server = spawn([f"{bins}/ngrok-standin", "198.51.100.65:4443", cert, key, "testtoken1", "18080"], "wan", "ngrok-server")
+    def f(c):
+        add_tunnel(c, {"name": "ng0", "type": "ngrok", "mode": "static", "addresses": ["10.255.79.1/30"], "ngrok": {"authtoken": "testtoken1", "endpoints": [
+            {"name": "raw", "protocol": "tcp", "address": "192.168.1.10", "port": 80}]}}, "ngrok")
+        named(c["zones"], "ngrok")["access"] = ["dns"]
+    commit(f)
+    assert "does not answer" in vpn_status("ng0")["error"], vpn_status("ng0")
+    _, end = publisher("ngrok", "ng0", [f"{bins}/kvguard-ngrok", "-config", f"{tmp}/root/etc/kvguard/generated/ngrok.json", "-server", "198.51.100.65:4443", "-ca", cert])
+    try:
+        wait(lambda: "Not connected" in vpn_status("ng0").get("error", ""), "its state", 30)
+        commit(lambda c: c["policies"].append({"name": "ngrok-out", "from": "ngrok", "to": "outside", "action": "allow"}))
+        p = wait(lambda: not vpn_status("ng0").get("error") and named(vpn_status("ng0")["peers"], "raw"), "the connection to ngrok", 90)
+        assert p["connected"] and p["endpoint"] == "tcp://198.51.100.65:18080", p
+        published_through("ngrok", "10.255.79.2", "198.51.100.65", 18080)
+        wait(lambda: named(vpn_status("ng0")["peers"], "raw")["txBytes"], "the counted traffic", 20)
+        assert not reaches("lan", "10.255.79.2", 20243), "others can ask for its state"
+        commit(lambda c: drop_tunnel(c, "ng0"))
+    finally:
+        server.terminate()
+        end()
+
+
+def zerotier(home, method, path, body=None, ns="road"):
+    """Calls the API of a ZeroTier node in another network namespace."""
+    token = open(f"{home}/authtoken.secret").read().strip()
+    data = f" -d '{json.dumps(body)}'" if body is not None else ""
+    out = sh(f"curl -s -m 5 --noproxy 127.0.0.1 -X {method} -H 'X-ZT1-Auth: {token}'{data} http://127.0.0.1:9993{path}", ns, check=False).stdout
+    return json.loads(out) if out.strip().startswith(("{", "[")) else None
+
+
+def t_zerotier():
+    "a ZeroTier member reaches what a policy allows, and the controller cannot send other traffic into the network"
+    setup_road()
+    packaging = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/files")
+    # A node that is the controller, a member, and the root that all others know.
+    road, home = f"{tmp}/road-zerotier", f"{tmp}/root/var/lib/kvguard/zerotier"
+    idtool = lambda *a: subprocess.run(["zerotier-idtool", *a], executable=f"{bins}/zerotier-controller", cwd=road, check=True, capture_output=True, text=True).stdout
+    os.makedirs(f"{road}/moons.d"); os.makedirs(f"{home}/moons.d")
+    idtool("generate", "identity.secret", "identity.public")
+    moon = json.loads(idtool("initmoon", "identity.public"))
+    moon["roots"][0]["stableEndpoints"] = ["198.51.100.66/9993"]
+    json.dump(moon, open(f"{road}/moon.json", "w"))
+    idtool("genmoon", "moon.json")
+    made = next(f for f in os.listdir(road) if f.endswith(".moon"))
+    for d in (road, home):
+        shutil.copy(f"{road}/{made}", f"{d}/moons.d/{made}")
+    node = open(f"{road}/identity.public").read()[:10]
+    network = node + "000001"
+    running = [spawn([f"{bins}/zerotier-controller", "-U", road], "road", "zerotier-road")]
+    try:
+        wait(lambda: os.path.exists(f"{road}/authtoken.secret") and zerotier(road, "GET", "/status"), "the controller", 30)
+        assert zerotier(road, "POST", f"/controller/network/{network}", {
+            "name": "test", "private": True, "v4AssignMode": {"zt": True}, "ipAssignmentPools": [{"ipRangeStart": "10.147.17.10", "ipRangeEnd": "10.147.17.20"}],
+            "routes": [{"target": "10.147.17.0/24", "via": None}, {"target": "192.168.1.0/24", "via": "10.147.17.1"}, {"target": "203.0.113.0/25", "via": "10.147.17.2"}]})
+        zerotier(road, "POST", f"/network/{network}", {})
+        zerotier(road, "POST", f"/controller/network/{network}/member/{node}", {"authorized": True, "ipAssignments": ["10.147.17.2"]})
+        def f(c):
+            add_tunnel(c, {"name": "zt0", "type": "zerotier", "mode": "none", "zerotier": {"networkId": network, "networks": ["10.147.17.0/24"]}}, "zerotier")
+            c["policies"].append({"name": "zerotier-web", "from": "zerotier", "to": "inside", "services": ["http"], "action": "allow"})
+        commit(f)
+        assert "does not answer" in vpn_status("zt0")["error"], vpn_status("zt0")
+        sh(f"{packaging}/zerotier-networks {home} {tmp}/root/etc/kvguard/generated")
+        running.append(spawn([f"{bins}/zerotier-one", "-U", home], "fw", "zerotier-fw"))
+        own = wait(lambda: "Authorize" in vpn_status("zt0").get("error", "") and vpn_status("zt0")["nodeId"], "the controller to refuse the firewall", 90)
+        zerotier(road, "POST", f"/controller/network/{network}/member/{own}", {"authorized": True, "ipAssignments": ["10.147.17.1"]})
+        wait(lambda: vpn_status("zt0").get("addresses") == ["10.147.17.1/24"] and not vpn_status("zt0").get("error"), "the firewall to join", 90)
+        wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 60)
+        assert seen_as("road", "192.168.1.10", 80) == "10.147.17.2"
+        assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
+        assert not reaches("road", "192.168.1.1", 443) and not reaches("road", "10.147.17.1", 443), "the firewall itself"
+        assert not reaches("lan", "10.147.17.2"), "the way back needs its own policy"
+        routes = sh("ip route show dev zt0", "fw").stdout
+        assert "10.147.17.0/24" in routes and "203.0.113" not in routes, routes
+        p = named(vpn_status("zt0")["peers"], f"{node} (controller)")
+        assert p["connected"] and p["endpoint"] == "198.51.100.66:9993", p
+        # It is not in a network any more that the configuration does not have.
+        commit(lambda c: drop_tunnel(c, "zt0"))
+        assert not reaches("wan", "203.0.113.2", 9993, udp=False), "the port of the service"
+    finally:
+        for p in running:
+            p.terminate()
+
+
+def t_headscale():
+    "the firewall and a device join a real Headscale server, and the policies decide"
+    setup_road()
+    at, url = f"{tmp}/headscale", "https://198.51.100.65:8445"
+    os.makedirs(at)
+    cert, key = server_certificate("198.51.100.65")
+    json.dump({"server_url": url, "listen_addr": "198.51.100.65:8445", "metrics_listen_addr": "", "tls_cert_path": cert, "tls_key_path": key,
+               "noise": {"private_key_path": f"{at}/noise.key"}, "prefixes": {"v4": "100.64.0.0/10", "v6": "fd7a:115c:a1e0::/48"},
+               "derp": {"server": {"enabled": True, "region_id": 999, "region_code": "test", "region_name": "test", "stun_listen_addr": "198.51.100.65:3478",
+                                   "private_key_path": f"{at}/derp.key", "automatically_add_embedded_derp_region": True, "ipv4": "198.51.100.65"},
+                        "urls": [], "paths": [], "auto_update_enabled": False},
+               "disable_check_updates": True, "database": {"type": "sqlite", "sqlite": {"path": f"{at}/db.sqlite"}},
+               "unix_socket": f"{at}/headscale.sock", "dns": {"magic_dns": False, "override_local_dns": False, "base_domain": "tail.example.com"}}, open(f"{at}/config.yaml", "w"))
+    admin = lambda what: json.loads(sh(f"{bins}/headscale -c {at}/config.yaml {what} -o json", "wan").stdout)
+    running = [spawn([f"{bins}/headscale", "-c", f"{at}/config.yaml", "serve"], "wan", "headscale")]
+    os.environ["SSL_CERT_FILE"] = cert
+    try:
+        wait(lambda: os.path.exists(f"{at}/headscale.sock") and reaches("wan", "198.51.100.65", 8445), "Headscale", 30)
+        user = admin("users create home")["id"]
+        auth = lambda: admin(f"preauthkeys create --user {user}")["key"]
+        def f(c):
+            add_tunnel(c, {"name": "ts0", "type": "tailscale", "mode": "none", "tailscale": {"serverUrl": url, "authKey": auth(), "networks": ["192.168.1.0/24"]}}, "headscale")
+            c["policies"].append({"name": "headscale-web", "from": "headscale", "to": "inside", "services": ["http"], "action": "allow"})
+        commit(f)
+        running.append(tailscaled("fw", "ts0", f"{tmp}/root/etc/kvguard/generated/tailscale.json", f"{tmp}/root/run/kvguard-tailscale"))
+        wait(lambda: vpn_status("ts0").get("addresses") and not vpn_status("ts0").get("error"), "the firewall to join", 60)
+        fw = admin("nodes list")[0]["id"]
+        admin(f"nodes approve-routes --identifier {fw} --routes 192.168.1.0/24")
+        road = f"{tmp}/road-headscale"
+        json.dump({"Version": "alpha0", "Hostname": "laptop", "ServerURL": url, "AuthKey": auth(), "acceptRoutes": True, "acceptDNS": False}, open(f"{tmp}/laptop.json", "w"))
+        running.append(tailscaled("road", "ts0", f"{tmp}/laptop.json", road))
+        wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 90)
+        laptop = tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"][0]
+        assert seen_as("road", "192.168.1.10", 80) == laptop
+        assert not reaches("road", "192.168.1.10", 8443) and not reaches("road", vpn_status("ts0")["addresses"][0], 443)
+        assert named(vpn_status("ts0")["peers"], "laptop")["connected"]
+        commit(lambda c: drop_tunnel(c, "ts0"))
+    finally:
+        os.environ.pop("SSL_CERT_FILE", None)
+        for p in running:
+            p.terminate()
+
+
 def offloaded(client, target, server="wan"):
     """Sends traffic and waits until the connection is in the flow table."""
     spawn(["iperf3", "-s", "-1", "-p", "5201"], server, "iperf-server")
@@ -6997,7 +7207,7 @@ try:
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
         if t is t_lldp and int(sh("networkctl --version").stdout.split()[1]) < 257:
             lacks = "recent networkctl"
-        missing = [b for b in {t_mobile: ("fakemodem",), t_ptp: ("kvguard-ptp",), t_wifi: ("kvguard-wifi",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("kvguard-decrypt",), t_decrypt_modes: ("kvguard-decrypt",), t_webfirewall: ("kvguard-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        missing = [b for b in {t_mobile: ("fakemodem",), t_ptp: ("kvguard-ptp",), t_wifi: ("kvguard-wifi",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_pangolin: ("newt", "pangolin-standin"), t_ngrok: ("kvguard-ngrok", "ngrok-standin"), t_zerotier: ("zerotier-one", "zerotier-controller"), t_headscale: ("headscale", "tailscaled"), t_decrypt: ("kvguard-decrypt",), t_decrypt_modes: ("kvguard-decrypt",), t_webfirewall: ("kvguard-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
         elif t is t_published and not os.path.exists(f"{bins}/kvguard-dnsproof"):
@@ -7035,7 +7245,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("kvguardd", "kvguardd-branch", "kvguardd-m1", "failover-m1", "kvguardd-m2", "failover-m2", "apps-m1", "apps-m2", "kvguardd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "kvguard-apps", "decrypt", "webfirewall", "echo", "kvguardd-west", "kvguardd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "ups-card", "dbus", "accelerate-west", "accelerate-hq", "kvguardd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
+        for n in ("kvguardd", "kvguardd-branch", "kvguardd-m1", "failover-m1", "kvguardd-m2", "failover-m2", "apps-m1", "apps-m2", "kvguardd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pangolin", "pangolin-server", "ngrok", "ngrok-server", "zerotier-road", "zerotier-fw", "headscale", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "kvguard-apps", "decrypt", "webfirewall", "echo", "kvguardd-west", "kvguardd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "ups-card", "dbus", "accelerate-west", "accelerate-hq", "kvguardd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

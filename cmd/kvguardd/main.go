@@ -441,6 +441,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		}
 	}
 	s.VPN.Vici = sys.Root + "/run/charon.vici"
+	s.VPN.Zerotier, s.VPN.ZerotierURL = sys.Root+"/var/lib/kvguard/zerotier", fmt.Sprintf("http://127.0.0.1:%d", model.ZerotierPort)
+	s.VPN.Pangolin = sys.Root + render.PangolinHealth
 	s.VPN.Tailscale = sys.Root + "/run/kvguard-tailscale/tailscaled.sock"
 	tunnels := openvpn.New(filepath.Join(o.state, "openvpn.json"), s.Auth(), e.Here, func(name string) string { return sys.Root + render.OpenvpnControl(name) })
 	tunnels.Tell = said.VPN

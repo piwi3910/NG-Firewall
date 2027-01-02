@@ -18,7 +18,7 @@ import { knownAddresses, knownOptions, useKnownAddresses } from "../known";
 import { devices, fixedObjects, ipOf, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people, ports } from "../objects";
 import { ofInterface, useNetworks as useNetworksHere } from "../networks";
 import { live as onFirewall } from "../scope";
-import { isVpn, moveToZone, pageOfTunnel } from "../tunnels";
+import { isJoined, isMember, isVpn, moveToZone, pageOfTunnel, publishes } from "../tunnels";
 
 /** Controllers of which the firewall only reads. */
 const readOnlyMakers = ["snmp", "aruba", "ruckus"];
@@ -108,21 +108,20 @@ export function Interfaces() {
   const typeNames: Record<string, string> = {
     ethernet: "Port", wifi: "Wi-Fi", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", mobile: "Cellular (4G/5G)", bond: "Bond (link aggregation)",
     gre: "GRE tunnel", ipip: "IPIP tunnel", sit: "IPv6 over IPv4 (6in4)", "6rd": "IPv6 over IPv4 (6rd)", "map-e": "IPv4 over IPv6 (MAP-E)", "map-t": "IPv4 over IPv6 (MAP-T)", dslite: "IPv4 over IPv6 (DS-Lite)", vxlan: "VXLAN tunnel", geneve: "Geneve tunnel", l2tp: "L2TP tunnel",
-    wireguard: "WireGuard", ipsec: "IPsec", openvpn: "OpenVPN", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel",
+    wireguard: "WireGuard", ipsec: "IPsec", openvpn: "OpenVPN", tailscale: "Tailscale / Headscale", zerotier: "ZeroTier", cloudflared: "Cloudflare Tunnel", pangolin: "Pangolin", ngrok: "ngrok",
   };
   const tunnels = ["gre", "ipip", "sit", "vxlan", "geneve", "l2tp"];
   const carried = ["6rd", "dslite", "map-e", "map-t"];
   // In a table the tunnel is a property, in the editor its settings are.
   const evpn = (i: Item) => i.type === "vxlan" && Boolean(i["tunnel.evpn"] ?? (i.tunnel as Item | undefined)?.evpn);
   const dialsUp = is("pppoe", "mobile", ...carried);
-  const hasIpv6 = (i: Item) => !is("mobile", ...carried, "tailscale", "cloudflared")(i);
+  const hasIpv6 = (i: Item) => !is("mobile", ...carried)(i) && !isJoined(i);
   const socket = (i: Item) => {
     const s = live.data?.find((x) => x.name === i.name);
     return s?.kind && { kind: s.kind, up: s.up };
   };
   const onVpnPage = is("wireguard", "ipsec", "openvpn");
-  const joins = is("tailscale", "cloudflared");
-  const inZone = is(...tunnels, "tailscale", "cloudflared");
+  const inZone = (i: Item) => is(...tunnels)(i) || isJoined(i);
   return (
     <CollectionPage
       name="interfaces"
@@ -132,12 +131,12 @@ export function Interfaces() {
       known={(i) => cardOf(i.name)}
       fresh={() => ({ name: "", type: "vlan", mode: "static", ipv6Mode: "link-local" })}
       convert={{
-        in: (i, c) => ({ ...i, zone: c.zones.find((z) => z.interfaces.includes(String(i.name)))?.name ?? "" }),
-        out: ({ zone: _, ...i }) => ({
+        in: (i, c) => ({ ...i, ngrok: i.ngrok && { ...(i.ngrok as Item), endpoints: ((i.ngrok as Item).endpoints as Item[] | undefined)?.map((e) => ({ protocol: "http", ...e })) }, controlServer: (i.tailscale as Item | undefined)?.serverUrl ? "headscale" : "tailscale", zone: c.zones.find((z) => z.interfaces.includes(String(i.name)))?.name ?? "" }),
+        out: ({ zone: _, controlServer, ...i }) => ({
           ...i,
-          ...(i.type === "tailscale" ? { mode: "none" } : i.type === "cloudflared" ? { mode: "static" } : {}),
-          tailscale: i.type === "tailscale" ? (i.tailscale ?? {}) : undefined,
-          cloudflared: i.type === "cloudflared" ? (i.cloudflared ?? {}) : undefined,
+          ...(isMember(i) ? { mode: "none" } : publishes(i) ? { mode: "static" } : {}),
+          tailscale: i.type === "tailscale" ? { ...(i.tailscale ?? {}), serverUrl: controlServer === "headscale" ? (i.tailscale as Item | undefined)?.serverUrl || "https://" : undefined } : undefined,
+          ...Object.fromEntries(["cloudflared", "pangolin", "ngrok", "zerotier"].map((t) => [t, i.type === t ? (i[t] ?? {}) : undefined])),
         }),
       }}
       also={(c, i) => inZone(i) && moveToZone(c, String(i.name), i.zone)}
@@ -278,13 +277,36 @@ export function Interfaces() {
         { key: "tunnel.peerSessionId", label: "Peer session ID", type: "number", show: is("l2tp"), placeholder: "The tunnel number of the far end" },
         { key: "tunnel.port", label: "UDP port", type: "number", show: is("vxlan", "geneve", "l2tp"), placeholder: "Usual", help: "L2TP uses no UDP unless a port is set" },
         { key: "tunnel.ttl", label: "TTL", type: "number", show: is("gre", "ipip", "sit", "vxlan", "geneve"), placeholder: "64" },
-        { key: "addresses", label: "Tunnel source address", type: "list", placeholder: "10.255.77.1/30", help: "Any unused network. The tunnel gets the next address, and published servers see it as the sender", show: is("cloudflared") },
+        { key: "addresses", label: "Tunnel source address", type: "list", placeholder: "10.255.77.1/30", help: "Any unused network. The tunnel gets the next address, and published servers see it as the sender", show: publishes },
         { key: "cloudflared.token", label: "Token", type: "password", help: "The Cloudflare dashboard shows it for the tunnel. The zone needs access to DNS and a policy to the internet, plus policies to what you publish", show: is("cloudflared") },
-        { key: "tailscale.networks", label: "Advertised routes", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Approve them on its admin page too", show: is("tailscale") },
+        { key: "pangolin.endpoint", label: "Pangolin server URL", placeholder: "https://pangolin.example.com", show: is("pangolin") },
+        { key: "pangolin.siteId", label: "Newt ID", help: "Pangolin shows it with the secret when you create a site of the type Newt. The zone needs access to DNS and a policy to the server for TCP port 443 and UDP ports 51820 and 21820, plus policies to what you publish", show: is("pangolin") },
+        { key: "pangolin.secret", label: "Newt secret key", type: "password", show: is("pangolin") },
+        { key: "ngrok.authtoken", label: "Authtoken", type: "password", help: "From the ngrok dashboard. The zone needs access to DNS and a policy to the internet for TCP port 443, plus policies to what you publish", show: is("ngrok") },
+        {
+          key: "ngrok.endpoints",
+          label: "Endpoints",
+          type: "items",
+          entry: "endpoint",
+          fresh: { protocol: "http" },
+          show: is("ngrok"),
+          help: "The services to publish. Without authentication in the ngrok dashboard, everybody on the internet reaches them",
+          fields: [
+            { key: "name", label: "Name" },
+            { key: "url", label: "Public URL", placeholder: "Assigned by ngrok" },
+            { key: "protocol", label: "Upstream protocol", type: "choice", options: () => [{ value: "http", label: "HTTP" }, { value: "https", label: "HTTPS" }, { value: "tcp", label: "TCP" }, { value: "tls", label: "TLS passthrough" }] },
+            { key: "address", label: "Upstream address", options: fixedObjects, placeholder: "192.168.1.10" },
+            { key: "port", label: "Upstream port", type: "number", placeholder: "80" },
+          ],
+        },
+        { key: "zerotier.networkId", label: "Network ID", placeholder: "8056c2e21c000001", show: is("zerotier") },
+        { key: "zerotier.networks", label: "Accepted managed routes", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "10.147.17.0/24", help: "The network of the ZeroTier addresses, and networks behind other members. Addresses and routes outside of them are ignored, so the controller cannot redirect other traffic", show: is("zerotier") },
+        { key: "controlServer", label: "Coordination server", type: "choice", options: () => [{ value: "tailscale", label: "Tailscale" }, { value: "headscale", label: "Headscale (self-hosted)" }], start: () => "tailscale", show: is("tailscale") },
+        { key: "tailscale.serverUrl", label: "Headscale server URL", placeholder: "https://headscale.example.com", show: (i) => i.type === "tailscale" && i.controlServer === "headscale" },
+        { key: "tailscale.networks", label: "Advertised routes", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Approve them on the coordination server too", show: is("tailscale") },
         { key: "tailscale.acceptRoutes", label: "Accept routes", type: "check", show: is("tailscale") },
         { key: "tailscale.exitNode", label: "Advertise as exit node", type: "check", help: "Other devices can then use the internet through this firewall, if a policy allows it", show: is("tailscale") },
-        { key: "tailscale.authKey", label: "Auth key", type: "password", help: "Optional. Without one, this page shows where to sign in after the commit", show: is("tailscale") },
-        { key: "tailscale.serverUrl", label: "Control server URL (Headscale)", placeholder: "Tailscale", help: "Only for a server of your own, such as Headscale", show: is("tailscale") },
+        { key: "tailscale.authKey", label: "Auth key", type: "password", help: "Optional. Without one, this page shows where to sign in after the commit. Headscale makes one with headscale preauthkeys create", show: is("tailscale") },
         {
           key: "mode",
           label: "IPv4 address",
@@ -298,10 +320,10 @@ export function Interfaces() {
                   { value: "dhcp", label: "DHCP" },
                   { value: "none", label: "None" },
                 ],
-          show: (i) => i.type === "pppoe" || (!dialsUp(i) && !joins(i)),
+          show: (i) => i.type === "pppoe" || (!dialsUp(i) && !isJoined(i)),
           help: "Members of a bridge or of joined ports need None",
         },
-        { key: "addresses", label: "Static IPv4 addresses", net: { take: "new", only: "ipv4" }, at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && !joins(i) && (i.mode === "static" || (i.mode === "dhcp" && ((i.addresses as string[] | undefined) ?? []).some((a) => /^[0-9.]+\/32$/.test(a)))), help: "Or the name of a subnet or address in IPAM. Next to one from a DHCP server they end with /32" },
+        { key: "addresses", label: "Static IPv4 addresses", net: { take: "new", only: "ipv4" }, at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && !isJoined(i) && (i.mode === "static" || (i.mode === "dhcp" && ((i.addresses as string[] | undefined) ?? []).some((a) => /^[0-9.]+\/32$/.test(a)))), help: "Or the name of a subnet or address in IPAM. Next to one from a DHCP server they end with /32" },
         {
           key: "ipv6Mode",
           label: "IPv6 address",
@@ -325,7 +347,7 @@ export function Interfaces() {
         { key: "prefixId", label: "IPv6 subnet ID", at: "IPv6", type: "number", placeholder: "Automatic", show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix" },
         { key: "addresses", label: "Static IPv6 addresses", at: "IPv6", type: "list", part: isIpv6, placeholder: "2001:db8:1::1/64", options: plannedOf(true), show: (i) => hasIpv6(i) && !["off", "link-local"].includes(String(i.ipv6Mode)) && (i.ipv6Mode === "static" || i.ipv6Mode === "prefix" || ((i.addresses as string[] | undefined) ?? []).some((a) => !/^[0-9.]+\//.test(a))), help: "Or the name of a subnet or address in IPAM" },
         { key: "requestPrefix", label: "Prefix delegation size", at: "IPv6", type: "number", placeholder: "Do not ask", show: (i) => hasIpv6(i) && !is("gre", "ipip", "sit")(i) && ["auto", "slaac", "dhcpv6", "static"].includes(String(i.ipv6Mode)), help: "For an internet connection. Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
-        { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic", more: true, show: (i) => !joins(i) },
+        { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic", more: true, show: (i) => !isJoined(i) },
         { key: "anySource", label: "Disable reverse path filtering (asymmetric routing)", type: "check", more: true, help: "Otherwise they count as forged. Only for networks where answers take another way" },
         { key: "lldp", label: "LLDP", type: "check", show: is("ethernet"), help: "Switches and access points tell their name and port, and learn the name of this firewall. Better off towards the internet" },
         disabledField,

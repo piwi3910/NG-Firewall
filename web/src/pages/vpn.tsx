@@ -646,7 +646,7 @@ export function Vpn({ side }: { side: Side }) {
             {elsewhere.map((i) => i.name).join(", ")}: see <Link className="text-link" to={pages[there].to}>{pages[there].title}</Link>.{" "}
           </>
         )}
-        Tailscale and Cloudflare tunnels are under <Link className="text-link" to="/interfaces">Interfaces</Link>.
+        Tailscale, Headscale, ZeroTier, Cloudflare Tunnel, Pangolin and ngrok are under <Link className="text-link" to="/interfaces">Interfaces</Link>.
       </p>
       {open?.what === "device" && <AddDevice tunnel={open.tunnel} config={config} onClose={close} />}
       {dialogs}

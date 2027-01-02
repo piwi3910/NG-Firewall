@@ -282,17 +282,19 @@ func (m *Manager) hello(s stamp) hello {
 
 // ---- files that the leading member gives to the other ----
 
-// Files with which the SSH bastion, Tailscale and decryption stay the same to
-// others, whichever member they run on.
+// Files with which the SSH bastion, Tailscale, ZeroTier and decryption stay the
+// same to others, whichever member they run on.
 const (
-	DecryptFile   = "decryption/" + decrypt.AuthorityFile
-	BastionFile   = "bastion.json"
-	TailscaleFile = "tailscale/tailscaled.state"
+	DecryptFile    = "decryption/" + decrypt.AuthorityFile
+	BastionFile    = "bastion.json"
+	TailscaleFile  = "tailscale/tailscaled.state"
+	ZerotierSecret = "zerotier/identity.secret"
+	ZerotierPublic = "zerotier/identity.public"
 )
 
 // kept are the names of files in our directory that are shared.
 func kept() []string {
-	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", "radius-server.pem", "openvpn-server.pem", BastionFile, TailscaleFile, DecryptFile, "decryption/" + decrypt.MadeFile}, central.Files...)
+	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", "radius-server.pem", "openvpn-server.pem", BastionFile, TailscaleFile, ZerotierSecret, ZerotierPublic, DecryptFile, "decryption/" + decrypt.MadeFile}, central.Files...)
 }
 
 func (m *Manager) files() map[string][]byte {

@@ -191,7 +191,7 @@ Other services start again only if their own program changed:
 | Recognition of apps, web application firewall | Nothing, or a request that takes a moment longer |
 | SSL inspection, acceleration between sites | Connections that pass through it at that moment end, and are made again |
 | SSL VPN portal | Terminals and screens in the browser end. Websites go on |
-| SSH bastion, Tailscale, Cloudflare Tunnel | Sessions through it end. Tailscale and the tunnel connect again by themselves |
+| SSH bastion, Tailscale, ZeroTier, Cloudflare Tunnel, Pangolin, ngrok | Sessions through it end. The tunnels connect again by themselves |
 | Intrusion prevention, DNS filter | A short pause, only when the program itself is new |
 | Clusters | The other member takes over for a moment |
 

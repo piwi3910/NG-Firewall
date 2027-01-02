@@ -259,8 +259,7 @@ Windows, macOS, iPhones and Android have an IPsec client built in, so nobody has
 
 ## Tailscale
 
-The firewall can join a Tailscale network, or one with a coordination server of your own such as Headscale. This also
-works behind a provider that shares one address between customers:
+The firewall can join a Tailscale network. This also works behind a provider that shares one address between customers:
 
 === "Web interface"
 
@@ -281,6 +280,58 @@ works behind a provider that shares one address between customers:
 
 Its traffic passes the policies of the firewall as well as the rules of that network. It is slower than WireGuard and
 IPsec, because it does not run in the kernel.
+
+## Headscale
+
+Headscale is a coordination server for Tailscale that you host yourself. The firewall is a Tailscale client of it:
+
+<!-- pictures: delete zone vpn interface ts0; delete interface ts0 -->
+
+=== "Web interface"
+
+    1. On the Headscale server, make a key with `headscale preauthkeys create --user 1`.
+    2. **Network › Interfaces**: **Add interface** of the type **Tailscale / Headscale**. Choose **Headscale** as coordination server, and enter its URL and the key.
+    3. Approve the networks on the Headscale server: `headscale nodes approve-routes --identifier 1 --routes 192.168.1.0/24`.
+
+    ![Joining a Headscale network](images/gui/vpn/interfaces+hs0.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface hs0 type tailscale mode none tailscale network 192.168.1.0/24
+    fw# set interface hs0 tailscale server-url https://headscale.example.com auth-key 0123456789abcdef
+    fw# set zone vpn interface hs0
+    fw# commit
+    ```
+
+Without a key, the firewall shows the address to register it at. A firewall joins one network, of Tailscale or of
+Headscale. The certificate of the server must come from a public authority.
+
+## ZeroTier
+
+The firewall can join a ZeroTier network, with the controller of ZeroTier or one of your own:
+
+=== "Web interface"
+
+    1. **Network › Interfaces**: **Add interface** of the type **ZeroTier** with the network ID, its zone and the managed routes to accept. Commit.
+    2. The panel **ZeroTier** below the list shows the node ID of the firewall. Authorize it on the controller of the network.
+    3. To let members reach a network behind the firewall, add a managed route there, with the ZeroTier address of the firewall as gateway.
+
+    ![Joining a ZeroTier network](images/gui/vpn/interfaces+zt0.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface zt0 type zerotier mode none zerotier network-id 8056c2e21c000001 network 10.147.17.0/24
+    fw# set zone zerotier interface zt0
+    fw# set policy zerotier-web from zerotier to inside service https action allow
+    fw# commit
+    fw# run show vpn
+    ```
+
+- The firewall ignores addresses and routes outside the accepted ones, so the controller cannot redirect other traffic.
+- The firewall opens UDP port 9993 for direct connections between members. Without one, traffic goes through a server of ZeroTier and is slower.
+- Like Tailscale, it does not run in the kernel.
 
 ## Cloudflare Tunnel
 
@@ -305,7 +356,66 @@ This publishes services through Cloudflare without an open port:
     fw# commit
     ```
 
-Its program is treated like a machine of its own, so the policies of its zone decide what it reaches.
+Its program is treated like a machine of its own, so the policies of its zone decide what it reaches. The same goes for
+Pangolin and ngrok.
+
+## Pangolin
+
+Pangolin is a reverse proxy with authentication that you host on a server with a public address. It publishes
+services behind the firewall without an open port. The firewall runs Newt, its connector:
+
+=== "Web interface"
+
+    1. Create a site of the type **Newt** in the dashboard of Pangolin, and copy its ID and secret.
+    2. **Network › Interfaces**: **Add interface** of the type **Pangolin** with both, the URL of the server, a zone of its own and an unused network.
+    3. **Policies and objects › Policies**: allow the zone to reach the Pangolin server, and each service that you publish.
+    4. In Pangolin, add a resource with the address of the service as its target.
+
+    ![A site of Pangolin](images/gui/vpn/interfaces+pg0.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface pg0 type pangolin mode static address 10.255.78.1/30
+    fw# set interface pg0 pangolin endpoint https://pangolin.example.com site-id 31frd0uzbjvp721 secret examplesecret
+    fw# set zone pangolin interface pg0 access dns
+    fw# set policy pangolin-out from pangolin to outside action allow
+    fw# set address shop value 192.168.1.11
+    fw# set policy pangolin-shop from pangolin to inside destination shop service https action allow
+    fw# commit
+    ```
+
+- Newt needs TCP port 443 and UDP ports 51820 and 21820 of the server.
+- The certificate of the server must come from a public authority.
+- Shell access through Pangolin is off. Newt asks its maker for a newer version at each start, but updates come with the firewall.
+
+## ngrok
+
+This publishes services on the cloud of ngrok without an open port:
+
+=== "Web interface"
+
+    1. Copy your authtoken from the dashboard of ngrok.
+    2. **Network › Interfaces**: **Add interface** of the type **ngrok** with the authtoken, the endpoints, a zone of its own and an unused network.
+    3. **Policies and objects › Policies**: allow the zone to reach the internet, and each service that you publish.
+    4. The panel **ngrok** below the list shows the public URL of each endpoint.
+
+    ![An ngrok agent](images/gui/vpn/interfaces+ng0.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface ng0 type ngrok mode static address 10.255.79.1/30 ngrok authtoken exampleauthtoken
+    fw# set interface ng0 ngrok endpoint wiki address 192.168.1.12 port 80
+    fw# set zone ngrok interface ng0 access dns
+    fw# set policy ngrok-out from ngrok to outside action allow
+    fw# set address wiki value 192.168.1.12
+    fw# set policy ngrok-wiki from ngrok to inside destination wiki service http action allow
+    fw# commit
+    fw# run show vpn
+    ```
+
+Everybody on the internet reaches an endpoint, unless you set up authentication for it in the dashboard of ngrok.
 
 ## Protection from quantum computers
 

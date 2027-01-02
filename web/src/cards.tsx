@@ -18,7 +18,7 @@ import { Select } from "./picker";
 import type { Option } from "./making";
 import { ports } from "./objects";
 import { openAt } from "./policy";
-import { pageOfTunnel } from "./tunnels";
+import { pageOfTunnel, publishes, serviceOf } from "./tunnels";
 import { PortIcon, portKinds } from "./ports";
 import type { components } from "./schema";
 import { enter, scope } from "./scope";
@@ -741,9 +741,9 @@ function Sites() {
     right.push({ key: `site ${s.name}`, icon: Waypoints, label: s.name, about: `site, ${up} of ${tunnels.length} ways up`, up: tunnels.length ? up > 0 : undefined, to: openAt("/sdwan", "sdwan.sites", s.name) });
   }
   for (const t of vpn) {
-    const kind = { wireguard: "WireGuard", ipsec: "IPsec", openvpn: "OpenVPN", tailscale: "Tailscale", cloudflared: "Cloudflare" }[t.type] ?? t.type;
+    const kind = serviceOf(c?.interfaces.find((i) => i.name === t.interface), t.type);
     const on = t.peers.filter((p) => p.connected).length;
-    right.push({ key: `vpn ${t.interface}`, icon: t.type === "cloudflared" ? Cloud : t.peers.some((p) => p.user) ? Smartphone : Cable, label: t.interface, about: `${kind}, ${on} of ${t.peers.length} connected`, up: t.error ? false : t.peers.length ? on > 0 : undefined, to: pageOfTunnel(c, t.interface) });
+    right.push({ key: `vpn ${t.interface}`, icon: publishes(t) ? Cloud : t.peers.some((p) => p.user) ? Smartphone : Cable, label: t.interface, about: `${kind}, ${on} of ${t.peers.length} connected`, up: t.error ? false : t.peers.length ? on > 0 : undefined, to: pageOfTunnel(c, t.interface) });
   }
   const box = Math.min(190, width * 0.3);
   const tall = Math.max(height, Math.max(left.length, right.length) * 50);
