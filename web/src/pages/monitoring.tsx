@@ -7,7 +7,11 @@ import { timeRanges } from "../policy";
 import { Tag, when } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 import { dynamicObjects, fixedObjects, learnsIpv6, ports } from "../objects";
+import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
+import { useControllers } from "./switches";
+
+type Controller = components["schemas"]["ControllerStatus"];
 
 const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
 const actions = making((c) => (c.actions ?? []).map((a) => ({ value: a.name })), "actions");
@@ -83,6 +87,9 @@ const kinds = [
   { value: "remove-address", label: "Remove an address from an object" },
   { value: "turn-on", label: "Turn something on" },
   { value: "turn-off", label: "Turn something off" },
+  { value: "device-interface-on", label: "Turn an interface of a linked device on" },
+  { value: "device-interface-off", label: "Turn an interface of a linked device off" },
+  { value: "device-reboot", label: "Reboot a linked device" },
 ];
 
 /** What an action can turn on and off: the list it is in, and the property that names it there. */
@@ -116,9 +123,26 @@ const inList = (c: Config, i: Item) => {
   const s = switched[String(i.kind)];
   return s ? listOf(c, s.list).map((x) => ({ value: String(x[s.key ?? "name"]) })) : [];
 };
-const detail = (i: Item) => (i.kind ? `${switched[String(i.kind)]?.label ?? i.kind} ${i.item ?? ""}` : String(i.interface ?? (i.object ? `${i.address} in ${i.object}` : (i.text ?? ""))));
+const toInterface = is("device-interface-on", "device-interface-off");
+const toDevice = is("device-interface-on", "device-interface-off", "device-reboot");
+/** Those whose API cannot do it. */
+const cannot = (i: Item) => (toInterface(i) ? ["aruba"] : ["snmp", "sonic"]);
 
-export const Actions = () => (
+/** What a linked device tells about itself, for the menus of an action. */
+const interfacesAt = (all: Controller[], i: Item) => {
+  const s = all.find((x) => x.name === i.controller);
+  return (s?.interfaces ?? [])
+    .filter((x) => x.id === i.deviceInterface || i.type !== "device-interface-off" || !x.locked)
+    .map((x) => ({ value: x.id, label: [s!.equipment.length > 1 && s!.equipment.find((e) => e.mac === x.equipment)?.name, x.name].filter(Boolean).join(" · ") }));
+};
+const devicesAt = (all: Controller[], i: Item) => (all.find((x) => x.name === i.controller)?.equipment ?? []).filter((e) => e.canReboot).map((e) => ({ value: e.mac, label: e.name }));
+
+const detail = (i: Item) => (i.controller ? `${i.deviceInterface ?? i.device ?? ""} ${i.deviceInterface || i.device ? "on " : ""}${i.controller}` : i.kind ? `${switched[String(i.kind)]?.label ?? i.kind} ${i.item ?? ""}` : String(i.interface ?? (i.object ? `${i.address} in ${i.object}` : (i.text ?? ""))));
+
+export function Actions() {
+  const linked = useControllers().data ?? [];
+  const known = (i: Item) => interfacesAt(linked, i).length > 0;
+  return (
   <CollectionPage
     name="actions"
     noun="action"
@@ -129,7 +153,7 @@ export const Actions = () => (
     columns={[
       nameColumn,
       { head: "What it does", cell: (i) => label(kinds, i.type) },
-      { head: "Details", cell: detail },
+      { head: "Details", cell: (i) => ((s) => (s ? `${s.label} on ${i.controller}` : detail(i)))([...interfacesAt(linked, i), ...devicesAt(linked, i)].find((o) => o.value === (i.deviceInterface ?? i.device))) },
     ]}
     fields={[
       nameField,
@@ -150,9 +174,14 @@ export const Actions = () => (
         then: () => ({ item: "" }),
       },
       { key: "item", label: "Which one", type: "choice", show: (i) => is("turn-on", "turn-off")(i) && !!i.kind, options: inList, help: "This changes the configuration, as a version of its own in the history. A draft with other changes stays as it is" },
+      { key: "controller", label: "Controller or device", type: "choice", show: toDevice, options: (c, i) => (c.controllers ?? []).filter((x) => !cannot(i).includes(x.type)).map((x) => ({ value: x.name })), then: () => ({ deviceInterface: undefined, device: undefined }) },
+      { key: "deviceInterface", label: "Interface", type: "choice", show: (i) => toInterface(i) && known(i), options: (_, i) => interfacesAt(linked, i) },
+      { key: "deviceInterface", label: "Interface", show: (i) => toInterface(i) && !!i.controller && !known(i), help: "Its name on the device. Once the device is connected, this is a menu" },
+      { key: "device", label: "Device", type: "choice", none: "The only one", show: (i) => is("device-reboot")(i) && devicesAt(linked, i).length > 1, options: (_, i) => devicesAt(linked, i) },
     ]}
   />
-);
+  );
+}
 
 const timeField: Field = { key: "time", label: "Time", placeholder: "04:30", help: "Local time of the firewall. Leave empty to repeat, or to run when a time range begins", show: (i) => !i.everyMinutes };
 

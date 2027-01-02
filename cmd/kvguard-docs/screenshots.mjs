@@ -343,6 +343,13 @@ const special = {
     await page.getByRole("button", { name: "Add Kitchen speaker to an object" }).click();
     await shoot(dialog(), file);
   },
+  /** What can be turned on and off on a linked router. */
+  async _interfaces(file) {
+    await open("switches");
+    await page.getByRole("button", { name: "Interfaces of 5g-router" }).click();
+    await dialog().getByText("wwan").waitFor();
+    await shoot(dialog(), file);
+  },
   /** What does not fit yet in the settings of a controller. */
   async _check(file) {
     const f = (id, title, now, wanted, why, more = {}) => ({ id, side: "controller", title, now, wanted, why, change: true, advised: true, ...more });

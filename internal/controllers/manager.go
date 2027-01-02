@@ -55,6 +55,13 @@ type Manager struct {
 	mu      sync.Mutex
 	entries map[string]*entry
 	blocked map[string][]string // by controller, what we blocked there
+
+	ordersPath string
+	tryAgain   time.Duration
+	ctx        context.Context // of Run, nil before
+	orders     orders
+	busy       map[string]bool // controllers that an order is being carried out on
+	count      int
 }
 
 type entry struct {
@@ -71,7 +78,21 @@ type entry struct {
 // New creates a manager that remembers in path what it blocked.
 func New(path string) *Manager {
 	m := &Manager{path: path, again: make(chan struct{}, 1), entries: map[string]*entry{}, blocked: map[string][]string{}, Active: func() bool { return true }}
+	m.ordersPath, m.tryAgain, m.busy = strings.TrimSuffix(path, ".json")+"-actions.json", tryEvery, map[string]bool{}
 	_ = store.ReadJSON(path, &m.blocked) // missing on the first start
+	_ = store.ReadJSON(m.ordersPath, &m.orders)
+	if m.orders.Waiting == nil {
+		m.orders.Waiting = map[string][]order{}
+	}
+	if m.orders.Turned == nil {
+		m.orders.Turned = map[string][]turned{}
+	}
+	for _, l := range m.orders.Waiting {
+		for i := range l {
+			m.count++
+			l[i].number = m.count
+		}
+	}
 	return m
 }
 
@@ -94,6 +115,12 @@ func (m *Manager) Again() {
 func (m *Manager) Run(ctx context.Context) {
 	t := time.NewTicker(5 * time.Second)
 	defer t.Stop()
+	m.mu.Lock()
+	m.ctx = ctx
+	for n := range m.orders.Waiting {
+		m.work(n)
+	}
+	m.mu.Unlock()
 	for {
 		m.round(ctx)
 		select {
@@ -193,6 +220,7 @@ func (m *Manager) follow(ctx context.Context, c model.Config, x api.Controller, 
 			slog.Info("a controller works again", "name", x.Name)
 		}
 		e.facts, e.seen, e.failure, e.wait, e.retry = facts, time.Now(), "", 0, time.Now().Add(readTime(x.Type))
+		m.compare(x.Name, facts)
 		return
 	}
 	if ctx.Err() == context.Canceled {
@@ -314,10 +342,11 @@ func (f *Facts) mark(w Want) {
 	for i := range f.Equipment {
 		for j := range f.Equipment[i].Ports {
 			if p := &f.Equipment[i].Ports[j]; leads[[2]string{f.Equipment[i].MAC, p.ID}] {
-				p.Uplink = true
+				p.Uplink, p.Leads = true, true
 			}
 		}
 	}
+	f.gather()
 }
 
 // Place tells where a device is connected.
@@ -371,7 +400,7 @@ func (m *Manager) Status(c model.Config) []api.ControllerStatus {
 		return &s
 	}
 	for _, x := range model.List(c.Controllers) {
-		s := api.ControllerStatus{Name: x.Name, Type: string(x.Type), State: api.ControllerStatusStateOff, ReadOnly: model.ReadOnly(x.Type), Equipment: []api.ControllerEquipment{}, Networks: []api.ControllerNetwork{}, Wifi: []api.ControllerWifi{}}
+		s := api.ControllerStatus{Name: x.Name, Type: string(x.Type), State: api.ControllerStatusStateOff, ReadOnly: model.ReadOnly(x.Type), Equipment: []api.ControllerEquipment{}, Networks: []api.ControllerNetwork{}, Wifi: []api.ControllerWifi{}, Interfaces: []api.ControllerInterface{}}
 		if !model.Bool(x.Disabled) && (m.Active == nil || m.Active()) {
 			s.State = api.ControllerStatusStateStarting
 		}
@@ -386,9 +415,12 @@ func (m *Manager) Status(c model.Config) []api.ControllerStatus {
 			f := e.facts
 			s.Product, s.Version, s.Devices = str(f.Product), str(f.Version), len(f.Clients)
 			for _, q := range f.Equipment {
-				y := api.ControllerEquipment{Mac: q.MAC, Name: q.Name, Model: str(q.Model), Kind: q.Kind, Address: str(q.Address), Version: str(q.Version), Up: q.Up, Above: str(q.Above), AbovePort: str(q.AbovePort), Ports: []api.ControllerPort{}}
+				y := api.ControllerEquipment{Mac: q.MAC, Name: q.Name, Model: str(q.Model), Kind: q.Kind, Address: str(q.Address), Version: str(q.Version), Up: q.Up, Above: str(q.Above), AbovePort: str(q.AbovePort), Ports: []api.ControllerPort{}, CanReboot: q.CanRestart}
 				for _, p := range q.Ports {
-					z := api.ControllerPort{Id: p.ID, Name: str(p.Name), Up: p.Up, Vlan: &p.VLAN}
+					z := api.ControllerPort{Id: p.ID, Name: str(p.Name), Up: p.Up}
+					if !p.NoVLAN {
+						z.Vlan = &p.VLAN
+					}
 					if p.Uplink {
 						z.Uplink = &p.Uplink
 					}
@@ -400,8 +432,13 @@ func (m *Manager) Status(c model.Config) []api.ControllerStatus {
 				s.Networks = append(s.Networks, api.ControllerNetwork{Name: n.Name, Vlan: n.VLAN})
 			}
 			for _, w := range f.Wifi {
-				s.Wifi = append(s.Wifi, api.ControllerWifi{Id: w.ID, Name: w.Name, Vlan: w.VLAN, Enabled: w.Enabled})
+				y := api.ControllerWifi{Id: w.ID, Name: w.Name, Vlan: w.VLAN, Enabled: w.Enabled}
+				if w.Fixed {
+					y.Fixed = &w.Fixed
+				}
+				s.Wifi = append(s.Wifi, y)
 			}
+			s.Interfaces = m.interfaces(x.Name, f)
 		}
 		out = append(out, s)
 	}

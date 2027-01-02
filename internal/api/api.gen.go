@@ -132,13 +132,16 @@ func (e ActionKind) Valid() bool {
 
 // Defines values for ActionType.
 const (
-	ActionTypeAddAddress    ActionType = "add-address"
-	ActionTypeAlert         ActionType = "alert"
-	ActionTypeReconnect     ActionType = "reconnect"
-	ActionTypeRemoveAddress ActionType = "remove-address"
-	ActionTypeTurnOff       ActionType = "turn-off"
-	ActionTypeTurnOn        ActionType = "turn-on"
-	ActionTypeWebhook       ActionType = "webhook"
+	ActionTypeAddAddress         ActionType = "add-address"
+	ActionTypeAlert              ActionType = "alert"
+	ActionTypeDeviceInterfaceOff ActionType = "device-interface-off"
+	ActionTypeDeviceInterfaceOn  ActionType = "device-interface-on"
+	ActionTypeDeviceReboot       ActionType = "device-reboot"
+	ActionTypeReconnect          ActionType = "reconnect"
+	ActionTypeRemoveAddress      ActionType = "remove-address"
+	ActionTypeTurnOff            ActionType = "turn-off"
+	ActionTypeTurnOn             ActionType = "turn-on"
+	ActionTypeWebhook            ActionType = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the ActionType enum.
@@ -147,6 +150,12 @@ func (e ActionType) Valid() bool {
 	case ActionTypeAddAddress:
 		return true
 	case ActionTypeAlert:
+		return true
+	case ActionTypeDeviceInterfaceOff:
+		return true
+	case ActionTypeDeviceInterfaceOn:
+		return true
+	case ActionTypeDeviceReboot:
 		return true
 	case ActionTypeReconnect:
 		return true
@@ -1159,6 +1168,36 @@ func (e ControllerFindingSide) Valid() bool {
 	case ControllerFindingSideController:
 		return true
 	case ControllerFindingSideFirewall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ControllerInterfaceKind.
+const (
+	ControllerInterfaceKindMobile  ControllerInterfaceKind = "mobile"
+	ControllerInterfaceKindNetwork ControllerInterfaceKind = "network"
+	ControllerInterfaceKindOther   ControllerInterfaceKind = "other"
+	ControllerInterfaceKindPort    ControllerInterfaceKind = "port"
+	ControllerInterfaceKindVpn     ControllerInterfaceKind = "vpn"
+	ControllerInterfaceKindWifi    ControllerInterfaceKind = "wifi"
+)
+
+// Valid indicates whether the value is a known member of the ControllerInterfaceKind enum.
+func (e ControllerInterfaceKind) Valid() bool {
+	switch e {
+	case ControllerInterfaceKindMobile:
+		return true
+	case ControllerInterfaceKindNetwork:
+		return true
+	case ControllerInterfaceKindOther:
+		return true
+	case ControllerInterfaceKindPort:
+		return true
+	case ControllerInterfaceKindVpn:
+		return true
+	case ControllerInterfaceKindWifi:
 		return true
 	default:
 		return false
@@ -6963,8 +7002,17 @@ type Action struct {
 	// Address Host, network or range to add to or remove from the object
 	Address *string `json:"address,omitempty"`
 
+	// Controller For device-interface-on, device-interface-off and device-reboot: the controller or device
+	Controller *string `json:"controller,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
+
+	// Device For device-reboot: hardware address or name of the device. Empty if the controller has only one
+	Device *string `json:"device,omitempty"`
+
+	// DeviceInterface For device-interface-on and device-interface-off: the interface there, by its ID or name from show controllers
+	DeviceInterface *string `json:"deviceInterface,omitempty"`
 
 	// Interface PPPoE, mobile or DHCP interface to reconnect
 	Interface *string `json:"interface,omitempty"`
@@ -6985,7 +7033,8 @@ type Action struct {
 	Text *string `json:"text,omitempty"`
 
 	// Type What to do. Turn-on and turn-off change whether an entry of the configuration is used, such as an interface or a
-	// policy. That is a commit of its own, which leaves your draft alone
+	// policy. That is a commit of its own, which leaves your draft alone. Those that start with device work on
+	// equipment linked under controller, without a commit
 	Type ActionType `json:"type"`
 
 	// Url Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key
@@ -7001,7 +7050,8 @@ type Action struct {
 type ActionKind string
 
 // ActionType What to do. Turn-on and turn-off change whether an entry of the configuration is used, such as an interface or a
-// policy. That is a commit of its own, which leaves your draft alone
+// policy. That is a commit of its own, which leaves your draft alone. Those that start with device work on
+// equipment linked under controller, without a commit
 type ActionType string
 
 // Address A named set of IPv4 and IPv6 addresses. Policies, NAT and routes refer to it by name, so
@@ -9359,7 +9409,7 @@ type Controller struct {
 	// Skip Differences that you want to keep. A scan still lists them, but does not choose them
 	Skip *[]string `json:"skip,omitempty"`
 
-	// Type UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+	// Type UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP take no change of VLANs
 	Type ControllerType `json:"type"`
 
 	// Username Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES
@@ -9371,7 +9421,7 @@ type Controller struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
-// ControllerType UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+// ControllerType UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP take no change of VLANs
 type ControllerType string
 
 // ControllerChanges defines model for ControllerChanges.
@@ -9386,8 +9436,11 @@ type ControllerEquipment struct {
 	Above *string `json:"above,omitempty"`
 
 	// AbovePort Port there
-	AbovePort *string                 `json:"abovePort,omitempty"`
-	Address   *string                 `json:"address,omitempty"`
+	AbovePort *string `json:"abovePort,omitempty"`
+	Address   *string `json:"address,omitempty"`
+
+	// CanReboot This firewall can restart it
+	CanReboot bool                    `json:"canReboot"`
 	Kind      ControllerEquipmentKind `json:"kind"`
 	Mac       string                  `json:"mac"`
 	Model     *string                 `json:"model,omitempty"`
@@ -9427,6 +9480,46 @@ type ControllerFinding struct {
 // ControllerFindingSide Where the setting is. A change on the firewall goes into the draft
 type ControllerFindingSide string
 
+// ControllerInterface defines model for ControllerInterface.
+type ControllerInterface struct {
+	Enabled bool `json:"enabled"`
+
+	// Equipment Hardware address of the device it belongs to. Empty for a Wi-Fi network of several access points
+	Equipment *string                 `json:"equipment,omitempty"`
+	Id        string                  `json:"id"`
+	Kind      ControllerInterfaceKind `json:"kind"`
+
+	// Locked Why it cannot be turned off here
+	Locked *string `json:"locked,omitempty"`
+	Name   string  `json:"name"`
+
+	// Port The port in the list of ports of that device
+	Port *string `json:"port,omitempty"`
+
+	// SwitchedBy What turned it on or off, such as watchdog line
+	SwitchedBy *string `json:"switchedBy,omitempty"`
+
+	// Up Whether it has a connection. Missing if the device does not tell
+	Up *bool `json:"up,omitempty"`
+
+	// Waiting An action still has to turn it on or off
+	Waiting *bool `json:"waiting,omitempty"`
+
+	// Wifi The entry in the list of Wi-Fi networks
+	Wifi *string `json:"wifi,omitempty"`
+}
+
+// ControllerInterfaceKind defines model for ControllerInterface.Kind.
+type ControllerInterfaceKind string
+
+// ControllerInterfaceChange defines model for ControllerInterfaceChange.
+type ControllerInterfaceChange struct {
+	Enabled bool `json:"enabled"`
+
+	// Interface Its ID
+	Interface string `json:"interface"`
+}
+
 // ControllerNetwork defines model for ControllerNetwork.
 type ControllerNetwork struct {
 	Name string `json:"name"`
@@ -9446,6 +9539,12 @@ type ControllerPort struct {
 
 	// Vlan Network of devices that do not use VLAN numbers. Zero is the network without a number
 	Vlan *int `json:"vlan,omitempty"`
+}
+
+// ControllerReboot defines model for ControllerReboot.
+type ControllerReboot struct {
+	// Device Hardware address or name of the device. It can be left out if there is only one
+	Device *string `json:"device,omitempty"`
 }
 
 // ControllerResult defines model for ControllerResult.
@@ -9477,12 +9576,15 @@ type ControllerStatus struct {
 	Equipment []ControllerEquipment `json:"equipment"`
 
 	// Error Why it does not work
-	Error    *string             `json:"error,omitempty"`
-	Name     string              `json:"name"`
-	Networks []ControllerNetwork `json:"networks"`
-	Product  *string             `json:"product,omitempty"`
+	Error *string `json:"error,omitempty"`
 
-	// ReadOnly This firewall only reads from it and changes nothing there
+	// Interfaces What can be turned on and off there
+	Interfaces []ControllerInterface `json:"interfaces"`
+	Name       string                `json:"name"`
+	Networks   []ControllerNetwork   `json:"networks"`
+	Product    *string               `json:"product,omitempty"`
+
+	// ReadOnly This firewall cannot change VLANs there
 	ReadOnly bool `json:"readOnly"`
 
 	// Seen Last answer
@@ -9498,9 +9600,12 @@ type ControllerStatusState string
 
 // ControllerWifi defines model for ControllerWifi.
 type ControllerWifi struct {
-	Enabled bool   `json:"enabled"`
-	Id      string `json:"id"`
-	Name    string `json:"name"`
+	Enabled bool `json:"enabled"`
+
+	// Fixed The VLAN cannot be changed here
+	Fixed *bool  `json:"fixed,omitempty"`
+	Id    string `json:"id"`
+	Name  string `json:"name"`
 
 	// Vlan Zero is the network without a number
 	Vlan int `json:"vlan"`
@@ -18532,8 +18637,14 @@ type InstallContainerAppJSONRequestBody = InstallRequest
 // ChangeControllerJSONRequestBody defines body for ChangeController for application/json ContentType.
 type ChangeControllerJSONRequestBody = ControllerChanges
 
+// SwitchControllerInterfaceJSONRequestBody defines body for SwitchControllerInterface for application/json ContentType.
+type SwitchControllerInterfaceJSONRequestBody = ControllerInterfaceChange
+
 // SetSwitchPortJSONRequestBody defines body for SetSwitchPort for application/json ContentType.
 type SetSwitchPortJSONRequestBody = SwitchPortChange
+
+// RebootControllerDeviceJSONRequestBody defines body for RebootControllerDevice for application/json ContentType.
+type RebootControllerDeviceJSONRequestBody = ControllerReboot
 
 // SetWifiNetworkJSONRequestBody defines body for SetWifiNetwork for application/json ContentType.
 type SetWifiNetworkJSONRequestBody = WifiChange
@@ -19293,6 +19404,26 @@ type ClientInterface interface {
 	// Corresponds with POST /controllers/{name}/changes (the `ChangeController` operationId).
 	ChangeController(ctx context.Context, name string, body ChangeControllerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SwitchControllerInterfaceWithBody Turn an interface of a linked device on or off
+	//
+	// Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+	// equipment cannot be turned off
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /controllers/{name}/interface (the `SwitchControllerInterface` operationId).
+	SwitchControllerInterfaceWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SwitchControllerInterface Turn an interface of a linked device on or off
+	//
+	// Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+	// equipment cannot be turned off
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /controllers/{name}/interface (the `SwitchControllerInterface` operationId).
+	SwitchControllerInterface(ctx context.Context, name string, body SwitchControllerInterfaceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SetSwitchPortWithBody Put a switch port into a VLAN
 	//
 	// Takes any type of body and a specified content type.
@@ -19306,6 +19437,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /controllers/{name}/port (the `SetSwitchPort` operationId).
 	SetSwitchPort(ctx context.Context, name string, body SetSwitchPortJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RebootControllerDeviceWithBody Restart a linked device
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /controllers/{name}/reboot (the `RebootControllerDevice` operationId).
+	RebootControllerDeviceWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RebootControllerDevice Restart a linked device
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /controllers/{name}/reboot (the `RebootControllerDevice` operationId).
+	RebootControllerDevice(ctx context.Context, name string, body RebootControllerDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ScanController Compare the settings of a controller or switch with what this firewall needs
 	//
@@ -22095,6 +22240,46 @@ func (c *Client) ChangeController(ctx context.Context, name string, body ChangeC
 	return c.Client.Do(req)
 }
 
+// SwitchControllerInterfaceWithBody Turn an interface of a linked device on or off
+//
+// Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+// equipment cannot be turned off
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /controllers/{name}/interface (the `SwitchControllerInterface` operationId).
+func (c *Client) SwitchControllerInterfaceWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSwitchControllerInterfaceRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SwitchControllerInterface Turn an interface of a linked device on or off
+//
+// Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+// equipment cannot be turned off
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /controllers/{name}/interface (the `SwitchControllerInterface` operationId).
+func (c *Client) SwitchControllerInterface(ctx context.Context, name string, body SwitchControllerInterfaceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSwitchControllerInterfaceRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SetSwitchPortWithBody Put a switch port into a VLAN
 //
 // Takes any type of body and a specified content type.
@@ -22119,6 +22304,40 @@ func (c *Client) SetSwitchPortWithBody(ctx context.Context, name string, content
 // Corresponds with POST /controllers/{name}/port (the `SetSwitchPort` operationId).
 func (c *Client) SetSwitchPort(ctx context.Context, name string, body SetSwitchPortJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetSwitchPortRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RebootControllerDeviceWithBody Restart a linked device
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /controllers/{name}/reboot (the `RebootControllerDevice` operationId).
+func (c *Client) RebootControllerDeviceWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRebootControllerDeviceRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RebootControllerDevice Restart a linked device
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /controllers/{name}/reboot (the `RebootControllerDevice` operationId).
+func (c *Client) RebootControllerDevice(ctx context.Context, name string, body RebootControllerDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRebootControllerDeviceRequest(c.Server, name, body)
 	if err != nil {
 		return nil, err
 	}
@@ -27655,6 +27874,53 @@ func NewChangeControllerRequestWithBody(server string, name string, contentType 
 	return req, nil
 }
 
+// NewSwitchControllerInterfaceRequest calls the generic SwitchControllerInterface builder with application/json body
+func NewSwitchControllerInterfaceRequest(server string, name string, body SwitchControllerInterfaceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSwitchControllerInterfaceRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewSwitchControllerInterfaceRequestWithBody constructs an http.Request for the SwitchControllerInterface method, with any body, and a specified content type
+func NewSwitchControllerInterfaceRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/controllers/" + pathParam0 + "/interface"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSetSwitchPortRequest calls the generic SetSwitchPort builder with application/json body
 func NewSetSwitchPortRequest(server string, name string, body SetSwitchPortJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -27683,6 +27949,53 @@ func NewSetSwitchPortRequestWithBody(server string, name string, contentType str
 	}
 
 	operationPath := "/controllers/" + pathParam0 + "/port"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRebootControllerDeviceRequest calls the generic RebootControllerDevice builder with application/json body
+func NewRebootControllerDeviceRequest(server string, name string, body RebootControllerDeviceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRebootControllerDeviceRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewRebootControllerDeviceRequestWithBody constructs an http.Request for the RebootControllerDevice method, with any body, and a specified content type
+func NewRebootControllerDeviceRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/controllers/" + pathParam0 + "/reboot"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -35041,6 +35354,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /controllers/{name}/changes (the `ChangeController` operationId).
 	ChangeControllerWithResponse(ctx context.Context, name string, body ChangeControllerJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeControllerResponse, error)
 
+	// SwitchControllerInterfaceWithBodyWithResponse Turn an interface of a linked device on or off
+	//
+	// Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+	// equipment cannot be turned off
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controllers/{name}/interface (the `SwitchControllerInterface` operationId).
+	SwitchControllerInterfaceWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SwitchControllerInterfaceResponse, error)
+
+	// SwitchControllerInterfaceWithResponse Turn an interface of a linked device on or off
+	//
+	// Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+	// equipment cannot be turned off
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controllers/{name}/interface (the `SwitchControllerInterface` operationId).
+	SwitchControllerInterfaceWithResponse(ctx context.Context, name string, body SwitchControllerInterfaceJSONRequestBody, reqEditors ...RequestEditorFn) (*SwitchControllerInterfaceResponse, error)
+
 	// SetSwitchPortWithBodyWithResponse Put a switch port into a VLAN
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -35054,6 +35387,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /controllers/{name}/port (the `SetSwitchPort` operationId).
 	SetSwitchPortWithResponse(ctx context.Context, name string, body SetSwitchPortJSONRequestBody, reqEditors ...RequestEditorFn) (*SetSwitchPortResponse, error)
+
+	// RebootControllerDeviceWithBodyWithResponse Restart a linked device
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controllers/{name}/reboot (the `RebootControllerDevice` operationId).
+	RebootControllerDeviceWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RebootControllerDeviceResponse, error)
+
+	// RebootControllerDeviceWithResponse Restart a linked device
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controllers/{name}/reboot (the `RebootControllerDevice` operationId).
+	RebootControllerDeviceWithResponse(ctx context.Context, name string, body RebootControllerDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*RebootControllerDeviceResponse, error)
 
 	// ScanControllerWithResponse Compare the settings of a controller or switch with what this firewall needs
 	//
@@ -39285,6 +39632,47 @@ func (r ChangeControllerResponse) ContentType() string {
 	return ""
 }
 
+type SwitchControllerInterfaceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SwitchControllerInterfaceResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SwitchControllerInterfaceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SwitchControllerInterfaceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SwitchControllerInterfaceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SwitchControllerInterfaceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SetSwitchPortResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39320,6 +39708,47 @@ func (r SetSwitchPortResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetSwitchPortResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RebootControllerDeviceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RebootControllerDeviceResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RebootControllerDeviceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RebootControllerDeviceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RebootControllerDeviceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RebootControllerDeviceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -48537,6 +48966,38 @@ func (c *ClientWithResponses) ChangeControllerWithResponse(ctx context.Context, 
 	return ParseChangeControllerResponse(rsp)
 }
 
+// SwitchControllerInterfaceWithBodyWithResponse Turn an interface of a linked device on or off
+//
+// Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+// equipment cannot be turned off
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controllers/{name}/interface (the `SwitchControllerInterface` operationId).
+func (c *ClientWithResponses) SwitchControllerInterfaceWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SwitchControllerInterfaceResponse, error) {
+	rsp, err := c.SwitchControllerInterfaceWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSwitchControllerInterfaceResponse(rsp)
+}
+
+// SwitchControllerInterfaceWithResponse Turn an interface of a linked device on or off
+//
+// Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+// equipment cannot be turned off
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controllers/{name}/interface (the `SwitchControllerInterface` operationId).
+func (c *ClientWithResponses) SwitchControllerInterfaceWithResponse(ctx context.Context, name string, body SwitchControllerInterfaceJSONRequestBody, reqEditors ...RequestEditorFn) (*SwitchControllerInterfaceResponse, error) {
+	rsp, err := c.SwitchControllerInterface(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSwitchControllerInterfaceResponse(rsp)
+}
+
 // SetSwitchPortWithBodyWithResponse Put a switch port into a VLAN
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -48561,6 +49022,32 @@ func (c *ClientWithResponses) SetSwitchPortWithResponse(ctx context.Context, nam
 		return nil, err
 	}
 	return ParseSetSwitchPortResponse(rsp)
+}
+
+// RebootControllerDeviceWithBodyWithResponse Restart a linked device
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controllers/{name}/reboot (the `RebootControllerDevice` operationId).
+func (c *ClientWithResponses) RebootControllerDeviceWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RebootControllerDeviceResponse, error) {
+	rsp, err := c.RebootControllerDeviceWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRebootControllerDeviceResponse(rsp)
+}
+
+// RebootControllerDeviceWithResponse Restart a linked device
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controllers/{name}/reboot (the `RebootControllerDevice` operationId).
+func (c *ClientWithResponses) RebootControllerDeviceWithResponse(ctx context.Context, name string, body RebootControllerDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*RebootControllerDeviceResponse, error) {
+	rsp, err := c.RebootControllerDevice(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRebootControllerDeviceResponse(rsp)
 }
 
 // ScanControllerWithResponse Compare the settings of a controller or switch with what this firewall needs
@@ -53302,6 +53789,35 @@ func ParseChangeControllerResponse(rsp *http.Response) (*ChangeControllerRespons
 	return response, nil
 }
 
+// ParseSwitchControllerInterfaceResponse parses an HTTP response from a SwitchControllerInterfaceWithResponse call
+func ParseSwitchControllerInterfaceResponse(rsp *http.Response) (*SwitchControllerInterfaceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SwitchControllerInterfaceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSetSwitchPortResponse parses an HTTP response from a SetSwitchPortWithResponse call
 func ParseSetSwitchPortResponse(rsp *http.Response) (*SetSwitchPortResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -53311,6 +53827,35 @@ func ParseSetSwitchPortResponse(rsp *http.Response) (*SetSwitchPortResponse, err
 	}
 
 	response := &SetSwitchPortResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRebootControllerDeviceResponse parses an HTTP response from a RebootControllerDeviceWithResponse call
+func ParseRebootControllerDeviceResponse(rsp *http.Response) (*RebootControllerDeviceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RebootControllerDeviceResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -59111,9 +59656,15 @@ type ServerInterface interface {
 	// ChangeController Make the chosen changes on a controller or switch
 	// (POST /controllers/{name}/changes)
 	ChangeController(w http.ResponseWriter, r *http.Request, name string)
+	// SwitchControllerInterface Turn an interface of a linked device on or off
+	// (POST /controllers/{name}/interface)
+	SwitchControllerInterface(w http.ResponseWriter, r *http.Request, name string)
 	// SetSwitchPort Put a switch port into a VLAN
 	// (POST /controllers/{name}/port)
 	SetSwitchPort(w http.ResponseWriter, r *http.Request, name string)
+	// RebootControllerDevice Restart a linked device
+	// (POST /controllers/{name}/reboot)
+	RebootControllerDevice(w http.ResponseWriter, r *http.Request, name string)
 	// ScanController Compare the settings of a controller or switch with what this firewall needs
 	// (POST /controllers/{name}/scan)
 	ScanController(w http.ResponseWriter, r *http.Request, name string)
@@ -60721,6 +61272,32 @@ func (siw *ServerInterfaceWrapper) ChangeController(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// SwitchControllerInterface operation middleware
+func (siw *ServerInterfaceWrapper) SwitchControllerInterface(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SwitchControllerInterface(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetSwitchPort operation middleware
 func (siw *ServerInterfaceWrapper) SetSwitchPort(w http.ResponseWriter, r *http.Request) {
 
@@ -60738,6 +61315,32 @@ func (siw *ServerInterfaceWrapper) SetSwitchPort(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetSwitchPort(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RebootControllerDevice operation middleware
+func (siw *ServerInterfaceWrapper) RebootControllerDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RebootControllerDevice(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -64905,6 +65508,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controllers/{name}/changes", wrapper.ChangeController)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controllers/{name}/port", wrapper.SetSwitchPort)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controllers/{name}/wifi", wrapper.SetWifiNetwork)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controllers/{name}/interface", wrapper.SwitchControllerInterface)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controllers/{name}/reboot", wrapper.RebootControllerDevice)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/devices/search", wrapper.SearchDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices/traffic", wrapper.GetDeviceFlows)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/network-map", wrapper.GetNetworkMap)
@@ -67167,6 +67772,40 @@ func (response ChangeControllerdefaultJSONResponse) VisitChangeControllerRespons
 	return err
 }
 
+type SwitchControllerInterfaceRequestObject struct {
+	Name string `json:"name"`
+	Body *SwitchControllerInterfaceJSONRequestBody
+}
+
+type SwitchControllerInterfaceResponseObject interface {
+	VisitSwitchControllerInterfaceResponse(w http.ResponseWriter) error
+}
+
+type SwitchControllerInterface204Response struct {
+}
+
+func (response SwitchControllerInterface204Response) VisitSwitchControllerInterfaceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SwitchControllerInterfacedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SwitchControllerInterfacedefaultJSONResponse) VisitSwitchControllerInterfaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetSwitchPortRequestObject struct {
 	Name string `json:"name"`
 	Body *SetSwitchPortJSONRequestBody
@@ -67190,6 +67829,40 @@ type SetSwitchPortdefaultJSONResponse struct {
 }
 
 func (response SetSwitchPortdefaultJSONResponse) VisitSetSwitchPortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RebootControllerDeviceRequestObject struct {
+	Name string `json:"name"`
+	Body *RebootControllerDeviceJSONRequestBody
+}
+
+type RebootControllerDeviceResponseObject interface {
+	VisitRebootControllerDeviceResponse(w http.ResponseWriter) error
+}
+
+type RebootControllerDevice204Response struct {
+}
+
+func (response RebootControllerDevice204Response) VisitRebootControllerDeviceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RebootControllerDevicedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RebootControllerDevicedefaultJSONResponse) VisitRebootControllerDeviceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -74004,9 +74677,15 @@ type StrictServerInterface interface {
 	// ChangeController Make the chosen changes on a controller or switch
 	// (POST /controllers/{name}/changes)
 	ChangeController(ctx context.Context, request ChangeControllerRequestObject) (ChangeControllerResponseObject, error)
+	// SwitchControllerInterface Turn an interface of a linked device on or off
+	// (POST /controllers/{name}/interface)
+	SwitchControllerInterface(ctx context.Context, request SwitchControllerInterfaceRequestObject) (SwitchControllerInterfaceResponseObject, error)
 	// SetSwitchPort Put a switch port into a VLAN
 	// (POST /controllers/{name}/port)
 	SetSwitchPort(ctx context.Context, request SetSwitchPortRequestObject) (SetSwitchPortResponseObject, error)
+	// RebootControllerDevice Restart a linked device
+	// (POST /controllers/{name}/reboot)
+	RebootControllerDevice(ctx context.Context, request RebootControllerDeviceRequestObject) (RebootControllerDeviceResponseObject, error)
 	// ScanController Compare the settings of a controller or switch with what this firewall needs
 	// (POST /controllers/{name}/scan)
 	ScanController(ctx context.Context, request ScanControllerRequestObject) (ScanControllerResponseObject, error)
@@ -76036,6 +76715,39 @@ func (sh *strictHandler) ChangeController(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// SwitchControllerInterface operation middleware
+func (sh *strictHandler) SwitchControllerInterface(w http.ResponseWriter, r *http.Request, name string) {
+	var request SwitchControllerInterfaceRequestObject
+
+	request.Name = name
+
+	var body SwitchControllerInterfaceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SwitchControllerInterface(ctx, request.(SwitchControllerInterfaceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SwitchControllerInterface")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SwitchControllerInterfaceResponseObject); ok {
+		if err := validResponse.VisitSwitchControllerInterfaceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SetSwitchPort operation middleware
 func (sh *strictHandler) SetSwitchPort(w http.ResponseWriter, r *http.Request, name string) {
 	var request SetSwitchPortRequestObject
@@ -76062,6 +76774,39 @@ func (sh *strictHandler) SetSwitchPort(w http.ResponseWriter, r *http.Request, n
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetSwitchPortResponseObject); ok {
 		if err := validResponse.VisitSetSwitchPortResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RebootControllerDevice operation middleware
+func (sh *strictHandler) RebootControllerDevice(w http.ResponseWriter, r *http.Request, name string) {
+	var request RebootControllerDeviceRequestObject
+
+	request.Name = name
+
+	var body RebootControllerDeviceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RebootControllerDevice(ctx, request.(RebootControllerDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RebootControllerDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RebootControllerDeviceResponseObject); ok {
+		if err := validResponse.VisitRebootControllerDeviceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

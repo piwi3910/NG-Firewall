@@ -19,6 +19,7 @@ func TestSonic(t *testing.T) {
 	const root = "/restconf/data/"
 	vlans := []string{`{"name":"Vlan10","vlanid":10,"description":"office"}`}
 	trunk, lldp, ntp := "10", false, ""
+	on := true
 	var calls []string
 	x := at(t, http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		if u, p, _ := q.BasicAuth(); u != "admin" || p != "secret" {
@@ -34,6 +35,8 @@ func TestSonic(t *testing.T) {
 			switch {
 			case path == "openconfig-interfaces:interfaces":
 				vlans = append(vlans, `{"name":"Vlan30","vlanid":30}`)
+			case path == "openconfig-interfaces:interfaces/interface=Eth1%2F2/config":
+				on = strings.Contains(string(b), `{"enabled":true}`)
 			case strings.Contains(string(b), "trunk-vlans"):
 				trunk = `10,"30..31"`
 			case strings.HasPrefix(path, "openconfig-lldp"):
@@ -48,7 +51,7 @@ func TestSonic(t *testing.T) {
 			"sonic-device-metadata:sonic-device-metadata/DEVICE_METADATA/DEVICE_METADATA_LIST=localhost": `{"sonic-device-metadata:DEVICE_METADATA_LIST":[{"hostname":"leaf","hwsku":"Example-48","mac":"02:cc:00:00:00:01"}]}`,
 			"openconfig-interfaces:interfaces": `{"openconfig-interfaces:interfaces":{"interface":[{"name":"Vlan10"},{"name":"eth0"},
 				{"name":"Eth1/1","state":{"oper-status":"UP"},"openconfig-if-ethernet:ethernet":{"openconfig-vlan:switched-vlan":{"config":{"trunk-vlans":[` + trunk + `]}}}},
-				{"name":"Eth1/2","state":{"oper-status":"UP"},"openconfig-if-ethernet:ethernet":{"openconfig-vlan:switched-vlan":{"config":{"access-vlan":10}}}},{"name":"Eth1/3","state":{"oper-status":"DOWN"}}]}}`,
+				{"name":"Eth1/2","config":{"enabled":` + fmt.Sprint(on) + `},"state":{"oper-status":"UP"},"openconfig-if-ethernet:ethernet":{"openconfig-vlan:switched-vlan":{"config":{"access-vlan":10}}}},{"name":"Eth1/3","state":{"oper-status":"DOWN"}}]}}`,
 			"sonic-vlan:sonic-vlan": `{"sonic-vlan:sonic-vlan":{"VLAN":{"VLAN_LIST":[` + strings.Join(vlans, ",") + `]}}}`,
 			"openconfig-network-instance:network-instances/network-instance=default/fdb/mac-table/entries": `{"openconfig-network-instance:entries":{"entry":[
 				{"mac-address":"02:00:00:00:00:01","vlan":10,"interface":{"interface-ref":{"state":{"interface":"Eth1/1"}}}},{"mac-address":"02:bb:00:00:00:01","vlan":10,"interface":{"interface-ref":{"config":{"interface":"Eth1/2"}}}}]}}`,
@@ -83,6 +86,12 @@ func TestSonic(t *testing.T) {
 	}
 	if err := m.SetPort(t.Context(), x, needs, "02:cc:00:00:00:01", "Eth1/2", 30); err != nil || !strings.HasSuffix(calls[len(calls)-1], `{"access-vlan":30}}`) {
 		t.Errorf("%v %q", err, calls[len(calls)-1])
+	}
+	if err := m.Switch(t.Context(), x, needs, "Eth1/2", false); err != nil || on || !strings.HasSuffix(calls[len(calls)-1], `/config {"openconfig-interfaces:config":{"enabled":false}}`) {
+		t.Errorf("%v %q", err, calls[len(calls)-1])
+	}
+	if err := m.Restart(t.Context(), x, needs, ""); err == nil || !strings.Contains(err.Error(), "cannot restart leaf") {
+		t.Errorf("a restart that SONiC does not offer: %v", err)
 	}
 	x.Password = model.Ptr("wrong")
 	if _, err := Open(t.Context(), x); err == nil || !strings.Contains(err.Error(), "refused the user name") {
