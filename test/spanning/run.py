@@ -51,6 +51,10 @@ def states(*names, bridge="fw0"):
     return [port(n, bridge).get("state") for n in names]
 
 
+def kernel_states(*names):
+    return [int(open(f"/sys/class/net/{n}/brport/state").read()) for n in names]
+
+
 def write(*bridges):
     with open(plan, "w") as f:
         json.dump(bridges, f)
@@ -87,7 +91,7 @@ def stop():
 
 def said():
     if systemd:
-        return sh(f"journalctl -u {UNIT} -o cat -n 60", check=False)
+        return sh(f"journalctl -u {UNIT} -o short-precise --no-hostname -n 60", check=False)
     log.seek(0)
     return log.read()[-4000:]
 
@@ -208,8 +212,12 @@ def t_managed_switch(protocol="rstp"):
     network(peer="here")
     sh("ip link add name f3 type veth peer name s3; ip link set s3 netns net; ip link set f3 master sw0 up; ip -n net addr add 10.9.9.2/24 dev s3; ip -n net link set s3 up")
     write(bridge(f1={}, f2={}), bridge("sw0", protocol, 4096, s1={}, s2={}, f3={"edge": True}))
+    began = time.time()
     start()
+    wait(lambda: 4 in kernel_states("f1", "f2"), "the loop to be closed")
+    closed = time.time() - began
     wait(lambda: [port(x).get("role") for x in ("f1", "f2")] == ["root", "alternate"], "a root port and a spare one")
+    settled = time.time() - began
     s = status()["fw0"]
     assert not s["root"] and s["rootId"].startswith("4096/") and s["rootPort"] == "f1", s
     assert port("f1")["neighbor"] == "rstp", port("f1")
@@ -220,7 +228,7 @@ def t_managed_switch(protocol="rstp"):
     back = lost(lambda: sh("ip link set s1 up"), 5)
     wait(lambda: port("f1").get("role") == "root", "the first cable to be in use again")
     assert back < 10, f"{back} pings lost when the cable came back"
-    return f"{n * 50} ms without traffic when a cable fails, {back * 50} ms when it is back"
+    return f"loop closed {closed:.1f} s after the start, root known after {settled:.1f} s, {n * 50} ms without traffic when a cable fails, {back * 50} ms when it is back"
 
 
 def t_mstp():
@@ -306,12 +314,16 @@ def t_kernel():
     for _ in range(5000):
         s.send(b"\xff" * 6 + b"\x02" + bytes(5) + b"\x88\xb5" + bytes(1000))
     assert storm() > 1000, "no storm without a spanning tree"
+    began = time.time()
     start()
     wait(lambda: "error" in status().get("fw0", {}), "the service")
+    known = time.time() - began
     assert storm() < 50, "the loop was not closed at once"
     wait(one_way, "STP of the kernel", 20)
+    settled = time.time() - began
     assert storm() < 50
     os.chmod(HELPER, 0o700)
+    return f"the service knows after {known:.1f} s, one port forwards after {settled:.1f} s"
 
 
 def t_older():

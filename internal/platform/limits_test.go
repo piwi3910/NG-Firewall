@@ -35,16 +35,18 @@ func TestReserve(t *testing.T) {
 func TestScarce(t *testing.T) {
 	const gb = int64(1) << 30
 	for _, x := range []struct {
-		a            allocation
-		volumes, all bool
+		a                  allocation
+		tidy, volumes, all bool
 	}{
-		{allocation{90 * gb, 0, gb / 4, 8 * gb}, false, false},
-		{allocation{98 * gb, 0, gb / 4, gb}, true, false},
-		{allocation{99 * gb, 0, gb / 4, 0}, true, true},
-		{allocation{99 * gb, 0, 2 * gb, -1}, false, false}, // enough where they are
+		{allocation{files: 90 * gb, loose: 50 * gb, names: gb / 4, open: 8 * gb}, false, false, false},
+		{allocation{files: 96 * gb, loose: 50 * gb, names: gb / 4, open: 3 * gb}, true, false, false},
+		{allocation{files: 98 * gb, loose: 50 * gb, names: gb / 4, open: gb}, true, true, false},
+		{allocation{files: 98 * gb, loose: gb, names: gb / 4, open: gb}, false, true, false},
+		{allocation{files: 99 * gb, loose: 50 * gb, names: gb / 4}, true, true, true},
+		{allocation{files: 99 * gb, names: 3 * gb, open: -1}, false, false, false}, // enough where they are
 	} {
-		if v, all := x.a.scarce(100 * gb); v != x.volumes || all != x.all {
-			t.Errorf("%+v: %v %v", x.a, v, all)
+		if tidy, v, all := x.a.scarce(100 * gb); tidy != x.tidy || v != x.volumes || all != x.all {
+			t.Errorf("%+v: %v %v %v", x.a, tidy, v, all)
 		}
 	}
 }

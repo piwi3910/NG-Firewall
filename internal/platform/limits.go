@@ -114,6 +114,7 @@ type room struct {
 	quota string            // where the kernel shows what each group uses
 
 	tidying *atomic.Bool
+	since   time.Time // when it was set up
 }
 
 // reserve is how much of a disk containers must leave: a tenth, 3 to 20 GB, but not more
@@ -157,7 +158,7 @@ func (r *room) usage(id string) (quotaUse, error) {
 
 // setUp makes the group and finds out where the kernel shows its use.
 func (r *room) setUp(ctx context.Context, volumes, kubernetes string) error {
-	r.ids, r.tidying = map[string]string{}, &atomic.Bool{}
+	r.ids, r.tidying, r.since = map[string]string{}, &atomic.Bool{}, time.Now()
 	for _, dir := range []string{volumes, kubernetes} {
 		out, err := btrfs(ctx, "inspect-internal", "rootid", dir)
 		if err != nil {
@@ -235,10 +236,10 @@ func allocated(quota string, total int64) (allocation, error) {
 
 // scarce reports how much room there is for names and small files, of which Btrfs keeps two
 // copies. Without any, it makes the whole disk read-only, also when there is a lot of room
-// for large files.
-func (a allocation) scarce(total int64) (volumes, all bool) {
-	room := a.names + max(a.open, 0)/2
-	return room < reserve(total)/8, room < reserve(total)/16
+// for large files. tidy is set earlier, when moving files together can prevent that.
+func (a allocation) scarce(total int64) (tidy, volumes, all bool) {
+	room, r := a.names+max(a.open, 0)/2, reserve(total)
+	return room < r/4 && (a.loose >= 2<<30 || a.loose >= a.files/8 && a.loose > 0), room < r/8, room < r/16
 }
 
 // commitReleased writes everything to the disk as soon as Btrfs gives up room that was for
@@ -275,10 +276,13 @@ func commitReleased(ctx context.Context, dir string) {
 	}
 }
 
+// settle is how long files may be moved together after a start before writing is refused.
+var settle = 10 * time.Minute
+
 // tidy moves files together, which gives back the pieces of the disk that are nearly empty.
 // Btrfs itself only does that with those that are quite empty.
-func (r *room) tidy(a allocation) {
-	if a.loose < 2<<30 && a.loose < a.files/8 || !r.tidying.CompareAndSwap(false, true) {
+func (r *room) tidy() {
+	if !r.tidying.CompareAndSwap(false, true) {
 		return
 	}
 	go func() {
@@ -329,16 +333,19 @@ func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
 	if err != nil {
 		return err
 	}
+	tidy, scarce, very := a.scarce(total)
+	if tidy {
+		r.tidy()
+		// A virtual machine pauses when it cannot write. On a disk that was like this already
+		// when we started, that only happens if tidying up does not help.
+		scarce = scarce && (very || time.Since(r.since) > settle)
+	}
 	// Nothing may be added then, only deleted.
-	scarce, very := a.scarce(total)
 	if scarce {
 		forVolumes = one.used
 	}
 	if very {
 		forAll = all.used
-	}
-	if scarce {
-		r.tidy(a)
 	}
 	r.full = isFull(all, forAll)
 	step := reserve(total) / 16
