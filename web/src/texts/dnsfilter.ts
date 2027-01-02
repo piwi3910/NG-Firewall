@@ -17,7 +17,7 @@ export const texts = {
   suspiciousAction: { doc: "dns-filtering#suspicious-questions", text: 
       "Response to DNS tunneling and domain generation algorithms (DGA):\n" +
       "- Alert: lists the device and sends a notification. This is the default\n" +
-      "- Block: also blocks the domain of a tunnel, for all clients. DGA names do not resolve anyway\n" +
+      "- Alert and block the domain: also blocks the domain of a tunnel, for all clients. DGA names do not resolve anyway\n" +
       "\n" +
       "Quarantine can isolate the device as well.",
   },
@@ -26,7 +26,7 @@ export const texts = {
   allow: { doc: "dns-filtering", text: "Allowlist: domains with all their subdomains that are never blocked, whatever category or list contains them." },
   answer: { doc: "dns-filtering", text: 
       "Answer for a blocked name:\n" +
-      "- `0.0.0.0` and `::`: clients give up at once. This is the default\n" +
+      "- Null address (`0.0.0.0`, `::`): clients give up at once. This is the default\n" +
       "- NXDOMAIN: the name does not exist\n" +
       "- REFUSED: some clients then ask another DNS server",
   },

@@ -3,6 +3,13 @@ import type { Topic } from "../help";
 /** Help behind the question marks of pages/decryption.tsx. */
 export const texts = {
   sslInspection: { doc: "decryption", text: "TLS inspection: validates certificates, or decrypts connections so that intrusion prevention, malware scanning and the AI gateway see their content. Policies choose the traffic." },
+  inboundSetup: {
+    doc: "decryption#open-connections-to-your-own-servers",
+    text:
+      "Decrypts connections to your own servers with the certificate and private key of the server, so clients need no CA certificate.\n" +
+      "- Websites: send them to a load balancer in the policy. It terminates TLS, and the web application firewall inspects the requests\n" +
+      "- Servers behind a port forward: import their certificate and private key under Certificates, and choose Inbound SSL inspection in the policy",
+  },
   off: { doc: "decryption", text: "TLS connections pass unchanged. The firewall sees only the destination and the server name." },
   certificateInspection: { doc: "decryption#check-certificates-only", text: "Certificate inspection: blocks servers with an expired, untrusted or wrong certificate. Nothing is decrypted, and clients need no setup." },
   fullSslInspection: { doc: "decryption#open-connections", text: "Deep inspection: decrypts and re-encrypts connections (man in the middle). All clients have to trust the CA certificate of this firewall. Check whether the law requires you to inform users." },

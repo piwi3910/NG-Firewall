@@ -10,8 +10,8 @@ export const texts = {
   all: { doc: "central-management", text: "Applies to all managed firewalls, including those that join later." },
   firewalls: { doc: "central-management", text: "Managed firewalls to which this configuration applies." },
   onConflict: { doc: "central-management", text: 
-      "- Central wins: the settings cannot be changed on the firewall, and shared policies come before local ones. This is the default\n" +
-      "- Local wins: the settings are only defaults, and shared policies come after local ones",
+      "- Enforce: the settings cannot be changed on the firewall, and shared policies come before local ones. This is the default\n" +
+      "- Default: the settings are only defaults, and shared policies come after local ones",
   },
   disabled: { doc: "turning-off", text: "Withdraws the configuration from the firewalls without deleting it." },
   port: { doc: "central-management", text: "TCP port of the server, 1 to 65535. The default is 8444. The zone of the managed firewalls needs `central` in its management access." },

@@ -66,7 +66,7 @@ export const texts = {
   anyCertificate: { doc: "vpn#connect-to-an-openvpn-server", text: "Skips the check that the certificate is marked for a server (`remote-cert-tls server`). Only for old servers. Without the check, another client of the same VPN can impersonate the server." },
   encryption: { doc: "vpn#connect-another-firewall", text: 
       "Cipher suites for IKE and ESP:\n" +
-      "- Modern: AES-GCM with elliptic-curve key exchange. Default for site-to-site\n" +
+      "- Strong: AES-GCM with elliptic-curve key exchange. Default for site-to-site\n" +
       "- Compatible: also AES-CBC with SHA-256 and DH group 14. Default for remote access, as some built-in clients need it",
   },
   postQuantum: { doc: "vpn#protection-from-quantum-computers", text: 

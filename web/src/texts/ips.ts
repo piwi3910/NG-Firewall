@@ -20,9 +20,9 @@ export const texts = {
   exceptions: { doc: "intrusion-prevention", text: "Changes the action of single signatures, for example to suppress a false positive." },
   signature: { doc: "intrusion-prevention", text: "Signature ID (SID). It is in the log entry of the alert." },
   action: { doc: "intrusion-prevention", text: 
-      "- Ignore: turns the signature off\n" +
-      "- Detect: alert only\n" +
-      "- Block: drops the traffic where the policy blocks, whatever the severity is",
+      "- Off: turns the signature off\n" +
+      "- Detect (IDS): alert only\n" +
+      "- Prevent (IPS): drops the traffic where the policy blocks, whatever the severity is",
   },
   policies: { doc: "intrusion-prevention", text: "Setting of each policy for intrusion prevention. Policies that follow their zones use the zone defaults on the page Policies." },
 } satisfies Record<string, Topic>;

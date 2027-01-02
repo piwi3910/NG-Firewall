@@ -40,9 +40,9 @@ export const texts = {
       "- Recursive: resolves names from the root servers down. No single provider sees all queries, but the first answer takes longer",
   },
   resolverStrategy: { doc: "dns-filtering", text: 
-      "- In order: the first upstream, and the next one if it fails. This is the default\n" +
-      "- Fastest: the one with the lowest latency\n" +
-      "- Parallel: several at once, the first answer is used. Fast, but multiplies the queries",
+      "- Failover: the first upstream, and the next one if it fails. This is the default\n" +
+      "- Lowest latency: the one with the lowest latency\n" +
+      "- Parallel queries: several at once, the first answer is used. Fast, but multiplies the queries",
   },
   resolverParallelMax: { doc: "dns-filtering", text: "Maximum number of upstreams that are queried at the same time. 0, the default, means all." },
   dnssecValidation: { doc: "dns-filtering", text: "Validates DNSSEC signatures and answers SERVFAIL if one is wrong, which stops forged answers. Domains without signatures still resolve. Internal domains that are not signed may need a negative trust anchor." },

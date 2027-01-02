@@ -10,7 +10,7 @@ export const texts = {
       "Triggers:\n" +
       "- Attack: intrusion prevention finds an attack from the device\n" +
       "- Threat: it contacts an address on a threat feed\n" +
-      "- Decoy: it connects to a decoy\n" +
+      "- Honeypot: it connects to a honeypot\n" +
       "- DNS: tunneling or generated names\n" +
       "- Country and volume: unusual behaviour\n" +
       "- Scan: many hosts or ports\n" +

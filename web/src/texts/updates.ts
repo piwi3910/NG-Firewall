@@ -16,7 +16,7 @@ export const texts = {
   checkDays: { doc: "updates#set-times-and-automatic-updates", text: "Weekdays on which it checks. Empty means every day." },
   checkDuring: { doc: "time-ranges", text: "Checks only within these time ranges, in place of a time." },
   automatic: { doc: "updates#set-times-and-automatic-updates", text: 
-      "- Notify: the default\n" +
+      "- Notify only: the default\n" +
       "- Install: installs updates that need no restart, and prepares the others until you restart\n" +
       "- Install and restart: also restarts, which interrupts all traffic for some minutes\n" +
       "\n" +

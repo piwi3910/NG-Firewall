@@ -6,8 +6,8 @@ export const texts = {
   downloadMbit: { doc: "bandwidth", text: "Maximum rate towards the side that opened the connection, in Mbit/s, 1 to 100000. For a client that opens connections to the internet this is its download. Empty sets no limit." },
   uploadMbit: { doc: "bandwidth", text: "Maximum rate from the side that opened the connection, in Mbit/s, 1 to 100000. For a client that opens connections to the internet this is its upload. Empty sets no limit." },
   share: { doc: "bandwidth#limit-each-device", text: 
-      "- All connections together: every policy with this profile shares one limit\n" +
-      "- Each: every source address gets the full rate for itself",
+      "- Shared by all sessions: every policy with this profile shares one limit\n" +
+      "- Per source IP: every source address gets the full rate for itself",
   },
   priority: { doc: "bandwidth#how-it-works", text: 
       "Queue for the traffic while a shaped WAN interface is congested, in both directions. Low suits backups and downloads, high video, and highest voice. Without one, the DSCP value of the packets decides.\n" +

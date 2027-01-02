@@ -5,7 +5,7 @@ export const texts = {
   senderUse: { doc: "policies#source-nat", text: 
       "- Masquerade: translates to the address of the outgoing interface, also if it changes\n" +
       "- Static: translates to a fixed address\n" +
-      "- None: keeps the original source address, for example towards a VPN\n" +
+      "- No source NAT: keeps the original source address, for example towards a VPN\n" +
       "\n" +
       "The zone default masquerades IPv4 towards external zones. IPv6 is not translated by default.",
   },
@@ -21,8 +21,8 @@ export const texts = {
   wayOutStrict: { doc: "sd-wan", text: "Drops the traffic while this path is down. Without it, the traffic falls back to the routing table. Use it for traffic that must never leave another way, for example outside a VPN." },
   ips: { doc: "intrusion-prevention", text: 
       "- Detect: raises an alert\n" +
-      "- Block: also drops connections with attacks, from the severity in the settings on\n" +
-      "- Off: no inspection\n" +
+      "- Prevent: also drops connections with attacks, from the severity in the settings on\n" +
+      "- Disabled: no inspection\n" +
       "\n" +
       "Encrypted content is visible only with SSL inspection.",
   },
@@ -45,16 +45,16 @@ export const texts = {
   sendToPath: { doc: "published-services#one-website-several-policies", text: "Matches only requests below this path, such as `/shop`. Empty matches all. With several policies for one hostname, each path can have other servers and users." },
   sendToRedirectHttp: { doc: "published-services#a-website", text: "Also listens on port 80 and redirects to HTTPS. Recommended, as browsers and old links often start with HTTP." },
   webApplicationFirewallWaf: { doc: "web-firewall", text: "Inspects HTTP requests for attacks such as SQL injection and cross-site scripting, with the OWASP Core Rule Set. Needs the reverse proxy in the same policy." },
-  webFirewallMode: { doc: "web-firewall", text: "Detect logs attacks without blocking, to find false positives first. Block answers them with an error." },
+  webFirewallMode: { doc: "web-firewall", text: "Detect logs attacks without blocking, to find false positives first. Prevent answers them with an error." },
   webFirewallProfile: { doc: "web-firewall", text: "WAF profile with paranoia level, limits and exceptions. The default profile is level 1 without exceptions." },
   preAuthentication: { doc: "visitor-sign-in", text: "Users sign in at the firewall before any request reaches the server. The users and groups of the policy decide who is authorised. Needs the reverse proxy with HTTPS." },
-  signInEnabled: { doc: "visitor-sign-in", text: "Shows the sign-in page of the firewall, with the methods that are set up under Sign-in, including single sign-on and MFA." },
+  signInEnabled: { doc: "visitor-sign-in", text: "Shows the sign-in page of the firewall, with the methods that are set up on the page Authentication, including single sign-on and MFA." },
   signInOpenPaths: { doc: "visitor-sign-in#apps-that-cannot-show-a-page", text: "Paths that bypass authentication, with everything below them, such as `/api/webhook`. For apps and webhooks that cannot show a sign-in page. They are open to everyone." },
   signInPortal: { doc: "ssl-vpn#what-can-be-on-it", text: "Lists the server on the SSL VPN portal for authorised users. They then authenticate there." },
   malwareScanning: { doc: "malware-scanning", text: "Scans downloads for malware with ClamAV. Those over HTTPS are scanned only if the SSL inspection of this policy decrypts them." },
   antivirus: { doc: "malware-scanning#what-happens-to-a-file", text: 
       "- Detect: logs malware and lets it pass\n" +
-      "- Block: stops the download and shows a block page",
+      "- Block file: stops the download and shows a block page",
   },
   webFilter: { doc: "web-filter", text: "Applies a web filter profile, which blocks or allows websites by category and domain. It works by TLS server name, without decryption." },
   webFilter2: { doc: "web-filter", text: "Web filter profile. Without one, all websites are allowed that the policy allows." },
@@ -62,7 +62,7 @@ export const texts = {
   tls: { doc: "decryption", text: 
       "- Certificate inspection: blocks servers with an invalid certificate, without decrypting\n" +
       "- Full inspection: decrypts outbound connections. Clients have to trust the CA of the firewall\n" +
-      "- Inbound: decrypts connections to your own servers, with their certificate\n" +
+      "- Inbound inspection: decrypts connections to your own servers, with their certificate\n" +
       "\n" +
       "Decryption takes effect only together with intrusion prevention or malware scanning.",
   },
@@ -81,7 +81,7 @@ export const texts = {
   guardScans: { doc: "limits#the-limits", text: "Maximum number of different destinations per minute for each source. Every combination of address and port counts once. More indicate a scan. A single web page can contact dozens." },
   guardThen: { doc: "limits#the-limits", text: 
       "- Drop excess: refuses only the connections above the limit. This is the default\n" +
-      "- Block: refuses all new connections of the source from this zone for some time",
+      "- Block source IP: refuses all new connections of the source from this zone for some time",
   },
   guardMinutes: { doc: "limits#the-limits", text: "How long a source stays blocked, in minutes, 1 to 525600. The default is 10." },
   schedule: { doc: "policies#policies-with-hours", text: "Activates the policy only within time ranges. Outside them it is skipped, and the next policies decide. At each change, open connections are evaluated again, and end if they are no longer allowed." },

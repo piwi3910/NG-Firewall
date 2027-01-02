@@ -227,19 +227,16 @@ export function Decryption() {
           onChange={(p, v, c) => set(c, p, v)}
         />
       )}
-      <Panel title="Inbound SSL inspection" className="mb-4">
-        <div className="space-y-3 p-4 text-sm">
-          <p>Visitors need no certificate: the firewall uses the one of your server.</p>
-          <ul className="list-disc space-y-1.5 pl-5">
-            <li>
-              For websites, let the policy send visitors to a <Link to="/server-pools">load balancer</Link>. The firewall then also inspects the requests with its web application firewall.
-            </li>
-            <li>
-              For servers behind a port forward, add their certificate and key under <Link to="/certificates">Certificates</Link>, and choose Own servers above for the policy that lets visitors in.
-            </li>
-          </ul>
-        </div>
-      </Panel>
+      <Panel
+        title="Inbound SSL inspection"
+        about={texts.inboundSetup}
+        actions={
+          <span className="flex gap-4 text-sm">
+            <Link to="/server-pools">Load balancers</Link>
+            <Link to="/certificates">Certificates</Link>
+          </span>
+        }
+      />
       {/* A shared configuration opens nothing itself. */}
       {!shared && (
         <>

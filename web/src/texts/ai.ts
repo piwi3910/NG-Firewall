@@ -24,10 +24,10 @@ export const texts = {
   provider: { doc: "ai-gateway#a-server-of-your-own-and-a-second-choice", text: "Provider that runs the model." },
   model: { doc: "ai-gateway#a-server-of-your-own-and-a-second-choice", text: "Model ID at the provider, such as `claude-sonnet-5-6` or `llama3.3`. Empty uses the same name." },
   balance: { doc: "ai-gateway#a-server-of-your-own-and-a-second-choice", text: 
-      "- In order: the first that works. This is the default\n" +
-      "- Spread: an equal share of the conversations for each\n" +
-      "- Least busy: the one with the fewest open requests\n" +
-      "- Fastest: the one with the lowest response time",
+      "- Priority order: the first that works. This is the default\n" +
+      "- Round robin: an equal share of the conversations for each\n" +
+      "- Least connections: the one with the fewest open requests\n" +
+      "- Lowest latency: the one with the lowest response time",
   },
   accessProfiles: { doc: "ai-gateway#limits-for-each-person", text: "Profiles: who may use which models and tools, with rate limits, budgets and masking. They are evaluated in order, and the first match applies. Without a match the request is refused." },
   users: { doc: "ai-gateway#limits-for-each-person", text: "Users and groups to which the profile applies. Clients are identified by their device or sign-in, not by an API key. Empty matches anybody." },

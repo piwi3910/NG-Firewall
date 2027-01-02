@@ -11,10 +11,10 @@ export const texts = {
   parent: { doc: "wifi#both-on-one-card", text: "Physical card that carries this additional network (SSID). Its channel and band apply to all networks on it." },
   wifiSsid: { doc: "wifi#make-a-wi-fi-network", text: "Network name (SSID), up to 32 bytes. Access points with the same name and security let clients roam." },
   wifiSecurity: { doc: "wifi#make-a-wi-fi-network", text: 
-      "- WPA2 and WPA3 (transition mode): for all clients. This is the default\n" +
-      "- WPA3 (SAE): safest, required at 6 GHz, older clients cannot connect\n" +
-      "- WPA2: only for old clients\n" +
-      "- Enterprise (802.1X): accounts per user through RADIUS\n" +
+      "- WPA2/WPA3-Personal (transition mode): for all clients. This is the default\n" +
+      "- WPA3-Personal (SAE): safest, required at 6 GHz, older clients cannot connect\n" +
+      "- WPA2-Personal: only for old clients\n" +
+      "- WPA2/WPA3-Enterprise (802.1X): accounts per user through RADIUS\n" +
       "- Open: no encryption",
   },
   password: { doc: "wifi#make-a-wi-fi-network", text: "Pre-shared key (PSK), 8 to 63 characters. Use at least 12, as a handshake with WPA2 can be recorded and attacked offline." },

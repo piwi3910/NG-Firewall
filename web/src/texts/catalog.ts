@@ -7,7 +7,7 @@ export const texts = {
   from: { doc: "containers#app-catalogue", text: "Source zones that may reach the app. A policy is created for each. Devices in the same network as the app reach it without a policy." },
   place: { doc: "containers#where-devices-find-an-app", text: 
       "Where the app gets its address:\n" +
-      "- Address of the firewall: destination NAT to an internal network\n" +
+      "- Port mapping on the firewall address: destination NAT to an internal network\n" +
       "- Existing network: the app or machine joins it with an address of its own\n" +
       "- Separate network: clients need a route, which they have if this firewall is their gateway",
   },

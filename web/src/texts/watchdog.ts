@@ -21,7 +21,7 @@ export const texts = {
   afterwards: { doc: "watchdog#turn-on-a-backup", text: "Actions to run once the check succeeds again, such as switching the backup connection off." },
   attempts: { doc: "watchdog#it-does-not-go-on-forever", text: "Maximum number of repairs in a row. The default is 3." },
   waitSeconds: { doc: "watchdog#it-does-not-go-on-forever", text: "Seconds after a repair before the check counts again. The default is 60. It doubles with each attempt." },
-  atLast: { doc: "watchdog#it-does-not-go-on-forever", text: "What happens after the last attempt: stop and notify, which is the default, or restart the firewall." },
+  atLast: { doc: "watchdog#it-does-not-go-on-forever", text: "What happens after the last attempt: stop and alert, which is the default, or reboot the firewall." },
   during: { doc: "time-ranges", text: "Repairs only within these time ranges, such as a maintenance window. Checks continue at other times, and a pending repair waits." },
   interface: { doc: "watchdog#rules", text: "Interface through which the check is sent, for example to test a certain WAN link. By default it follows the routing table." },
   restartOnHang: { doc: "watchdog#when-the-firewall-hangs", text: "Uses the hardware watchdog of the machine, or a software one if there is none. It resets the machine when the kernel, the disk or the services of the firewall stop responding." },

@@ -21,8 +21,8 @@ export const texts = {
   name3: { doc: "virtual-machines", text: "Name of the disk: lowercase letters, digits and dashes, such as `data`." },
   firmware: { doc: "virtual-machines#install-from-an-iso-file", text: "BIOS, UEFI, or UEFI with Secure Boot. The default is BIOS, and UEFI on arm64. Windows 11 requires Secure Boot. An installed system usually does not boot any more after a change." },
   devices: { doc: "virtual-machines#install-from-an-iso-file", text: 
-      "- virtio: paravirtualised and fast. Linux has the drivers, Windows needs them installed\n" +
-      "- Emulated SATA and e1000: slower, but works with any system without drivers",
+      "- VirtIO: paravirtualised and fast. Linux has the drivers, Windows needs them installed\n" +
+      "- SATA and e1000e: slower, but works with any system without drivers",
   },
   imageSha256: { doc: "virtual-machines", text: "SHA-256 checksum of the image. If it differs, the image is refused." },
   installerSha256: { doc: "virtual-machines#install-from-an-iso-file", text: "SHA-256 checksum of the ISO image. If it differs, the image is refused." },
