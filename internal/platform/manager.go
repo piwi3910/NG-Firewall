@@ -83,6 +83,9 @@ type Manager struct {
 	cleaning   cleaning
 	deleting   sync.WaitGroup
 
+	// more is run like a module, for tests.
+	more []object
+
 	// Gone hears the hardware addresses of virtual machines that were deleted for good.
 	Gone func(addresses []string)
 
@@ -339,6 +342,7 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 	if b := m.backups; model.BacksUpWorkloads(c) && b != nil {
 		want = append(want, velero(c, images[backupModule], b.state.Key)...)
 	}
+	want = append(want, m.more...)
 	b, err := json.Marshal(want)
 	if err != nil {
 		return nil, err
