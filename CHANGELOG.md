@@ -15,6 +15,7 @@ Good to know. Incident detection is off after this update until you turn it on u
 - SSL VPN portal with remote desktop (RDP), files and shared terminals, and browser sign-in for SSH ([#258](https://github.com/azrtydxb/Kuvryn-Guard/pull/258))
 - Connect with ZeroTier and Headscale, publish with Pangolin and ngrok ([#251](https://github.com/azrtydxb/Kuvryn-Guard/pull/251))
 - Live traffic as a flow diagram from device to application to destination ([#256](https://github.com/azrtydxb/Kuvryn-Guard/pull/256))
+- Design the login page of the captive portal by dragging blocks, with four templates ([#272](https://github.com/azrtydxb/Kuvryn-Guard/pull/272))
 - Tenant restrictions per cloud service, each with its own switch and exceptions ([#269](https://github.com/azrtydxb/Kuvryn-Guard/pull/269))
 - Honeypot: see who connected and what they tried, and block them with a policy ([#263](https://github.com/azrtydxb/Kuvryn-Guard/pull/263))
 - IPAM is part of the address objects, and existing objects can be imported into it ([#264](https://github.com/azrtydxb/Kuvryn-Guard/pull/264))
