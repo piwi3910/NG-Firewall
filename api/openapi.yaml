@@ -954,7 +954,7 @@ paths:
   /kubernetes/{cluster}:
     put:
       operationId: replaceKubernetesCluster
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Tell what runs in a Kubernetes cluster
       description: |
         For the operator in the cluster. It sends everything at once, when something changes and every
@@ -963,6 +963,7 @@ paths:
         - name: cluster
           in: path
           required: true
+          description: Name of the cluster in the configuration
           schema: { type: string }
       requestBody:
         required: true
@@ -979,7 +980,7 @@ paths:
   /status/kubernetes:
     get:
       operationId: getKubernetesClusters
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Kubernetes clusters, their services and the routes they ask for
       responses:
         '200':

@@ -14093,6 +14093,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Name of the cluster in the configuration */
                 cluster: string;
             };
             cookie?: never;
