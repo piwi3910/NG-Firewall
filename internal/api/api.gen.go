@@ -5272,6 +5272,117 @@ func (e SharedConfigOnConflict) Valid() bool {
 	}
 }
 
+// Defines values for SpanningTreeProtocol.
+const (
+	SpanningTreeProtocolOff  SpanningTreeProtocol = "off"
+	SpanningTreeProtocolRstp SpanningTreeProtocol = "rstp"
+	SpanningTreeProtocolStp  SpanningTreeProtocol = "stp"
+)
+
+// Valid indicates whether the value is a known member of the SpanningTreeProtocol enum.
+func (e SpanningTreeProtocol) Valid() bool {
+	switch e {
+	case SpanningTreeProtocolOff:
+		return true
+	case SpanningTreeProtocolRstp:
+		return true
+	case SpanningTreeProtocolStp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpanningTreePortNeighbor.
+const (
+	SpanningTreePortNeighborRstp SpanningTreePortNeighbor = "rstp"
+	SpanningTreePortNeighborStp  SpanningTreePortNeighbor = "stp"
+)
+
+// Valid indicates whether the value is a known member of the SpanningTreePortNeighbor enum.
+func (e SpanningTreePortNeighbor) Valid() bool {
+	switch e {
+	case SpanningTreePortNeighborRstp:
+		return true
+	case SpanningTreePortNeighborStp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpanningTreePortRole.
+const (
+	SpanningTreePortRoleAlternate  SpanningTreePortRole = "alternate"
+	SpanningTreePortRoleBackup     SpanningTreePortRole = "backup"
+	SpanningTreePortRoleDesignated SpanningTreePortRole = "designated"
+	SpanningTreePortRoleDisabled   SpanningTreePortRole = "disabled"
+	SpanningTreePortRoleRoot       SpanningTreePortRole = "root"
+)
+
+// Valid indicates whether the value is a known member of the SpanningTreePortRole enum.
+func (e SpanningTreePortRole) Valid() bool {
+	switch e {
+	case SpanningTreePortRoleAlternate:
+		return true
+	case SpanningTreePortRoleBackup:
+		return true
+	case SpanningTreePortRoleDesignated:
+		return true
+	case SpanningTreePortRoleDisabled:
+		return true
+	case SpanningTreePortRoleRoot:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpanningTreePortState.
+const (
+	SpanningTreePortStateDisabled   SpanningTreePortState = "disabled"
+	SpanningTreePortStateDiscarding SpanningTreePortState = "discarding"
+	SpanningTreePortStateForwarding SpanningTreePortState = "forwarding"
+	SpanningTreePortStateGuarded    SpanningTreePortState = "guarded"
+	SpanningTreePortStateLearning   SpanningTreePortState = "learning"
+)
+
+// Valid indicates whether the value is a known member of the SpanningTreePortState enum.
+func (e SpanningTreePortState) Valid() bool {
+	switch e {
+	case SpanningTreePortStateDisabled:
+		return true
+	case SpanningTreePortStateDiscarding:
+		return true
+	case SpanningTreePortStateForwarding:
+		return true
+	case SpanningTreePortStateGuarded:
+		return true
+	case SpanningTreePortStateLearning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpanningTreeStatusProtocol.
+const (
+	SpanningTreeStatusProtocolRstp SpanningTreeStatusProtocol = "rstp"
+	SpanningTreeStatusProtocolStp  SpanningTreeStatusProtocol = "stp"
+)
+
+// Valid indicates whether the value is a known member of the SpanningTreeStatusProtocol enum.
+func (e SpanningTreeStatusProtocol) Valid() bool {
+	switch e {
+	case SpanningTreeStatusProtocolRstp:
+		return true
+	case SpanningTreeStatusProtocolStp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SpeedTestProgressStep.
 const (
 	SpeedTestProgressStepDelay    SpeedTestProgressStep = "delay"
@@ -11799,6 +11910,9 @@ type Interface struct {
 	// RequestPrefix Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For the interface with the address of the internet connection
 	RequestPrefix *int `json:"requestPrefix,omitempty"`
 
+	// SpanningTree Loop protection of a bridge with the Spanning Tree Protocol
+	SpanningTree *SpanningTree `json:"spanningTree,omitempty"`
+
 	// Tailscale Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
 	Tailscale *TailscaleSettings `json:"tailscale,omitempty"`
 
@@ -15489,6 +15603,104 @@ type SourceNat struct {
 	// Leave it out for a new entry.
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
+
+// SpanningTree Loop protection of a bridge with the Spanning Tree Protocol
+type SpanningTree struct {
+	// BpduGuard Members that are shut down for 5 minutes when a BPDU arrives there, so nobody can connect a switch
+	BpduGuard *[]string `json:"bpduGuard,omitempty"`
+
+	// EdgePorts Members that lead to devices and not to switches. They forward as soon as they have a link. Others do after 3 seconds without a BPDU
+	EdgePorts *[]string `json:"edgePorts,omitempty"`
+
+	// Priority Bridge priority, a multiple of 4096. The bridge with the lowest becomes the root. 61440 unless set, so that a switch is the root and not the firewall
+	Priority *int `json:"priority,omitempty"`
+
+	// Protocol Rstp (IEEE 802.1w) also works with switches that run STP or MSTP. Stp (IEEE 802.1D-1998) is for old switches that cannot cope with RSTP. Empty means off, or rstp for a bridge with two or more members in a cluster of two firewalls
+	Protocol *SpanningTreeProtocol `json:"protocol,omitempty"`
+
+	// RootGuard Members that never lead to the root bridge. A port where a better root shows up does not forward as long as that lasts
+	RootGuard *[]string `json:"rootGuard,omitempty"`
+}
+
+// SpanningTreeProtocol Rstp (IEEE 802.1w) also works with switches that run STP or MSTP. Stp (IEEE 802.1D-1998) is for old switches that cannot cope with RSTP. Empty means off, or rstp for a bridge with two or more members in a cluster of two firewalls
+type SpanningTreeProtocol string
+
+// SpanningTreePort defines model for SpanningTreePort.
+type SpanningTreePort struct {
+	BpdusReceived *int64 `json:"bpdusReceived,omitempty"`
+	BpdusSent     *int64 `json:"bpdusSent,omitempty"`
+
+	// Cost Path cost
+	Cost *int `json:"cost,omitempty"`
+
+	// DesignatedBridge Priority and hardware address of the bridge that serves this cable or network
+	DesignatedBridge *string `json:"designatedBridge,omitempty"`
+
+	// Edge Whether no other bridge is there
+	Edge bool   `json:"edge"`
+	Name string `json:"name"`
+
+	// Neighbor What the port speaks with the bridge at the other end
+	Neighbor *SpanningTreePortNeighbor `json:"neighbor,omitempty"`
+
+	// Role Root leads to the root bridge, and designated away from it. Alternate and backup are spare paths, which do not forward
+	Role SpanningTreePortRole `json:"role"`
+
+	// State Discarding keeps a loop open. Disabled has no link. Guarded was shut down by BPDU guard
+	State SpanningTreePortState `json:"state"`
+
+	// Until When a port that BPDU guard shut down gets another try
+	Until *time.Time `json:"until,omitempty"`
+}
+
+// SpanningTreePortNeighbor What the port speaks with the bridge at the other end
+type SpanningTreePortNeighbor string
+
+// SpanningTreePortRole Root leads to the root bridge, and designated away from it. Alternate and backup are spare paths, which do not forward
+type SpanningTreePortRole string
+
+// SpanningTreePortState Discarding keeps a loop open. Disabled has no link. Guarded was shut down by BPDU guard
+type SpanningTreePortState string
+
+// SpanningTreeStatus defines model for SpanningTreeStatus.
+type SpanningTreeStatus struct {
+	// Bridge Name of the bridge
+	Bridge string `json:"bridge"`
+
+	// BridgeId Priority and hardware address of this bridge, such as 61440/00:11:22:33:44:55
+	BridgeId *string `json:"bridgeId,omitempty"`
+
+	// Error What does not work
+	Error *string `json:"error,omitempty"`
+
+	// LastChange When it changed last
+	LastChange *time.Time `json:"lastChange,omitempty"`
+
+	// LastChangePort Member where that change came from
+	LastChangePort *string            `json:"lastChangePort,omitempty"`
+	Ports          []SpanningTreePort `json:"ports"`
+
+	// Protocol The protocol it speaks. Each port falls back to STP when its neighbor needs that
+	Protocol SpanningTreeStatusProtocol `json:"protocol"`
+
+	// Root Whether this bridge is the root
+	Root bool `json:"root"`
+
+	// RootCost Cost of the path to the root bridge
+	RootCost *int `json:"rootCost,omitempty"`
+
+	// RootId Priority and hardware address of the root bridge
+	RootId *string `json:"rootId,omitempty"`
+
+	// RootPort Member that leads to the root bridge
+	RootPort *string `json:"rootPort,omitempty"`
+
+	// TopologyChanges How often the tree changed since the protocol started here
+	TopologyChanges *int `json:"topologyChanges,omitempty"`
+}
+
+// SpanningTreeStatusProtocol The protocol it speaks. Each port falls back to STP when its neighbor needs that
+type SpanningTreeStatusProtocol string
 
 // SpeedTest defines model for SpeedTest.
 type SpeedTest struct {
@@ -20184,6 +20396,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/security-check (the `GetSecurityCheck` operationId).
 	GetSecurityCheck(ctx context.Context, params *GetSecurityCheckParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetSpanningTree Root bridge, and role and state of each port, of the bridges with spanning tree
+	//
+	// Corresponds with GET /status/spanning-tree (the `GetSpanningTree` operationId).
+	GetSpanningTree(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetSpeedTest Whether a speed test runs now, and how far it is
 	//
 	// Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
@@ -24334,6 +24551,21 @@ func (c *Client) GetSdwanStatus(ctx context.Context, reqEditors ...RequestEditor
 // Corresponds with GET /status/security-check (the `GetSecurityCheck` operationId).
 func (c *Client) GetSecurityCheck(ctx context.Context, params *GetSecurityCheckParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSecurityCheckRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSpanningTree Root bridge, and role and state of each port, of the bridges with spanning tree
+//
+// Corresponds with GET /status/spanning-tree (the `GetSpanningTree` operationId).
+func (c *Client) GetSpanningTree(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSpanningTreeRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -32267,6 +32499,33 @@ func NewGetSecurityCheckRequest(server string, params *GetSecurityCheckParams) (
 	return req, nil
 }
 
+// NewGetSpanningTreeRequest constructs an http.Request for the GetSpanningTree method
+func NewGetSpanningTreeRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/spanning-tree"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetSpeedTestRequest constructs an http.Request for the GetSpeedTest method
 func NewGetSpeedTestRequest(server string) (*http.Request, error) {
 	var err error
@@ -36194,6 +36453,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/security-check (the `GetSecurityCheck` operationId).
 	GetSecurityCheckWithResponse(ctx context.Context, params *GetSecurityCheckParams, reqEditors ...RequestEditorFn) (*GetSecurityCheckResponse, error)
+
+	// GetSpanningTreeWithResponse Root bridge, and role and state of each port, of the bridges with spanning tree
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/spanning-tree (the `GetSpanningTree` operationId).
+	GetSpanningTreeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSpanningTreeResponse, error)
 
 	// GetSpeedTestWithResponse Whether a speed test runs now, and how far it is
 	//
@@ -44916,6 +45182,54 @@ func (r GetSecurityCheckResponse) ContentType() string {
 	return ""
 }
 
+type GetSpanningTreeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]SpanningTreeStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSpanningTreeResponse) GetJSON200() *[]SpanningTreeStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSpanningTreeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSpanningTreeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSpanningTreeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSpanningTreeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSpanningTreeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSpeedTestResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -50557,6 +50871,19 @@ func (c *ClientWithResponses) GetSecurityCheckWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetSecurityCheckResponse(rsp)
+}
+
+// GetSpanningTreeWithResponse Root bridge, and role and state of each port, of the bridges with spanning tree
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/spanning-tree (the `GetSpanningTree` operationId).
+func (c *ClientWithResponses) GetSpanningTreeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSpanningTreeResponse, error) {
+	rsp, err := c.GetSpanningTree(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSpanningTreeResponse(rsp)
 }
 
 // GetSpeedTestWithResponse Whether a speed test runs now, and how far it is
@@ -57290,6 +57617,39 @@ func ParseGetSecurityCheckResponse(rsp *http.Response) (*GetSecurityCheckRespons
 	return response, nil
 }
 
+// ParseGetSpanningTreeResponse parses an HTTP response from a GetSpanningTreeWithResponse call
+func ParseGetSpanningTreeResponse(rsp *http.Response) (*GetSpanningTreeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSpanningTreeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []SpanningTreeStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetSpeedTestResponse parses an HTTP response from a GetSpeedTestWithResponse call
 func ParseGetSpeedTestResponse(rsp *http.Response) (*GetSpeedTestResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -59649,6 +60009,9 @@ type ServerInterface interface {
 	// GetSecurityCheck How safe the configuration is, and advice on policies
 	// (GET /status/security-check)
 	GetSecurityCheck(w http.ResponseWriter, r *http.Request, params GetSecurityCheckParams)
+	// GetSpanningTree Root bridge, and role and state of each port, of the bridges with spanning tree
+	// (GET /status/spanning-tree)
+	GetSpanningTree(w http.ResponseWriter, r *http.Request)
 	// GetSpeedTest Whether a speed test runs now, and how far it is
 	// (GET /status/speed-test)
 	GetSpeedTest(w http.ResponseWriter, r *http.Request)
@@ -63754,6 +64117,20 @@ func (siw *ServerInterfaceWrapper) GetSecurityCheck(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetSpanningTree operation middleware
+func (siw *ServerInterfaceWrapper) GetSpanningTree(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSpanningTree(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSpeedTest operation middleware
 func (siw *ServerInterfaceWrapper) GetSpeedTest(w http.ResponseWriter, r *http.Request) {
 
@@ -65112,6 +65489,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/time/devices", wrapper.GetTimeDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/time/ports", wrapper.GetPtpAbilities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/lldp", wrapper.GetLinkNeighbors)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/spanning-tree", wrapper.GetSpanningTree)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/central", wrapper.GetCentralStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/invitations", wrapper.InviteFirewall)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/join", wrapper.JoinCentral)
@@ -71905,6 +72283,44 @@ func (response GetSecurityCheckdefaultJSONResponse) VisitGetSecurityCheckRespons
 	return err
 }
 
+type GetSpanningTreeRequestObject struct {
+}
+
+type GetSpanningTreeResponseObject interface {
+	VisitGetSpanningTreeResponse(w http.ResponseWriter) error
+}
+
+type GetSpanningTree200JSONResponse []SpanningTreeStatus
+
+func (response GetSpanningTree200JSONResponse) VisitGetSpanningTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSpanningTreedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSpanningTreedefaultJSONResponse) VisitGetSpanningTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSpeedTestRequestObject struct {
 }
 
@@ -74598,6 +75014,9 @@ type StrictServerInterface interface {
 	// GetSecurityCheck How safe the configuration is, and advice on policies
 	// (GET /status/security-check)
 	GetSecurityCheck(ctx context.Context, request GetSecurityCheckRequestObject) (GetSecurityCheckResponseObject, error)
+	// GetSpanningTree Root bridge, and role and state of each port, of the bridges with spanning tree
+	// (GET /status/spanning-tree)
+	GetSpanningTree(ctx context.Context, request GetSpanningTreeRequestObject) (GetSpanningTreeResponseObject, error)
 	// GetSpeedTest Whether a speed test runs now, and how far it is
 	// (GET /status/speed-test)
 	GetSpeedTest(ctx context.Context, request GetSpeedTestRequestObject) (GetSpeedTestResponseObject, error)
@@ -79336,6 +79755,30 @@ func (sh *strictHandler) GetSecurityCheck(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSecurityCheckResponseObject); ok {
 		if err := validResponse.VisitGetSecurityCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSpanningTree operation middleware
+func (sh *strictHandler) GetSpanningTree(w http.ResponseWriter, r *http.Request) {
+	var request GetSpanningTreeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSpanningTree(ctx, request.(GetSpanningTreeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSpanningTree")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSpanningTreeResponseObject); ok {
+		if err := validResponse.VisitGetSpanningTreeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

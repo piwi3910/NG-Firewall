@@ -3,7 +3,7 @@ REDOC = 3.5.0
 PLAYWRIGHT = 1.63.0
 ARCH ?= $(shell dpkg --print-architecture)
 
-.PHONY: all generate web test e2e operator-image operator-test catalog deb modules docs screenshots clean
+.PHONY: all generate web test e2e spanning-test operator-image operator-test catalog deb modules docs screenshots clean
 
 all: web test deb
 
@@ -24,7 +24,7 @@ test:
 
 # Checks real traffic between network namespaces. Needs root.
 e2e:
-	CGO_ENABLED=0 go build -o build/ ./cmd/kvguardd ./cmd/ngfw-cni ./cmd/kvguard-apps ./cmd/kvguard-bastion ./cmd/kvguard-portal ./cmd/kvguard-decrypt ./cmd/kvguard-accelerate ./cmd/kvguard-forward ./cmd/kvguard-webfirewall ./cmd/kvguard-ai-gateway ./cmd/kvguard-wifi ./cmd/kvguard-ptp
+	CGO_ENABLED=0 go build -o build/ ./cmd/kvguardd ./cmd/ngfw-cni ./cmd/kvguard-apps ./cmd/kvguard-bastion ./cmd/kvguard-portal ./cmd/kvguard-decrypt ./cmd/kvguard-accelerate ./cmd/kvguard-forward ./cmd/kvguard-webfirewall ./cmd/kvguard-ai-gateway ./cmd/kvguard-wifi ./cmd/kvguard-ptp ./cmd/kvguard-stp
 	gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
 	packaging/build-mlkem.sh build/kvguard-mlkem.so
 	CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
@@ -33,6 +33,12 @@ e2e:
 	CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
 	CGO_ENABLED=0 go build -o build/fakemodem ./test/e2e/fakemodem
 	python3 test/e2e/run.py --kvguardd build/kvguardd
+
+# Makes loops around a bridge. Needs root, and no other bridge with a spanning tree.
+spanning-test:
+	CGO_ENABLED=0 go build -o build/ ./cmd/kvguard-stp
+	packaging/build-mstpd.sh build/mstpd
+	python3 test/spanning/run.py
 
 operator-image:
 	docker build -f operator/Dockerfile --build-arg VERSION=$(VERSION) -t kvguard-operator:test .

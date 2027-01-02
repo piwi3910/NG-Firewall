@@ -39,7 +39,7 @@ var ofModule = map[string]api.LogPart{"dns-filter": api.LogPartDnsFilter, "ai-ga
 var ofUnit = map[string]api.LogPart{
 	"kvguard-dnsmasq": api.LogPartDns, "kvguard-own-dns": api.LogPartDns, "kvguard-unbound": api.LogPartDns,
 	"kvguard-pppoe": api.LogPartInternet, "ModemManager": api.LogPartInternet, "kvguard-accelerate": api.LogPartSdwan,
-	"systemd-networkd": api.LogPartInterfaces, "frr": api.LogPartRouting,
+	"systemd-networkd": api.LogPartInterfaces, "kvguard-stp": api.LogPartInterfaces, "frr": api.LogPartRouting,
 	"kvguard-nat64": api.LogPartIpv6, "kvguard-dns64": api.LogPartIpv6, "kvguard-map-t": api.LogPartIpv6, "kvguard-igmpproxy": api.LogPartMulticast,
 	"kvguard-wifi-ap": api.LogPartWifi, "kvguard-wifi-client": api.LogPartWifi, "kvguard-wifi-follow": api.LogPartWifi, "kvguard-radius": api.LogPartWifiAccounts,
 	"kvguard-ipsec": api.LogPartVpn, "kvguard-openvpn": api.LogPartVpn, "kvguard-tailscale": api.LogPartVpn, "kvguard-cloudflared": api.LogPartVpn, "kvguard-cloudflared-net": api.LogPartVpn,

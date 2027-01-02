@@ -92,5 +92,5 @@ Everything else follows the work:
   at a time. Discovery only joins networks that the same member serves.
 - **IPv6 networks from the provider** reach only interfaces of the member that
   has the internet line.
-- **Bridges** of several ports use the spanning tree protocol, because both
-  members join the same networks. The switches must let it pass.
+- **Bridges** of several ports always use [RSTP](home-network.md#spanning-tree), because both
+  members join the same networks. The switches must not block it with BPDU guard.

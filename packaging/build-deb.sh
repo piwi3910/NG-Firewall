@@ -29,6 +29,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflag
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-ai-gateway" ./cmd/kvguard-ai-gateway
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-wifi" ./cmd/kvguard-wifi
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-ptp" ./cmd/kvguard-ptp
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-stp" ./cmd/kvguard-stp
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza/v3)/LICENSE" "$root/usr/share/doc/kvguard/coraza.txt"
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza-coreruleset/crs/v4)/LICENSE" "$root/usr/share/doc/kvguard/owasp-crs.txt"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C dnsproof build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-dnsproof" .
@@ -51,6 +52,11 @@ packaging/build-mlkem.sh "$root/$plugin"
 chmod 644 "$root/$plugin"
 install -Dm644 packaging/files/strongswan-mlkem.conf "$root/etc/strongswan.d/charon/kvguard-mlkem.conf"
 install -Dm644 packaging/mlkem/mlkem.c "$root/usr/share/doc/kvguard/mlkem.c" # its license and source
+# Another program with a license of its own (GPL), so its source goes along.
+packaging/build-mstpd.sh build/mstpd
+install -Dm755 -t "$root/usr/lib/kvguard" build/mstpd/mstpd build/mstpd/mstpctl
+install -Dm644 -t "$root/usr/share/doc/kvguard" build/mstpd/mstpd-*.tar.xz
+install -Dm755 packaging/files/bridge-stp "$root/usr/sbin/bridge-stp"
 install -d "$root/usr/share/kvguard" "$root/etc/kvguard" "$root/etc/ppp/peers"
 cp -r web/dist "$root/usr/share/kvguard/web"
 cp -r web/dist-portal "$root/usr/share/kvguard/portal"

@@ -1416,6 +1416,20 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/LinkNeighbor' }
         default: { $ref: '#/components/responses/Error' }
+  /status/spanning-tree:
+    get:
+      operationId: getSpanningTree
+      tags: [Interfaces and routing]
+      summary: Root bridge, and role and state of each port, of the bridges with spanning tree
+      responses:
+        '200':
+          description: Bridges
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SpanningTreeStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/central:
     get:
       operationId: getCentralStatus
@@ -7763,6 +7777,7 @@ components:
           x-ref: [interfaces]
           description: Interfaces joined by this bridge or bond
           items: { type: string }
+        spanningTree: { $ref: '#/components/schemas/SpanningTree' }
         username: { type: string, description: User name from the provider for PPPoE or mobile }
         password:
           type: string
@@ -7824,6 +7839,34 @@ components:
         tailscale: { $ref: '#/components/schemas/TailscaleSettings' }
         cloudflared: { $ref: '#/components/schemas/CloudflaredSettings' }
         openvpn: { $ref: '#/components/schemas/OpenvpnSettings' }
+    SpanningTree:
+      x-cli-name: spanning-tree
+      type: object
+      description: Loop protection of a bridge with the Spanning Tree Protocol
+      properties:
+        protocol:
+          type: string
+          enum: [rstp, stp, 'off']
+          description: 'Rstp (IEEE 802.1w) also works with switches that run STP or MSTP. Stp (IEEE 802.1D-1998) is for old switches that cannot cope with RSTP. Empty means off, or rstp for a bridge with two or more members in a cluster of two firewalls'
+        priority: { type: integer, minimum: 0, maximum: 61440, description: 'Bridge priority, a multiple of 4096. The bridge with the lowest becomes the root. 61440 unless set, so that a switch is the root and not the firewall' }
+        edgePorts:
+          type: array
+          x-cli-name: edge-port
+          x-ref: [interfaces]
+          description: 'Members that lead to devices and not to switches. They forward as soon as they have a link. Others do after 3 seconds without a BPDU'
+          items: { type: string }
+        bpduGuard:
+          type: array
+          x-cli-name: bpdu-guard
+          x-ref: [interfaces]
+          description: Members that are shut down for 5 minutes when a BPDU arrives there, so nobody can connect a switch
+          items: { type: string }
+        rootGuard:
+          type: array
+          x-cli-name: root-guard
+          x-ref: [interfaces]
+          description: Members that never lead to the root bridge. A port where a better root shows up does not forward as long as that lasts
+          items: { type: string }
     Tunnel:
       type: object
       description: Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface
@@ -10056,6 +10099,38 @@ components:
         model: { type: string, description: Maker and model }
         shuttingDown: { type: boolean, description: The firewall is about to shut down }
         error: { type: string, description: Why the UPS does not answer }
+    SpanningTreeStatus:
+      type: object
+      required: [bridge, protocol, root, ports]
+      properties:
+        bridge: { type: string, description: Name of the bridge }
+        protocol: { type: string, enum: [rstp, stp], description: The protocol it speaks. Each port falls back to STP when its neighbor needs that }
+        bridgeId: { type: string, description: 'Priority and hardware address of this bridge, such as 61440/00:11:22:33:44:55' }
+        rootId: { type: string, description: Priority and hardware address of the root bridge }
+        root: { type: boolean, description: Whether this bridge is the root }
+        rootPort: { type: string, description: Member that leads to the root bridge }
+        rootCost: { type: integer, description: Cost of the path to the root bridge }
+        topologyChanges: { type: integer, description: How often the tree changed since the protocol started here }
+        lastChange: { type: string, format: date-time, description: When it changed last }
+        lastChangePort: { type: string, description: Member where that change came from }
+        error: { type: string, description: What does not work }
+        ports:
+          type: array
+          items: { $ref: '#/components/schemas/SpanningTreePort' }
+    SpanningTreePort:
+      type: object
+      required: [name, role, state, edge]
+      properties:
+        name: { type: string }
+        role: { type: string, enum: [root, designated, alternate, backup, disabled], description: 'Root leads to the root bridge, and designated away from it. Alternate and backup are spare paths, which do not forward' }
+        state: { type: string, enum: [forwarding, learning, discarding, disabled, guarded], description: 'Discarding keeps a loop open. Disabled has no link. Guarded was shut down by BPDU guard' }
+        edge: { type: boolean, description: Whether no other bridge is there }
+        cost: { type: integer, description: Path cost, from the speed of the port }
+        neighbor: { type: string, enum: [rstp, stp], description: What the port speaks with the bridge at the other end }
+        designatedBridge: { type: string, description: Priority and hardware address of the bridge that serves this cable or network }
+        bpdusReceived: { type: integer, format: int64 }
+        bpdusSent: { type: integer, format: int64 }
+        until: { type: string, format: date-time, description: When a port that BPDU guard shut down gets another try }
     LinkNeighbor:
       type: object
       required: [interface]

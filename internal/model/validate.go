@@ -147,6 +147,7 @@ var features = []func(v *checker){
 	(*checker).bandwidths,
 	(*checker).deviceDetection,
 	(*checker).lldp,
+	(*checker).spanningTree,
 	(*checker).controllers,
 	(*checker).ups,
 	(*checker).time,

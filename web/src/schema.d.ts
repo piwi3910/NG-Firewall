@@ -1446,6 +1446,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/spanning-tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Root bridge, and role and state of each port, of the bridges with spanning tree */
+        get: operations["getSpanningTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/central": {
         parameters: {
             query?: never;
@@ -8279,6 +8296,7 @@ export interface components {
             vlanId?: number;
             /** @description Interfaces joined by this bridge or bond */
             members?: string[];
+            spanningTree?: components["schemas"]["SpanningTree"];
             /** @description User name from the provider for PPPoE or mobile */
             username?: string;
             /**
@@ -8328,6 +8346,22 @@ export interface components {
             tailscale?: components["schemas"]["TailscaleSettings"];
             cloudflared?: components["schemas"]["CloudflaredSettings"];
             openvpn?: components["schemas"]["OpenvpnSettings"];
+        };
+        /** @description Loop protection of a bridge with the Spanning Tree Protocol */
+        SpanningTree: {
+            /**
+             * @description Rstp (IEEE 802.1w) also works with switches that run STP or MSTP. Stp (IEEE 802.1D-1998) is for old switches that cannot cope with RSTP. Empty means off, or rstp for a bridge with two or more members in a cluster of two firewalls
+             * @enum {string}
+             */
+            protocol?: "rstp" | "stp" | "off";
+            /** @description Bridge priority, a multiple of 4096. The bridge with the lowest becomes the root. 61440 unless set, so that a switch is the root and not the firewall */
+            priority?: number;
+            /** @description Members that lead to devices and not to switches. They forward as soon as they have a link. Others do after 3 seconds without a BPDU */
+            edgePorts?: string[];
+            /** @description Members that are shut down for 5 minutes when a BPDU arrives there, so nobody can connect a switch */
+            bpduGuard?: string[];
+            /** @description Members that never lead to the root bridge. A port where a better root shows up does not forward as long as that lasts */
+            rootGuard?: string[];
         };
         /** @description Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface */
         Tunnel: {
@@ -10710,6 +10744,70 @@ export interface components {
             shuttingDown?: boolean;
             /** @description Why the UPS does not answer */
             error?: string;
+        };
+        SpanningTreeStatus: {
+            /** @description Name of the bridge */
+            bridge: string;
+            /**
+             * @description The protocol it speaks. Each port falls back to STP when its neighbor needs that
+             * @enum {string}
+             */
+            protocol: "rstp" | "stp";
+            /** @description Priority and hardware address of this bridge, such as 61440/00:11:22:33:44:55 */
+            bridgeId?: string;
+            /** @description Priority and hardware address of the root bridge */
+            rootId?: string;
+            /** @description Whether this bridge is the root */
+            root: boolean;
+            /** @description Member that leads to the root bridge */
+            rootPort?: string;
+            /** @description Cost of the path to the root bridge */
+            rootCost?: number;
+            /** @description How often the tree changed since the protocol started here */
+            topologyChanges?: number;
+            /**
+             * Format: date-time
+             * @description When it changed last
+             */
+            lastChange?: string;
+            /** @description Member where that change came from */
+            lastChangePort?: string;
+            /** @description What does not work */
+            error?: string;
+            ports: components["schemas"]["SpanningTreePort"][];
+        };
+        SpanningTreePort: {
+            name: string;
+            /**
+             * @description Root leads to the root bridge, and designated away from it. Alternate and backup are spare paths, which do not forward
+             * @enum {string}
+             */
+            role: "root" | "designated" | "alternate" | "backup" | "disabled";
+            /**
+             * @description Discarding keeps a loop open. Disabled has no link. Guarded was shut down by BPDU guard
+             * @enum {string}
+             */
+            state: "forwarding" | "learning" | "discarding" | "disabled" | "guarded";
+            /** @description Whether no other bridge is there */
+            edge: boolean;
+            /** @description Path cost */
+            cost?: number;
+            /**
+             * @description What the port speaks with the bridge at the other end
+             * @enum {string}
+             */
+            neighbor?: "rstp" | "stp";
+            /** @description Priority and hardware address of the bridge that serves this cable or network */
+            designatedBridge?: string;
+            /** Format: int64 */
+            bpdusReceived?: number;
+            /** Format: int64 */
+            bpdusSent?: number;
+            /**
+             * Format: date-time
+             * @description When a port that BPDU guard shut down gets another try
+             */
+            until?: string;
         };
         LinkNeighbor: {
             /** @description Port of this firewall */
@@ -14557,6 +14655,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkNeighbor"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSpanningTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bridges */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpanningTreeStatus"][];
                 };
             };
             default: components["responses"]["Error"];
