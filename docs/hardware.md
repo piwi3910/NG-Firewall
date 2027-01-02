@@ -18,6 +18,7 @@ and network cards. There is nothing to switch on.
     fw> show hardware sensors
     fw> show hardware drives
     fw> show hardware ports
+    fw> show hardware acceleration
     ```
 
 Without a part, `show hardware` begins with what needs attention.
@@ -75,6 +76,59 @@ menus that choose an interface and in `show interfaces`, and the search finds a 
 a list on the firewall, which needs no internet. A card that is not in it shows its PCI or USB number.
 
 For SFP and QSFP modules that measure, it shows temperature, voltage and light.
+
+## Acceleration
+
+**System › Hardware › Acceleration** and `show hardware acceleration` list what makes this machine faster, and
+whether it is in use. *Ready* starts as soon as something needs it, and *off* says what keeps it from being used.
+
+| Acceleration | What the firewall does with it |
+| --- | --- |
+| Fast path (nftables flowtable) | Always on, except on ports with [traffic shaping](home-network.md#calls-and-games-on-a-busy-line) |
+| Early drop in the driver (XDP) | With [threat blocking](threat-blocking.md), on ports that only carry the internet |
+| Checksums and segmentation (GRO, TSO) | On where the card has it |
+| Receive queues (RSS) | The card spreads connections over the cores. Linux does it for ports with fewer than four queues, and with PPPoE |
+| Encryption in the processor (AES) | IPsec, OpenVPN, TLS and decryption |
+| IPsec in the network card | Used for IPsec tunnels when the card has it, such as some of Intel and NVIDIA. The processor does what the card cannot |
+| Pattern matching (Hyperscan, Vectorscan) | Intrusion prevention |
+| Hardware virtualization (KVM) | Virtual machines, with a network queue for each of their processors |
+| TRIM for SSDs | Once a week |
+
+Left off or left out on purpose:
+
+- **Flow offload to the network card**. Only few cards for data centers and router chips forward connections by themselves, and ordinary cards
+  from Intel and Realtek do not. Such traffic would also be invisible to inspection, shaping and reports.
+- **UDP receive offload (GRO)**. UDPGRO
+- **Threads for network cards, and lists for TCP (GRO fraglist)**. Both were slower in our measurements.
+- **Kernel TLS and the OpenVPN kernel module** need newer versions than Debian 13 has.
+
+### What costs speed
+
+MEASURE
+
+## Power profile
+
+An idle core of the processor sleeps, and a deep sleep takes longer to leave. That is why a single packet after a pause can take longer
+than one under load. The profile chooses between power and delay:
+
+=== "Web interface"
+
+    **System › System**: choose **Low latency** as the **Power profile**.
+
+=== "Command line"
+
+    ```
+    fw# set system power-profile low-latency
+    ```
+
+| Profile | Effect |
+| --- | --- |
+| `balanced` (default) | Linux decides about sleep states and clock |
+| `low-latency` | Only sleep states that take up to 2 µs to leave, the clock stays high, and PCI Express does not save power |
+
+The page **Acceleration** lists the sleep states of the processor and how long it takes to leave each one. Their longest time
+is about what the profile can save per packet. What it costs differs by machine: compare the power
+of the processor under **Temperatures and fans** before and after, if the machine measures it. In a virtual machine the host decides, and the profile does little.
 
 ## What the firewall can do
 

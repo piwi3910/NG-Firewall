@@ -9,6 +9,7 @@ import { Editor, type Field, type Item } from "../form";
 import { users } from "../objects";
 import { live } from "../scope";
 import { Button, Cell, Choice, Dialog, IconButton, Notice, Panel, Table, Tag, when } from "../ui";
+import { texts } from "../texts/found";
 
 export type Device = components["schemas"]["DeviceStatus"];
 export type DeviceKind = components["schemas"]["DeviceKind"];
@@ -31,8 +32,8 @@ export const kinds: Record<DeviceKind, { label: string; icon: LucideIcon; color:
 export const kindOptions = () => Object.entries(kinds).map(([value, k]) => ({ value, label: k.label }));
 export const systemOptions = () => Object.entries(systems).map(([value, label]) => ({ value, label }));
 export const kindFields: Field[] = [
-  { key: "kind", label: "Type", type: "choice", none: "Automatic (fingerprint)", options: kindOptions },
-  { key: "system", label: "Operating system", type: "choice", none: "Automatic (fingerprint)", options: systemOptions },
+  { key: "kind", label: "Type", help: texts.kind, type: "choice", none: "Automatic (fingerprint)", options: kindOptions },
+  { key: "system", label: "Operating system", help: texts.system, type: "choice", none: "Automatic (fingerprint)", options: systemOptions },
 ];
 /** What a device is, for people. */
 export const whatOf = (d: Device) => [d.model ?? (d.kind && kinds[d.kind].label), d.system && systems[d.system]].filter(Boolean).join(" · ");
@@ -86,7 +87,7 @@ export function Correct({ device, onClose }: { device: Device; onClose: () => vo
   const found = { kind: known?.kind ? device.detectedKind : device.kind, system: known?.system ? device.detectedSystem : device.system };
   const by = (label?: string) => (label ? `What the firewall found: ${label}` : "Automatic (fingerprint)");
   const fields: Field[] = [
-    ...(known ? [] : [{ key: "name", label: "Device name", help: "Letters, digits, dashes and underscores" } satisfies Field]),
+    ...(known ? [] : [{ key: "name", label: "Device name", help: texts.name } satisfies Field]),
     { ...kindFields[0]!, none: by(found.kind && kinds[found.kind].label) },
     { ...kindFields[1]!, none: by(found.system && systems[found.system]) },
   ];
@@ -111,7 +112,6 @@ export function Correct({ device, onClose }: { device: Device; onClose: () => vo
         });
       }}
     >
-      <p className="text-sm text-soft">Your choice wins over what the firewall finds out, on the map and in every object that takes devices by their kind or system. It works after the commit.</p>
     </Editor>
   );
 }
@@ -147,7 +147,7 @@ export function AddToObject({ device, onClose }: { device: Device; onClose: () =
       </Dialog>
     );
   const fields: Field[] = [
-    ...(known ? [] : [{ key: "name", label: "Device name", help: "Letters, digits, dashes and underscores" }, { key: "user", label: "Owner", type: "choice", none: "None", options: users } satisfies Field]),
+    ...(known ? [] : [{ key: "name", label: "Device name", help: texts.name2 }, { key: "user", label: "Owner", help: texts.user, type: "choice", none: "None", options: users } satisfies Field]),
     {
       key: "object",
       label: "Object",
@@ -157,9 +157,9 @@ export function AddToObject({ device, onClose }: { device: Device; onClose: () =
         c.addresses
           .filter((a) => (a.type === "device" && !already.includes(a.name)) || a.type === "group")
           .map((a) => ({ value: a.name, label: a.type === "group" ? `${a.name} (group)` : a.name })),
-      help: "An object can hold several devices, such as all televisions",
+      help: texts.object,
     },
-    { key: "fresh", label: "Object name", show: (i) => !i.object, help: "Policies show this name" },
+    { key: "fresh", label: "Object name", show: (i) => !i.object, help: texts.fresh },
   ];
   const save = async (item: Item) => {
     const name = known?.name ?? String(item.name ?? "").trim();
@@ -202,10 +202,10 @@ export function AddToObject({ device, onClose }: { device: Device; onClose: () =
 }
 
 const settings: Field[] = [
-  { key: "disabled", label: "Disabled", type: "check", help: "Also forgets those that were found" },
-  { key: "listenOnly", label: "Passive detection only", type: "check", show: (i) => !i.disabled, help: "Does not search the networks, and does not ask devices for their name" },
-  { key: "report", label: "Alert on new devices", type: "check", show: (i) => !i.disabled, help: "In the log, and with alerts about the event device" },
-  { key: "forgetDays", label: "Retention (days)", type: "number", placeholder: "30", show: (i) => !i.disabled },
+  { key: "disabled", label: "Disabled", type: "check", help: texts.disabled },
+  { key: "listenOnly", label: "Passive detection only", type: "check", show: (i) => !i.disabled, help: texts.listenOnly },
+  { key: "report", label: "Alert on new devices", type: "check", show: (i) => !i.disabled, help: texts.report },
+  { key: "forgetDays", label: "Retention (days)", help: texts.forgetDays, type: "number", placeholder: "30", show: (i) => !i.disabled },
 ];
 
 export function DetectionSettings() {

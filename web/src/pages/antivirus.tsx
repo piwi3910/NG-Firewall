@@ -7,6 +7,7 @@ import { LogLink } from "../logs";
 import { live as onFirewall } from "../scope";
 import { Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Section } from "./system";
+import { texts } from "../texts/antivirus";
 
 const settings: Field[] = [
   {
@@ -15,19 +16,19 @@ const settings: Field[] = [
     type: "choice",
     none: "Fail open: pass files unscanned",
     options: () => [{ value: "deny", label: "Fail closed: block files and pages" }],
-    help: "With the second choice, the policies that scan open no web page during that time",
+    help: texts.onFailure,
   },
-  { key: "maxSize", label: "Maximum file size (MB)", type: "number", placeholder: "100", help: "Larger files pass without a scan" },
-  { key: "exceptHosts", label: "Scan exceptions (domains)", type: "list", placeholder: "example.com", help: "Includes every name below it" },
-  { key: "ports", label: "HTTP ports", type: "list", placeholder: "80", help: "Empty means 80 and 8080. Ports with encryption are set under SSL inspection" },
+  { key: "maxSize", label: "Maximum file size (MB)", type: "number", placeholder: "100", help: texts.maxSize },
+  { key: "exceptHosts", label: "Scan exceptions (domains)", type: "list", placeholder: "example.com", help: texts.exceptHosts },
+  { key: "ports", label: "HTTP ports", type: "list", placeholder: "80", help: texts.ports },
 ];
 
 type Scan = "off" | "detect" | "block";
 
 const modes: Mode<Scan>[] = [
-  { value: "off", label: "Off", about: "Files pass without a scan. Uses no memory." },
-  { value: "detect", label: "Detect", about: "Writes malware to the log and lets it through." },
-  { value: "block", label: "Block", advised: true, about: "Malware does not arrive. The browser shows why, or the download fails." },
+  { value: "off", label: "Off", about: texts.off },
+  { value: "detect", label: "Detect", about: texts.detect },
+  { value: "block", label: "Block", advised: true, about: texts.block },
 ];
 
 /** Every policy that scans follows the choice. The first time, those are all that let traffic through. */
@@ -51,13 +52,9 @@ export function Antivirus() {
   const count = (n?: number) => (s?.active ? (n ?? 0).toLocaleString() : "—");
   return (
     <>
-      <PageHead title="Malware scanning" about="Antivirus for downloads, with ClamAV." />
+      <PageHead title="Malware scanning" about={texts.malwareScanning} />
       <Feature title="Mode" part="antivirus" value={mode} modes={modes} modules={["platform", "antivirus"]} onChange={choose}>
-        {mode === "off" ? (
-          <p className="text-sm text-soft">
-            Needs 1 to 2 GB of memory, and Kubernetes about 550 MB for all modules together. Files pass while it downloads its signatures.
-          </p>
-        ) : used.length === 0 ? (
+        {mode === "off" ? null : used.length === 0 ? (
           <Notice tone="warn">No policy uses malware scanning yet.</Notice>
         ) : closed.length > 0 ? (
           <Notice tone="warn">
