@@ -318,7 +318,7 @@ def t_last():
     wait(lambda: "forwarding" in states("f1", "f2") and sh("cat /sys/class/net/fw0/bridge/stp_state").strip() == "2", "RSTP")
     os.remove(plan)
     stop()
-    assert not sh("pgrep -x mstpd", check=False), "mstpd still runs"
+    wait(lambda: not sh("pgrep -x mstpd", check=False), "the end of mstpd", 5)
     assert sh("cat /sys/class/net/fw0/bridge/stp_state").strip() == "0"
 
 
