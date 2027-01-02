@@ -1,0 +1,56 @@
+# The DHCP options that the firewall knows by name.
+# name | DHCPv4 code | DHCPv6 code | kind of value | title | category | example
+#
+# Kinds: addresses, host (a name, an address or a URL), text, domains, hex, vendor (bytes or text), flag, uint8, uint16,
+# uint32, int32, routes, timezone, posix-timezone, unifi (the address of a controller, packed for UniFi).
+# Never rename or remove one: configurations use the name. Codes: IANA BOOTP/DHCP and DHCPv6 parameters, and the documentation
+# of the makers for those from 128 on.
+
+router                  | 3   |    | addresses      | Default gateway                       | network |
+dns-servers             | 6   | 23 | addresses      | DNS servers                           | network |
+domain-name             | 15  |    | text           | Domain name                           | network | example.com
+domain-search           | 119 | 24 | domains        | Domain search list                    | network | example.com, lab.example.com
+static-routes           | 121 |    | routes         | Classless static routes               | network | 10.20.0.0/16 via 192.168.1.2
+interface-mtu           | 26  |    | uint16         | Interface MTU                         | network | 9000
+broadcast-address       | 28  |    | addresses      | Broadcast address                     | network |
+default-ttl             | 23  |    | uint8          | Default IP TTL                        | network | 64
+ip-forwarding           | 19  |    | flag           | IP forwarding                         | network | off
+arp-timeout             | 35  |    | uint32         | ARP cache timeout (seconds)           | network | 300
+tcp-keepalive           | 38  |    | uint32         | TCP keepalive interval (seconds)      | network | 7200
+ipv6-only               | 108 |    | uint32         | IPv6-only preferred (seconds)         | network | 1800
+host-name               | 12  |    | text           | Hostname                              | network | printer
+
+ntp-servers             | 42  | 56 | addresses      | NTP servers                           | time |
+time-servers            | 4   |    | addresses      | Time servers (RFC 868)                | time |
+timezone                | 101 | 42 | timezone       | Time zone (tz database)               | time | Europe/Brussels
+posix-timezone          | 100 | 41 | posix-timezone | Time zone (POSIX)                     | time | CET-1CEST,M3.5.0,M10.5.0/3
+time-offset             | 2   |    | int32          | Time offset from UTC (seconds)        | time | 3600
+
+tftp-server             | 66  |    | host           | TFTP server name                      | boot | http://192.168.1.10/p/boot
+tftp-servers            | 150 |    | addresses      | TFTP server addresses (Cisco)         | boot |
+boot-file               | 67  |    | text           | Boot file name                        | boot | undionly.kpxe
+boot-file-url           |     | 59 | text           | Boot file URL (DHCPv6)                | boot | tftp://[2001:db8::10]/ipxe.efi
+root-path               | 17  |    | text           | Root path                             | boot | 192.168.1.10:/srv/nfs/root
+vendor-class            | 60  |    | text           | Vendor class identifier               | boot | PXEClient
+pxelinux-config         | 209 |    | text           | PXELINUX configuration file           | boot | pxelinux.cfg/default
+pxelinux-prefix         | 210 |    | text           | PXELINUX path prefix                  | boot | boot/
+
+sip-servers             | 120 | 22 | addresses      | SIP servers                           | voice |
+provisioning-url        | 160 |    | host           | Provisioning server (160, Polycom)    | voice | http://192.168.1.10/phones
+provisioning-url-159    | 159 |    | host           | Provisioning server (159)             | voice | http://192.168.1.10/phones
+phone-vlan              | 132 |    | text           | Voice VLAN                            | voice | VLAN-A=20;
+avaya-phones            | 242 |    | text           | Avaya IP phones                       | voice | HTTPSRVR=192.168.1.10
+
+unifi-controller        | 43  |    | unifi          | UniFi Network controller              | wireless |
+capwap-controllers      | 138 | 52 | addresses      | CAPWAP wireless controllers (Omada)   | wireless |
+vendor-specific         | 43  |    | vendor         | Vendor-specific information           | wireless | 01:04:c0:a8:01:0a
+
+wins-servers            | 44  |    | addresses      | WINS servers                          | services |
+netbios-node-type       | 46  |    | uint8          | NetBIOS node type                     | services | 8
+log-servers             | 7   |    | addresses      | Syslog servers                        | services |
+print-servers           | 9   |    | addresses      | LPR print servers                     | services |
+smtp-servers            | 69  |    | addresses      | SMTP servers                          | services |
+proxy-auto-config       | 252 |    | text           | Proxy auto-configuration URL (WPAD)   | services | http://192.168.1.10/wpad.dat
+captive-portal          | 114 | 103 | text          | Captive portal URL                    | services | https://portal.example.com/api
+nis-domain              | 40  |    | text           | NIS domain                            | services | example
+nis-servers             | 41  |    | addresses      | NIS servers                           | services |

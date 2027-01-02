@@ -57,7 +57,7 @@ func TestHomeNetwork(t *testing.T) {
 	contains(t, file(NetworkDir+"/10-kvguard-lan.network"), "SubnetId=0x0")
 	contains(t, file(NetworkDir+"/10-kvguard-far.network"), "SubnetId=0x1") // VLAN 300 does not fit in a /56
 	contains(t, file(DnsmasqFile), "server=9.9.9.9\n", "server=/corp.example/192.168.1.8", "rebind-domain-ok=/corp.example/",
-		"dhcp-option=tag:if-lan,66,192.168.1.5\n", "dhcp-option=tag:if-lan,3\n", "dhcp-option-force=tag:if-lan,43,01:04\n",
+		"dhcp-option=tag:if-lan,66,\"192.168.1.5\"\n", "dhcp-option=tag:if-lan,3\n", "dhcp-option-force=tag:if-lan,43,01:04\n",
 		"dhcp-relay=192.168.20.1,192.168.1.9\n", "constructor:lan,ra-stateless", "constructor:iot,ra-stateless", "tag:if6-iot,option6:dns-server\n")
 	if s := file(DnsmasqFile); strings.Contains(s, "option:router") || strings.Contains(s, "no-dhcp-interface=iot") {
 		t.Error(s)

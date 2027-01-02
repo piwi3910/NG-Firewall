@@ -68,7 +68,9 @@ something that is disabled give no warning.
 | OpenVPN client | `interfaces.openvpn.digest` | `sha1` | SHA-1 is deprecated. Use SHA-256 or longer once the server has the same. |
 | OpenVPN client | `interfaces.openvpn.anyCertificate` | `true` | The server is not authenticated properly. Another client of that VPN can pretend to be the server. Ask for a server certificate with the extended key usage for servers, and turn this off. |
 | Tailscale interface | `interfaces.tailscale.serverUrl` | `http://` to a host on the internet | HTTP has no encryption. Use an https address. |
-| Authentication server | `signIn.providers.type` | `radius` | RADIUS over UDP protects passwords only with MD5. Use LDAPS, SAML or OpenID Connect, or reach the server only over a trusted network or a VPN. |
+| Authentication server | `signIn.providers.type` | `radius` with a server of its own | RADIUS over UDP protects passwords only with MD5. Use LDAPS, SAML or OpenID Connect, or reach the server only over a trusted network or a VPN. |
+| RADIUS server | `radiusServers.address` | a host on the internet, over UDP | RADIUS over UDP protects passwords only with MD5, and the server is on the internet. Use TLS (RadSec), or reach the server through a VPN. |
+| RADIUS server | `radiusServers.transport` | not set, or `udp` (a note) | RADIUS over UDP protects passwords only with MD5. Use TLS (RadSec) for sign-in if the server supports it, or keep the server in a trusted network. |
 | Proxy | `proxy.signIn` | `true` | Devices send the name and password to the proxy in cleartext. Use this only in networks you trust, or match policies by device. |
 | Captive portal | `guestAccess.certificate` | none chosen | The page uses HTTP, so vouchers travel in cleartext. Choose a certificate. |
 | Policy | `policies.sendTo.mode` | `http://` | HTTP has no encryption. Everybody on the way can read and change the pages. Use HTTPS with a certificate. |

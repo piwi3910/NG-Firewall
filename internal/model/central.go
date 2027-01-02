@@ -148,13 +148,21 @@ func centralAccess(path []string) bool {
 	if path[0] != "central" {
 		return false
 	}
-	return len(path) < 5 || path[1] != "shared" || path[3] != "config" || accessPart(path[4])
+	return len(path) < 5 || path[1] != "shared" || path[3] != "config" || accessPath(path[4:])
 }
 
 // AccessParts are the parts of the configuration that say who may do what.
-var AccessParts = []string{"users", "groups", "signIn", "api", "bastion", "sshServers", "portal", "portalApps", "cluster", "assistant", "backups", "workloadBackup"}
+var AccessParts = []string{"users", "groups", "signIn", "api", "bastion", "sshServers", "portal", "portalApps", "radiusServers", "cluster", "assistant", "backups", "workloadBackup"}
 
-func accessPart(name string) bool { return slices.Contains(AccessParts, name) }
+// RadiusAccess are the settings of the part radius that do so too.
+var RadiusAccess = []string{"use", "servers"}
+
+// accessPath reports whether a setting says who may do what. Which remote RADIUS servers
+// are the default does, because sign-in services can follow it. The rest of the RADIUS
+// server is only about joining networks.
+func accessPath(path []string) bool {
+	return slices.Contains(AccessParts, path[0]) || path[0] == "radius" && len(path) > 1 && slices.Contains(RadiusAccess, path[1])
+}
 
 // doubles finds entries without a name or with one that is used before.
 func doubles(t map[string]any) [][]string {

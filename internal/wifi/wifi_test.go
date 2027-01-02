@@ -222,3 +222,18 @@ func TestLacks(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteAccounts(t *testing.T) {
+	p := plan(Band5, 36, 80, Accounts)
+	p.Networks[0].Identifier = "fw"
+	p.Networks[0].Servers = []Server{{Address: "192.0.2.1", Port: 1812, Secret: "a", Accounting: 1813}, {Address: "2001:db8::1", Port: 1645, Secret: "b"}}
+	s, err := card().hostapd(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The order is the order in which hostapd asks.
+	want := "auth_server_addr=192.0.2.1\nauth_server_port=1812\nauth_server_shared_secret=a\nacct_server_addr=192.0.2.1\nacct_server_port=1813\nacct_server_shared_secret=a\nauth_server_addr=2001:db8::1\nauth_server_port=1645\nauth_server_shared_secret=b\n"
+	if !strings.Contains(s, want) || strings.Contains(s, "127.0.0.1") || !strings.Contains(s, "nas_identifier=fw\n") || !strings.Contains(s, "wpa_key_mgmt=WPA-EAP WPA-EAP-SHA256\n") {
+		t.Error(s)
+	}
+}

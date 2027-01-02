@@ -106,7 +106,7 @@ const switched: Record<string, { label: string; list: string; key?: string }> = 
   "dns-host": { label: "Local DNS record", list: "dns.hosts" },
   "sdwan-line": { label: "WAN link", list: "sdwan.lines" },
   "sdwan-site": { label: "SD-WAN site", list: "sdwan.sites" },
-  shaping: { label: "Traffic shaping", list: "shaping", key: "interface" },
+  shaping: { label: "Bufferbloat control (SQM)", list: "shaping", key: "interface" },
   "dynamic-dns": { label: "Dynamic DNS name", list: "dynamicDns" },
   container: { label: "Container", list: "containers" },
   "virtual-machine": { label: "Virtual machine", list: "virtualMachines" },

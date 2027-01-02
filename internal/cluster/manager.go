@@ -38,6 +38,9 @@ import (
 const (
 	keyFile    = "cluster.key"
 	stampFile  = "cluster-sync.json"
+	erasedFile = "cluster-erased.json"
+	// erasures is how many deletions a member that was away can catch up with.
+	erasures   = 500
 	leasesFile = "cluster-leases"
 	// WebCertificate is the certificate the firewall made itself. Both members
 	// show the same one, so browsers ask only once whether to trust it.
@@ -456,6 +459,54 @@ type configuration struct {
 	From    int          `json:"from"`
 	Comment string       `json:"comment"`
 	Config  model.Config `json:"config"`
+	// Erased has the uuids of containers and virtual machines that were deleted with
+	// their data. Each member has data of its own.
+	Erased []string `json:"erased,omitempty"`
+}
+
+// erased reads the deletions that the other member has to follow.
+func (m *Manager) erased() []string {
+	var l []string
+	_ = store.ReadJSON(m.path(erasedFile), &l) // missing before the first one
+	return l
+}
+
+// Erase is part of engine.Eraser. Only the uuid of something that is gone for good is
+// kept, and it never comes back under another name.
+func (m *Manager) Erase(gone []engine.Gone) {
+	l := m.erased()
+	for _, x := range gone {
+		if !slices.Contains(l, x.UUID) {
+			l = append(l, x.UUID)
+		}
+	}
+	if err := store.WriteJSON(m.path(erasedFile), l[max(0, len(l)-erasures):]); err != nil {
+		slog.Error("the other member of a cluster will keep the data of what was deleted", "error", err)
+	}
+}
+
+// follows finds what in has deleted with its data and c, which runs here, still has.
+func follows(c model.Config, in configuration) []engine.Gone {
+	var out []engine.Gone
+	left := map[string]bool{}
+	for _, x := range model.Containers(in.Config) {
+		left[model.Str(x.Uuid)] = true
+	}
+	for _, x := range model.Machines(in.Config) {
+		left[model.Str(x.Uuid)] = true
+	}
+	add := func(uuid, name string) {
+		if uuid != "" && !left[uuid] && slices.Contains(in.Erased, uuid) {
+			out = append(out, engine.Gone{UUID: uuid, Name: name})
+		}
+	}
+	for _, x := range model.Containers(c) {
+		add(model.Str(x.Uuid), x.Name)
+	}
+	for _, x := range model.Machines(c) {
+		add(model.Str(x.Uuid), x.Name)
+	}
+	return out
 }
 
 // adopt puts the configuration of the other member in force.
@@ -496,6 +547,9 @@ func (m *Manager) adopt(ctx context.Context, in configuration) error {
 	})
 	if err != nil && !errors.Is(err, engine.ErrNoChanges) {
 		return err
+	}
+	if err == nil {
+		m.engine.Erased(follows(c, in))
 	}
 	if in.Stamp.Count == mine.Count {
 		events.Publish("cluster-conflict", from, fmt.Sprintf("Both members were changed while they could not reach each other. The configuration of %s counts. The other one is version %d in the history of the other member", from, v.Version))
@@ -676,7 +730,7 @@ func (m *Manager) Remove(ctx context.Context, user, name string) error {
 	}
 	mine = stamp{mine.Count + 1, digest(next)}
 	// The other one hears it first, because the members stop talking then.
-	err = m.ask(ctx, other, "PUT", "/configuration", configuration{mine, self, comment, next}, nil)
+	err = m.ask(ctx, other, "PUT", "/configuration", configuration{mine, self, comment, next, m.erased()}, nil)
 	if err != nil && name == model.List(c.Members)[self].Name {
 		return fmt.Errorf("the other member has to take over first: %w", err)
 	} else if err != nil {

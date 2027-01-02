@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
@@ -144,7 +145,7 @@ var requestCommands = []command{
 }
 
 func (c *CLI) clear(ctx context.Context, ws []string) error {
-	const use = "use: clear connections, clear decryption, clear ssh-session <session>, clear ssh-host-key <server>, clear guest <hardware address>, clear visitor <user>, clear dns-find <device> [domain], or clear container-data <container>"
+	const use = "use: clear connections, clear decryption, clear ssh-session <session>, clear ssh-host-key <server>, clear guest <hardware address>, clear visitor <user>, clear dns-find <device> [domain], or clear container-data <name>"
 	what, err := conf.Pick(arg(ws, 0), []string{"connections", "decryption", "ssh-session", "ssh-host-key", "container-data", "guest", "dns-find", "visitor"})
 	if err != nil {
 		return errors.New(use)
@@ -181,7 +182,12 @@ func (c *CLI) clear(ctx context.Context, ws []string) error {
 		return read(r, err, nil)
 	}
 	if what == "container-data" {
-		r, err := c.Client.DeleteContainerData(ctx, ws[1])
+		name, part, ok := strings.Cut(ws[1], "/")
+		q := api.DeleteContainerDataParams{}
+		if ok {
+			q.Part = &part
+		}
+		r, err := c.Client.DeleteContainerData(ctx, name, &q)
 		return read(r, err, nil)
 	}
 	r, err := c.Client.ForgetSshHostKey(ctx, ws[1])
@@ -206,7 +212,7 @@ var clearCommands = []command{
 	{word: "visitor", help: "Sign a visitor of published servers out", args: visitorNames},
 	leaf("connections", "End all tracked connections"),
 	leaf("decryption", "Try again to decrypt what refused it"),
-	{word: "container-data", help: "Delete for good what a container left behind", args: dataArg},
+	{word: "container-data", help: "Delete orphaned data of a container or virtual machine for good", args: dataArg},
 	{word: "dns-find", help: "Forget a device with suspicious DNS questions, and answer its domain again", args: dnsFinds},
 	{word: "ssh-session", help: "End a session of the SSH bastion", args: bastionOptions(func(s api.BastionStatus) []Option {
 		var out []Option
