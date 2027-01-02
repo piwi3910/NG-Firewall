@@ -314,12 +314,16 @@ def t_kernel():
     for _ in range(5000):
         s.send(b"\xff" * 6 + b"\x02" + bytes(5) + b"\x88\xb5" + bytes(1000))
     assert storm() > 1000, "no storm without a spanning tree"
+    began = time.time()
     start()
     wait(lambda: "error" in status().get("fw0", {}), "the service")
+    known = time.time() - began
     assert storm() < 50, "the loop was not closed at once"
     wait(one_way, "STP of the kernel", 20)
+    settled = time.time() - began
     assert storm() < 50
     os.chmod(HELPER, 0o700)
+    return f"the service knows after {known:.1f} s, one port forwards after {settled:.1f} s"
 
 
 def t_older():
