@@ -1,0 +1,12 @@
+[Unit]
+Description=Devices of Kuvryn Guard for containers and virtual machines
+Documentation=https://github.com/azrtydxb/Kuvryn-Guard
+# kvguardd starts it when something has a device. Device files work in few places, and
+# /dev itself cannot be mapped to the users of a container, which a tmpfs can.
+DefaultDependencies=no
+
+[Mount]
+What=kvguard-devices
+Where=/dev/kvguard
+Type=tmpfs
+Options=mode=0700,nosuid,noexec,size=1m

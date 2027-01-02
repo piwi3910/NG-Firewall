@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -22,9 +23,10 @@ import (
 )
 
 const (
-	// devicesDir has the files of the devices that somebody has. It is below /dev,
-	// because device files work in few other places.
-	devicesDir = "/dev/kvguard"
+	// devicesDir has the files of the devices that somebody has. devicesMount puts a
+	// file system there in which they work and that containers can have parts of.
+	devicesDir   = "/dev/kvguard"
+	devicesMount = "dev-kvguard.mount"
 	// pluggedFile remembers them while kvguardd restarts. After a start of the
 	// firewall itself all are new anyway.
 	pluggedFile = "/run/kvguard-devices.json"
@@ -46,6 +48,7 @@ type devices struct {
 	dir, file string
 	look      func(model.Config) []hardware.HostDevice
 	plugins   *deviceplugin.Plugins
+	mount     func() error
 	mknod     func(path string, f hardware.DeviceFile) error
 	given     map[string]attached // by the name in the configuration
 	before    map[string]attached // what the last look saw, until it is the same twice
@@ -54,11 +57,21 @@ type devices struct {
 }
 
 func newDevices() *devices {
-	d := &devices{dir: devicesDir, file: pluggedFile, plugins: deviceplugin.New(""), mknod: mknod, given: map[string]attached{}, before: map[string]attached{}, here: map[string]bool{}}
+	d := &devices{dir: devicesDir, file: pluggedFile, plugins: deviceplugin.New(""), mount: mountDevices, mknod: mknod, given: map[string]attached{}, before: map[string]attached{}, here: map[string]bool{}}
 	if b, err := os.ReadFile(d.file); err == nil {
 		_ = json.Unmarshal(b, &d.given)
 	}
 	return d
+}
+
+// mountDevices asks systemd, because what this service mounts itself nobody else sees.
+func mountDevices() error {
+	var here, above unix.Stat_t
+	if unix.Stat(devicesDir, &here) == nil && unix.Stat(filepath.Dir(devicesDir), &above) == nil && here.Dev != above.Dev {
+		return nil
+	}
+	_, err := output(exec.Command("systemctl", "start", devicesMount))
+	return err
 }
 
 func mknod(path string, f hardware.DeviceFile) error {
@@ -164,7 +177,7 @@ func reused(p attached, all []hardware.HostDevice) bool {
 func (d *devices) node(name string, i int) string { return filepath.Join(d.dir, name, fmt.Sprint(i)) }
 
 func (d *devices) makeNodes(name string, p attached) error {
-	if err := os.MkdirAll(d.dir, 0o700); err != nil {
+	if err := d.mount(); err != nil {
 		return err
 	}
 	dir := filepath.Join(d.dir, name)

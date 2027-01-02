@@ -21,6 +21,7 @@ ln -sf ngfw-cni /opt/cni/bin/loopback
 mkdir -p /usr/share/kvguard/modules
 docker save ngfw.local/pause:2 -o /usr/share/kvguard/modules/platform.tar
 echo '{ "image": "ngfw.local/pause:2", "version": "test", "archive": "platform.tar" }' >/usr/share/kvguard/modules/platform.json
+install -m644 packaging/units/dev-kvguard.mount /etc/systemd/system/
 systemctl daemon-reload
 
 # The network that the firewall would make.

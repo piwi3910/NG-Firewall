@@ -39,6 +39,7 @@ func testDevices(t *testing.T, connected *[]hardware.HostDevice) *devices {
 	d := newDevices()
 	d.dir, d.file, d.plugins = filepath.Join(t.TempDir(), "dev"), filepath.Join(t.TempDir(), "plugged"), deviceplugin.New(t.TempDir())
 	d.given = map[string]attached{}
+	d.mount = func() error { return os.MkdirAll(d.dir, 0o700) }
 	d.look = func(model.Config) []hardware.HostDevice { return *connected }
 	d.mknod = func(p string, f hardware.DeviceFile) error { return os.WriteFile(p, []byte(f.Path), 0o600) }
 	return d
