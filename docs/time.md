@@ -9,9 +9,9 @@ A new firewall follows the time servers of Debian. Nobody may ask it for the tim
 
 === "Web interface"
 
-    **System › Time**, part **Who may ask this firewall**: choose the zones, here `inside`.
+    **System › Time**, part **Access control**: choose the zones, here `inside`.
 
-    ![The zones that may ask](images/gui/time/time~who-may-ask-this-firewall.png)
+    ![The zones that may ask](images/gui/time/time~access-control.png)
 
 === "Command line"
 
@@ -26,10 +26,10 @@ Some devices ask a fixed server on the internet and cannot be changed. The firew
 
 === "Web interface"
 
-    **System › Time**, part **How the network gets it**: turn on **Also answer devices that ask another time server**, then
+    **System › Time**, part **NTP server**: turn on **Redirect external NTP requests (NTP interception)**, then
     **Save to draft**.
 
-    ![How the network gets the time](images/gui/time/time~how-the-network-gets-it.png)
+    ![How the network gets the time](images/gui/time/time~ntp-server.png)
 
 === "Command line"
 
@@ -48,8 +48,8 @@ The plain time servers need only a name or address. A time server that signs or 
 
 === "Web interface"
 
-    1. **System › Time**, part **Keys**: **Add key** with the number, the method and the secret that the other side gave you.
-    2. **Other time sources**: **Add time source** of the kind **Time server**, and choose the key.
+    1. **System › Time**, part **Symmetric keys**: **Add key** with the number, the method and the secret that the other side gave you.
+    2. **Reference clocks**: **Add time source** of the kind **NTP server**, and choose the key.
     3. For a server with NTS, turn on **Encrypt and check the answers** instead. It needs no key.
 
     ![A time server with NTS](images/gui/time/time+cloudflare.png)
@@ -74,8 +74,8 @@ stratum 1.
 === "Web interface"
 
     1. Plug the receiver into a USB or serial port. The antenna needs a view of the sky.
-    2. **System › Time**, part **Other time sources**: **Add time source** and choose the receiver from the list.
-    3. After the commit, **Receivers and clocks** shows the satellites. The first time takes some minutes.
+    2. **System › Time**, part **Reference clocks**: **Add time source** and choose the receiver from the list.
+    3. After the commit, **Reference clocks** shows the satellites. The first time takes some minutes.
 
     ![A GPS receiver](images/gui/time/time+roof.png)
 
@@ -125,7 +125,7 @@ The firewall looks at each port and uses hardware wherever the card can. Most In
 === "Web interface"
 
     **System › Time**: the menu **Interface** of a time source or a PTP server says it for each port.
-    **System › Hardware** lists the cards under **What it can do**.
+    **System › Hardware** lists the cards under **Capabilities**.
 
 === "Command line"
 
@@ -137,7 +137,7 @@ The firewall looks at each port and uses hardware wherever the card can. Most In
 
 === "Web interface"
 
-    1. **System › Time**, part **Other time sources**: **Add time source** of the kind **PTP server on the network**.
+    1. **System › Time**, part **Reference clocks**: **Add time source** of the kind **PTP grandmaster**.
     2. Choose the interface whose network has the server. The firewall finds it by itself.
 
     ![A PTP server as time source](images/gui/time/time+studio.png)
@@ -154,7 +154,7 @@ The PTP server counts next to all other sources. Keep some time servers, so the 
 
 === "Web interface"
 
-    **System › Time**, part **Give precise time (PTP)**: **Add PTP server** and choose the interface. Sound over the network
+    **System › Time**, part **PTP server**: **Add PTP server** and choose the interface. Sound over the network
     often wants the time 8 times a second.
 
     ![The firewall as PTP server](images/gui/time/time+eth1.png)
@@ -194,9 +194,9 @@ Devices that know NTS can check that the time comes from this firewall. They nee
 
 === "Web interface"
 
-    **System › Time**, part **How the network gets it**: choose the certificate under **Certificate for encrypted requests**.
+    **System › Time**, part **NTP server**: choose the certificate under **Certificate for encrypted requests**.
 
-    ![The certificate for encrypted requests](images/gui/time/time~how-the-network-gets-it--nts.png)
+    ![The certificate for encrypted requests](images/gui/time/time~ntp-server--nts.png)
 
 === "Command line"
 

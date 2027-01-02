@@ -15,12 +15,12 @@ type Allocation = components["schemas"]["Allocation"];
 
 const kinds: Record<components["schemas"]["AddressUse"]["kind"], string> = {
   subnet: "Subnet", allocation: "Planned", gateway: "Gateway", network: "Network of an interface", interface: "Interface", dhcp: "DHCP range", reservation: "DHCP reservation",
-  container: "Container", "virtual-machine": "Virtual machine", vpn: "VPN", route: "Route", device: "Device", lease: "DHCP lease", seen: "Seen on the network",
+  container: "Container", "virtual-machine": "Virtual machine", vpn: "VPN", route: "Route", device: "Device", lease: "DHCP lease", seen: "Discovered",
 };
 const uses = [
-  { value: "device", label: "A device or server" },
-  { value: "dhcp", label: "Range for DHCP" },
-  { value: "reserved", label: "Reserved, never offered" },
+  { value: "device", label: "Host" },
+  { value: "dhcp", label: "DHCP pool" },
+  { value: "reserved", label: "Reserved" },
 ];
 
 export function AddressPlan() {
@@ -47,8 +47,8 @@ export function AddressPlan() {
         ))}
       </div>
       {subnets.length > 0 && (
-        <Panel title="Use">
-          <Table head={["Subnet", "Network", "In use", "Next free", ...(several ? ["Firewalls"] : []), ""]} empty="">
+        <Panel title="Type">
+          <Table head={["Subnet", "Prefix", "Utilization", "Next available", ...(several ? ["Firewalls"] : []), ""]} empty="">
             {subnets.map((s) => (
               <tr key={s.name}>
                 <Cell>
@@ -68,8 +68,8 @@ export function AddressPlan() {
                 )}
                 <Cell className="w-0">
                   <div className="flex justify-end gap-2">
-                    <Button onClick={() => setOpen(s.name)}>Show use</Button>
-                    {operate && s.available && <Button onClick={() => setTaking(s)}>Get addresses</Button>}
+                    <Button onClick={() => setOpen(s.name)}>Show allocations</Button>
+                    {operate && s.available && <Button onClick={() => setTaking(s)}>Allocate</Button>}
                   </div>
                 </Cell>
               </tr>
@@ -89,24 +89,24 @@ export function AddressPlan() {
         fresh={() => ({ name: "", prefix: "" })}
         columns={[
           nameColumn,
-          { head: "Network", cell: text("prefix") },
+          { head: "Prefix", cell: text("prefix") },
           { head: "Gateway", cell: text("gateway", "first address") },
-          { head: "Firewalls", cell: (i) => <Words of={i.firewalls} any="as the subnet around it" /> },
+          { head: "Firewalls", cell: (i) => <Words of={i.firewalls} any="inherited from parent" /> },
         ]}
         fields={[
           nameField,
           descriptionField,
-          { key: "prefix", label: "Network", placeholder: "10.1.0.0/16" },
-          { key: "gateway", label: "Address of the firewall", placeholder: "The first one", net: { from: (n, i) => n.prefix === i.prefix } },
+          { key: "prefix", label: "Prefix", placeholder: "10.1.0.0/16" },
+          { key: "gateway", label: "Interface address", placeholder: "The first one", net: { from: (n, i) => n.prefix === i.prefix } },
           {
             key: "firewalls",
-            label: "Used by these firewalls",
+            label: "Assigned firewalls",
             type: "list",
             only: true,
             options: (c) => [...(c.central?.firewalls ?? []).map((f) => ({ value: f.name })), { value: c.system.hostname, label: `${c.system.hostname} (this one)` }],
             help: "Only they hand out its addresses. Choose several only for one network that reaches all of them. Empty means what the subnet around it says",
           },
-          { key: "vrf", label: "VRF", type: "choice", none: "Main routing table", options: making((c) => (c.vrfs ?? []).map((v) => ({ value: v.name })), "vrfs") },
+          { key: "vrf", label: "VRF", type: "choice", none: "Global (default)", options: making((c) => (c.vrfs ?? []).map((v) => ({ value: v.name })), "vrfs") },
         ]}
       />
       <CollectionPage
@@ -114,7 +114,7 @@ export function AddressPlan() {
         minor
         name="allocations"
         noun="address"
-        title="Planned addresses"
+        title="Reserved addresses"
         about="Fixed addresses, DHCP ranges and reserved parts. Devices also get a name in DNS."
         empty="No planned addresses yet."
         fresh={() => ({ name: "", subnet: "", address: "" })}
@@ -122,15 +122,15 @@ export function AddressPlan() {
           nameColumn,
           { head: "Address", cell: text("address") },
           { head: "Subnet", cell: text("subnet") },
-          { head: "Use", cell: (i) => uses.find((u) => u.value === (i.use ?? "device"))?.label },
-          { head: "Hardware address", cell: text("mac") },
+          { head: "Type", cell: (i) => uses.find((u) => u.value === (i.use ?? "device"))?.label },
+          { head: "MAC address", cell: text("mac") },
         ]}
         fields={[
           nameField,
           descriptionField,
           { key: "subnet", label: "Subnet", type: "choice", options: names("subnets") },
-          { key: "use", label: "For", type: "choice", options: () => uses.slice(1), none: uses[0]!.label },
-          { key: "address", label: "Address or range", net: { from: (n, i) => n.subnet !== undefined && n.subnet === i.subnet, free: true }, placeholder: "10.1.2.10 or 10.1.2.100-10.1.2.199" },
+          { key: "use", label: "Assigned to", type: "choice", options: () => uses.slice(1), none: uses[0]!.label },
+          { key: "address", label: "IP address or range", net: { from: (n, i) => n.subnet !== undefined && n.subnet === i.subnet, free: true }, placeholder: "10.1.2.10 or 10.1.2.100-10.1.2.199" },
           macField,
         ]}
       />
@@ -195,9 +195,9 @@ function Unplanned() {
       }
     });
   return (
-    <Panel title="Networks of your interfaces that are not in the plan" className="mt-6">
+    <Panel title="Interface subnets not in IPAM" className="mt-4">
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-      <Table head={["Network", "Interface", "Address of the firewall", ""]} empty="">
+      <Table head={["Prefix", "Interface", "Interface address", ""]} empty="">
         {left.map((n) => (
           <tr key={`${n.interface} ${n.prefix}`}>
             <Cell className="font-mono">{n.prefix}</Cell>
@@ -205,7 +205,7 @@ function Unplanned() {
             <Cell className="font-mono">{n.address}</Cell>
             <Cell className="w-0">
               {operate && (
-                <Button disabled={edit.isPending} aria-label={`Add ${n.prefix} to the plan`} onClick={() => add([n])}>
+                <Button disabled={edit.isPending} aria-label={`Import ${n.prefix}`} onClick={() => add([n])}>
                   Add
                 </Button>
               )}
@@ -225,7 +225,7 @@ function Unplanned() {
   );
 }
 
-const macField: Field = { key: "mac", label: "Hardware address", placeholder: "00:11:22:33:44:55", show: (i) => (i.use ?? "device") === "device", help: "The DHCP server then always gives the device this address" };
+const macField: Field = { key: "mac", label: "MAC address", placeholder: "00:11:22:33:44:55", show: (i) => (i.use ?? "device") === "device", help: "The DHCP server then always gives the device this address" };
 
 /** Finds free addresses in a subnet and puts them in the draft. */
 function Take({ subnet, block, onClose }: { subnet: Status; /** It only holds other subnets. */ block: boolean; onClose: () => void }) {
@@ -235,10 +235,10 @@ function Take({ subnet, block, onClose }: { subnet: Status; /** It only holds ot
   const network = item.use === "network";
   const range = item.use === "dhcp" || item.use === "reserved";
   const fields: Field[] = [
-    { key: "use", label: "For", type: "choice", options: () => [...uses, { value: "network", label: "A new subnet inside it" }] },
+    { key: "use", label: "Assigned to", type: "choice", options: () => [...uses, { value: "network", label: "Child subnet" }] },
     nameField,
     { key: "count", label: "Number of addresses", type: "number", placeholder: "1", show: () => range },
-    { key: "length", label: "Size of the network", type: "number", placeholder: subnet.prefix.includes(":") ? "64" : "24", help: "Prefix length, such as 24 for 254 devices", show: () => network },
+    { key: "length", label: "Prefix length", type: "number", placeholder: subnet.prefix.includes(":") ? "64" : "24", help: "Prefix length, such as 24 for 254 devices", show: () => network },
     macField,
   ];
   const find = useMutation({
@@ -263,7 +263,7 @@ function Take({ subnet, block, onClose }: { subnet: Status; /** It only holds ot
   return (
     <Dialog title={`Get addresses from ${subnet.name}`} onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (found) save().catch(() => undefined);
@@ -299,7 +299,7 @@ function Take({ subnet, block, onClose }: { subnet: Status; /** It only holds ot
             {w}
           </Notice>
         ))}
-        <div className="flex justify-end gap-2 border-t border-line pt-5">
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="main" type="submit" disabled={!name || taken || find.isPending || edit.isPending}>
             {found ? "Save to draft" : "Find"}

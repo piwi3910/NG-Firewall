@@ -16,22 +16,22 @@ type Scan = components["schemas"]["ControllerScan"];
 type Finding = components["schemas"]["ControllerFinding"];
 type Result = components["schemas"]["ControllerResult"];
 
-const makers: Record<string, string> = { unifi: "UniFi Network", omada: "TP-Link Omada", mikrotik: "MikroTik", openwrt: "OpenWrt", sonic: "SONiC", meraki: "Cisco Meraki", nebula: "Zyxel Nebula", aruba: "HPE Aruba Networking Central", ruckus: "RUCKUS One", snmp: "Another switch, with SNMP" };
-const states: Record<Status["state"], ["good" | "bad" | "plain", string]> = { connected: ["good", "connected"], fault: ["bad", "fault"], starting: ["plain", "connecting"], off: ["plain", "off"] };
+const makers: Record<string, string> = { unifi: "UniFi Network", omada: "TP-Link Omada", mikrotik: "MikroTik", openwrt: "OpenWrt", sonic: "SONiC", meraki: "Cisco Meraki", nebula: "Zyxel Nebula", aruba: "HPE Aruba Networking Central", ruckus: "RUCKUS One", snmp: "Generic switch (SNMP)" };
+const states: Record<Status["state"], ["good" | "bad" | "plain", string]> = { connected: ["good", "link up"], fault: ["bad", "fault"], starting: ["plain", "connecting"], off: ["plain", "off"] };
 const is = (...types: string[]) => (i: Item) => types.includes(String(i.type));
 
 const fields: Field[] = [
-  { key: "type", label: "Maker", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik, OpenWrt, SONiC and SNMP, add each device by itself. Aruba, RUCKUS and SNMP are only read" },
+  { key: "type", label: "Vendor", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik, OpenWrt, SONiC and SNMP, add each device by itself. Aruba, RUCKUS and SNMP are only read" },
   nameField,
   { key: "address", label: "Address", net: {}, placeholder: "192.168.1.5", show: is("unifi", "omada", "mikrotik", "openwrt", "sonic", "snmp"), help: "Of its web interface. Add a port if it is not the usual one, such as 192.168.1.5:8443" },
   { key: "address", label: "Address", placeholder: "The usual one", show: is("meraki", "nebula"), more: true, help: "Of the API, for regions with their own, such as api.meraki.cn" },
   { key: "address", label: "Address", placeholder: "de1.api.central.arubanetworks.com", show: is("aruba"), help: "Of the API in your region" },
   { key: "address", label: "Address", placeholder: "api.eu.ruckus.cloud", show: is("ruckus"), help: "Of the API in your region. api.ruckus.cloud is North America" },
   { key: "key", label: "API key", type: "password", show: is("unifi"), help: "Made by an administrator of the site. On a current UniFi console it is all that the firewall needs" },
-  { key: "username", label: "User name", show: is("unifi"), help: "Only without an API key, or if the check asks for it. A local account that may change settings, without a second factor" },
-  { key: "username", label: "User name", show: is("mikrotik", "openwrt", "sonic"), help: "A local account that may change settings, without a second factor" },
+  { key: "username", label: "Username", show: is("unifi"), help: "Only without an API key, or if the check asks for it. A local account that may change settings, without a second factor" },
+  { key: "username", label: "Username", show: is("mikrotik", "openwrt", "sonic"), help: "A local account that may change settings, without a second factor" },
   { key: "password", label: "Password", type: "password", show: is("unifi", "mikrotik", "openwrt", "sonic") },
-  { key: "username", label: "User name", show: is("snmp"), help: "Of SNMP version 3, with SHA and AES. Reading is enough" },
+  { key: "username", label: "Username", show: is("snmp"), help: "Of SNMP version 3, with SHA and AES. Reading is enough" },
   { key: "password", label: "Password", type: "password", show: is("snmp"), help: "The same for signing in and for encryption" },
   { key: "key", label: "Community", type: "password", show: is("snmp"), help: "Instead of a user, for switches that only have version 2c. It crosses the network unencrypted" },
   { key: "key", label: "API key or client secret", type: "password", show: is("omada") },
@@ -42,8 +42,8 @@ const fields: Field[] = [
   { key: "site", label: "Tenant ID", show: is("ruckus") },
   { key: "site", label: "Network", placeholder: "The first", show: is("meraki") },
   { key: "site", label: "Site", placeholder: "The first", show: is("unifi", "omada", "nebula", "aruba"), more: true },
-  { key: "certificate", label: "Fingerprint of its certificate", placeholder: "Only a valid certificate", more: true, help: "The check fills it in when you accept the certificate" },
-  { key: "skip", label: "Differences to keep", type: "list", more: true, help: "Those you left out in the check" },
+  { key: "certificate", label: "Certificate fingerprint (SHA-256)", placeholder: "Only a valid certificate", more: true, help: "The check fills it in when you accept the certificate" },
+  { key: "skip", label: "Ignored differences", type: "list", more: true, help: "Those you left out in the check" },
   { ...descriptionField, more: true },
   disabledField,
 ];
@@ -61,7 +61,7 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
   const [chosen, setChosen] = useState<string[]>([]);
   const [results, setResults] = useState<Result[]>();
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState("Looking at its settings…");
+  const [busy, setBusy] = useState("Reading configuration…");
   const work = async (what: string, run: () => Promise<unknown>) => {
     setBusy(what);
     setError("");
@@ -77,16 +77,16 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
     setScan(s);
     setChosen(s.findings.filter((f) => f.advised).map((f) => f.id));
   };
-  useEffect(() => void work("Looking at its settings…", look), [name]);
+  useEffect(() => void work("Reading configuration…", look), [name]);
   const accept = () =>
-    work("Looking at its settings…", async () => {
+    work("Reading configuration…", async () => {
       await edit.mutateAsync((c) => void (entryOf(c, name)!.certificate = scan!.certificate));
       await look();
     });
   // Those just changed are looked at again.
   const findings = (results && busy ? undefined : scan?.findings) ?? [];
   const change = () =>
-    work("Changing the settings…", async () => {
+    work("Applying changes…", async () => {
       const possible = findings.filter((f) => f.change);
       const left = possible.filter((f) => !chosen.includes(f.id)).map((f) => f.id);
       const done = await take(client.POST("/controllers/{name}/changes", { params: { path: { name } }, body: { changes: chosen } }));
@@ -107,7 +107,7 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
   const row = (f: Finding) => (
     <li key={f.id} className="flex gap-3 border-b border-line py-2.5 last:border-0">
       {f.change ? (
-        <input type="checkbox" id={`change-${f.id}`} className="mt-1 size-4 shrink-0" checked={chosen.includes(f.id)} disabled={Boolean(busy)} onChange={(e) => setChosen(e.target.checked ? [...chosen, f.id] : chosen.filter((c) => c !== f.id))} />
+        <input type="checkbox" id={`change-${f.id}`} className="mt-1 size-4 shrink-0 accent-accent" checked={chosen.includes(f.id)} disabled={Boolean(busy)} onChange={(e) => setChosen(e.target.checked ? [...chosen, f.id] : chosen.filter((c) => c !== f.id))} />
       ) : (
         <span className="w-4 shrink-0" />
       )}
@@ -115,7 +115,7 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
         <label htmlFor={`change-${f.id}`} className="font-medium">
           {f.title}
         </label>{" "}
-        {!f.change && <Tag>by hand</Tag>}
+        {!f.change && <Tag>manual</Tag>}
         <p className="text-sm">
           <span className="text-soft">Now:</span> {f.now} <span className="ml-3 text-soft">{f.change ? "Then:" : "To do:"}</span> {f.wanted}
         </p>
@@ -174,7 +174,7 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
           );
         })}
       </div>
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-4 flex justify-end gap-2">
         <Button onClick={onClose}>{results || !findings.some((f) => f.change) ? "Close" : "Change nothing"}</Button>
         {scan && !scan.trusted && (
           <Button look="main" disabled={Boolean(busy)} onClick={() => void accept()}>
@@ -248,7 +248,7 @@ function Vlan({ of, vlan, label, save }: { of: Status; vlan: number; label: stri
   );
 }
 
-const nameOfVlan = (s: Status, vlan?: number) => (vlan ? `${vlan} ${s.networks.find((n) => n.vlan === vlan)?.name ?? ""}` : "No number");
+const nameOfVlan = (s: Status, vlan?: number) => (vlan ? `${vlan} ${s.networks.find((n) => n.vlan === vlan)?.name ?? ""}` : "Untagged");
 
 function Ports({ status, equipment, onClose }: { status: Status; equipment: Equipment; onClose: () => void }) {
   const { operate } = useRights();
@@ -259,7 +259,7 @@ function Ports({ status, equipment, onClose }: { status: Status; equipment: Equi
         {equipment.ports.map((p) => (
           <tr key={p.id}>
             <Cell>{p.name && p.name !== p.id ? `${p.id} · ${p.name}` : p.id}</Cell>
-            <Cell>{p.up ? <Tag tone="good">connected</Tag> : <Tag>nothing connected</Tag>}</Cell>
+            <Cell>{p.up ? <Tag tone="good">link up</Tag> : <Tag>link down</Tag>}</Cell>
             <Cell>
               {p.uplink ? (
                 <span className="text-soft">to other equipment or this firewall</span>
@@ -301,7 +301,7 @@ export function Switches() {
         adder={(x) => <Add {...x} />}
         columns={[
           { head: "Name", cell: (i) => <span className="font-medium">{String(i.name)}</span> },
-          { head: "Maker", cell: (i) => makers[String(i.type)] },
+          { head: "Vendor", cell: (i) => makers[String(i.type)] },
           { head: "Address", cell: (i) => <span className="font-mono text-xs">{String(i.address)}</span> },
           {
             head: "State", live: true,
@@ -322,7 +322,7 @@ export function Switches() {
             cell: (i) =>
               operate && (
                 <Button onClick={() => setChecking(String(i.name))}>
-                  <ScanSearch size={16} /> Check settings
+                  <ScanSearch size={16} /> Check configuration
                 </Button>
               ),
           },
@@ -330,8 +330,8 @@ export function Switches() {
         fields={fields}
       >
         {all.some((s) => s.equipment.length) && (
-          <Panel title="Equipment" className="mt-6">
-            <Table head={["Name", "Kind", "Connected to", "Address", "Version", ""]} empty="">
+          <Panel title="Network devices" className="mt-4">
+            <Table head={["Name", "Type", "Connected to", "Address", "Version", ""]} empty="">
               {all.flatMap((s) =>
                 s.equipment.map((e) => {
                   const above = s.equipment.find((x) => x.mac === e.above);
@@ -354,8 +354,8 @@ export function Switches() {
           </Panel>
         )}
         {wifi.length > 0 && (
-          <Panel title="Wi-Fi networks" className="mt-6">
-            <Table head={["Name", "Controller", "VLAN of its devices"]} empty="">
+          <Panel title="Wi-Fi networks" className="mt-4">
+            <Table head={["Name", "Controller", "Client VLAN"]} empty="">
               {wifi.map((s) => (
                 <Fragment key={s.name}>
                   {s.wifi.map((w) => (

@@ -37,8 +37,8 @@ function Test() {
   };
   const title = (c: string) => known.data?.categories.find((x) => x.name === c)?.title ?? c;
   return (
-    <Panel title="Test a website" className="mt-6">
-      <div className="space-y-3 px-5 py-4">
+    <Panel title="URL lookup" className="mt-4">
+      <div className="space-y-3 px-4 py-4">
         <form onSubmit={ask} className="flex flex-wrap gap-3">
           <input aria-label="Website" className="field min-w-56 flex-1" placeholder="www.example.com" value={typed} onChange={(e) => setTyped(e.target.value)} />
           <Button type="submit" disabled={!typed.trim()}>
@@ -70,8 +70,8 @@ function Test() {
 function Lists() {
   const { data, error } = useCategories();
   return (
-    <Panel title="Categories" className="mt-6">
-      <Table filtered head={["Category", "Websites", "Checked for changes"]} empty={error?.message ?? "Loading…"}>
+    <Panel title="Categories" className="mt-4">
+      <Table filtered head={["Category", "Websites", "Last checked"]} empty={error?.message ?? "Loading…"}>
         {(data?.categories ?? []).map((c) => (
           <tr key={c.name}>
             <Cell>
@@ -87,7 +87,7 @@ function Lists() {
         ))}
       </Table>
       {data && (
-        <p className="px-5 py-3 text-xs text-soft">
+        <p className="px-4 py-3 text-xs text-soft">
           {data.credit}.{" "}
           <a className="text-link" href={data.terms} target="_blank" rel="noreferrer">
             Terms and corrections
@@ -111,28 +111,28 @@ export function WebFilters() {
       fresh={() => ({ name: "" })}
       columns={[
         nameColumn,
-        { head: "Blocks", cell: (i) => (i.onlyAllowed ? "Everything else" : <Words of={filterWords(i as unknown as Filter, title)} any="nothing" />) },
-        { head: "Always allows", cell: (i) => <Words of={i.allow} any="none" /> },
+        { head: "Blocked categories", cell: (i) => (i.onlyAllowed ? "Default action" : <Words of={filterWords(i as unknown as Filter, title)} any="nothing" />) },
+        { head: "Allowlist", cell: (i) => <Words of={i.allow} any="none" /> },
         { head: "Used by", cell: (i, c) => <Words of={[...c.policies, ...(c.ruleSets ?? []).flatMap((s) => s.policies)].filter((p) => p.webFilter === i.name).map((p) => p.name)} any="no policy" /> },
       ]}
       fields={[
         nameField,
         descriptionField,
-        { key: "onlyAllowed", label: "Block every website that is not allowed below", type: "check" },
+        { key: "onlyAllowed", label: "Allowlist mode: block all other websites", type: "check" },
         {
           key: "categories",
-          label: "Block these kinds of websites",
+          label: "Blocked categories",
           type: "list",
           only: true,
           any: "None",
           options: () => (known.data?.categories ?? []).map((c) => ({ value: c.name, label: c.title })),
           show: (i) => !i.onlyAllowed,
         },
-        { key: "block", label: "Also block", type: "list", placeholder: "example.com", help: "Names below them count too", show: (i) => !i.onlyAllowed },
-        { key: "allow", label: "Always allow", type: "list", placeholder: "school.example.com", help: "Names below them count too. A website often needs others for its pictures or sign-in. The log shows what was blocked" },
+        { key: "block", label: "Custom blocklist", type: "list", placeholder: "example.com", help: "Names below them count too", show: (i) => !i.onlyAllowed },
+        { key: "allow", label: "Allowlist", type: "list", placeholder: "school.example.com", help: "Names below them count too. A website often needs others for its pictures or sign-in. The log shows what was blocked" },
         {
           key: "unnamed",
-          label: "Connections that name no website",
+          label: "Connections without SNI or Host",
           type: "choice",
           none: "Allow",
           options: () => [{ value: "block", label: "Block" }],

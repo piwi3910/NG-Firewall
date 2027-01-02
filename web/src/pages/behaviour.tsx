@@ -11,21 +11,21 @@ import { Section } from "./system";
 const settings: Field[] = [
   {
     key: "checks",
-    label: "What to look for",
+    label: "Detectors",
     type: "list",
     only: true,
     options: () => [
-      { value: "country", label: "country: a connection to a country where the device never was" },
-      { value: "volume", label: "volume: far more sent to the internet than usual" },
-      { value: "scan", label: "scan: contact with many devices or ports in a short time" },
+      { value: "country", label: "country: connection to a new country" },
+      { value: "volume", label: "volume: anomalous upload volume (exfiltration)" },
+      { value: "scan", label: "scan: host sweep or port scan" },
     ],
     help: "Empty means all of them",
   },
-  { key: "learnDays", label: "Days to learn a device", type: "number", placeholder: "7", help: "Days on which it was in use. Reports from before count too" },
-  { key: "exceptions", label: "Never raise this alert", type: "list", only: true, options: names("addresses"), help: "Address objects, such as a computer that searches the network for you" },
+  { key: "learnDays", label: "Learning period (days)", type: "number", placeholder: "7", help: "Days on which it was in use. Reports from before count too" },
+  { key: "exceptions", label: "Exceptions", type: "list", only: true, options: names("addresses"), help: "Address objects, such as a computer that searches the network for you" },
 ];
 
-const kinds = { country: "New country", volume: "Much sent", scan: "Scan" };
+const kinds = { country: "New country", volume: "Upload volume", scan: "Host or port scan" };
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 const country = (code: string) => (/^[A-Z]{2}$/.test(code) ? (countryNames.of(code) ?? code) : code);
 
@@ -52,8 +52,8 @@ function Live({ config }: { config: Config }) {
   return (
     <>
       {error && <Notice tone="bad">{error.message}</Notice>}
-      <Panel title="Unusual in the last 30 days" className="mb-6">
-        <Table sorts head={["Device", "Kind", "What happened", "Last", ""]} empty={known ? "Nothing unusual." : "Nothing unusual so far. The firewall is still learning your devices."}>
+      <Panel title="Anomalies, last 30 days" className="mb-4">
+        <Table sorts head={["Device", "Type", "Details", "Last seen", ""]} empty={known ? "Nothing unusual." : "Nothing unusual so far. The firewall is still learning your devices."}>
           {findings.map((f) => (
             <tr key={f.id}>
               <Device {...f} sort={f.name ?? f.address} />
@@ -72,7 +72,7 @@ function Live({ config }: { config: Config }) {
                       </Button>
                     )}
                     <Button className="whitespace-nowrap" disabled={accept.isPending} onClick={() => accept.mutate(f.id)}>
-                      This is normal
+                      Mark as normal
                     </Button>
                   </div>
                 )}
@@ -81,15 +81,15 @@ function Live({ config }: { config: Config }) {
           ))}
         </Table>
       </Panel>
-      <Panel title="What is usual" className="mb-6">
-        <p className="border-b border-line px-5 py-3 text-sm text-soft">
+      <Panel title="Baselines" className="mb-4">
+        <p className="border-b border-line px-4 py-3 text-sm text-soft">
           {known} of {devices.length} devices are known. The firewall learns the others until they were in use on {learnDays} days.
         </p>
-        <Table sorts head={["Device", "State", "Most sent in an hour", "In a day", "Devices contacted in 10 minutes", "Countries", ""]} empty="No device was seen yet.">
+        <Table sorts head={["Device", "State", "Peak upload per hour", "Peak upload per day", "Peak hosts contacted in 10 min", "Countries", ""]} empty="No device was seen yet.">
           {devices.map((d) => (
             <tr key={d.device}>
               <Device {...d} sort={d.name ?? d.address} />
-              <Cell className="whitespace-nowrap">{d.known ? <Tag tone="good">known</Tag> : `${Math.min(d.days, learnDays)} of ${learnDays} days`}</Cell>
+              <Cell className="whitespace-nowrap">{d.known ? <Tag tone="good">learned</Tag> : `${Math.min(d.days, learnDays)} of ${learnDays} days`}</Cell>
               <Cell sort={d.hourBytes} className="whitespace-nowrap">{bytes(d.hourBytes)}</Cell>
               <Cell sort={d.dayBytes} className="whitespace-nowrap">{bytes(d.dayBytes)}</Cell>
               <Cell>{d.contacts}</Cell>
@@ -101,7 +101,7 @@ function Live({ config }: { config: Config }) {
               <Cell className="w-0 py-1">
                 {operate && (
                   <Button className="whitespace-nowrap" disabled={relearn.isPending} onClick={() => relearn.mutate(d.device)}>
-                    Learn anew
+                    Reset
                   </Button>
                 )}
               </Cell>
@@ -121,9 +121,9 @@ export function Behaviour() {
   const reacts = config.quarantine?.enabled ? (config.quarantine.reasons ?? []).filter((r) => r in kinds) : [];
   return (
     <>
-      <PageHead title="Unusual behaviour" about="Anomaly detection: learns what each device usually does, and reports what differs." />
+      <PageHead title="Behaviour analytics" about="Anomaly detection: learns what each device usually does, and reports what differs." />
       <Feature
-        title="Watch the behaviour of devices"
+        title="Anomaly detection"
         part="behaviour"
         value={on ? "on" : "off"}
         modes={[

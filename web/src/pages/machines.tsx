@@ -66,7 +66,7 @@ export function VirtualMachines() {
             return operate && s && s.state !== "off" ? (
               <div className="flex gap-2">
                 {/* A screen needs a session on that firewall itself. */}
-                {scope.kind === "own" && <Button disabled={!s.screen} onClick={() => setScreen(s.name)}>Screen</Button>}
+                {scope.kind === "own" && <Button disabled={!s.screen} onClick={() => setScreen(s.name)}>Console</Button>}
                 <Button onClick={() => setAsked(s.name)}>Restart</Button>
               </div>
             ) : null;
@@ -84,32 +84,32 @@ export function VirtualMachines() {
           help: "The machine joins the network of this interface like any other device. A bridge without members keeps it apart from them",
         },
         { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: "The whole address belongs to the machine. auto takes a free one. Where a router gives out the addresses, choose one that it gives to nobody else" },
-        { key: "cpus", label: "Processors", type: "number" },
+        { key: "cpus", label: "vCPUs", type: "number" },
         { key: "memoryMb", label: "Memory (MB)", type: "number", help: "Taken from the firewall while it runs, and about 250 MB more" },
         { key: "diskGb", label: "Disk (GB)", type: "number", help: "It can become larger later, but not smaller" },
         { key: "image", label: "Disk image", placeholder: "https://…/debian-13-generic-amd64.qcow2", help: "A ready system, as qcow2 or raw. Only used when the disk is made" },
-        { key: "installer", label: "Installer", placeholder: "https://…/installer.iso", help: "An ISO file, instead of a disk image. Empty it after the installation" },
-        { key: "login", label: "First user", placeholder: "admin", help: "Made at the first start of an image with cloud-init. May use sudo" },
-        { key: "password", label: "Password of the first user", type: "password" },
-        { key: "sshKeys", label: "SSH keys of the first user", type: "paragraphs", more: true, placeholder: "ssh-ed25519 AAAA… me", help: "Public keys, one on each line" },
-        { key: "setup", label: "Setup at the first start", type: "file", more: true, help: "A script that starts with #!, or settings that start with #cloud-config" },
+        { key: "installer", label: "Installer ISO", placeholder: "https://…/installer.iso", help: "An ISO file, instead of a disk image. Empty it after the installation" },
+        { key: "login", label: "Initial user (cloud-init)", placeholder: "admin", help: "Made at the first start of an image with cloud-init. May use sudo" },
+        { key: "password", label: "Initial password", type: "password" },
+        { key: "sshKeys", label: "SSH authorized keys", type: "paragraphs", more: true, placeholder: "ssh-ed25519 AAAA… me", help: "Public keys, one on each line" },
+        { key: "setup", label: "Cloud-init user data", type: "file", more: true, help: "A script that starts with #!, or settings that start with #cloud-config" },
         {
-          key: "disks", label: "More disks", type: "items", more: true, fresh: { name: "", sizeGb: 20 }, entry: "disk",
+          key: "disks", label: "Additional disks", type: "items", more: true, fresh: { name: "", sizeGb: 20 }, entry: "disk",
           fields: [{ key: "name", label: "Name", placeholder: "data" }, sizeField],
         },
         {
-          key: "firmware", label: "Starts with", type: "choice", more: true, none: "BIOS, or UEFI on arm64",
+          key: "firmware", label: "Firmware", type: "choice", more: true, none: "BIOS, or UEFI on arm64",
           options: () => [{ value: "bios", label: "BIOS" }, { value: "uefi", label: "UEFI" }, { value: "secure-boot", label: "UEFI with Secure Boot" }],
           help: "Windows 11 needs Secure Boot",
         },
         {
-          key: "devices", label: "Disk and network card", type: "choice", more: true, none: "Fast, for Linux",
-          options: () => [{ value: "fast", label: "Fast, for Linux" }, { value: "common", label: "Common, for Windows as it comes" }],
+          key: "devices", label: "Device model", type: "choice", more: true, none: "VirtIO (paravirtualized)",
+          options: () => [{ value: "fast", label: "VirtIO (paravirtualized)" }, { value: "common", label: "SATA and e1000e (emulated)" }],
         },
-        { key: "imageSha256", ...sum, label: "SHA-256 of the disk image" },
-        { key: "installerSha256", ...sum, label: "SHA-256 of the installer" },
-        { key: "tpm", label: "Security chip (TPM 2.0)", type: "check", more: true, help: "It forgets its keys when the machine restarts, so do not encrypt a disk with it" },
-        { ...disabledField, label: "Shut down without deleting" },
+        { key: "imageSha256", ...sum, label: "Disk image checksum (SHA-256)" },
+        { key: "installerSha256", ...sum, label: "Installer checksum (SHA-256)" },
+        { key: "tpm", label: "TPM 2.0", type: "check", more: true, help: "It forgets its keys when the machine restarts, so do not encrypt a disk with it" },
+        { ...disabledField, label: "Powered off" },
       ]}
       convert={addressAsIp}
       note={() => <p className="text-sm text-soft">Changes restart the machine when you commit them. Only the description does not. You can change the network and the address at any time: the disks stay, and policies for the machine follow.</p>}
@@ -119,11 +119,11 @@ export function VirtualMachines() {
       {asked && (
         <Dialog title={`Restart ${asked}?`} onClose={() => setAsked("")}>
           <div className="space-y-4">
-            <p>The system in it is asked to shut down, and then starts again. If it does not answer, cut its power. That can lose what it did not write yet.</p>
+            <p>The system in it is asked to shut down, and then starts again. If it does not answer, power it off. That can lose what it did not write yet.</p>
             {restart.error && <Notice tone="bad">{restart.error.message}</Notice>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button onClick={() => setAsked("")}>Cancel</Button>
-              <Button look="danger" disabled={restart.isPending} onClick={() => again(true)}>Cut the power</Button>
+              <Button look="danger" disabled={restart.isPending} onClick={() => again(true)}>Power off and restart</Button>
               <Button look="main" disabled={restart.isPending} onClick={() => again(false)}>Restart</Button>
             </div>
           </div>

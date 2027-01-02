@@ -9,12 +9,12 @@ type Status = components["schemas"]["DriveStatus"];
 
 const states: Record<Drive["state"], { label: string; tone: "good" | "warn" | "bad" | "plain" }> = {
   system: { label: "in use", tone: "good" },
-  good: { label: "mirrored", tone: "good" },
-  rebuilding: { label: "being filled", tone: "warn" },
+  good: { label: "in sync", tone: "good" },
+  rebuilding: { label: "resyncing", tone: "warn" },
   failed: { label: "failed", tone: "bad" },
   missing: { label: "missing", tone: "bad" },
-  free: { label: "free", tone: "plain" },
-  unusable: { label: "cannot be used", tone: "plain" },
+  free: { label: "unused", tone: "plain" },
+  unusable: { label: "not usable", tone: "plain" },
 };
 
 const steps: Record<NonNullable<Status["job"]>["step"], string> = {
@@ -59,16 +59,16 @@ export function Drives() {
   return (
     <>
       <PageHead title="Drives" about="Mirrors the firewall, so that it survives a failed drive." />
-      <div className="space-y-5">
+      <div className="space-y-4">
         {live.error && s?.job?.step !== "restarting" && <Notice tone="bad">{live.error.message}</Notice>}
         {failed && <Notice tone="bad">{failed.message}</Notice>}
         {s?.job && !s.job.error && <Notice tone="warn">{steps[s.job.step]}</Notice>}
-        {s?.job?.error && <Notice tone="bad">This did not work. {s.job.error}</Notice>}
+        {s?.job?.error && <Notice tone="bad">Operation failed. {s.job.error}</Notice>}
         {s?.undone && <Notice tone="bad">The firewall did not start from the new drive, so it runs from the first one again. {s.undone}</Notice>}
         {s && !s.supported && <Notice tone="warn">{s.reason}</Notice>}
         {s?.supported && !s.job && <Summary s={s} />}
         {(!s || s.supported) && (
-          <Panel title="Drives in this firewall">
+          <Panel title="Installed drives">
             <Table head={["Drive", "Size", "Model", "Serial number", "State", ""]} empty={s ? "No drives" : "Loading…"}>
               {(s?.drives ?? []).map((d, i) => (
                 <tr key={d.name + i}>
@@ -86,12 +86,12 @@ export function Drives() {
                   <Cell className="text-right">
                     {(d.state === "free" || d.state === "failed") && (
                       <Button look={d.state === "free" ? "main" : "plain"} disabled={!manage || !!busy} onClick={() => ask(d, true)}>
-                        {single ? "Mirror to this drive" : d.state === "failed" ? "Add it again" : "Add to the mirror"}
+                        {single ? "Create mirror (RAID 1)" : d.state === "failed" ? "Re-add to mirror" : "Add to the mirror"}
                       </Button>
                     )}{" "}
                     {members.length > 1 && members.includes(d) && (
                       <Button disabled={!manage || !!busy} onClick={() => ask(d, false)}>
-                        {d.state === "missing" ? "Forget it" : "Take out"}
+                        {d.state === "missing" ? "Forget" : "Remove"}
                       </Button>
                     )}
                   </Cell>
@@ -103,7 +103,7 @@ export function Drives() {
       </div>
       {asked && (
         <Dialog
-          title={asked.drive.state === "missing" ? "Forget the missing drives?" : asked.add ? `Erase ${asked.drive.name} and use it?` : `Take out ${asked.drive.name}?`}
+          title={asked.drive.state === "missing" ? "Forget the missing drives?" : asked.add ? `Erase ${asked.drive.name} and use it?` : `Remove ${asked.drive.name}?`}
           onClose={() => setAsked(null)}
         >
           <div className="space-y-4 text-sm">
@@ -130,7 +130,7 @@ export function Drives() {
                   setAsked(null);
                 }}
               >
-                {asked.drive.state === "missing" ? "Forget" : asked.add ? "Erase and use" : "Take out and erase"}
+                {asked.drive.state === "missing" ? "Forget" : asked.add ? "Erase and add" : "Remove and erase"}
               </Button>
             </div>
           </div>

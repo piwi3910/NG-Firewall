@@ -79,11 +79,11 @@
 | Distance | Decides between routing protocols. The lower wins: 20 for BGP from other networks, 110 for OSPF, 115 for IS-IS, 120 for RIP, 200 for BGP of the own network |
 | Metric | Decides between routes from the same source. The lower wins |
 | Age | How long a routing protocol has had the route. It is not known for others |
-| State | **In use**, **Candidate** for a route that takes over when a better one goes, or **Down** without a link or a way to the gateway |
+| State | **Active**, **Candidate** for a route that takes over when a better one goes, or **Down** without a link or a way to the gateway |
 
 - The tables of policies with **Policy routing** and of SD-WAN are there too. Which traffic uses them is up to the
   policies, so the route of an address is the answer without them. To include policies, use
-  **Alerts and automation › Troubleshoot** or `test policy`.
+  **Alerts and automation › Diagnostics** or `test policy`.
 - A VRF that has no route for an address, also no default route, uses the main table for it. The answer then says so.
   Policies still decide whether the traffic may pass.
 - BGP offers only its best route for each network. What other BGP neighbors told about the same network is not shown.
@@ -96,8 +96,8 @@
 
 === "Web interface"
 
-    1. **Network › Routing protocols**, part **BGP**: add each site as a neighbor with **Also exchange networks shared over sites (EVPN)**.
-    2. **Network › Interfaces**: **Add interface** with the type **VXLAN tunnel** and **Connect many sites, which BGP finds (EVPN)**.
+    1. **Network › Routing protocols**, part **BGP**: add each site as a neighbor with **L2VPN EVPN address family**.
+    2. **Network › Interfaces**: **Add interface** with the type **VXLAN tunnel** and **EVPN control plane (BGP)**.
     3. Put it in a bridge with the port of the network, or in a VRF.
 
     ![A VXLAN interface with EVPN](images/gui/routing/interfaces+vx-office.png)

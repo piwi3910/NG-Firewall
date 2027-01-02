@@ -1,9 +1,10 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Pause, Play } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { base, client, take, useAction, useDraft, useRights } from "../api";
 import { choices, type Field, Input, type Item } from "../form";
+import { Lines } from "../lines";
 import { ColumnFilter, FilterBar, type FilterField, type Filters } from "../filters";
 import { asks, logPage, toggle, word } from "../search";
 import { Button, bytes, Cell, Dialog, Notice, PageHead, Panel, rate, SortHead, Switch, Table, Tag } from "../ui";
@@ -21,16 +22,16 @@ function EndAll() {
   const clear = useAction(() => take(client.DELETE("/status/connections")));
   return (
     <>
-      <Button onClick={() => setAsking(true)}>End all connections</Button>
+      <Button onClick={() => setAsking(true)}>Clear all sessions</Button>
       {asking && (
-        <Dialog title="End all connections?" onClose={() => setAsking(false)}>
+        <Dialog title="Clear all sessions?" onClose={() => setAsking(false)}>
           <p>Calls, downloads and games in progress stop. Most programs connect again by themselves.</p>
           <p className="mt-2 text-sm text-soft">A commit decides about new connections. Those already allowed go on until they close. End them all to make them pass the policies again.</p>
           {clear.error && <Notice tone="bad">{clear.error.message}</Notice>}
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-4 flex justify-end gap-2">
             <Button onClick={() => setAsking(false)}>Cancel</Button>
             <Button look="danger" disabled={clear.isPending} onClick={() => clear.mutate(undefined, { onSuccess: () => setAsking(false) })}>
-              End connections
+              Clear sessions
             </Button>
           </div>
         </Dialog>
@@ -41,12 +42,12 @@ function EndAll() {
 
 const filterFields: FilterField[] = [
   { field: "device", label: "Device" },
-  { field: "source", label: "From", hint: "Address or network, such as 192.168.1.0/24" },
-  { field: "destination", label: "To", hint: "Address or network, such as 203.0.113.0/24" },
-  { field: "port", label: "To port", hint: "Such as 443 or >1023" },
+  { field: "source", label: "Source", hint: "Address or network, such as 192.168.1.0/24" },
+  { field: "destination", label: "Destination", hint: "Address or network, such as 203.0.113.0/24" },
+  { field: "port", label: "Destination port", hint: "Such as 443 or >1023" },
   { field: "protocol", label: "Protocol" },
   { field: "state", label: "State", show: (v) => v.toLowerCase() },
-  { field: "address", label: "From or to", hint: "Address or network" },
+  { field: "address", label: "Source or destination", hint: "Address or network" },
   { field: "tag", label: "Traffic tag" },
   { field: "bandwidth", label: "Bandwidth" },
   { field: "received", label: "Received", hint: "Such as >10MB or <1k" },
@@ -106,8 +107,8 @@ export function LiveTraffic() {
     <>
       <PageHead title="Live traffic" about={withDevices ? "Choose a device to see its connections." : undefined}>
         <span className="mr-2 flex items-center gap-2 text-sm text-soft">
-          Inside the firewall{list.data?.own !== undefined && ` (${list.data.own.toLocaleString()})`}
-          <Switch on={own} label="Show connections of the firewall with itself" onClick={() => setParams({ ...(search && { search }), ...(params.get("sort") && { sort }), ...(!own && { own: "yes" }) }, { replace: true })} />
+          Loopback and local traffic{list.data?.own !== undefined && ` (${list.data.own.toLocaleString()})`}
+          <Switch on={own} label="Show loopback and local sessions" onClick={() => setParams({ ...(search && { search }), ...(params.get("sort") && { sort }), ...(!own && { own: "yes" }) }, { replace: true })} />
         </span>
         <Button onClick={() => setLive(!live)}>
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
@@ -122,10 +123,10 @@ export function LiveTraffic() {
             <Panel title="Devices" className="self-start [--rest:9999px] @min-[1440px]:[--rest:210px]">
               {(text || (devices.data ?? []).length > 8) && (
                 <div className="border-b border-line px-4 py-2">
-                  <input aria-label="Search devices" type="search" className="field py-1.5!" placeholder="Name or address" value={text} onChange={(e) => setText(e.target.value)} />
+                  <input aria-label="Search devices" type="search" className="field" placeholder="Name or address" value={text} onChange={(e) => setText(e.target.value)} />
                 </div>
               )}
-              <Table filtered sorts head={["Device", "Receiving", "Sending", "Open"]} empty={devices.error?.message ?? (devices.isPending ? "Measuring…" : "Nothing matches.")}>
+              <Table filtered sorts head={["Device", "RX", "TX", "Open"]} empty={devices.error?.message ?? (devices.isPending ? "Measuring…" : "Nothing matches.")}>
                 {found.map((d) => (
                   <tr key={d.address} className={asks(search, word("address", d.address)) ? "bg-hover" : ""}>
                     <Cell>
@@ -148,7 +149,7 @@ export function LiveTraffic() {
                 <Notice tone="bad">{list.error.message}</Notice>
               </div>
             )}
-            <Table filtered head={[head("Device", "device"), head("From", "source"), head("To", "destination"), head("Port", "port"), head("Sent", "sent", true, false), head("Received", "received", true, false), head("State", "state"), ...(tags ? [head("Tag", "tag")] : []), ...(bandwidths ? [head("Bandwidth", "bandwidth")] : []), ""]} empty={list.isPending ? "Loading…" : "No connections match."}>
+            <Table filtered head={[head("Device", "device"), head("Source", "source"), head("Destination", "destination"), head("Port", "port"), head("Sent", "sent", true, false), head("Received", "received", true, false), head("State", "state"), ...(tags ? [head("Tag", "tag")] : []), ...(bandwidths ? [head("Bandwidth", "bandwidth")] : []), ""]} empty={list.isPending ? "Loading…" : "No connections match."}>
               {rows.map((c, i) => (
                 <tr key={i}>
                   <Cell className="max-w-40 truncate">{c.deviceName ?? (c.own && <span className="text-soft">This firewall</span>)}</Cell>
@@ -163,7 +164,7 @@ export function LiveTraffic() {
                   <Cell className={numbers}>{[c.protocol, c.destinationPort].filter(Boolean).join(" ")}</Cell>
                   <Cell className={numbers}>{bytes(c.sentBytes)}</Cell>
                   <Cell className={numbers}>{bytes(c.receivedBytes)}</Cell>
-                  <Cell>{c.fastPath ? <Tag tone="good">fast path</Tag> : c.state ? <Tag>{c.state.toLowerCase()}</Tag> : null}</Cell>
+                  <Cell>{c.fastPath ? <Tag tone="good">flow offload</Tag> : c.state ? <Tag>{c.state.toLowerCase()}</Tag> : null}</Cell>
                   {tags && <Cell>{c.tag && <Tag mono>{c.tag}</Tag>}</Cell>}
                   {bandwidths && <Cell>{c.bandwidth && <Tag mono>{c.bandwidth}</Tag>}</Cell>}
                   <Cell>
@@ -194,10 +195,11 @@ export function LiveTraffic() {
 const outcomes: Record<string, { tone: "good" | "bad"; text: string }> = {
   allow: { tone: "good", text: "Allowed" },
   deny: { tone: "bad", text: "Dropped" },
-  reject: { tone: "bad", text: "Refused" },
+  reject: { tone: "bad", text: "Rejected" },
 };
 
 function WhichPolicy() {
+  const form = useId();
   const draft = useDraft();
   const [item, setItem] = useState<Item>({ source: "", destination: "", protocol: "tcp", port: 443 });
   const test = useMutation({
@@ -218,40 +220,41 @@ function WhichPolicy() {
   });
   const apps = appChoices(useApps().data, draft.data?.config).filter((a) => a.group !== "Whole categories");
   const fields: Field[] = [
-    { key: "source", label: "From address", net: {}, placeholder: "192.168.1.10" },
-    { key: "destination", label: "To address", net: {}, placeholder: "203.0.113.80" },
+    { key: "source", label: "Source address", net: {}, placeholder: "192.168.1.10" },
+    { key: "destination", label: "Destination address", net: {}, placeholder: "203.0.113.80" },
     { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp", "icmp") },
-    { key: "port", label: "To port", type: "number", show: (i) => i.protocol !== "icmp" },
-    { key: "app", label: "App", type: "choice", none: "Not known", options: () => apps, help: "Leaves out policies that name apps while not known" },
-    { key: "dscp", label: "Priority in the packets (DSCP)", type: "choice", none: "Not known", options: priorities, help: "Only for policies and tagging rules that ask for one" },
-    { key: "draft", label: "Try it with the draft, before a commit", type: "check" },
+    { key: "port", label: "Destination port", type: "number", show: (i) => i.protocol !== "icmp" },
+    { key: "app", label: "App", type: "choice", none: "Unknown", options: () => apps, help: "Leaves out policies that name apps while not known" },
+    { key: "dscp", label: "DSCP", type: "choice", none: "Unknown", options: priorities, help: "Only for policies and tagging rules that ask for one" },
+    { key: "draft", label: "Use the candidate configuration (draft)", type: "check" },
   ];
   if (!draft.data) return null;
   const { config } = draft.data;
   const outcome = test.data && outcomes[test.data.action];
   return (
-    <Panel title="Which policy decides?">
+    <Panel
+      title="Policy lookup"
+      about="Shows what the firewall would do with a connection. Nothing is sent."
+      actions={
+        <Button look="main" type="submit" form={form} disabled={test.isPending || !item.source || !item.destination}>
+          Check
+        </Button>
+      }
+    >
       <form
-        className="space-y-5 p-5"
+        id={form}
+        className="@container space-y-3 px-4 py-3"
         onSubmit={(e) => {
           e.preventDefault();
           test.mutate();
         }}
       >
-        <p className="text-sm text-soft">Shows what the firewall would do with a connection. Nothing is sent.</p>
-        {fields
-          .filter((f) => f.show?.(item) ?? true)
-          .map((f) => (
-            <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem({ ...item, [f.key]: v })} />
-          ))}
-        <div className="flex justify-end">
-          <Button look="main" type="submit" disabled={test.isPending || !item.source || !item.destination}>
-            Check
-          </Button>
-        </div>
+        <Lines fields={fields.filter((f) => f.show?.(item) ?? true)}>
+          {(f) => <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem({ ...item, [f.key]: v })} />}
+        </Lines>
         {test.error && <Notice tone="bad">{test.error.message}</Notice>}
         {test.data && (
-          <div role="status" className="border-t border-line pt-5">
+          <div role="status" className="border-t border-line pt-4">
             <p className="flex flex-wrap items-center gap-2">
               <Tag tone={outcome?.tone}>{outcome?.text ?? test.data.action}</Tag>
               {test.data.from && test.data.to && (
@@ -302,6 +305,7 @@ function save(name: string, parts: Uint8Array<ArrayBuffer>[]) {
 }
 
 function Capture() {
+  const form = useId();
   const draft = useDraft();
   const [item, setItem] = useState<Item>({ interface: "", format: "text", seconds: 30, packets: 1000 });
   const [lines, setLines] = useState<string[]>([]);
@@ -332,47 +336,52 @@ function Capture() {
       label: "Result",
       type: "choice",
       options: () => [
-        { value: "text", label: "Show one line per packet" },
-        { value: "pcap", label: "File for Wireshark" },
+        { value: "text", label: "Packet summary" },
+        { value: "pcap", label: "PCAP file" },
       ],
     },
-    { key: "address", label: "Only this address or network", net: {}, placeholder: "Any" },
-    { key: "protocol", label: "Only this protocol", type: "choice", none: "Any", options: choices("tcp", "udp", "icmp", "arp") },
-    { key: "port", label: "Only this port", type: "number", placeholder: "Any" },
-    { key: "seconds", label: "Stop after (seconds)", type: "number" },
-    { key: "packets", label: "Stop after (packets)", type: "number" },
+    { key: "address", label: "Host or network filter", net: {}, placeholder: "Any" },
+    { key: "protocol", label: "Protocol filter", type: "choice", none: "Any", options: choices("tcp", "udp", "icmp", "arp") },
+    { key: "port", label: "Port filter", type: "number", placeholder: "Any" },
+    { key: "seconds", label: "Duration limit (seconds)", type: "number" },
+    { key: "packets", label: "Packet limit", type: "number" },
   ];
   if (!draft.data) return null;
   const { config } = draft.data;
   return (
-    <Panel title="Record packets">
-      <form
-        className="space-y-5 p-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run.mutate();
-        }}
-      >
-        <p className="text-sm text-soft">Recording on a VLAN, bridge or PPPoE interface turns the fast path off meanwhile, so a busy line can be slower.</p>
-        {fields.map((f) => (
-          <Input key={f.key} field={f} item={item} config={config} disabled={run.isPending} onChange={(v) => setItem({ ...item, [f.key]: v })} />
-        ))}
-        <div className="flex items-center justify-end gap-4">
+    <Panel
+      title="Packet capture"
+      about="Recording on a VLAN, bridge or PPPoE interface turns the fast path off meanwhile, so a busy line can be slower."
+      actions={
+        <>
           {!run.isIdle && !run.error && <span className="text-sm text-soft">{size ? `${bytes(size)} received` : run.isPending ? "Waiting for packets…" : "No packets"}</span>}
           {run.isPending ? (
             <Button key="stop" onClick={() => stop.current?.abort()}>
               Stop
             </Button>
           ) : (
-            <Button key="record" type="submit" disabled={!item.interface}>
-              Record
+            <Button key="record" type="submit" form={form} disabled={!item.interface}>
+              Start capture
             </Button>
           )}
-        </div>
+        </>
+      }
+    >
+      <form
+        id={form}
+        className="@container space-y-3 px-4 py-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run.mutate();
+        }}
+      >
+        <Lines fields={fields}>
+          {(f) => <Input key={f.key} field={f} item={item} config={config} disabled={run.isPending} onChange={(v) => setItem({ ...item, [f.key]: v })} />}
+        </Lines>
         {run.error && <Notice tone="bad">{run.error.message}</Notice>}
       </form>
       {lines.length > 0 && (
-        <pre className="max-h-96 overflow-auto border-t border-line p-5 font-mono text-xs text-ink-2" tabIndex={0} aria-label="Packets">
+        <pre className="max-h-96 overflow-auto border-t border-line p-4 font-mono text-xs text-ink-2" tabIndex={0} aria-label="Packets">
           {lines.join("\n")}
         </pre>
       )}
@@ -385,7 +394,7 @@ export function Troubleshoot() {
   return (
   <>
     <PageHead title="Troubleshoot" />
-    <div className="grid items-start gap-5 xl:grid-cols-2">
+    <div className="space-y-4">
       <WhichPolicy />
       {manage && <Capture />}
     </div>

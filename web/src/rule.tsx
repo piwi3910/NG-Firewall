@@ -112,23 +112,23 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
   return (
     <Dialog title="Rule for this traffic" onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           make.mutate(true);
         }}
       >
         {make.error && <Notice tone="bad">{make.error.message}</Notice>}
-        <Choice label="What to do" value={action} options={[{ value: "block", label: "Block" }, { value: "allow", label: "Allow" }]} onChange={setAction} />
+        <Choice label="Action" value={action} options={[{ value: "block", label: "Block" }, { value: "allow", label: "Allow" }]} onChange={setAction} />
         {kinds.length > 0 && (
           <fieldset className="space-y-2 text-sm">
-            <legend className="mb-1.5 font-medium">What</legend>
+            <legend className="mb-1.5 font-medium">Destination</legend>
             {kinds.map(([k, label, value]) => (
               <label key={k} className="flex items-center gap-2.5">
                 <input type="radio" name="what" className="size-4 shrink-0 accent-accent" checked={what === k} onChange={() => setWhat(k)} />
                 <span className="w-20 shrink-0 text-soft">{label}</span>
                 {k === "site" && what === k ? (
-                  <input aria-label="Website, with everything below it" className="field min-w-0 flex-1" value={site} onChange={(e) => setSite(e.target.value)} />
+                  <input aria-label="Domain and subdomains" className="field min-w-0 flex-1" value={site} onChange={(e) => setSite(e.target.value)} />
                 ) : (
                   <span className="min-w-0 truncate">{value}</span>
                 )}
@@ -137,13 +137,13 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
             {(seen.device || seen.user) && (
               <label className="flex items-center gap-2.5">
                 <input type="radio" name="what" className="size-4 shrink-0 accent-accent" checked={what === ""} onChange={() => setWhat("")} />
-                All traffic
+                Any
               </label>
             )}
           </fieldset>
         )}
         <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">{seen.incoming ? "To whom" : "For whom"}</span>
+          <span className="mb-1.5 block font-medium">{seen.incoming ? "Destination" : "Source"}</span>
           <Select
             value={who}
             onChange={setWho}
@@ -163,7 +163,7 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
           <Button disabled={!ready || make.isPending} onClick={() => make.mutate(false, { onSuccess: (r) => (onClose(), void go(open(r.policy))) })}>
-            Edit it first
+            Edit before applying
           </Button>
           <Button type="submit" look={action === "block" ? "danger" : "main"} disabled={!ready || make.isPending}>
             {action === "block" ? "Block now" : "Allow now"}

@@ -47,10 +47,10 @@ export const Vrfs = () => (
           { key: "destination", label: "Destination", placeholder: "10.20.0.0/16" },
           { key: "gateway", label: "Gateway", net: {}, options: fixedObjects, placeholder: "192.168.1.2" },
           { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions },
-          { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: routeTunnels },
+          { key: "interface", label: "Or tunnel interface", type: "choice", none: "No tunnel", options: routeTunnels },
           { key: "metric", label: "Metric", type: "number" },
           { key: "monitor", label: "Monitor", type: "choice", none: "None", options: monitors },
-          { key: "backupGateway", label: "Gateway while the monitor is down", net: {}, options: fixedObjects },
+          { key: "backupGateway", label: "Backup gateway", net: {}, options: fixedObjects },
           offField,
         ],
       },
@@ -71,13 +71,13 @@ type Part = {
 
 const ports = names("interfaces");
 const port: Field = { key: "interface", label: "Interface", type: "choice", options: ports };
-const passive: Field = { key: "passive", label: "Do not look for neighbors here, only announce the network", type: "check" };
-const bfd: Field = { key: "bfd", label: "Detect a dead neighbor within a second (BFD)", type: "check", help: "The neighbor must have it on too" };
-const pointToPoint: Field = { key: "pointToPoint", label: "Only one neighbor can be on this link", type: "check" };
-const secret = (help: string): Field => ({ key: "password", label: "Shared password", type: "password", help });
+const passive: Field = { key: "passive", label: "Passive interface", type: "check" };
+const bfd: Field = { key: "bfd", label: "BFD", type: "check", help: "The neighbor must have it on too" };
+const pointToPoint: Field = { key: "pointToPoint", label: "Point-to-point network", type: "check" };
+const secret = (help: string): Field => ({ key: "password", label: "Authentication key", type: "password", help });
 const sources = (...protocols: string[]): Field => ({
   key: "redistribute",
-  label: "Also announce routes from",
+  label: "Redistribute",
   type: "list",
   only: true,
   options: choices("connected", "static", ...protocols),
@@ -85,14 +85,14 @@ const sources = (...protocols: string[]): Field => ({
 });
 const onlyTagged: Field = {
   key: "redistributeTags",
-  label: "Of those, only routes with these tags",
+  label: "Redistribute only tags",
   type: "list",
   only: true,
   options: tagOptions,
   show: (i) => Boolean((i.redistribute as string[] | undefined)?.length),
   help: "Empty announces them all. The networks of the firewall itself have no tag",
 };
-const defaultRoute: Field = { key: "defaultRoute", label: "Announce the way to the internet", type: "check" };
+const defaultRoute: Field = { key: "defaultRoute", label: "Originate default route", type: "check" };
 const flags = (...of: [string, string][]): Column => ({
   head: "Options",
   cell: (i) => (
@@ -111,11 +111,11 @@ const parts: Part[] = [
     title: "BGP",
     about: "Between networks of different owners, or many sites",
     settings: [
-      { key: "as", label: "Autonomous system number", type: "number", placeholder: "65001", help: "BGP is on when this is set. 64512 to 65534 are free for private use" },
-      { key: "networks", label: "Networks to announce", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "10.1.0.0/16", help: "Each is announced only while the firewall has a route to it" },
+      { key: "as", label: "Local AS number (ASN)", type: "number", placeholder: "65001", help: "BGP is on when this is set. 64512 to 65534 are free for private use" },
+      { key: "networks", label: "Advertised networks", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "10.1.0.0/16", help: "Each is announced only while the firewall has a route to it" },
       sources("ospf", "isis", "rip"),
       onlyTagged,
-      { key: "maxPaths", label: "Equally good ways to use at the same time", type: "number", placeholder: "1" },
+      { key: "maxPaths", label: "Maximum paths (ECMP)", type: "number", placeholder: "1" },
     ],
     lists: [
       {
@@ -125,29 +125,29 @@ const parts: Part[] = [
         empty: "No BGP neighbors.",
         columns: [
           { head: "Neighbor", cell: (i) => <>{mono(i.address)}{i.description ? <p className="text-xs text-soft">{String(i.description)}</p> : null}</> },
-          { head: "System", cell: (i) => mono(i.as) },
-          { head: "Accepts", cell: (i) => <><Words of={i.accept} any="any network" />{tagWords({ tags: i.acceptTags })}</> },
-          { head: "Is told", cell: (i) => <><Words of={i.announce} any="all networks" />{tagWords({ tags: i.announceTags })}</> },
+          { head: "Remote AS", cell: (i) => mono(i.as) },
+          { head: "Import filter", cell: (i) => <><Words of={i.accept} any="any network" />{tagWords({ tags: i.acceptTags })}</> },
+          { head: "Export filter", cell: (i) => <><Words of={i.announce} any="all networks" />{tagWords({ tags: i.announceTags })}</> },
           flags(["password", "password"], ["bfd", "BFD"], ["defaultRoute", "default route"], ["evpn", "EVPN"]),
         ],
         fields: [
-          { key: "address", label: "Address of the neighbor", net: {}, placeholder: "192.0.2.1" },
+          { key: "address", label: "Neighbor address", net: {}, placeholder: "192.0.2.1" },
           descriptionField,
-          { key: "as", label: "Autonomous system number", type: "number" },
-          secret("Both sides need the same"),
-          { key: "accept", label: "Accept only networks within", type: "list", only: true, options: names("addresses"), help: "Empty accepts everything it announces" },
-          { key: "announce", label: "Announce only networks within", type: "list", only: true, options: names("addresses"), help: "Empty announces all" },
-          { key: "tag", label: "Tag what it announces", type: "choice", none: "No tag", options: tagOptions, help: "A community that stands for another tag comes first" },
-          { key: "acceptTags", label: "Accept only routes with these tags", type: "list", only: true, options: tagOptions, help: "By the community of the tag" },
-          { key: "announceTags", label: "Announce only routes with these tags", type: "list", only: true, options: tagOptions },
+          { key: "as", label: "Local AS number (ASN)", type: "number" },
+          secret("TCP MD5 password"),
+          { key: "accept", label: "Import prefix list", type: "list", only: true, options: names("addresses"), help: "Empty accepts everything it announces" },
+          { key: "announce", label: "Export prefix list", type: "list", only: true, options: names("addresses"), help: "Empty announces all" },
+          { key: "tag", label: "Set tag on import", type: "choice", none: "No tag", options: tagOptions, help: "A community that stands for another tag comes first" },
+          { key: "acceptTags", label: "Import only tags", type: "list", only: true, options: tagOptions, help: "By the community of the tag" },
+          { key: "announceTags", label: "Export only tags", type: "list", only: true, options: tagOptions },
           defaultRoute,
           bfd,
-          { key: "source", label: "Connect from", options: ports, help: "Interface or address of this firewall. Empty chooses by itself" },
-          { key: "multihop", label: "Hops the neighbor may be away", type: "number", placeholder: "Directly connected" },
-          { key: "holdSeconds", label: "Silence after which the session ends, in seconds", type: "number", placeholder: "180" },
-          { key: "nextHopSelf", label: "Announce this firewall as the next router", type: "check" },
-          { key: "evpn", label: "Also exchange networks shared over sites (EVPN)", type: "check", help: "For VXLAN interfaces with EVPN. Only in the main routing table" },
-          { key: "routeReflectorClient", label: "Pass on routes between neighbors of the own system", type: "check" },
+          { key: "source", label: "Update source", options: ports, help: "Interface or address of this firewall. Empty chooses by itself" },
+          { key: "multihop", label: "eBGP multihop (TTL)", type: "number", placeholder: "Directly connected" },
+          { key: "holdSeconds", label: "Hold time (seconds)", type: "number", placeholder: "180" },
+          { key: "nextHopSelf", label: "Next-hop self", type: "check" },
+          { key: "evpn", label: "L2VPN EVPN address family", type: "check", help: "For VXLAN interfaces with EVPN. Only in the main routing table" },
+          { key: "routeReflectorClient", label: "Route reflector client", type: "check" },
           disabledField,
         ],
       },
@@ -157,7 +157,7 @@ const parts: Part[] = [
     key: "ospf",
     title: "OSPF",
     about: "Between the routers of one network",
-    settings: [{ key: "ipv6", label: "Also for IPv6 (OSPFv3)", type: "check" }, sources("bgp", "isis", "rip"), onlyTagged, defaultRoute],
+    settings: [{ key: "ipv6", label: "OSPFv3 (IPv6)", type: "check" }, sources("bgp", "isis", "rip"), onlyTagged, defaultRoute],
     lists: [
       {
         key: "interfaces",
@@ -177,7 +177,7 @@ const parts: Part[] = [
           secret("Up to 16 characters. Not together with IPv6"),
           { key: "cost", label: "Cost", type: "number", placeholder: "From the speed of the link", help: "The lower sum wins" },
           { key: "priority", label: "Priority", type: "number", placeholder: "1", help: "The highest leads on a shared network. 0 never does" },
-          { key: "helloSeconds", label: "Seconds between greetings", type: "number", placeholder: "10", help: "Must be the same on both sides" },
+          { key: "helloSeconds", label: "Hello interval (seconds)", type: "number", placeholder: "10", help: "Must be the same on both sides" },
           pointToPoint,
           bfd,
           disabledField,
@@ -204,7 +204,7 @@ const parts: Part[] = [
     title: "IS-IS",
     about: "Between the routers of one large network",
     settings: [
-      { key: "area", label: "Area address", placeholder: "49.0001" },
+      { key: "area", label: "NET area address", placeholder: "49.0001" },
       { key: "systemId", label: "System ID", placeholder: "From the router ID" },
       { key: "level", label: "Level", type: "choice", none: "level-2", options: choices("level-1", "level-1-2") },
       sources("bgp", "ospf", "rip"),
@@ -218,7 +218,7 @@ const parts: Part[] = [
         keyField: "interface",
         empty: "IS-IS is off. Add an interface to turn it on.",
         columns: [portColumn, { head: "Metric", cell: (i) => mono(i.metric) }, flags(["passive", "passive"], ["password", "password"], ["bfd", "BFD"], ["pointToPoint", "point to point"])],
-        fields: [port, passive, secret("Both sides need the same"), { key: "metric", label: "Metric", type: "number", placeholder: "10", help: "The lower sum wins" }, pointToPoint, bfd, disabledField],
+        fields: [port, passive, secret("TCP MD5 password"), { key: "metric", label: "Metric", type: "number", placeholder: "10", help: "The lower sum wins" }, pointToPoint, bfd, disabledField],
       },
     ],
   },
@@ -226,15 +226,15 @@ const parts: Part[] = [
     key: "rip",
     title: "RIP",
     about: "For old and very small devices",
-    settings: [{ key: "ipv6", label: "Also for IPv6 (RIPng)", type: "check" }, sources("bgp", "ospf", "isis"), onlyTagged, defaultRoute],
+    settings: [{ key: "ipv6", label: "RIPng (IPv6)", type: "check" }, sources("bgp", "ospf", "isis"), onlyTagged, defaultRoute],
     lists: [
       {
         key: "interfaces",
         noun: "interface",
         keyField: "interface",
         empty: "RIP is off. Add an interface to turn it on.",
-        columns: [portColumn, flags(["passive", "only listens"], ["password", "password"])],
-        fields: [port, { ...passive, label: "Only listen, without announcing" }, secret("Up to 16 characters. Not together with IPv6"), disabledField],
+        columns: [portColumn, flags(["passive", "passive"], ["password", "password"])],
+        fields: [port, { ...passive, label: "Passive" }, secret("Up to 16 characters. Not together with IPv6"), disabledField],
       },
     ],
   },
@@ -242,8 +242,8 @@ const parts: Part[] = [
 
 const general: Field[] = [
   { key: "routerId", label: "Router ID", placeholder: "Automatic", help: "Identifies this router, written like an IPv4 address" },
-  { key: "bfd.intervalMs", label: "Time between BFD tests, in milliseconds", type: "number", placeholder: "300" },
-  { key: "bfd.multiplier", label: "BFD tests that may get lost", type: "number", placeholder: "3" },
+  { key: "bfd.intervalMs", label: "BFD interval (ms)", type: "number", placeholder: "300" },
+  { key: "bfd.multiplier", label: "BFD detect multiplier", type: "number", placeholder: "3" },
 ];
 
 /** What is being edited: settings, or an entry of a list when keyField is set. */
@@ -342,12 +342,12 @@ export function Protocols() {
         </Button>
       </PageHead>
       {(config.vrfs ?? []).length > 0 && (
-        <label className="mb-6 block max-w-xs">
+        <label className="mb-4 block max-w-xs">
           <span className="mb-2 block text-sm font-medium text-ink-2">Routing table</span>
           <Select value={vrf} onChange={setVrf} options={[{ value: "", label: "Main" }, ...(config.vrfs ?? []).map((v) => ({ value: v.name }))]} />
         </label>
       )}
-      <div className="space-y-6">
+      <div className="space-y-4">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {onFirewall && <Neighbors />}
         {onFirewall && <Evpn />}
@@ -356,17 +356,24 @@ export function Protocols() {
         {parts.map((part) => {
           const now = (routing[part.key] as Item | undefined) ?? {};
           return (
-            <Panel key={part.key}>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-                <div>
-                  <h2 className="font-semibold">{part.title}</h2>
-                  <p className="text-sm text-soft">{part.about}</p>
-                  {part.settings.flatMap((f) => wrong([part.key, f.key]))}
-                </div>
-                <Button onClick={() => setOpen({ title: `${part.title} settings`, part: part.key, fields: part.settings, item: now })}>
-                  <Pencil size={16} /> Settings
-                </Button>
-              </div>
+            <Panel
+              key={part.key}
+              title={part.title}
+              about={part.about}
+              actions={
+                <>
+                  {part.lists.map((list) => (
+                    <Button key={list.key} onClick={() => setOpen({ title: `Add ${list.noun}`, part: part.key, list, fields: list.fields, item: {} })}>
+                      <Plus size={16} /> Add {list.noun}
+                    </Button>
+                  ))}
+                  <Button onClick={() => setOpen({ title: `${part.title} settings`, part: part.key, fields: part.settings, item: now })}>
+                    <Pencil size={16} /> Settings
+                  </Button>
+                </>
+              }
+            >
+              {part.settings.flatMap((f) => wrong([part.key, f.key])).map((p) => <div key={p.key} className="px-4 pt-2">{p}</div>)}
               <Summary fields={part.settings} item={now} />
               {part.lists.map((list) => {
                 const items = (now[list.key] as Item[] | undefined) ?? [];
@@ -404,11 +411,6 @@ export function Protocols() {
                         );
                       })}
                     </Table>
-                    <div className="px-5 pb-4">
-                      <Button onClick={() => setOpen(add)}>
-                        <Plus size={16} /> Add {list.noun}
-                      </Button>
-                    </div>
                   </div>
                 );
               })}
@@ -426,7 +428,7 @@ function Summary({ fields, item }: { fields: Field[]; item: Item }) {
   const set = fields.filter((f) => (Array.isArray(item[f.key]) ? (item[f.key] as unknown[]).length : item[f.key]));
   if (set.length === 0) return null;
   return (
-    <dl className="flex flex-wrap gap-x-8 gap-y-3 border-b border-line px-5 py-4 text-sm">
+    <dl className="flex flex-wrap gap-x-8 gap-y-3 border-b border-line px-4 py-4 text-sm">
       {set.map((f) => (
         <div key={f.key}>
           <dt className="text-soft">{f.label}</dt>
@@ -442,9 +444,9 @@ function Neighbors() {
   if (!live.error && !live.data?.length) return null;
   const protocol = { bgp: "BGP", ospf: "OSPF", ospfv3: "OSPFv3", isis: "IS-IS", rip: "RIP", ripng: "RIPng", bfd: "BFD" };
   return (
-    <Panel title="Neighbors now">
+    <Panel title="Neighbors">
       {live.error && <Notice tone="bad">{live.error.message}</Notice>}
-      <Table head={["Neighbor", "Protocol", "State", "Up for", "Networks in / out", "Interface", "Table"]} empty="No neighbors.">
+      <Table head={["Neighbor", "Protocol", "State", "Uptime", "Prefixes received / sent", "Interface", "Table"]} empty="No neighbors.">
         {(live.data ?? []).map((n, i) => (
           <tr key={i}>
             <Cell>
@@ -473,14 +475,14 @@ function Evpn() {
   const devices = live.data?.devices ?? [];
   const hidden = (live.data?.totalDevices ?? 0) - devices.length;
   return (
-    <Panel title="Networks shared with other sites (EVPN)">
+    <Panel title="EVPN">
       {live.error && <Notice tone="bad">{live.error.message}</Notice>}
-      <Table head={["Network", "Interface", "Type", "State", "Far ends"]} empty="No networks.">
+      <Table head={["Network", "Interface", "Type", "State", "Remote VTEPs"]} empty="No networks.">
         {(live.data?.networks ?? []).map((n) => (
           <tr key={n.id}>
             <Cell>{mono(n.id)}</Cell>
             <Cell>{mono(n.interface)}</Cell>
-            <Cell>{n.type === "bridged" ? <>stretches {mono(n.bridge)}</> : <>routes for {mono(n.vrf)}</>}</Cell>
+            <Cell>{n.type === "bridged" ? <>L2 VNI {mono(n.bridge)}</> : <>L3 VNI {mono(n.vrf)}</>}</Cell>
             <Cell>
               <Tag tone={n.up ? "good" : "bad"}>{n.up ? "up" : "down"}</Tag>
             </Cell>
@@ -506,7 +508,7 @@ function Evpn() {
           </Table>
         </div>
       )}
-      {hidden > 0 && <p className="px-5 py-3 text-sm text-soft">{hidden.toLocaleString()} more devices are not shown.</p>}
+      {hidden > 0 && <p className="px-4 py-3 text-sm text-soft">{hidden.toLocaleString()} more devices are not shown.</p>}
     </Panel>
   );
 }

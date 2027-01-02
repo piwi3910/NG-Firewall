@@ -24,9 +24,9 @@ On a firewall that runs:
 
         ![The page Drives](images/gui/drives/drives.png)
 
-    2. Choose **Mirror to this drive** for the empty one, and confirm.
+    2. Choose **Create mirror (RAID 1)** for the empty one, and confirm.
 
-        ![Confirm the drive to erase](images/gui/drives/drives!mirror-to-this-drive.png)
+        ![Confirm the drive to erase](images/gui/drives/drives!create-mirror-raid-1.png)
 
 === "Command line"
 
@@ -77,7 +77,7 @@ To take out a drive that still works, do this before you unplug it:
 
 === "Web interface"
 
-    **System › Drives**: choose **Take out** for the drive, and confirm.
+    **System › Drives**: choose **Remove** for the drive, and confirm.
 
 === "Command line"
 

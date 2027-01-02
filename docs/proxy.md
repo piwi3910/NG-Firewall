@@ -21,7 +21,7 @@ This is not for websites of your own that others visit. For those, see [publishe
 
     1. **Protection › Proxy**: choose **On**.
     2. Under **Settings**, choose the zones whose devices may use it. Save and commit.
-    3. Enter what stands under **Set up devices** on each device.
+    3. Enter what stands under **Client configuration** on each device.
 
     ![The proxy and what to enter on devices](images/gui/proxy/proxy.png)
 
@@ -63,7 +63,7 @@ On top of that, the proxy has filters of its own, for everybody who uses it:
 
 === "Web interface"
 
-    **Protection › Proxy**, part **Settings**: fill in **Sites that nobody gets** and **Types of files that nobody gets**.
+    **Protection › Proxy**, part **Settings**: fill in **Blocked domains** and **Blocked file extensions**.
 
     ![The filters of the proxy](images/gui/proxy/proxy~settings--filters.png)
 
@@ -87,7 +87,7 @@ Give the connections of the proxy a [tag](tags.md), allow that tag, and refuse t
 === "Web interface"
 
     1. **Policies and objects › Traffic tags**: **Add tag**, such as `proxied`.
-    2. **Protection › Proxy**, part **Settings**: choose it under **More settings** as **Tag for its connections**.
+    2. **Protection › Proxy**, part **Settings**: choose it under **More settings** as **Traffic tag**.
     3. **Policies and objects › Policies**: add a policy that allows with **Match tag**, and one after it that rejects the rest.
 
     ![The policy for the connections of the proxy](images/gui/proxy/policies+only-proxy.png)
@@ -109,7 +109,7 @@ Put both above the other policies from that zone. Devices that do not use the pr
 
 === "Web interface"
 
-    1. **Protection › Proxy**, part **Settings**: turn on **Ask for a name and password**. Save and commit.
+    1. **Protection › Proxy**, part **Settings**: turn on **Require authentication**. Save and commit.
     2. **Policies and objects › Policies**: choose people or groups in the policies that should depend on them.
 
     ![Asking for a name and password](images/gui/proxy/proxy~settings--sign-in.png)
@@ -134,7 +134,7 @@ A few things to know:
 
 === "Web interface"
 
-    **Protection › Proxy**, part **Settings**: turn on **Tell devices where the proxy is**.
+    **Protection › Proxy**, part **Settings**: turn on **Auto-configuration (WPAD and PAC)**.
 
     ![Devices learn where the proxy is](images/gui/proxy/proxy~settings--announce.png)
 

@@ -42,7 +42,7 @@ export const TimeRanges = () => (
     columns={[
       nameColumn,
       {
-        head: "Holds",
+        head: "Active",
         cell: (i) => (
           <ul>
             {((i.periods as Period[] | undefined) ?? []).map((p) => (
@@ -54,10 +54,10 @@ export const TimeRanges = () => (
         ),
       },
       {
-        head: "Next",
+        head: "Next start",
         cell: (i, c) => {
           const n = ahead((i.periods as Period[] | undefined) ?? [], c.system?.timezone, 1)[0];
-          return n ? date(n.day) : "never again";
+          return n ? date(n.day) : "expired";
         },
       },
       { head: "Used by", cell: (i, c) => <Words of={users(c, String(i.name))} any="nothing" /> },
@@ -162,10 +162,10 @@ export function RuleSets() {
         nameColumn,
         { head: "Policies", cell: (i) => String((i.policies as unknown[] | undefined)?.length ?? 0) },
         {
-          head: "Applied in",
+          head: "Referenced by",
           cell: (i, c) => {
             const at = places(c, String(i.name));
-            if (!at.length) return <span className="text-soft">nowhere yet</span>;
+            if (!at.length) return <span className="text-soft">not referenced</span>;
             return (
               <span className="flex flex-wrap gap-x-4">
                 {at.map((p) => (
@@ -181,7 +181,7 @@ export function RuleSets() {
       fields={[nameField, descriptionField]}
     >
       {!making && config && (
-        <div className="mt-6 space-y-6">
+        <div className="mt-4 space-y-4">
           {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
           {(config.ruleSets ?? []).map((s) => (
             <section key={s.name} id={`set-${s.name}`} aria-label={s.name}>

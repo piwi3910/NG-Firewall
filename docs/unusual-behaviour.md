@@ -1,4 +1,4 @@
-# Unusual behaviour
+# Behaviour analytics
 
 A camera that is taken over still looks like a camera. What changes is what it
 does: it talks to a country where it never was, sends far more than before, or
@@ -9,10 +9,10 @@ It is on for a new firewall. After an update from an older version, turn it on:
 
 === "Web interface"
 
-    1. **Protection › Unusual behaviour**: choose **On**. It learns from the [reports](reports.md), so they must be on too.
-    2. Under **Settings**, choose what to look for, and add devices that search the network for you to **Never raise this alert**.
+    1. **Protection › Behaviour analytics**: choose **On**. It learns from the [reports](reports.md), so they must be on too.
+    2. Under **Settings**, choose what to look for, and add devices that search the network for you to **Exceptions**.
 
-    ![The page Unusual behaviour](images/gui/unusual-behaviour/behaviour.png)
+    ![The page Behaviour analytics](images/gui/unusual-behaviour/behaviour.png)
 
 === "Command line"
 
@@ -45,7 +45,7 @@ It is on for a new firewall. After an update from an older version, turn it on:
 The [notification](notifications.md) is of the kind `behaviour`. The page lists what happened in the last 30
 days. For each entry:
 
-- **This is normal** makes it usual for this device, so it raises no alert again:
+- **Mark as normal** makes it usual for this device, so it raises no alert again:
 
     ```
     fw> behaviour normal country-br-02:00:00:00:00:61
@@ -56,7 +56,7 @@ days. For each entry:
 What is unusual does not become normal by itself. While it goes on, there is at most one more alert a day, and
 none for the same country.
 
-Use **Learn anew** for a device that got another task, or `behaviour relearn` with its address in the list.
+Use **Reset** for a device that got another task, or `behaviour relearn` with its address in the list.
 
 ## Cut a device off by itself
 
@@ -65,7 +65,7 @@ clearest sign, a new country the weakest:
 
 === "Web interface"
 
-    **Protection › Quarantine**, part **Settings**: add **scan** under **What puts a device there**. Keep **attack** if you
+    **Protection › Quarantine**, part **Settings**: add **scan** under **Triggers**. Keep **attack** if you
     want both.
 
     ![Quarantine after a scan](images/gui/unusual-behaviour/quarantine~settings.png)

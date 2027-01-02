@@ -9,10 +9,10 @@ the others. For that the firewall has to open the connections to these services,
 
 === "Web interface"
 
-    1. **Protection › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
-       **Check certificates only**, or open more if you like.
+    1. **Protection › SSL inspection**: click **Create certificate** and install it on the devices. Then choose
+       **Certificate inspection**, or open more if you like.
     2. **Protection › Tenant restrictions**: enter the accounts of your company.
-    3. Under **Where it counts**, choose **Company accounts only** for the policy of these devices, and commit. In the
+    3. Under **Policies**, choose **Allowed tenants only** for the policy of these devices, and commit. In the
        policy itself it is the part **Tenant restrictions**.
 
     ![Tenant restrictions](images/gui/company-accounts/company-accounts.png)
@@ -45,7 +45,7 @@ the others. For that the firewall has to open the connections to these services,
 - It is about signing in. What a service shows without an account stays visible.
 - An app that does not accept the certificate is left alone for a day after its first attempt, and private
   accounts then work in it. `set decryption on-failure deny` stops such apps instead.
-- Sites under **Never open or check** stay closed, so this does not count there.
+- Sites under **Exclusions** stay closed, so this does not count there.
 - Only these policies open connections, and only those to the services in the list. For Google that includes
   YouTube, because browsers use one connection for both.
 - Traffic past the firewall, such as over a mobile network or a VPN, is not covered.

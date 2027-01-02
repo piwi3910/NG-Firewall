@@ -9,9 +9,9 @@ closer, and each policy has its own:
 
 | Way | What happens | What devices need | What it finds |
 | --- | --- | --- | --- |
-| **Check certificates only** (`check`) | The firewall looks at the certificate of the server. The connection stays closed | Nothing | Sites whose certificate is fake, expired or for another name |
-| **Open connections** (`open`) | The firewall opens the connection, [intrusion prevention](intrusion-prevention.md) or [malware scanning](malware-scanning.md) reads it, and it goes on encrypted | The certificate of the firewall | Attacks and malware inside connections |
-| **Own servers** (`own-servers`) | The same for connections to your own servers, with their own certificate | Nothing | Attacks on your servers |
+| **Certificate inspection** (`check`) | The firewall looks at the certificate of the server. The connection stays closed | Nothing | Sites whose certificate is fake, expired or for another name |
+| **Full SSL inspection** (`open`) | The firewall opens the connection, [intrusion prevention](intrusion-prevention.md) or [malware scanning](malware-scanning.md) reads it, and it goes on encrypted | The certificate of the firewall | Attacks and malware inside connections |
+| **Inbound** (`own-servers`) | The same for connections to your own servers, with their own certificate | Nothing | Attacks on your servers |
 
 Start with checking certificates. It breaks next to nothing, and needs no work on devices.
 
@@ -21,7 +21,7 @@ Traffic is inspected on its way, so devices need no settings for it. It works th
 
 === "Web interface"
 
-    1. **Protection › SSL inspection**: choose **Check certificates only**. The policies to the internet follow. Change single ones under **Traffic to look at**.
+    1. **Protection › SSL inspection**: choose **Certificate inspection**. The policies to the internet follow. Change single ones under **Policies**.
     2. Commit.
 
     ![Certificates are checked](images/gui/decryption/decryption.png)
@@ -36,7 +36,7 @@ Traffic is inspected on its way, so devices need no settings for it. It works th
 
 A connection to a server with a bad certificate ends at once, and the [log](monitoring.md) says why.
 This also protects apps and devices that do not check certificates themselves. To let one
-through all the same, add it as a site to **Never open or check**.
+through all the same, add it as a site to **Exclusions**.
 
 ## Open connections
 
@@ -47,12 +47,12 @@ first, because a device without the certificate shows a warning for every site.
 
 === "Web interface"
 
-    1. **Protection › SSL inspection**: click **Make the certificate**.
-    2. Open the address that step 2 shows on each device, such as `https://192.168.1.1/certificate`. Follow the steps for the device, and click **Check this device** at the end.
+    1. **Protection › SSL inspection**: click **Create certificate**.
+    2. Open the address that step 2 shows on each device, such as `https://192.168.1.1/certificate`. Follow the steps for the device, and click **Test this browser** at the end.
     3. Turn on [intrusion prevention](intrusion-prevention.md) or [malware scanning](malware-scanning.md), which read what is opened.
-    4. Choose **Open connections**, and commit.
+    4. Choose **Full SSL inspection**, and commit.
 
-    ![What to do before connections are opened](images/gui/decryption/decryption~to-open-connections-what-you-need-to-do.png)
+    ![What to do before connections are opened](images/gui/decryption/decryption~setup-for-full-ssl-inspection.png)
 
 === "Command line"
 
@@ -91,7 +91,7 @@ opened, so tell the people on your network.
 
 ### What stays closed
 
-- Sites and devices under **Never open or check**: `set decryption except-host example.com` and
+- Sites and devices under **Exclusions**: `set decryption except-host example.com` and
   `except-address <object>`, for example for a television.
 - Services known to refuse it, and sites with an extended validation certificate, as many banks
   have, unless `decrypt-all` is set.
@@ -109,11 +109,11 @@ application firewall. For other servers behind a port forward:
 
 === "Web interface"
 
-    1. **Policies and objects › Certificates**: add the certificate of the server with **Upload one that you have**, and choose the files of the certificate and its private key.
-    2. **Protection › SSL inspection**: under **Traffic to look at**, choose **Own servers** for the policy that lets visitors in.
+    1. **Policies and objects › Certificates**: add the certificate of the server with **Import certificate**, and choose the files of the certificate and its private key.
+    2. **Protection › SSL inspection**: under **Policies**, choose **Inbound** for the policy that lets visitors in.
     3. Commit.
 
-    ![The choice for the policy that lets visitors in](images/gui/decryption/decryption~traffic-to-look-at.png)
+    ![The choice for the policy that lets visitors in](images/gui/decryption/decryption~policies.png)
 
 === "Command line"
 

@@ -11,7 +11,7 @@ import { descriptionField, disabledField, nameColumn, nameField, names } from ".
 import { type Part, Section } from "./system";
 import { live as onFirewall } from "../scope";
 
-const first = { highest: "Highest, such as calls", high: "High, such as video", normal: "Normal", low: "Low, such as downloads" };
+const first = { highest: "Highest (real-time, voice)", high: "High (interactive video)", normal: "Normal", low: "Low (bulk)" };
 
 /** What went through a bandwidth since it last changed. */
 function Traffic({ name }: { name: string }) {
@@ -58,18 +58,18 @@ export const Shaping = () => (
       nameColumn,
       { head: "Download", cell: (i) => (i.downloadMbit ? `${i.downloadMbit} Mbit/s` : "—") },
       { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
-      { head: "Shared by", cell: (i) => (!i.downloadMbit && !i.uploadMbit ? "—" : i.share === "each" ? "each address has it for itself" : "all together") },
-      { head: "Priority", cell: (i) => (i.priority ? <Tag>{String(i.priority)}</Tag> : "by the marks in the packets") },
+      { head: "Scope", cell: (i) => (!i.downloadMbit && !i.uploadMbit ? "—" : i.share === "each" ? "per source IP" : "shared") },
+      { head: "Priority", cell: (i) => (i.priority ? <Tag>{String(i.priority)}</Tag> : "by DSCP") },
       { head: "Used by", cell: (i) => <UsedBy name={String(i.name)} /> },
       { head: "Traffic", live: true, cell: (i) => <Traffic name={String(i.name)} /> },
     ]}
     fields={[
       nameField,
       descriptionField,
-      { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", placeholder: "No limit", help: "Towards the side that opened the connection" },
-      { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", placeholder: "No limit", help: "From the side that opened the connection" },
-      { key: "share", label: "The speed is for", type: "choice", none: "All connections together", options: () => [{ value: "each", label: "Each address that opens connections" }], show: (i) => !!i.downloadMbit || !!i.uploadMbit },
-      { key: "priority", label: "Priority while the line is full", type: "choice", none: "By the marks in the packets (DSCP)", options: () => Object.entries(first).map(([value, label]) => ({ value, label })), help: "Needs the speed of the internet connection, see the page Internet lines" },
+      { key: "downloadMbit", label: "Download bandwidth (Mbit/s)", type: "number", placeholder: "No limit", help: "Towards the side that opened the connection" },
+      { key: "uploadMbit", label: "Upload bandwidth (Mbit/s)", type: "number", placeholder: "No limit", help: "From the side that opened the connection" },
+      { key: "share", label: "Scope", type: "choice", none: "Shared by all sessions", options: () => [{ value: "each", label: "Per source IP" }], show: (i) => !!i.downloadMbit || !!i.uploadMbit },
+      { key: "priority", label: "Queue priority", type: "choice", none: "By DSCP", options: () => Object.entries(first).map(([value, label]) => ({ value, label })), help: "Needs the speed of the internet connection, see the page Internet lines" },
     ]}
   />
 );
@@ -79,13 +79,13 @@ type Service = components["schemas"]["DynamicDnsService"];
 /** What older firewalls know, which have no list. */
 const oldServices: Service[] = [
   { code: "cloudflare", name: "Cloudflare", password: { label: "API token" } },
-  { code: "dyndns2", name: "DynDNS protocol (No-IP, Dynu and others)", server: { label: "Server" }, username: { label: "User name" }, password: { label: "Password" } },
-  { code: "url", name: "Own web address", address: { label: "Web address" }, username: { label: "User name", optional: true }, password: { label: "Password or token", optional: true } },
+  { code: "dyndns2", name: "DynDNS protocol (No-IP, Dynu and others)", server: { label: "Server" }, username: { label: "Username" }, password: { label: "Password" } },
+  { code: "url", name: "Own web address", address: { label: "URL" }, username: { label: "Username", optional: true }, password: { label: "Password or token", optional: true } },
 ];
 
 const serviceOptions = (services: Service[]) => () => {
-  const group = (s: Service) => (s.other ? "Not in the list" : s.popular ? "Often used" : s.host ? "Companies that manage domains" : "Dynamic DNS services");
-  const order = ["Often used", "Dynamic DNS services", "Companies that manage domains", "Not in the list"];
+  const group = (s: Service) => (s.other ? "Not in the list" : s.popular ? "Often used" : s.host ? "DNS providers" : "Dynamic DNS services");
+  const order = ["Often used", "Dynamic DNS services", "DNS providers", "Not in the list"];
   return services.map((s) => ({ value: s.code, label: s.name, group: group(s) })).sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
 };
 
@@ -99,7 +99,7 @@ function serviceFields(s: Service): Field[] {
     ...(s.account
       ? [{
           key: "account", label: "DNS account", type: "choice" as const, show: only,
-          none: s.accountOnly ? undefined : "None, sign in here",
+          none: s.accountOnly ? undefined : "None, enter credentials",
           help: s.accountOnly ? `${s.name} needs one. Certificates can use it too` : "The same accounts as for certificates",
           options: making((c) => (c.dnsAccounts ?? []).filter((a) => a.provider === s.account).map((a) => ({ value: a.name })), { kind: "dnsAccounts", with: { provider: s.account } }),
         }]
@@ -119,7 +119,7 @@ export function DynamicDns() {
   return (
     <CollectionPage
       name="dynamicDns"
-      noun="name"
+      noun="dynamic DNS name"
       keyField="hostname"
       title="Dynamic DNS"
       about="Names that follow your internet address."
@@ -127,7 +127,7 @@ export function DynamicDns() {
       fresh={() => ({ hostname: "", interface: "", provider: "cloudflare" })}
       columns={[
         { head: "Name", cell: (i) => <span className="font-mono">{String(i.hostname)}</span> },
-        { head: "Follows", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },
+        { head: "Interface", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },
         { head: "Service", cell: (i) => services.find((s) => s.code === i.provider)?.name ?? String(i.provider) },
         {
           head: "State", live: true,
@@ -161,8 +161,8 @@ export function DynamicDns() {
           then: () => ({ account: undefined, username: undefined, password: undefined, record: undefined }),
         },
         ...services.flatMap(serviceFields),
-        { key: "hostPart", label: "Or the IPv6 address of a device, ending with", placeholder: "::10", show: ipv6, help: "Then choose the interface the device is connected to. Only its IPv6 address is published" },
-        { key: "ipv6", label: "Also publish the IPv6 address", type: "check", show: (i) => ipv6(i) && !i.hostPart },
+        { key: "hostPart", label: "IPv6 interface ID of a device", placeholder: "::10", show: ipv6, help: "Then choose the interface the device is connected to. Only its IPv6 address is published" },
+        { key: "ipv6", label: "Update AAAA record", type: "check", show: (i) => ipv6(i) && !i.hostPart },
         disabledField,
       ]}
     />
@@ -172,18 +172,18 @@ export function DynamicDns() {
 const parts: Part[] = [
   {
     key: "mdns",
-    title: "Device discovery",
+    title: "mDNS repeater",
     about: "Lets phones find printers, speakers and televisions in another network. A policy must still allow the connections between them.",
-    fields: [{ key: "interfaces", label: "Between interfaces", type: "list", only: true, options: names("interfaces"), help: "Choose at least two. Empty turns it off" }],
+    fields: [{ key: "interfaces", label: "Interfaces", type: "list", only: true, options: names("interfaces"), help: "Choose at least two. Empty turns it off" }],
   },
   {
     key: "igmpProxy",
-    title: "Television from the provider",
+    title: "IGMP proxy",
     about: "Passes on the channels that receivers ask for. It also needs a policy from the zone of the provider to the zone of the receivers.",
     fields: [
-      { key: "upstream", label: "Comes in on", type: "choice", none: "Off", options: names("interfaces") },
-      { key: "downstream", label: "Receivers are on", type: "list", only: true, options: names("interfaces") },
-      { key: "ipv6", label: "Also over IPv6", type: "check" },
+      { key: "upstream", label: "Upstream interface", type: "choice", none: "Off", options: names("interfaces") },
+      { key: "downstream", label: "Downstream interfaces", type: "list", only: true, options: names("interfaces") },
+      { key: "ipv6", label: "MLD proxy (IPv6)", type: "check" },
     ],
   },
 ];
@@ -194,7 +194,7 @@ export function Discovery() {
   return (
     <>
       <PageHead title="mDNS and IGMP" />
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="space-y-4">
         {parts.map((p) => (
           <Section key={p.key} part={p} config={data.config} />
         ))}
