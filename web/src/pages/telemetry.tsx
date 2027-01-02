@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { type Config, client, drop, samePath, take, useDraft, useEdit, useRights } from "../api";
 import { choices, Editor, type Field, Input, type Item, same } from "../form";
-import { Lines } from "../lines";
+import { Lines, wholeLine } from "../lines";
 import { scope } from "../scope";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
@@ -139,11 +139,23 @@ function Settings({ name, title, fields, config }: { name: "openTelemetry" | "sn
   const now = item ?? saved;
   const own = (draft.data?.problems ?? []).filter((p) => samePath(p.path, ["telemetry", name]));
   const shown = fields.filter((f) => f.show?.(now) ?? true);
+  const form = useId();
   const hidden = own.filter((p) => !shown.some((f) => f.key === p.path[2]));
   return (
-    <Panel title={title}>
+    <Panel
+      title={title}
+      actions={
+        <>
+          {item && <Button onClick={() => setItem(null)}>Undo</Button>}
+          <Button type="submit" form={form} disabled={!item || !operate || edit.isPending}>
+            Save to draft
+          </Button>
+        </>
+      }
+    >
       <form
-        className="@container space-y-5 p-5"
+        id={form}
+        className="@container space-y-3 px-4 py-3"
         onSubmit={(e) => {
           e.preventDefault();
           void edit.mutateAsync((c) => void (c.telemetry = { ...c.telemetry, [name]: clean(now) })).then(() => setItem(null), () => {});
@@ -155,15 +167,9 @@ function Settings({ name, title, fields, config }: { name: "openTelemetry" | "sn
             {p.message}
           </Notice>
         ))}
-        <Lines fields={shown} grid="grid gap-x-5 gap-y-5 @2xl:grid-cols-2 @5xl:grid-cols-3">{(f) => (
-          <div key={f.key} className={f.type === "items" ? "col-span-full" : "min-w-0"}><Input field={f} item={now} config={config} disabled={!operate} onChange={(v) => setItem({ ...now, [f.key]: v })} problems={own.filter((p) => same(now[f.key], saved[f.key]) && p.path[2] === f.key).map((p) => (p.path.length > 4 ? `${p.path[3]}: ${p.message}` : p.message))} /></div>
+        <Lines fields={shown}>{(f) => (
+          <div key={f.key} className={wholeLine(f) ? "col-span-full" : "min-w-0"}><Input field={f} item={now} config={config} disabled={!operate} onChange={(v) => setItem({ ...now, [f.key]: v })} problems={own.filter((p) => same(now[f.key], saved[f.key]) && p.path[2] === f.key).map((p) => (p.path.length > 4 ? `${p.path[3]}: ${p.message}` : p.message))} /></div>
         )}</Lines>
-        <div className="flex justify-end gap-2">
-          {item && <Button onClick={() => setItem(null)}>Undo</Button>}
-          <Button type="submit" disabled={!item || !operate || edit.isPending}>
-            Save to draft
-          </Button>
-        </div>
       </form>
     </Panel>
   );
@@ -273,11 +279,11 @@ export function TelemetryPage() {
           ]}
         </Table>
       </Panel>
-      <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
+      <div className="mt-4 space-y-4">
         <Settings name="openTelemetry" title="OpenTelemetry" fields={openTelemetry} config={config} />
         <Settings name="snmp" title="SNMP" fields={snmp} config={config} />
         <Panel title="Prometheus">
-          <div className="space-y-3 p-5 text-sm">
+          <div className="space-y-3 p-4 text-sm">
             <p>Prometheus and programs like it can collect the measurements themselves, from a zone with https access:</p>
             <p className="font-mono break-all">{scope.kind === "own" ? window.location.origin : "https://<firewall>"}/api/v1/metrics</p>
             <p className="text-soft">They need an API token. Make one on the page Your account with the role metrics, which can read nothing else.</p>

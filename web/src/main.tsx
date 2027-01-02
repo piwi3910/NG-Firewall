@@ -29,6 +29,7 @@ import { RadiusPage } from "./pages/radius";
 import { SslVpn } from "./pages/portal";
 import { Guests } from "./pages/guests";
 import { Notifications } from "./pages/notifications";
+import { Docs } from "./help";
 import { DashboardPage, NameDashboard } from "./pages/dashboard";
 import { Dns } from "./pages/dns";
 import { DnsActivity } from "./pages/dnsactivity";
@@ -94,93 +95,93 @@ import { Button, PageHead } from "./ui";
 /** Items of the menu with several pages, which show as tabs. */
 const items = { "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA } satisfies Record<string, LucideIcon>;
 
-const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; /** The item of the menu that has this page as one of its tabs. The first one that is offered opens. */ item?: keyof typeof items; /** Its name on the tab, when that is shorter. */ tab?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
-  { to: "/live", label: "Live traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Traffic and logs", words: "connections sessions bandwidth who uses the line top talkers" },
-  { to: "/map", label: "Network map", icon: MapIcon, page: <NetworkMap />, words: "topology devices clients graphical traffic follow flow" },
-  { to: "/log", label: "Log", icon: List, page: <Log />, words: "events traffic logs blocked denied search live" },
-  { to: "/reports", label: "Reports", icon: ChartPie, page: <Reports />, share: true, of: ["reporting"], words: "reporting websites visited sites apps usage users devices statistics analytics top countries suggestions advice csv telemetry insight" },
-  { to: "/internet-lines", label: "Speedtest", icon: Gauge, page: <InternetLines />, share: true, of: ["internetLines", "shaping"], words: "internet lines traffic shaping line speed busy full calls games qos speed test speedtest bandwidth wan latency ping packet loss outage uptime provider isp bufferbloat history" },
-  { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
-  { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, share: true, of: ["policies", "standards", "networkTranslations", "nat64"], group: "Policies and objects", words: "send to servers load balancer change the sender source nat way out policy routing pbr schedule dos protection limit each sender nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
-  { to: "/rule-sets", label: "Rule sets", icon: ListChecks, page: <RuleSets />, share: true, of: ["ruleSets"], words: "groups of policies jump chain baseline template" },
-  { to: "/zones", label: "Zones", icon: Boxes, page: <Zones />, words: "segments management access ping" },
-  { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"], words: "networks ranges groups hosts geo ip country fqdn dns names dynamic lists ready-made private rfc1918 bogons multicast" },
-  { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true, of: ["services"], words: "ports tcp udp protocols" },
-  { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"], words: "application control layer 7 categories youtube facebook" },
-  { to: "/time-ranges", label: "Time ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "time window maintenance window schedule calendar dates every third friday month school days weekend office hours parental" },
-  { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
-  { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["bandwidths"], words: "qos quality of service bandwidth limit speed shaper priority dscp device" },
-  { to: "/server-pools", label: "Load balancer", icon: Server, page: <ServerPools />, share: true, of: ["serverPools"], words: "server pools published services reverse proxy loadbalancer balancing health check website" },
-  { to: "/reverse-proxy", label: "Reverse proxy", icon: Globe, page: <ReverseProxy />, share: true, of: ["reverseProxies"], words: "published websites services publish host names virtual host web server haproxy nginx traefik inbound https ssl offloading waf web application firewall load balancer certificate" },
-  { to: "/web-firewall", label: "WAF profiles", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "web firewall waf web application firewall reverse proxy owasp coraza sql injection" },
-  { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "authorities", "dnsAccounts"], words: "acme lets encrypt tls ssl dns accounts authority ca signing request csr pfx self-signed" },
-  { to: "/security-check", label: "Security check", icon: ShieldCheck, page: <SecurityCheck />, share: true, of: ["securityCheck"], group: "Protection", words: "score rating audit best practice assessment advice unused policies shadowed hygiene optimizer hardening compliance" },
-  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], needs: "modules", words: "ids suricata signatures attacks threat prevention inspection" },
-  { to: "/antivirus", label: "Malware scanning", icon: FileSearch, page: <Antivirus />, share: true, of: ["antivirus"], needs: "modules", words: "antivirus gateway virus clamav downloads files" },
-  { to: "/dns-filtering", label: "DNS filtering", item: "DNS filtering", tab: "Filtering", icon: Funnel, page: <DnsFiltering />, share: true, of: ["dnsFilter"], needs: "modules", words: "nexora pi-hole adguard ads adblock blocklist allowlist whitelist blacklist categories malware phishing adult gambling social safe search suspicious tunnel new domains nrd parental" },
-  { to: "/dns-activity", label: "DNS activity", item: "DNS filtering", tab: "Activity", icon: ChartNoAxesColumn, page: <DnsActivity />, needs: "modules", words: "query log questions blocked names top domains nexora statistics dns history who asked pi-hole" },
-  { to: "/dns-groups", label: "Device groups", item: "DNS filtering", icon: UsersRound, page: <DnsGroups />, share: true, of: ["dnsFilter"], needs: "modules", words: "dns filtering children kids guests groups of devices nexora policy parental" },
-  { to: "/web-filters", label: "Web filters", icon: ListFilter, page: <WebFilters />, share: true, of: ["webFilters"], words: "url filtering websites categories content filter parental adult gambling social block sites school" },
-  { to: "/decryption", label: "SSL inspection", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"], words: "ssl tls decryption interception https certificate authority" },
-  { to: "/proxy", label: "Proxy", icon: Share2, page: <ProxyServer />, share: true, of: ["proxy"], words: "proxy for devices forward explicit squid http https connect socks socks5 ftp wpad pac web gateway browser filter" },
-  { to: "/company-accounts", label: "Tenant restrictions", icon: Building2, page: <Company />, share: true, of: ["companyAccounts"], words: "only company accounts google workspace microsoft 365 chatgpt claude slack personal private accounts" },
-  { to: "/ai", label: "AI gateway", item: "AI gateway", tab: "Gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude code anthropic openai chatgpt gemini base url fast llm proxy programs" },
-  { to: "/ai-usage", label: "AI usage", item: "AI gateway", icon: ChartPie, page: <AiUsage />, needs: "modules", words: "llm cost tokens dollars budget spend requests statistics fast llm proxy" },
-  { to: "/ai-providers", label: "Providers", item: "AI gateway", icon: Cloud, page: <AiProviders />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm api keys anthropic openai gemini openrouter mistral groq deepseek xai ollama vllm accounts" },
-  { to: "/ai-models", label: "Models", item: "AI gateway", icon: Box, page: <AiModels />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude gpt gemini llama targets fallback second choice" },
-  { to: "/ai-profiles", label: "Who may use it", item: "AI gateway", icon: UserCheck, page: <AiProfiles />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm profiles budget limits users tokens mask personal data privacy" },
-  { to: "/ai-rules", label: "Routing rules", item: "AI gateway", icon: Split, page: <AiRules />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm route models by user time length topic cheap local cloud fallback refuse" },
-  { to: "/ai-classes", label: "Prompt classes", item: "AI gateway", icon: Shapes, page: <AiClasses />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm classifier semantic routing topics kinds of questions code examples" },
-  { to: "/ai-tools", label: "Tool servers", item: "AI gateway", icon: Wrench, page: <AiTools />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm mcp model context protocol tools agents claude code" },
-  { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
-  { to: "/quarantine", label: "Quarantine", icon: OctagonX, page: <Quarantine />, share: true, of: ["quarantine"], words: "automated threat response isolate infected device cut off attack compromised" },
-  { to: "/blocked", label: "Automatic blocks", icon: Ban, page: <Blocked />, share: true, of: ["blockAttackers"], words: "fail2ban brute force ban black hole block sender failed sign-ins flood port scan limit" },
-  { to: "/decoy", label: "Decoy", icon: Radar, page: <Decoy />, share: true, of: ["decoy"], words: "honeypot trap scan port scanner canary" },
-  { to: "/behaviour", label: "Unusual behaviour", icon: ScanEye, page: <Behaviour />, share: true, of: ["behaviour"], words: "anomaly detection ueba baseline abnormal new country exfiltration scan compromised camera iot" },
-  { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix tunnel gre ipip tailscale headscale cloudflare cloudflared link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
-  { to: "/switches", label: "Network integrations", icon: Link2, page: <Switches />, of: ["controllers"], words: "switches and wi-fi wifi switch integration unifi ubiquiti omada tp-link mikrotik routeros openwrt sonic dell snmp meraki cisco zyxel nebula aruba hpe ruckus controller access points ap vlan ports ssid sdn" },
-  { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"], words: "leases reservations relay address pool" },
-  { to: "/dns", label: "DNS servers", item: "DNS", icon: BookA, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns resolver forwarders upstream servers names hosts encrypted dot doh dnssec cache recursive rewrites local domain" },
-  { to: "/dns-zones", label: "DNS zones", item: "DNS", icon: Globe, page: <DnsZones />, share: true, of: ["dnsFilter"], needs: "modules", words: "authoritative hosted records primary secondary transfer axfr tsig dnssec ds rpz response policy catalog split views trust anchors odoh nexora" },
-  { to: "/dynamic-dns", label: "Dynamic DNS", item: "DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns dyndns hostname no-ip duckdns cloudflare dynu" },
-  { to: "/address-plan", label: "IPAM", icon: MapPinned, page: <AddressPlan />, words: "IPAM ip address management subnets allocations" },
-  { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes />, share: true, of: ["routes"], words: "gateway default route routing table show ip route lookup rib fib metric next hop" },
-  { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols />, share: true, of: ["routing"], words: "bgp ospf rip isis bfd router id dynamic routing table learned routes neighbors" },
-  { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
-  { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"], words: "lines sites failover quality latency wan acceleration" },
-  { to: "/discovery", label: "mDNS and IGMP", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "device discovery and tv television mdns bonjour airplay chromecast iptv igmp multicast" },
-  { to: "/vpn", label: "VPN servers", icon: Globe, page: <Vpn side="servers" />, group: "Remote access", words: "vpn wireguard openvpn ovpn ipsec ikev2 tunnel phone laptop qr code road warrior dial-in remote access site to site" },
-  { to: "/vpn-clients", label: "VPN clients", icon: Cable, page: <Vpn side="clients" />, words: "vpn wireguard openvpn ipsec ikev2 tunnel provider import file conf ovpn mullvad proton nordvpn surfshark dial-out connect to site to site" },
-  { to: "/ssl-vpn", label: "SSL VPN", icon: PanelsTopLeft, page: <SslVpn />, manage: true, share: true, of: ["portal", "portalApps"], words: "portal clientless web vpn dashboard users remote desktop vnc terminal browser publish internal sites services apps zero trust" },
-  { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },
-  { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, manage: true, share: true, of: ["groups"], group: "Users and devices", words: "accounts roles administrators passwords groups" },
-  { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google microsoft 365 entra azure two-factor password policy session visitors published zero trust forward authentication portal sso" },
-  { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices", "deviceDetection"], words: "clients mac addresses owners found detected discover inventory unknown new phone printer tv camera" },
-  { to: "/guests", label: "Guest Wi-Fi", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"], words: "captive portal vouchers hotspot" },
-  { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
-  { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, needs: "modules", group: "Apps and modules", words: "docker containers install unifi os server home assistant virtual machines ubuntu debian fedora almalinux rocky linux" },
-  { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },
-  { to: "/virtual-machines", label: "Virtual machines", icon: MonitorCog, page: <VirtualMachines />, share: true, of: ["virtualMachines"], needs: "virtual-machines", words: "vm kubevirt kvm qemu hypervisor ubuntu debian windows cloud image iso guest screen vnc console" },
-  { to: "/workload-backup", label: "VM and pod backup", icon: ArchiveRestore, page: <WorkloadBackup />, manage: true, of: ["workloadBackup"], needs: "modules", words: "velero kopia kubernetes pods docker virtual machines data disks snapshot schedule destination restore nas smb nfs sftp s3 google drive" },
-  { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, needs: "modules", words: "k3s memory optional features" },
-  { to: "/notifications", label: "Notifications", icon: Bell, page: <Notifications />, share: true, of: ["alerts", "notificationRules"], group: "Alerts and automation", words: "alerts rules email mail microsoft 365 outlook gmail google slack teams whatsapp sms telegram ntfy pushover discord matrix gotify pagerduty webhook phone push" },
-  { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },
-  { to: "/watchdog", label: "Watchdog", icon: LifeBuoy, page: <Watchdog />, of: ["watchdog"], words: "restart reboot hang freeze recover repair self healing failed interface down up container not responding netwatch link monitor automation stitch" },
-  { to: "/actions", label: "Actions", icon: Zap, page: <Actions />, share: true, of: ["actions"], words: "script webhook redial" },
-  { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules />, share: true, of: ["schedules"], words: "cron time every night" },
-  { to: "/telemetry", label: "Telemetry", icon: Radio, page: <TelemetryPage />, share: true, of: ["telemetry"], words: "syslog netflow ipfix opentelemetry prometheus snmp export" },
-  { to: "/troubleshoot", label: "Troubleshoot", icon: Stethoscope, page: <Troubleshoot />, words: "ping traceroute packet capture policy test dns lookup diagnostics" },
-  { to: "/central", label: "Central management", icon: Building2, page: <Central />, group: "Several firewalls", words: "manage several firewalls" },
-  { to: "/cluster", label: "Cluster", icon: Layers2, page: <Cluster />, words: "high availability ha failover vrrp active passive" },
-  { to: "/system", label: "System", icon: Settings, page: <System />, group: "System", words: "hostname time zone keyboard language restart shut down power backup" },
-  { to: "/hardware", label: "Hardware", icon: Cpu, page: <HardwarePage />, words: "health monitoring sensors cpu processor cores memory ram temperature heat fans rpm power watts voltage smart disk ssd nvme wear space network cards nic sfp errors driver firmware bios serial number programs processes" },
-  { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
-  { to: "/backups", label: "Backups", icon: Save, page: <Backups />, manage: true, share: true, of: ["backups"], words: "backup copy nas sftp ssh ftp ftps smb cifs samba windows share nfs webdav nextcloud s3 amazon google drive onedrive microsoft dropbox cloud off-site restore" },
-  { to: "/history", label: "History", icon: Clock, page: <History />, words: "versions undo rollback compare configuration backup restore" },
-  { to: "/time", label: "Time", icon: Clock4, page: <Time />, share: true, of: ["ntp", "timeSources", "ptpServers", "timeKeys"], words: "ntp ptp ieee 1588 precision time protocol grandmaster hardware timestamp time server clock gps gnss pps nts chrony stratum" },
-  { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, needs: "mirror", words: "raid mirror disk ssd storage" },
-  { to: "/ups", label: "UPS", icon: BatteryCharging, page: <Ups />, words: "battery backup uninterruptible power supply nut snmp network card apc eaton" },
-  { to: "/assistant", label: "Assistant", icon: Sparkles, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai chat help llm model api key openai compatible chatgpt claude ollama endpoint" },
+const menu: { to: string; label: string; /** The page of the documentation about it, and its heading. Every question mark on the page leads there, unless it says a better place. */ doc: string; icon: LucideIcon; page: ReactNode; group?: string; /** The item of the menu that has this page as one of its tabs. The first one that is offered opens. */ item?: keyof typeof items; /** Its name on the tab, when that is shorter. */ tab?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
+  { to: "/live", label: "Live traffic", doc: "monitoring#live-traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Traffic and logs", words: "connections sessions bandwidth who uses the line top talkers" },
+  { to: "/map", label: "Network map", doc: "devices#see-your-network", icon: MapIcon, page: <NetworkMap />, words: "topology devices clients graphical traffic follow flow" },
+  { to: "/log", label: "Log", doc: "monitoring#search-the-log", icon: List, page: <Log />, words: "events traffic logs blocked denied search live" },
+  { to: "/reports", label: "Reports", doc: "reports", icon: ChartPie, page: <Reports />, share: true, of: ["reporting"], words: "reporting websites visited sites apps usage users devices statistics analytics top countries suggestions advice csv telemetry insight" },
+  { to: "/internet-lines", label: "Speedtest", doc: "internet-lines", icon: Gauge, page: <InternetLines />, share: true, of: ["internetLines", "shaping"], words: "internet lines traffic shaping line speed busy full calls games qos speed test speedtest bandwidth wan latency ping packet loss outage uptime provider isp bufferbloat history" },
+  { to: "/audit", label: "Audit record", doc: "monitoring#who-changed-what", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
+  { to: "/policies", label: "Policies", doc: "policies#policies", icon: Shield, page: <Policies />, share: true, of: ["policies", "standards", "networkTranslations", "nat64"], group: "Policies and objects", words: "send to servers load balancer change the sender source nat way out policy routing pbr schedule dos protection limit each sender nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
+  { to: "/rule-sets", label: "Rule sets", doc: "policies#rule-sets", icon: ListChecks, page: <RuleSets />, share: true, of: ["ruleSets"], words: "groups of policies jump chain baseline template" },
+  { to: "/zones", label: "Zones", doc: "policies#zones", icon: Boxes, page: <Zones />, words: "segments management access ping" },
+  { to: "/addresses", label: "Address objects", doc: "policies#address-objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"], words: "networks ranges groups hosts geo ip country fqdn dns names dynamic lists ready-made private rfc1918 bogons multicast" },
+  { to: "/services", label: "Services", doc: "policies#services", icon: Plug, page: <Services />, share: true, of: ["services"], words: "ports tcp udp protocols" },
+  { to: "/apps", label: "Apps", doc: "apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"], words: "application control layer 7 categories youtube facebook" },
+  { to: "/time-ranges", label: "Time ranges", doc: "time-ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "time window maintenance window schedule calendar dates every third friday month school days weekend office hours parental" },
+  { to: "/tags", label: "Traffic tags", doc: "tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
+  { to: "/shaping", label: "Traffic shaping", doc: "bandwidth", icon: Gauge, page: <Shaping />, share: true, of: ["bandwidths"], words: "qos quality of service bandwidth limit speed shaper priority dscp device" },
+  { to: "/server-pools", label: "Load balancer", doc: "published-services#several-servers", icon: Server, page: <ServerPools />, share: true, of: ["serverPools"], words: "server pools published services reverse proxy loadbalancer balancing health check website" },
+  { to: "/reverse-proxy", label: "Reverse proxy", doc: "published-services", icon: Globe, page: <ReverseProxy />, share: true, of: ["reverseProxies"], words: "published websites services publish host names virtual host web server haproxy nginx traefik inbound https ssl offloading waf web application firewall load balancer certificate" },
+  { to: "/web-firewall", label: "WAF profiles", doc: "web-firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "web firewall waf web application firewall reverse proxy owasp coraza sql injection" },
+  { to: "/certificates", label: "Certificates", doc: "certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "authorities", "dnsAccounts"], words: "acme lets encrypt tls ssl dns accounts authority ca signing request csr pfx self-signed" },
+  { to: "/security-check", label: "Security check", doc: "security-check", icon: ShieldCheck, page: <SecurityCheck />, share: true, of: ["securityCheck"], group: "Protection", words: "score rating audit best practice assessment advice unused policies shadowed hygiene optimizer hardening compliance" },
+  { to: "/ips", label: "Intrusion prevention", doc: "intrusion-prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], needs: "modules", words: "ids suricata signatures attacks threat prevention inspection" },
+  { to: "/antivirus", label: "Malware scanning", doc: "malware-scanning", icon: FileSearch, page: <Antivirus />, share: true, of: ["antivirus"], needs: "modules", words: "antivirus gateway virus clamav downloads files" },
+  { to: "/dns-filtering", label: "DNS filtering", doc: "dns-filtering", item: "DNS filtering", tab: "Filtering", icon: Funnel, page: <DnsFiltering />, share: true, of: ["dnsFilter"], needs: "modules", words: "nexora pi-hole adguard ads adblock blocklist allowlist whitelist blacklist categories malware phishing adult gambling social safe search suspicious tunnel new domains nrd parental" },
+  { to: "/dns-activity", label: "DNS activity", doc: "dns-filtering#see-what-devices-ask-for", item: "DNS filtering", tab: "Activity", icon: ChartNoAxesColumn, page: <DnsActivity />, needs: "modules", words: "query log questions blocked names top domains nexora statistics dns history who asked pi-hole" },
+  { to: "/dns-groups", label: "Device groups", doc: "dns-filtering#other-rules-for-some-devices", item: "DNS filtering", icon: UsersRound, page: <DnsGroups />, share: true, of: ["dnsFilter"], needs: "modules", words: "dns filtering children kids guests groups of devices nexora policy parental" },
+  { to: "/web-filters", label: "Web filters", doc: "web-filter", icon: ListFilter, page: <WebFilters />, share: true, of: ["webFilters"], words: "url filtering websites categories content filter parental adult gambling social block sites school" },
+  { to: "/decryption", label: "SSL inspection", doc: "decryption", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"], words: "ssl tls decryption interception https certificate authority" },
+  { to: "/proxy", label: "Proxy", doc: "proxy", icon: Share2, page: <ProxyServer />, share: true, of: ["proxy"], words: "proxy for devices forward explicit squid http https connect socks socks5 ftp wpad pac web gateway browser filter" },
+  { to: "/company-accounts", label: "Tenant restrictions", doc: "company-accounts", icon: Building2, page: <Company />, share: true, of: ["companyAccounts"], words: "only company accounts google workspace microsoft 365 chatgpt claude slack personal private accounts" },
+  { to: "/ai", label: "AI gateway", doc: "ai-gateway", item: "AI gateway", tab: "Gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude code anthropic openai chatgpt gemini base url fast llm proxy programs" },
+  { to: "/ai-usage", label: "AI usage", doc: "ai-gateway#see-who-uses-it-and-what-it-costs", item: "AI gateway", icon: ChartPie, page: <AiUsage />, needs: "modules", words: "llm cost tokens dollars budget spend requests statistics fast llm proxy" },
+  { to: "/ai-providers", label: "Providers", doc: "ai-gateway", item: "AI gateway", icon: Cloud, page: <AiProviders />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm api keys anthropic openai gemini openrouter mistral groq deepseek xai ollama vllm accounts" },
+  { to: "/ai-models", label: "Models", doc: "ai-gateway#a-server-of-your-own-and-a-second-choice", item: "AI gateway", icon: Box, page: <AiModels />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude gpt gemini llama targets fallback second choice" },
+  { to: "/ai-profiles", label: "Who may use it", doc: "ai-gateway#limits-for-each-person", item: "AI gateway", icon: UserCheck, page: <AiProfiles />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm profiles budget limits users tokens mask personal data privacy" },
+  { to: "/ai-rules", label: "Routing rules", doc: "ai-gateway#choose-the-model-by-who-asks-when-and-what-about", item: "AI gateway", icon: Split, page: <AiRules />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm route models by user time length topic cheap local cloud fallback refuse" },
+  { to: "/ai-classes", label: "Prompt classes", doc: "ai-gateway#tell-kinds-of-questions-apart", item: "AI gateway", icon: Shapes, page: <AiClasses />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm classifier semantic routing topics kinds of questions code examples" },
+  { to: "/ai-tools", label: "Tool servers", doc: "ai-gateway#give-ai-programs-tools", item: "AI gateway", icon: Wrench, page: <AiTools />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm mcp model context protocol tools agents claude code" },
+  { to: "/threats", label: "Threat blocking", doc: "threat-blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
+  { to: "/quarantine", label: "Quarantine", doc: "quarantine", icon: OctagonX, page: <Quarantine />, share: true, of: ["quarantine"], words: "automated threat response isolate infected device cut off attack compromised" },
+  { to: "/blocked", label: "Automatic blocks", doc: "automatic-blocks", icon: Ban, page: <Blocked />, share: true, of: ["blockAttackers"], words: "fail2ban brute force ban black hole block sender failed sign-ins flood port scan limit" },
+  { to: "/decoy", label: "Decoy", doc: "decoy", icon: Radar, page: <Decoy />, share: true, of: ["decoy"], words: "honeypot trap scan port scanner canary" },
+  { to: "/behaviour", label: "Unusual behaviour", doc: "unusual-behaviour", icon: ScanEye, page: <Behaviour />, share: true, of: ["behaviour"], words: "anomaly detection ueba baseline abnormal new country exfiltration scan compromised camera iot" },
+  { to: "/interfaces", label: "Interfaces", doc: "home-network", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix tunnel gre ipip tailscale headscale cloudflare cloudflared link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
+  { to: "/switches", label: "Network integrations", doc: "switches", icon: Link2, page: <Switches />, of: ["controllers"], words: "switches and wi-fi wifi switch integration unifi ubiquiti omada tp-link mikrotik routeros openwrt sonic dell snmp meraki cisco zyxel nebula aruba hpe ruckus controller access points ap vlan ports ssid sdn" },
+  { to: "/dhcp", label: "DHCP", doc: "home-network#fixed-addresses-and-names", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"], words: "leases reservations relay address pool" },
+  { to: "/dns", label: "DNS servers", doc: "home-network#dns", item: "DNS", icon: BookA, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns resolver forwarders upstream servers names hosts encrypted dot doh dnssec cache recursive rewrites local domain" },
+  { to: "/dns-zones", label: "DNS zones", doc: "dns-filtering#zones-of-your-own", item: "DNS", icon: Globe, page: <DnsZones />, share: true, of: ["dnsFilter"], needs: "modules", words: "authoritative hosted records primary secondary transfer axfr tsig dnssec ds rpz response policy catalog split views trust anchors odoh nexora" },
+  { to: "/dynamic-dns", label: "Dynamic DNS", doc: "home-network#a-name-for-your-address", item: "DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns dyndns hostname no-ip duckdns cloudflare dynu" },
+  { to: "/address-plan", label: "IPAM", doc: "address-plan", icon: MapPinned, page: <AddressPlan />, words: "IPAM ip address management subnets allocations" },
+  { to: "/routes", label: "Static routes", doc: "routing", icon: RouteIcon, page: <Routes />, share: true, of: ["routes"], words: "gateway default route routing table show ip route lookup rib fib metric next hop" },
+  { to: "/routing", label: "Routing protocols", doc: "routing", icon: Waypoints, page: <Protocols />, share: true, of: ["routing"], words: "bgp ospf rip isis bfd router id dynamic routing table learned routes neighbors" },
+  { to: "/vrfs", label: "VRFs", doc: "routing", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
+  { to: "/sdwan", label: "SD-WAN", doc: "sd-wan", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"], words: "lines sites failover quality latency wan acceleration" },
+  { to: "/discovery", label: "mDNS and IGMP", doc: "home-network#printers-chromecast-and-airplay-in-another-network", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "device discovery and tv television mdns bonjour airplay chromecast iptv igmp multicast" },
+  { to: "/vpn", label: "VPN servers", doc: "vpn", icon: Globe, page: <Vpn side="servers" />, group: "Remote access", words: "vpn wireguard openvpn ovpn ipsec ikev2 tunnel phone laptop qr code road warrior dial-in remote access site to site" },
+  { to: "/vpn-clients", label: "VPN clients", doc: "vpn#connect-to-a-vpn-provider", icon: Cable, page: <Vpn side="clients" />, words: "vpn wireguard openvpn ipsec ikev2 tunnel provider import file conf ovpn mullvad proton nordvpn surfshark dial-out connect to site to site" },
+  { to: "/ssl-vpn", label: "SSL VPN", doc: "ssl-vpn", icon: PanelsTopLeft, page: <SslVpn />, manage: true, share: true, of: ["portal", "portalApps"], words: "portal clientless web vpn dashboard users remote desktop vnc terminal browser publish internal sites services apps zero trust" },
+  { to: "/bastion", label: "SSH bastion", doc: "ssh-bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },
+  { to: "/users", label: "Users and groups", doc: "users", icon: UsersIcon, page: <Users />, manage: true, share: true, of: ["groups"], group: "Users and devices", words: "accounts roles administrators passwords groups" },
+  { to: "/sign-in", label: "Sign-in", doc: "users", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google microsoft 365 entra azure two-factor password policy session visitors published zero trust forward authentication portal sso" },
+  { to: "/devices", label: "Devices", doc: "devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices", "deviceDetection"], words: "clients mac addresses owners found detected discover inventory unknown new phone printer tv camera" },
+  { to: "/guests", label: "Guest Wi-Fi", doc: "guest-wifi", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"], words: "captive portal vouchers hotspot" },
+  { to: "/radius", label: "Wi-Fi accounts", doc: "wifi-accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
+  { to: "/catalog", label: "App catalogue", doc: "containers#app-catalogue", icon: Store, page: <Catalog />, needs: "modules", group: "Apps and modules", words: "docker containers install unifi os server home assistant virtual machines ubuntu debian fedora almalinux rocky linux" },
+  { to: "/containers", label: "Containers", doc: "containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },
+  { to: "/virtual-machines", label: "Virtual machines", doc: "virtual-machines", icon: MonitorCog, page: <VirtualMachines />, share: true, of: ["virtualMachines"], needs: "virtual-machines", words: "vm kubevirt kvm qemu hypervisor ubuntu debian windows cloud image iso guest screen vnc console" },
+  { to: "/workload-backup", label: "VM and pod backup", doc: "vm-backup", icon: ArchiveRestore, page: <WorkloadBackup />, manage: true, of: ["workloadBackup"], needs: "modules", words: "velero kopia kubernetes pods docker virtual machines data disks snapshot schedule destination restore nas smb nfs sftp s3 google drive" },
+  { to: "/modules", label: "Modules", doc: "modules", icon: Puzzle, page: <Modules />, needs: "modules", words: "k3s memory optional features" },
+  { to: "/notifications", label: "Notifications", doc: "notifications", icon: Bell, page: <Notifications />, share: true, of: ["alerts", "notificationRules"], group: "Alerts and automation", words: "alerts rules email mail microsoft 365 outlook gmail google slack teams whatsapp sms telegram ntfy pushover discord matrix gotify pagerduty webhook phone push" },
+  { to: "/monitors", label: "Monitors", doc: "monitoring#monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },
+  { to: "/watchdog", label: "Watchdog", doc: "watchdog", icon: LifeBuoy, page: <Watchdog />, of: ["watchdog"], words: "restart reboot hang freeze recover repair self healing failed interface down up container not responding netwatch link monitor automation stitch" },
+  { to: "/actions", label: "Actions", doc: "monitoring#monitors", icon: Zap, page: <Actions />, share: true, of: ["actions"], words: "script webhook redial" },
+  { to: "/schedules", label: "Schedules", doc: "monitoring#schedules", icon: CalendarClock, page: <Schedules />, share: true, of: ["schedules"], words: "cron time every night" },
+  { to: "/telemetry", label: "Telemetry", doc: "telemetry", icon: Radio, page: <TelemetryPage />, share: true, of: ["telemetry"], words: "syslog netflow ipfix opentelemetry prometheus snmp export" },
+  { to: "/troubleshoot", label: "Troubleshoot", doc: "monitoring#look-closer", icon: Stethoscope, page: <Troubleshoot />, words: "ping traceroute packet capture policy test dns lookup diagnostics" },
+  { to: "/central", label: "Central management", doc: "central-management", icon: Building2, page: <Central />, group: "Several firewalls", words: "manage several firewalls" },
+  { to: "/cluster", label: "Cluster", doc: "cluster", icon: Layers2, page: <Cluster />, words: "high availability ha failover vrrp active passive" },
+  { to: "/system", label: "System", doc: "configuration", icon: Settings, page: <System />, group: "System", words: "hostname time zone keyboard language restart shut down power backup" },
+  { to: "/hardware", label: "Hardware", doc: "hardware", icon: Cpu, page: <HardwarePage />, words: "health monitoring sensors cpu processor cores memory ram temperature heat fans rpm power watts voltage smart disk ssd nvme wear space network cards nic sfp errors driver firmware bios serial number programs processes" },
+  { to: "/updates", label: "Updates", doc: "updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
+  { to: "/backups", label: "Backups", doc: "configuration#store-copies-somewhere-else-by-itself", icon: Save, page: <Backups />, manage: true, share: true, of: ["backups"], words: "backup copy nas sftp ssh ftp ftps smb cifs samba windows share nfs webdav nextcloud s3 amazon google drive onedrive microsoft dropbox cloud off-site restore" },
+  { to: "/history", label: "History", doc: "configuration#versions", icon: Clock, page: <History />, words: "versions undo rollback compare configuration backup restore" },
+  { to: "/time", label: "Time", doc: "time", icon: Clock4, page: <Time />, share: true, of: ["ntp", "timeSources", "ptpServers", "timeKeys"], words: "ntp ptp ieee 1588 precision time protocol grandmaster hardware timestamp time server clock gps gnss pps nts chrony stratum" },
+  { to: "/drives", label: "Drives", doc: "drives", icon: HardDrive, page: <Drives />, needs: "mirror", words: "raid mirror disk ssd storage" },
+  { to: "/ups", label: "UPS", doc: "mobile-power#a-ups-on-the-network", icon: BatteryCharging, page: <Ups />, words: "battery backup uninterruptible power supply nut snmp network card apc eaton" },
+  { to: "/assistant", label: "Assistant", doc: "assistant", icon: Sparkles, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai chat help llm model api key openai compatible chatgpt claude ollama endpoint" },
 ];
 
 /** The pages with the dialogs that menus open to add what is not there yet. */
@@ -261,7 +262,8 @@ function Shell({ user }: { user: string }) {
     if (!operate) return null;
     // Lines belong to one firewall.
     if (scope.kind === "shared" && (kind === "sdwan.lines" || !menu.some((m) => m.of?.includes(kind.split(".")[0]!)))) return null;
-    return shown.find((m) => m.to === makers[kind])?.page;
+    const m = shown.find((m) => m.to === makers[kind]);
+    return m && <Docs value={m.doc}>{m.page}</Docs>;
   };
   const place = (path: string[]): Setting | undefined => {
     const { to, kind, at, from } = pageOf(path);
@@ -270,7 +272,7 @@ function Shell({ user }: { user: string }) {
     if (!manage && adminOnly.includes(path[0]!)) return undefined;
     // These settings are only a part of their page.
     const part: Record<string, ReactNode> = { reporting: <ReportSettings />, networkTranslations: <NetworkTranslation />, nat64: <NetworkTranslation /> };
-    return m && { page: part[path[0]!] ?? m.page, label: m.label, kind, at, from };
+    return m && { page: <Docs value={m.doc}>{part[path[0]!] ?? m.page}</Docs>, label: m.label, kind, at, from };
   };
   const leave = async () => {
     await take(home.DELETE("/session")).catch(() => {});
@@ -378,11 +380,11 @@ function Shell({ user }: { user: string }) {
                 key={m.to}
                 path={m.to}
                 element={
-                  <>
+                  <Docs value={m.doc}>
                     <PageTabs item={m.item} tabs={tabsOf(m.item)} favourites={kept} onFavourite={desk.loaded ? favour : undefined} />
                     {m.of && <Global of={m.of} />}
                     {m.page}
-                  </>
+                  </Docs>
                 }
               />
             ))}

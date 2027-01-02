@@ -54,7 +54,7 @@ function Meter({ value, second }: { value: number; /** Part of the value that ha
 
 function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1.5 px-4 py-3 text-sm">
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 px-4 py-3 text-sm">
       {rows
         .filter(([, v]) => v !== undefined && v !== "")
         .map(([k, v]) => (
@@ -278,7 +278,7 @@ function ProcessorView({ h, past }: { h: Hardware; past: Past }) {
 function Sensors({ h, past }: { h: Hardware; past: Past }) {
   const others = h.fans.length + h.readings.length > 0 || (h.noFans && !h.machine.virtual);
   return (
-    <div className="grid items-start gap-3 lg:grid-cols-12">
+    <div className="grid gap-3 lg:grid-cols-12">
       <Part title="Temperatures" className={others ? "lg:col-span-7" : "lg:col-span-12"}>
         <Table head={["Sensor", "Now", "Limit", "Past"]} empty="This machine has no sensors that Linux can read. Virtual machines never have.">
           {h.temperatures.map((t) => (

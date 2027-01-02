@@ -37,8 +37,8 @@ function Test() {
   };
   const title = (c: string) => known.data?.categories.find((x) => x.name === c)?.title ?? c;
   return (
-    <Panel title="Test a website" className="mt-6">
-      <div className="space-y-3 px-5 py-4">
+    <Panel title="Test a website" className="mt-4">
+      <div className="space-y-3 px-4 py-4">
         <form onSubmit={ask} className="flex flex-wrap gap-3">
           <input aria-label="Website" className="field min-w-56 flex-1" placeholder="www.example.com" value={typed} onChange={(e) => setTyped(e.target.value)} />
           <Button type="submit" disabled={!typed.trim()}>
@@ -70,7 +70,7 @@ function Test() {
 function Lists() {
   const { data, error } = useCategories();
   return (
-    <Panel title="Categories" className="mt-6">
+    <Panel title="Categories" className="mt-4">
       <Table filtered head={["Category", "Websites", "Checked for changes"]} empty={error?.message ?? "Loading…"}>
         {(data?.categories ?? []).map((c) => (
           <tr key={c.name}>
@@ -87,7 +87,7 @@ function Lists() {
         ))}
       </Table>
       {data && (
-        <p className="px-5 py-3 text-xs text-soft">
+        <p className="px-4 py-3 text-xs text-soft">
           {data.credit}.{" "}
           <a className="text-link" href={data.terms} target="_blank" rel="noreferrer">
             Terms and corrections

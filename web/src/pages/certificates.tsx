@@ -457,7 +457,7 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
     </details>
   );
   const steps: ReactNode[] = [
-    <div key="source" className="grid gap-x-8 gap-y-5 md:grid-cols-2">
+    <div key="source" className="grid gap-x-8 gap-y-4 md:grid-cols-2">
       <Pick
         label="Where does it come from?"
         value={item.source as "request"}
@@ -471,13 +471,13 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
         ]}
       />
       {upload ? (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <FromFile onRead={({ chain, key }) => set({ chain, key })} />
           {uploadFields.map((f) => input(f))}
           {nameInput}
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {input(asks ? domainsField : { ...domainsField, label: "Names or addresses", placeholder: "nas.home.arpa or 192.168.1.5", help: "What people type to get there" })}
           {asks && known(config, "acme").length > 0 && input({ key: "authority", label: "Authority", type: "choice", none: authorityOf(config), options: (c) => known(c, "acme").map((a) => ({ value: a.name })) })}
           {item.source === "own-authority" && known(config, "own").length > 0 && input({ key: "by", label: "Signed by", type: "choice", options: (c) => [...known(c, "own").map((a) => ({ value: a.name })), { value: newOwn, label: "A new authority" }] }, { by: known(config, "own")[0]!.name, ...item })}
@@ -508,7 +508,7 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
               {rare.length > 0 && (
                 <details>
                   <summary className="cursor-pointer text-sm font-medium">More settings</summary>
-                  <div className="mt-4 space-y-5">{rare.map(forAccount)}</div>
+                  <div className="mt-4 space-y-4">{rare.map(forAccount)}</div>
                 </details>
               )}
             </>
@@ -524,7 +524,7 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
   ];
   return (
     <Dialog wide={step === 0} title="Add certificate" onClose={onClose}>
-      <form className="space-y-5" onSubmit={(e) => void next(e)}>
+      <form className="space-y-4" onSubmit={(e) => void next(e)}>
         {asks && <p className="text-xs text-soft">Step {step + 1} of 3</p>}
         {error && <Notice tone="bad">{error}</Notice>}
         {steps[step]}
@@ -575,8 +575,7 @@ function Made() {
   const all = useQuery({ queryKey: ["certificates-made"], queryFn: () => take(client.GET("/certificates/made")), refetchInterval: 15000, enabled: onFirewall, retry: false });
   if (!all.data?.length) return null;
   return (
-    <Panel title="Made by the firewall" className="mt-10">
-      <p className="px-5 py-4 text-sm text-soft">For services without a certificate of their own. Open the service to choose another.</p>
+    <Panel title="Made by the firewall" about="For services without a certificate of their own. Open the service to choose another." className="mt-4">
       <Table head={["For", "Name in it", "Valid until", ""]} empty="">
         {all.data.map((x) => (
           <tr key={x.use}>
@@ -726,8 +725,8 @@ export function Certificates() {
       />
       <Made />
       {draft.data && (
-        <Panel title="Standard authority" className="mt-10">
-          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <Panel title="Standard authority" className="mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4">
             <div className="min-w-0 text-sm">
               <p className="font-medium">{authorityOf(draft.data.config)}</p>
               <p className="mt-1 text-soft">{acme?.acceptTerms ? `You accepted its terms${acme.email ? `. It may write to ${acme.email}` : ""}` : "Ready to use. You accept its terms with your first certificate"}</p>

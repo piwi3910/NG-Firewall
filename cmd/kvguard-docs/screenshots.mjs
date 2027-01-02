@@ -110,14 +110,14 @@ async function start() {
   page = await context.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(`${home}/`);
-  await page.getByLabel("Setup code").waitFor();
+  await page.getByLabel("Setup code", { exact: true }).waitFor();
 }
 
 async function signIn() {
-  if (await page.getByLabel("Setup code").count()) {
-    await page.getByLabel("Setup code").fill(/setup code: (\w+)/.exec(said)[1]);
-    await page.getByLabel("New password for admin").fill(password);
-    await page.getByLabel("Repeat the password").fill(password);
+  if (await page.getByLabel("Setup code", { exact: true }).count()) {
+    await page.getByLabel("Setup code", { exact: true }).fill(/setup code: (\w+)/.exec(said)[1]);
+    await page.getByLabel("New password for admin", { exact: true }).fill(password);
+    await page.getByLabel("Repeat the password", { exact: true }).fill(password);
     await page.keyboard.press("Enter");
     await page.getByRole("link", { name: "Status", exact: true }).first().waitFor();
   }

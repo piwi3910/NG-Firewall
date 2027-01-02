@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { type Config, type Problem, samePath } from "./api";
 import { Uses } from "./collection";
 import { type Field, flatten, Input, type Item, unflatten, same, useNaming } from "./form";
+import { type About, Help } from "./help";
 import { Making, making } from "./making";
 import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
 import { descriptionField, disabledField, nameField, names, priorities, tagOptions } from "./pages/collections";
@@ -125,7 +126,7 @@ type Part = {
   /** Whether it can be added. What has a value shows anyway. */
   fits: (i: Item) => boolean;
   start?: Item;
-  about?: string;
+  about?: About;
   links?: (i: Item) => Link[];
 };
 
@@ -563,7 +564,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
   const served = !!way;
   const limited = has(item, "bandwidth") || added.includes("bandwidth");
   const zones = names("zones");
-  const grid = "grid gap-x-5 gap-y-3 md:grid-cols-3";
+  const grid = "grid gap-x-4 gap-y-3 md:grid-cols-3";
   const shown = path.length ? problems.filter((p) => samePath(p.path, path) && !every.some((f) => mine.some((m) => m.fields.includes(f)) && samePath(p.path, [...path, ...f.key.split(".")])) && ![nameField, descriptionField].some((f) => p.path[path.length] === f.key)) : [];
   const general = shown.filter((p) => !["from", "to", "sources", "destinations", "users", "services", "apps", "ruleSet"].includes(p.path[path.length] ?? ""));
   const log = (
@@ -609,7 +610,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
             <div className="md:col-span-2">{input(descriptionField)}</div>
           </div>
           {website && (
-            <fieldset className="grid gap-x-5 gap-y-3 border-t border-line pt-3.5 md:grid-cols-4">
+            <fieldset className="grid gap-x-4 gap-y-3 border-t border-line pt-3.5 md:grid-cols-4">
               <legend className="sr-only">Who may visit it</legend>
               {input({ key: "from", label: "From zone", type: "choice", options: zones })}
               {input(sourcesField)}
@@ -659,7 +660,10 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
           {mine.map((p) => (
             <section key={p.key} aria-label={p.title} data-part={p.key} className="rounded-md border border-line px-4 py-3">
               <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
-                <h3 className="mr-auto font-medium">{p.title}</h3>
+                <span className="mr-auto flex items-center gap-1.5">
+                  <h3 className="font-medium">{p.title}</h3>
+                  {p.about && !website && <Help title={p.title} about={p.about} />}
+                </span>
                 {!visited && p.links?.(item).map((l) => <OpenLink key={l.to} label={l.label} onClick={() => void save(l.to)} />)}
                 {!(website && p.way) && <IconButton
                   label={`Remove: ${p.title}`}
@@ -674,8 +678,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
                   <X size={16} />
                 </IconButton>}
               </div>
-              <div className={p.key === "reverseProxy" ? "grid gap-x-5 gap-y-3 md:grid-cols-2 lg:grid-cols-4" : grid}>{fields(p.fields)}</div>
-              {p.about && !website && <p className="mt-2 text-xs text-soft">{p.about}</p>}
+              <div className={p.key === "reverseProxy" ? "grid gap-x-4 gap-y-3 md:grid-cols-2 lg:grid-cols-4" : grid}>{fields(p.fields)}</div>
               {!p.fits(seen) && <p className="mt-2 text-xs text-warn">This does not go together with the rest of the policy. Remove it, or change what stands above.</p>}
             </section>
           ))}
@@ -707,7 +710,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
           {children}
           {!isNew && !inSet && <Uses collection="policies" name={String(initial.name)} />}
         </div>
-        <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
+        <div className="sticky bottom-0 z-10 -mx-6 mt-4 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
           {onDelete && (
             <Button look="danger" className="mr-auto" disabled={saving} onClick={() => void erase()}>
               Delete

@@ -67,8 +67,8 @@ function Progress({ onDone }: { onDone: () => void }) {
   if (!running) return null;
   const words = { delay: "Measuring the delay", download: "Receiving", upload: "Sending" };
   return (
-    <Panel title={`Testing ${now.data?.interface}`} className="mt-6">
-      <div className="flex items-baseline gap-4 p-5" role="status">
+    <Panel title={`Testing ${now.data?.interface}`} className="mt-4">
+      <div className="flex items-baseline gap-4 p-4" role="status">
         <span className="text-sm text-soft">{now.data?.step ? words[now.data.step] : "Starting"}…</span>
         {now.data?.mbit !== undefined && <strong className="text-2xl font-semibold tabular-nums">{speed(now.data.mbit)}</strong>}
       </div>
@@ -97,7 +97,7 @@ function Results({ line, tests }: { line: string; tests: Test[] }) {
   return (
     <>
       {last && !shaped && !last.shaped && full > last.milliseconds + 30 && (
-        <div className="mt-6">
+        <div className="mt-4">
           <Notice tone="warn">
             <span className="flex flex-wrap items-center justify-between gap-3">
               <span>
@@ -112,16 +112,16 @@ function Results({ line, tests }: { line: string; tests: Test[] }) {
           {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         </div>
       )}
-      <div className="mt-6 flex justify-end">
+      <div className="mt-4 flex justify-end">
         <Choice label="Time" value={range} options={Object.entries(ranges).map(([value, r]) => ({ value: value as keyof typeof ranges, label: r.label }))} onChange={setRange} />
       </div>
-      <div className="mt-3 grid gap-6 lg:grid-cols-2">
+      <div className="mt-3 grid gap-4 lg:grid-cols-2">
         {[
           { title: `Speed of ${line}`, series: speeds, format: (v: number) => (v < 10 ? `${+v.toFixed(1)} Mbit/s` : `${Math.round(v)} Mbit/s`) },
           { title: `Delay of ${line}`, series: delays, format: (v: number) => `${v < 10 ? +v.toFixed(1) : Math.round(v)} ms` },
         ].map((g) => (
           <Panel key={g.title} title={g.title}>
-            <div className="px-5 pt-3">
+            <div className="px-4 pt-3">
               <Legend series={g.series} />
             </div>
             <div className="h-56 p-3">
@@ -229,14 +229,14 @@ export function InternetLines() {
           )}
           <Progress onDone={done} />
           {known.length > 1 && (
-            <div className="mt-6">
+            <div className="mt-4">
               <Choice label="Line" value={line} options={known.map((value) => ({ value, label: value }))} onChange={choose} />
             </div>
           )}
           {line && (
             <>
               <Results line={line} tests={own} />
-              <Panel title={`Tests of ${line}`} className="mt-6">
+              <Panel title={`Tests of ${line}`} className="mt-4">
                 <Table sorts head={["Time", "Download", "Upload", "Delay", "While full", "Server", "Notes"]} empty="No test yet.">
                   {own.slice(0, 100).map((t) => (
                     <tr key={t.time}>
@@ -257,7 +257,7 @@ export function InternetLines() {
                   ))}
                 </Table>
               </Panel>
-              <Panel title={`Outages of ${line}`} className="mt-6">
+              <Panel title={`Outages of ${line}`} className="mt-4">
                 <Table sorts head={["From", "Until", "How long"]} empty="No outage since measuring began.">
                   {outages.map((o) => (
                     <tr key={o.start}>

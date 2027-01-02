@@ -7,6 +7,7 @@ import { client, type Config, drop, samePath, take, useDraft, textOf, useEdit, u
 import { Replaced, useGlobal } from "./central";
 import { Changes } from "./commit";
 import { Editor, type Field, type Item } from "./form";
+import { type About, Help } from "./help";
 import { knownAddresses } from "./known";
 import { Making, type Place, Places } from "./making";
 import { Select } from "./picker";
@@ -31,7 +32,7 @@ export type CollectionProps = {
   name: Name;
   title: string;
   /** What the title does not say, in one short line. */
-  about?: string;
+  about?: About;
   noun: string;
   keyField?: string;
   ordered?: boolean;
@@ -41,9 +42,9 @@ export type CollectionProps = {
    */
   group?: (item: Item) => string;
   /** The groups there can be, by what group returns. They show even without entries, each with a button to add one. */
-  groups?: Record<string, { title: string; about: string; fresh: Item }>;
+  groups?: Record<string, { title: string; about: About; fresh: Item }>;
   /** Entries that the firewall has by itself. They come first, and nobody can change them. */
-  ready?: { title: string; about: string; of: (config: Config) => Item[] };
+  ready?: { title: string; about: About; of: (config: Config) => Item[] };
   columns: Column[];
   fields: Field[];
   fresh: () => Item;
@@ -214,15 +215,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const general = problems.filter((p) => p.path.length === path.length && samePath(p.path, path));
   return (
     <>
-      {part ? (
-        <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold">{title}</h2>
-            {about && <p className="mt-1 max-w-2xl text-sm text-soft">{about}</p>}
-          </div>
-          {add}
-        </div>
-      ) : (
+      {!part && (
         <PageHead title={title} about={about}>
           {add}
         </PageHead>
@@ -238,18 +231,20 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       {(items.length > 8 || ready || search) && (
         <input aria-label={`Search ${plural}`} type="search" className="field mb-3 max-w-md" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
       )}
-      <Panel>
+      <Panel {...(part ? { title, about, actions: add, className: "mt-4" } : {})}>
         <Table filtered head={[...(ordered ? ["Order"] : []), ...columns.map((c) => c.head), ""]} empty={words ? "Nothing matches." : empty}>
           {[...(ready && standing.length > 0 ? [
             <Fragment key="ready">
               <tr>
                 <td colSpan={columns.length + (ordered ? 2 : 1)} className="bg-raised py-1!">
+                  <span className="flex items-center gap-2">
                   <button type="button" aria-expanded={readyOpen} className="flex min-w-0 flex-wrap items-center gap-x-2 py-1.5 text-left font-medium text-ink" onClick={() => setFolded(folded.includes("ready") ? folded.filter((f) => f !== "ready") : [...folded, "ready"])}>
                     <ChevronDown size={16} aria-hidden className={readyOpen ? "" : "-rotate-90"} />
                     {ready.title}
                     <span className="text-xs font-normal text-soft">{standing.length}</span>
-                    <span className="text-xs font-normal text-soft">{ready.about}</span>
                   </button>
+                  <Help title={ready.title} about={ready.about} />
+                  </span>
                 </td>
               </tr>
               {readyOpen && standing.map((item) => (
@@ -267,12 +262,14 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                 <tr data-group={title}>
                   <td colSpan={columns.length + (ordered ? 2 : 1)} className={`bg-raised ${kinds ? "py-1!" : "py-2!"}`}>
                     <div className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2">
                     <button type="button" aria-expanded={!folded.includes(title)} className="flex min-w-0 flex-wrap items-center gap-x-2 text-left font-medium text-ink" onClick={() => setFolded(folded.includes(title) ? folded.filter((f) => f !== title) : [...folded, title])}>
                       <ChevronDown size={16} aria-hidden className={folded.includes(title) ? "-rotate-90" : ""} />
                       {kinds?.[title]?.title ?? title}
                       <span className="text-xs font-normal text-soft">{kinds ? of.length || "" : of.length === 1 ? `1 ${noun}` : `${of.length} ${plural}`}</span>
-                      {kinds?.[title] && <span className="text-xs font-normal text-soft">{kinds[title].about}</span>}
                     </button>
+                    {kinds?.[title] && <Help title={kinds[title].title} about={kinds[title].about} />}
+                    </span>
                     {operate && kinds?.[title] && (
                       <Button look="quiet" className="py-1.5!" aria-label={`Add ${noun}: ${kinds[title].title}`} onClick={() => setOpen({ item: { ...fresh(), ...kinds[title]!.fresh }, at: -1 })}>
                         <Plus size={16} /> Add
@@ -475,7 +472,7 @@ function Visit({ place, path, onDone }: { place: Place; path: string[]; onDone: 
           >
             <Making value={null}>{place.page}</Making>
           </div>
-          <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex items-center justify-between gap-3 border-t border-line bg-raised px-6 py-3">
+          <div className="sticky bottom-0 z-10 -mx-6 mt-4 -mb-6 flex items-center justify-between gap-3 border-t border-line bg-raised px-6 py-3">
             <p className="text-sm text-soft">Save each part that you change, then go back.</p>
             <Button onClick={onDone}>Go back</Button>
           </div>
@@ -611,7 +608,7 @@ function Leaving({ name, noun, onRemove, onClose }: { collection: string; name: 
         </div>
       )}
       <Along name={name} />
-      <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">
+      <div className="mt-4 flex justify-end gap-2 border-t border-line pt-4">
         <Button onClick={onClose}>Cancel</Button>
         <Button look="danger" disabled={busy} onClick={() => void remove()}>
           Delete
@@ -684,7 +681,7 @@ export function Removal({ collection, name, noun, onRemove, onReplaced, onClose 
           <Select value={other} onChange={setOther} options={[{ value: "", label: "Nothing. I change these settings myself before I commit" }, ...others.map((n) => ({ value: n }))]} />
         </label>
       )}
-      <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">
+      <div className="mt-4 flex justify-end gap-2 border-t border-line pt-4">
         <Button onClick={onClose}>Cancel</Button>
         <Button look="main" disabled={busy || (!known && !uses.isError)} onClick={() => void (instead ? remove(() => replace.mutateAsync({ collection, name, with: instead }).then(() => onReplaced?.())) : remove())}>
           {instead ? "Delete and replace" : left.length || uses.isError ? "Delete anyway" : "Delete"}
