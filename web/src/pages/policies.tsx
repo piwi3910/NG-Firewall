@@ -484,8 +484,8 @@ export function Policies() {
     return (
       <>
         {h && (
-          <div className="w-40">
-            <p className="flex items-baseline justify-between gap-2 whitespace-nowrap">
+          <div className="w-24 2xl:w-40">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-2 whitespace-nowrap">
               <span title={`${h.matches.toLocaleString()} new connections since the last commit${h.since ? `, ${(h.total ?? 0).toLocaleString()} since ${when(h.since)}` : ""}`}>{(h.total ?? h.matches).toLocaleString()}</span>
               {h.since && <span className="text-xs text-soft">{h.last ? ago(h.last) : "never used"}</span>}
             </p>
@@ -621,7 +621,7 @@ export function Policies() {
               <Switch on={!p.disabled} label={`${p.name} is used`} title={p.disabled ? "Turned off. Click to use it" : "In use. Click to turn it off"} disabled={!mine || edit.isPending} onClick={() => turn([p.name], !!p.disabled)} />
               {flat && <span className="w-5 text-right text-xs text-soft tabular-nums">{i + 1}</span>}
             </span>
-            <div className="min-w-32 pt-0.5">
+            <div className="min-w-0 pt-0.5 2xl:min-w-32">
                 <span className="font-medium">{p.name}</span>
                 {touched && (
                   <span className="ml-2">
@@ -836,7 +836,7 @@ export function Policies() {
           </Button>
         </p>
       )}
-      <Panel>
+      <Panel className="max-2xl:[&_td]:px-2 max-2xl:[&_th]:px-2">
         <Table filtered head={["Name", "Source", "Destination", "Service or app", "Action", "Then", ...(onFirewall ? ["Matches"] : []), ""]} empty={narrowed ? (kind === "addresses" && !words.length && !zones.from && !zones.to ? "No policy translates addresses by itself. What holds for whole zones and networks is below." : "Nothing matches.") : "No zones yet. Add them on the page Zones, and each pair shows here."}>
           {flat
             ? [
