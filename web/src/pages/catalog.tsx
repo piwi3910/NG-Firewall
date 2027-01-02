@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, Box, Download, ExternalLink, Monitor, RefreshCw, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
-import { client, take, useAction, useDraft, useRights } from "../api";
+import { client, type Config, take, useAction, useDraft, useRights } from "../api";
 import { Along } from "../collection";
 import { Orphaned } from "../data";
-import { type Field, Input, type Item } from "../form";
+import { type Field, Input, type Item, useNaming } from "../form";
 import { making } from "../making";
 import type { Net } from "../networks";
 import { certificates, holdsMachines, outsideZones } from "../objects";
@@ -78,6 +78,9 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
   const network = place === inside ? undefined : place;
   const [accepted, setAccepted] = useState(false);
   const [done, setDone] = useState<Installed | null>(null);
+  // The firewall chooses the same one when no name is typed.
+  const made = draft.data?.config;
+  const naming = useNaming({ of: "installedApps", config: made ?? ({} as Config), taken: [made?.containers, made?.virtualMachines, made?.addresses, made?.serverPools].flatMap((l) => (l ?? []).map((x) => x.name)) });
   const install = useAction(() =>
     take(
       client.POST("/container-apps/{app}/install", {
@@ -98,6 +101,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
   );
   if (!draft.data) return null;
   const { config } = draft.data;
+  const input = (f: Field, of: Item) => <Input key={f.key} field={f} item={of} config={config} onChange={(v) => setItem((i) => ({ ...i, ...(f.key === "place" && { address: undefined }), [f.key]: v }))} />;
   const chosen = config.interfaces.find((i) => i.name === network);
   const zoneOf = (name: string) => config.zones.find((z) => z.interfaces.includes(name))?.name;
   const [newest, ...others] = app.versions;
@@ -134,7 +138,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
           },
         ]
       : []),
-    { key: "name", label: "Name", placeholder: app.name, help: texts.name },
+    { key: "name", label: "Name", help: texts.name },
     ...(app.hasWeb ? [{ key: "hostName", label: "Publish through the reverse proxy", placeholder: `${app.name}.example.com`, help: texts.hostName } satisfies Field] : []),
     ...(item.hostName
       ? [
@@ -185,9 +189,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
           {about(app)} License: {app.license}. {app.source}
         </p>
         <div className={app.machine ? "grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3" : "space-y-4"}>
-          {fields.map((f) => (
-            <Input key={f.key} field={f} item={{ ...item, place }} config={config} onChange={(v) => setItem((i) => ({ ...i, ...(f.key === "place" && { address: undefined }), [f.key]: v }))} />
-          ))}
+          {fields.map((f) => (f.key === "name" ? naming.wrap(f, { ...item, app: app.name }, input) : input(f, { ...item, place })))}
         </div>
         {app.terms.length > 0 && (
           <div className="space-y-3 border-t border-line pt-4 text-sm">

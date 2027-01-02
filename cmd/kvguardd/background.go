@@ -37,6 +37,7 @@ func background(ctx context.Context, e *engine.Engine, s *server.Server, units b
 		for _, f := range fs {
 			f.Follow(ctx, here)
 		}
+		s.Incidents.Follow(c)
 		if n%5 == 0 {
 			// Containers, recordings and updates share the disk of the logs.
 			st := alert.State{Config: c, Version: v, Fault: e.Fault(), Disks: []string{"/", state, "/var/log"}}

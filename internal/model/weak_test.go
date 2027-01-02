@@ -143,3 +143,20 @@ func TestPublicHosts(t *testing.T) {
 		t.Error("web addresses")
 	}
 }
+
+func TestWeakRemoteDesktop(t *testing.T) {
+	c := Config{PortalApps: &[]api.PortalApp{
+		{Name: "windows", Address: "192.168.1.21", Kind: Ptr(api.PortalAppKindRdp)},
+		{Name: "linux", Address: "192.168.1.22", Kind: Ptr(api.PortalAppKindRdp), WithoutNla: Ptr(true)},
+		{Name: "screen", Address: "192.168.1.23", Kind: Ptr(api.PortalAppKindVnc)},
+		{Name: "far", Address: "198.51.100.7", Kind: Ptr(api.PortalAppKindVnc)},
+	}}
+	got := map[string]string{}
+	for _, w := range WeakEncryption(c) {
+		got[w.Entry] = w.Setting + " " + string(w.Importance)
+	}
+	want := map[string]string{"linux": "portalApps.withoutNla medium", "screen": "portalApps.kind low", "far": "portalApps.kind medium"}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %v", got)
+	}
+}

@@ -237,7 +237,12 @@ function CardSettings({ card, onSave, onClose }: { card: Card; onSave: (c: Parti
 
 /** Asks for the name of a dashboard. */
 export function NameDashboard({ title, name = "", onSave, onClose }: { title: string; name?: string; onSave: (name: string) => void; onClose: () => void }) {
-  const [text, setText] = useState(name);
+  const { dashboards } = useDesk();
+  const [text, setText] = useState(() => {
+    let n = dashboards.length + 1;
+    while (dashboards.some((d) => d.name === `Dashboard ${n}`)) n++;
+    return name || `Dashboard ${n}`;
+  });
   return (
     <Dialog title={title} onClose={onClose}>
       <form
@@ -250,7 +255,7 @@ export function NameDashboard({ title, name = "", onSave, onClose }: { title: st
       >
         <label className="block text-sm font-medium text-ink-2">
           Name
-          <input autoFocus required maxLength={40} className="field mt-1.5" placeholder="Living room, guests, work" value={text} onChange={(e) => setText(e.target.value)} />
+          <input autoFocus onFocus={(e) => e.target.select()} required maxLength={40} className="field mt-1.5" placeholder="Living room, guests, work" value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <div className="mt-4 flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>

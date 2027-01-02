@@ -75,19 +75,20 @@ func Settable(n *schema.Node) []*schema.Node {
 
 // instead says what took the place of parts that earlier versions had.
 var instead = map[string]string{
-	"source-nat":        "is part of the policies now. Use: set policy NAME sender, or set standard NAME to ZONE sender use outgoing",
-	"destination-nat":   "is part of the policies now. Use: set policy NAME send-to address ADDRESS",
-	"route-policy":      "is part of the policies now. Use: set policy NAME way-out",
-	"published-service": "is part of the policies now. Use: set server-pool NAME server, and set policy NAME send-to pool NAME",
-	"reason":            "is part of the quarantine rules now. Use: set quarantine rule NAME trigger",
-	"severity":          "is part of the quarantine rules now. Use: set quarantine rule NAME severity",
-	"exception":         "is a quarantine override now. Use: set quarantine override NAME device",
+	"source-nat":        "Use: set policy NAME sender, or set standard NAME to ZONE sender use outgoing",
+	"destination-nat":   "Use: set policy NAME send-to address ADDRESS",
+	"route-policy":      "Use: set policy NAME way-out",
+	"published-service": "Use: set server-pool NAME server, and set policy NAME send-to pool NAME",
+	"company-accounts":  "Use: set tenant-restriction NAME service google tenant example.com, and set policy NAME tenant-restriction NAME",
+	"reason":            "Use: set quarantine rule NAME trigger",
+	"severity":          "Use: set quarantine rule NAME severity",
+	"exception":         "Use: set quarantine override NAME device",
 }
 
 // Child finds the setting of n that word names.
 func Child(n *schema.Node, word string) (*schema.Node, error) {
 	if c := n.Child(word); c != nil && c.Legacy {
-		return nil, fmt.Errorf("%s %s", word, instead[word])
+		return nil, fmt.Errorf("%s is part of something else now. %s", word, instead[word])
 	}
 	name, err := Pick(word, names(Settable(n)))
 	if err != nil {

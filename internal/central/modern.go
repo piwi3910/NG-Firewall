@@ -16,7 +16,23 @@ import (
 
 // older reports whether t has a part that is only read from earlier versions.
 func older(t conf.Tree) bool {
-	return slices.ContainsFunc(schema.Root.Children, func(n *schema.Node) bool { return n.Legacy && !unset(t[n.JSON]) })
+	return hasOlder(schema.Root, t)
+}
+
+// hasOlder also looks inside, such as at a policy with what is now elsewhere.
+func hasOlder(n *schema.Node, t conf.Tree) bool {
+	return slices.ContainsFunc(n.Children, func(x *schema.Node) bool {
+		switch v := t[x.JSON].(type) {
+		case nil:
+			return false
+		case conf.Tree:
+			return x.Legacy || x.Kind == schema.Object && hasOlder(x, v)
+		case []any:
+			return len(v) > 0 && x.Legacy || x.Kind == schema.Collection && slices.ContainsFunc(v, func(e any) bool { m, ok := e.(conf.Tree); return ok && hasOlder(x, m) })
+		default:
+			return x.Legacy && !unset(v)
+		}
+	})
 }
 
 func modern(enforced, defaults conf.Tree) (conf.Tree, conf.Tree, error) {
@@ -70,7 +86,7 @@ func renew(stored model.Config, placed []Placed, b Bundle) ([]Placed, error) {
 	if err != nil {
 		return nil, err
 	}
-	touched := [][]string{{"policies"}, {"standards"}, {"serverPools"}, {"networkTranslations"}, {"addresses"}, {"services"}, {"webFirewall", "profiles"}}
+	touched := [][]string{{"policies"}, {"standards"}, {"serverPools"}, {"networkTranslations"}, {"addresses"}, {"services"}, {"webFirewall", "profiles"}, {"tenantRestrictions"}}
 	out := slices.DeleteFunc(slices.Clone(placed), func(p Placed) bool {
 		n := schema.Root.ByJSON(p.Path[0])
 		return n == nil || n.Legacy || slices.ContainsFunc(touched, func(t []string) bool { return len(p.Path) > len(t) && slices.Equal(t, p.Path[:len(t)]) })

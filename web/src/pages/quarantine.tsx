@@ -10,7 +10,7 @@ import { outsideZones, people } from "../objects";
 import type { components } from "../schema";
 import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Check, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
+import { addressObjects, descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/quarantine";
 
@@ -40,7 +40,7 @@ const categories = [
 const settings: Field[] = [
   { key: "zones", label: "Monitored zones", type: "list", only: true, options: names("zones"), help: texts.zones },
   { key: "minutes", label: "Default duration (minutes)", help: texts.minutes, type: "number", placeholder: "60" },
-  { key: "allow", label: "Allowed destinations", type: "list", only: true, options: names("addresses"), help: texts.allow },
+  { key: "allow", label: "Allowed destinations", type: "list", only: true, options: addressObjects, help: texts.allow },
   { key: "noticeText", label: "Text on the block page", show: (i) => !!i.notice, help: texts.noticeText },
   { key: "notice", label: "Show a block page to isolated devices", type: "check", help: texts.notice },
   { key: "atSwitch", label: "Enforce isolation on switches and access points", type: "check", help: texts.atSwitch },
@@ -61,7 +61,7 @@ const ruleFields: Field[] = [
   { key: "count", label: "Threshold (detections)", at: "Detection", type: "number", placeholder: "1", help: texts.count },
   { key: "withinMinutes", label: "Time window (minutes)", at: "Detection", type: "number", placeholder: "60", show: (i) => Number(i.count) > 1, help: texts.withinMinutes },
   { key: "zones", label: "Zones", at: "Scope", type: "list", only: true, options: names("zones"), any: "All monitored zones", help: texts.ruleZones },
-  { key: "devices", label: "Devices", at: "Scope", type: "list", only: true, options: names("addresses"), any: "All devices", help: texts.devices },
+  { key: "devices", label: "Devices", at: "Scope", type: "list", only: true, options: addressObjects, any: "All devices", help: texts.devices },
   { key: "users", label: "Users and groups", at: "Scope", type: "list", only: true, options: people, any: "Any user", help: texts.users },
   { key: "action", label: "Action", at: "Response", type: "choice", options: actionsFrom("alert", "restrict", "isolate", "disconnect"), help: texts.action },
   { key: "minutes", label: "Duration (minutes)", at: "Response", type: "number", placeholder: "As in the settings", show: acts, help: texts.ruleMinutes },
@@ -75,7 +75,7 @@ const rulesOf = making((c) => (c.quarantine?.rules ?? []).map((r) => ({ value: r
 
 const overrideFields: Field[] = [
   nameField,
-  { key: "devices", label: "Devices", type: "list", options: names("addresses"), placeholder: "Object, IP or MAC address", help: texts.overrideDevices },
+  { key: "devices", label: "Devices", type: "list", options: addressObjects, placeholder: "Object, IP or MAC address", help: texts.overrideDevices },
   { key: "rules", label: "Rules", type: "list", only: true, options: rulesOf, any: "All rules", help: texts.overrideRules },
   { key: "action", label: "Action", type: "choice", options: () => [{ value: "exempt", label: "Exempt" }, { value: "alert", label: "Alert only" }], help: texts.overrideAction },
   { key: "reason", label: "Reason", help: texts.reason },

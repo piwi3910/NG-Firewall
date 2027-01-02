@@ -5,7 +5,7 @@ import { Feature, turn } from "../feature";
 import type { Field } from "../form";
 import { live as onFirewall, scope } from "../scope";
 import { Button, bytes, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { names } from "./collections";
+import { addressObjects } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/behaviour";
 
@@ -23,7 +23,7 @@ const settings: Field[] = [
     help: texts.checks,
   },
   { key: "learnDays", label: "Learning period (days)", type: "number", placeholder: "7", help: texts.learnDays },
-  { key: "exceptions", label: "Exceptions", type: "list", only: true, options: names("addresses"), help: texts.exceptions },
+  { key: "exceptions", label: "Exceptions", type: "list", only: true, options: addressObjects, help: texts.exceptions },
 ];
 
 const kinds = { country: "New country", volume: "Upload volume", scan: "Host or port scan" };

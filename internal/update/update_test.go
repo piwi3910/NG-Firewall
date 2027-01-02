@@ -276,6 +276,7 @@ kvguard-proxy.service loaded activating auto-restart Proxy
 frr.service loaded failed failed FRRouting
 kvguard-platform.service loaded failed failed Kubernetes
 kvguard-cloudflared.service loaded activating auto-restart Cloudflare Tunnel
+kvguard-pangolin.service loaded activating auto-restart Pangolin connector
 apt-daily.service loaded failed failed Daily
 `)
 	if !slices.Equal(got, []string{"kvguard-proxy.service", "frr.service"}) {

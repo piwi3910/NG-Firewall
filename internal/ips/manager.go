@@ -9,17 +9,22 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/feeds"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
@@ -30,6 +35,8 @@ const (
 	// tick is how often to look whether an engine still has to load new
 	// signatures, or a source is due.
 	tick = 10 * time.Second
+	// lookEvery is how often to look whether the networks of zones changed.
+	lookEvery = time.Minute
 	// maxCache limits what each engine keeps ready to use on the disk.
 	maxCache = 1 << 30
 )
@@ -39,8 +46,11 @@ type download struct {
 	URL     string     `json:"url"`
 	Updated *time.Time `json:"updated,omitempty"`
 	Count   int        `json:"count"`
+	Added   *int       `json:"added,omitempty"` // by the last change
+	Changed *time.Time `json:"changed,omitempty"`
 	next    time.Time
 	err     string
+	key     string
 }
 
 // Manager keeps the signatures of the engines up to date. It does nothing
@@ -61,6 +71,14 @@ type Manager struct {
 	dirty    bool                 // the files have to be built again
 	fault    string
 	again    time.Time // when to try after a fault
+
+	categories []api.IpsCategoryStatus
+	of         map[uint32]uint16
+	networks   map[string][]string // of the zones that categories are limited to
+	looked     time.Time
+
+	// Behind reads the networks of a zone.
+	Behind func(ctx context.Context, zone string) ([]ipset.Range, error)
 }
 
 // New creates a manager that keeps files in dir and finds the control sockets
@@ -84,7 +102,7 @@ func (m *Manager) Running(c model.Config) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.settings, m.modes = model.IpsSettings(c), model.IpsModes(c)
-	m.dirty = true
+	m.dirty, m.looked = true, time.Time{}
 	m.poke()
 }
 
@@ -151,6 +169,7 @@ func (m *Manager) step(ctx context.Context) {
 	for _, src := range *s.Sources {
 		m.refresh(ctx, src, time.Duration(*s.UpdateHours)*time.Hour)
 	}
+	m.look(ctx, s)
 	m.mu.Lock()
 	dirty := m.dirty || m.fault != "" && time.Now().After(m.again)
 	m.dirty = false
@@ -187,6 +206,64 @@ func (m *Manager) step(ctx context.Context) {
 	}
 }
 
+// look reads the networks of the zones that categories are limited to.
+func (m *Manager) look(ctx context.Context, s api.Ips) {
+	m.mu.Lock()
+	old, due := m.networks, time.Since(m.looked) >= lookEvery
+	m.mu.Unlock()
+	if !due || m.Behind == nil {
+		return
+	}
+	now := map[string][]string{}
+	for _, x := range *s.Categories {
+		for _, z := range model.List(x.Zones) {
+			if _, done := now[z]; done {
+				continue
+			}
+			rs, err := m.Behind(ctx, z)
+			if err != nil {
+				slog.Warn("keeping the earlier networks of a zone for signatures", "zone", z, "error", err)
+				now[z] = old[z]
+				continue
+			}
+			now[z] = []string{}
+			for _, r := range rs {
+				for _, p := range r.Prefixes() {
+					now[z] = append(now[z], p.String())
+				}
+			}
+		}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.looked = time.Now()
+	if !maps.EqualFunc(now, old, slices.Equal) {
+		m.networks, m.dirty = now, true
+	}
+}
+
+// link is where to download a source, and a name for it without the key.
+func link(src api.IpsSource) (url, name string) {
+	if src.Catalog != nil && *src.Catalog != "" {
+		f, _ := feeds.FindSignatures(string(*src.Catalog))
+		return f.Link(model.Str(src.Key)), "catalog " + f.Name
+	}
+	return src.Url, src.Url
+}
+
+// numbers lists the signatures in a download.
+func numbers(b []byte) (map[string]bool, error) {
+	out := map[string]bool{}
+	err := sourceFile(b, func(_ string, r io.Reader) error {
+		return scan(r, func(l string) {
+			if x, ok := parseRule(l, nil); ok {
+				out[x.id] = true
+			}
+		})
+	})
+	return out, err
+}
+
 // trim removes the oldest files in dir until the rest is at most limit bytes.
 // The engine removes old files itself, but only by their age.
 func trim(dir string, limit int64) {
@@ -220,9 +297,15 @@ func trim(dir string, limit int64) {
 func (m *Manager) refresh(ctx context.Context, src api.IpsSource, every time.Duration) {
 	m.mu.Lock()
 	d := m.sources[src.Name]
-	if d == nil || d.URL != src.Url {
-		d = &download{URL: src.Url}
+	url, name := link(src)
+	if d == nil || d.URL != name {
+		d = &download{URL: name}
 		m.sources[src.Name] = d
+	}
+	if key := model.Str(src.Key); d.key != key {
+		if d.key = key; d.err != "" {
+			d.next = time.Time{} // perhaps the key is right now
+		}
 	}
 	// The time between downloads can have become shorter.
 	due := !time.Now().Before(d.next) || d.err == "" && d.Updated != nil && time.Since(*d.Updated) >= every
@@ -230,27 +313,33 @@ func (m *Manager) refresh(ctx context.Context, src api.IpsSource, every time.Dur
 	if !due {
 		return
 	}
-	b, err := m.fetch(ctx, src.Url)
+	b, err := m.fetch(ctx, url)
+	var have map[string]bool
 	if err == nil {
 		// Read it once, so a bad file does not replace a good one.
-		n := 0
-		err = sourceFile(b, func(_ string, r io.Reader) error {
-			return scan(r, func(l string) {
-				if _, ok := parseRule(l, nil); ok {
-					n++
-				}
-			})
-		})
-		if err == nil && n == 0 {
+		if have, err = numbers(b); err == nil && len(have) == 0 {
 			err = errors.New("the file has no signatures")
 		}
 	}
 	file := m.path("source-" + src.Name)
 	if err == nil {
 		if old, _ := os.ReadFile(file); d.Updated == nil || !bytes.Equal(old, b) {
+			var added *int
+			if d.Updated != nil {
+				if before, err := numbers(old); err == nil {
+					n := 0
+					for id := range have {
+						if !before[id] {
+							n++
+						}
+					}
+					added = &n
+				}
+			}
 			if err = store.Write(file, b, 0o600); err == nil {
+				now := time.Now()
 				m.mu.Lock()
-				m.dirty = true
+				m.dirty, d.Added, d.Changed = true, added, &now
 				m.mu.Unlock()
 			}
 		}
@@ -280,15 +369,15 @@ func (m *Manager) refresh(ctx context.Context, src api.IpsSource, every time.Dur
 func (m *Manager) fetch(ctx context.Context, url string) ([]byte, error) {
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, feeds.Plain(err)
 	}
 	resp, err := m.client.Do(r)
 	if err != nil {
-		return nil, err
+		return nil, feeds.Plain(err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("the server answered %s", resp.Status)
+	if err := feeds.Answer(resp); err != nil {
+		return nil, err
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxDownload+1))
 	if err == nil && len(b) > maxDownload {
@@ -299,7 +388,10 @@ func (m *Manager) fetch(ctx context.Context, url string) ([]byte, error) {
 
 // write makes the files that the engines read.
 func (m *Manager) write(s api.Ips, modes []api.IpsMode) error {
-	b, err := build(s, modes, func(name string) ([]byte, error) {
+	m.mu.Lock()
+	networks := m.networks
+	m.mu.Unlock()
+	b, err := build(s, modes, networks, func(name string) ([]byte, error) {
 		m.mu.Lock()
 		d := m.sources[name]
 		have := d != nil && d.Updated != nil
@@ -327,7 +419,7 @@ func (m *Manager) write(s api.Ips, modes []api.IpsMode) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.blocking = b.blocking
+	m.blocking, m.categories, m.of = b.blocking, b.categories, b.of
 	for name, n := range b.count {
 		m.sources[name].Count = n
 	}
@@ -371,6 +463,20 @@ func (m *Manager) command(ctx context.Context, mode api.IpsMode, name string, li
 	return answer.Message, nil
 }
 
+// Category names the category of a signature, or is empty when it is not known.
+func (m *Manager) Category(signature string) string {
+	n, err := strconv.ParseUint(signature, 10, 32)
+	if err != nil {
+		return ""
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if i, ok := m.of[uint32(n)]; ok && int(i) < len(m.categories) {
+		return m.categories[i].Name
+	}
+	return ""
+}
+
 // Fault says why the signatures cannot be used, or is empty.
 func (m *Manager) Fault() string {
 	m.mu.Lock()
@@ -394,16 +500,24 @@ func (m *Manager) Ready(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
+func is(d *download, src api.IpsSource) bool {
+	_, name := link(src)
+	return d.URL == name
+}
+
 // Status asks the engines how they are.
 func (m *Manager) Status(ctx context.Context) api.IpsStatus {
 	m.mu.Lock()
 	out := api.IpsStatus{Engines: []api.IpsEngine{}, Sources: []api.IpsSourceStatus{}}
 	modes := m.modes
+	categories := []api.IpsCategoryStatus{}
 	if len(modes) > 0 {
+		categories = append(categories, m.categories...)
+		slices.SortFunc(categories, func(a, b api.IpsCategoryStatus) int { return strings.Compare(a.Name, b.Name) })
 		for _, src := range *m.settings.Sources {
 			st := api.IpsSourceStatus{Name: src.Name}
-			if d := m.sources[src.Name]; d != nil && d.URL == src.Url {
-				st.Signatures, st.Updated = d.Count, d.Updated
+			if d := m.sources[src.Name]; d != nil && is(d, src) {
+				st.Signatures, st.Updated, st.Added, st.Changed = d.Count, d.Updated, d.Added, d.Changed
 				if d.err != "" {
 					st.Error = &d.err
 				}
@@ -415,6 +529,7 @@ func (m *Manager) Status(ctx context.Context) api.IpsStatus {
 		out.Engines = append(out.Engines, api.IpsEngine{Mode: mode, Blocking: m.blocking[mode]})
 	}
 	m.mu.Unlock()
+	out.Categories = &categories
 	for i := range out.Engines {
 		e := &out.Engines[i]
 		b, err := m.command(ctx, e.Mode, "ruleset-stats", 2*time.Second)
