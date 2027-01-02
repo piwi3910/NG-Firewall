@@ -222,6 +222,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		fmt.Fprintf(c.Out, "%s now has %d entries\n", st.Name, st.Count)
 	case "clear":
 		return c.clear(ctx, ws[1:])
+	case "ssh-request":
+		return c.decideSSH(ctx, ws[1:])
 	case "save-recording":
 		return c.saveRecording(ctx, ws[1:])
 	case "test":
@@ -283,6 +285,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "change-request":
+		return c.changeRequest(ctx, ws[1:])
 	case "behaviour":
 		return c.behaviour(ctx, ws[1:])
 	case "quarantine":
@@ -768,6 +772,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.published(ctx)
 	case "users":
 		return c.showUsers(ctx)
+	case "change-requests":
+		return c.changeRequests(ctx)
+	case "api":
+		return c.showAPI(ctx)
 	case "devices":
 		return c.showDevices(ctx, arg(ws, 1))
 	case "device-traffic":

@@ -49,7 +49,10 @@ const kinds: Option[] = Object.entries({
   "shared-configuration": "a configuration of the central server was refused",
   assistant: "what the AI assistant noticed",
   "ssh-host-key": "an SSH server shows another key",
+  "ssh-request": "somebody waits for approval of an SSH session",
   device: "a device that was never seen before, once you turn that on under Devices",
+  "api-key": "an API key expires soon, or its refresh token was copied",
+  "change-request": "a change of the configuration waits for approval",
   schedule: "an alert that a schedule or monitor sends",
 }).map(([value, label]) => ({ value, label: `${value}: ${label}` }));
 

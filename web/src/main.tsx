@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, Braces, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, PanelsTopLeft, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, ShipWheel, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2 } from "lucide-react";
+import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, Braces, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, PanelsTopLeft, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, ShipWheel, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2, GitPullRequestArrow, KeySquare } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
@@ -70,6 +70,9 @@ import { Sdwan } from "./pages/sdwan";
 import { Switches } from "./pages/switches";
 import { TrafficTags } from "./pages/tags";
 import { SignIn } from "./pages/signin";
+import { ApiKeys } from "./pages/apikeys";
+import { ChangeRequests, Waiting } from "./pages/changerequests";
+import { backToConsent, Consent, consentPage, keepConsent } from "./pages/consent";
 import { System } from "./pages/system";
 import { TelemetryPage } from "./pages/telemetry";
 import { Blocked } from "./pages/blocked";
@@ -97,7 +100,7 @@ import { Trail, useTrail } from "./trail";
 import { Button, PageHead } from "./ui";
 
 /** Items of the menu with several pages, which show as tabs. */
-const items = { "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA } satisfies Record<string, LucideIcon>;
+const items = { "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA, API: Braces } satisfies Record<string, LucideIcon>;
 
 const menu: { to: string; label: string; /** The page of the documentation about it, and its heading. Every question mark on the page leads there, unless it says a better place. */ doc: string; icon: LucideIcon; page: ReactNode; group?: string; /** The item of the menu that has this page as one of its tabs. The first one that is offered opens. */ item?: keyof typeof items; /** Its name on the tab, when that is shorter. */ tab?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
   { to: "/live", label: "Live traffic", doc: "monitoring#live-traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Traffic and logs", words: "connections sessions bandwidth who uses the line top talkers" },
@@ -183,10 +186,12 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/updates", label: "Updates", doc: "updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
   { to: "/backups", label: "Backups", doc: "configuration#store-copies-somewhere-else-by-itself", icon: Save, page: <Backups />, manage: true, share: true, of: ["backups"], words: "backup copy nas sftp ssh ftp ftps smb cifs samba windows share nfs webdav nextcloud s3 amazon google drive onedrive microsoft dropbox cloud off-site restore" },
   { to: "/history", label: "History", doc: "configuration#versions", icon: Clock, page: <History />, words: "versions undo rollback compare configuration backup restore" },
+  { to: "/change-requests", label: "Change requests", doc: "api-access#change-requests", icon: GitPullRequestArrow, page: <ChangeRequests />, words: "approval approve pending proposals workflow four eyes agent mcp review" },
   { to: "/time", label: "Time", doc: "time", icon: Clock4, page: <Time />, share: true, of: ["ntp", "timeSources", "ptpServers", "timeKeys"], words: "ntp ptp ieee 1588 precision time protocol grandmaster hardware timestamp time server clock gps gnss pps nts chrony stratum" },
   { to: "/drives", label: "Drives", doc: "drives", icon: HardDrive, page: <Drives />, needs: "mirror", words: "raid mirror disk ssd storage" },
   { to: "/ups", label: "UPS", doc: "mobile-power#a-ups-on-the-network", icon: BatteryCharging, page: <Ups />, words: "battery backup uninterruptible power supply nut snmp network card apc eaton" },
-  { to: "/api-docs", label: "API", doc: "api", icon: Braces, page: <ApiDocs />, words: "swagger openapi rest documentation reference endpoints requests json curl token automation developer integration postman" },
+  { to: "/api-docs", label: "API documentation", doc: "api", item: "API", tab: "Documentation", icon: Braces, page: <ApiDocs />, words: "swagger openapi rest documentation reference endpoints requests json curl token automation developer integration postman" },
+  { to: "/api-keys", label: "API keys", doc: "api-access", item: "API", icon: KeySquare, page: <ApiKeys />, of: ["api"], words: "api tokens rest mcp model context protocol ai agents automation terraform ansible bearer secret rotate oauth rate limit" },
   { to: "/assistant", label: "Assistant", doc: "assistant", icon: Sparkles, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai chat help llm model api key openai compatible chatgpt claude ollama endpoint" },
 ];
 
@@ -204,7 +209,7 @@ const dialogs: Record<string, string> = {
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */
 const settingsOn: Record<string, string> = { system: "/dns", cluster: "/cluster", central: "/central", ups: "/ups" };
-const adminOnly = ["users", "groups", "signIn", "bastion", "sshServers", "portal", "portalApps", "assistant", "backups", "workloadBackup", "central", "cluster"];
+const adminOnly = ["api", "users", "groups", "signIn", "bastion", "sshServers", "portal", "portalApps", "assistant", "backups", "workloadBackup", "central", "cluster"];
 const tunnels = ["wireguard", "ipsec", "openvpn"];
 
 /** The page with a setting, and what its dialog needs to know. */
@@ -351,6 +356,7 @@ function Shell({ user }: { user: string }) {
           <div data-keeps-panels className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6">
             <div className="flex min-w-0 flex-1 basis-64 items-center gap-2">
               <Trail trail={trail} label={labelOf} />
+              <Waiting />
               <SearchButton onOpen={openFind} />
               {manage && (
                 <Button aria-label="Assistant" aria-expanded={assistant.shown} onClick={assistant.toggle}>
@@ -427,7 +433,10 @@ function App() {
   const { look } = useRights();
   const { pathname } = useLocation();
   if (session.isPending) return null;
-  if (!session.data) return <SignIn />;
+  if (!session.data) {
+    keepConsent();
+    return <SignIn />;
+  }
   if (session.data.needsTwoFactor) {
     return (
       <main className="mx-auto max-w-xl space-y-5 p-5 md:p-8">
@@ -439,6 +448,8 @@ function App() {
       </main>
     );
   }
+  if (backToConsent()) return null;
+  if (pathname === consentPage) return <Consent />;
   if (pathname === terminalPage && look) return <TerminalWindow />;
   return <Shell user={session.data.username} />;
 }
