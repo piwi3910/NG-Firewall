@@ -162,7 +162,7 @@ function Live() {
               <Cell>{x.accepted ? <Tag>accept</Tag> : x.reason}</Cell>
               <Cell className="w-0 py-1">
                 {operate && !x.accepted && !x.account && x.mac && !listed.has(x.mac) && (
-                  <Button look="quiet" onClick={() => setAdding({ name: `device-${x.mac!.slice(9).replaceAll(":", "")}`, macs: [x.mac], admit: true })}>
+                  <Button look="quiet" onClick={() => setAdding({ name: "", macs: [x.mac], admit: true })}>
                     <Plus size={16} /> Allow
                   </Button>
                 )}
@@ -172,7 +172,7 @@ function Live() {
         </Table>
       </Panel>
       {adding && draft && (
-        <Editor title="Allow device (MAB)" fields={deviceFields} initial={adding} config={draft.config} keyField="name" taken={draft.config.devices.map((d) => d.name)} onClose={() => setAdding(null)} onSave={(item) => edit.mutateAsync((c) => void c.devices.push(item as Config["devices"][number]))} />
+        <Editor title="Allow device (MAB)" fields={deviceFields} initial={adding} config={draft.config} keyField="name" of="devices" taken={draft.config.devices.map((d) => d.name)} onClose={() => setAdding(null)} onSave={(item) => edit.mutateAsync((c) => void c.devices.push(item as Config["devices"][number]))} />
       )}
     </div>
   );

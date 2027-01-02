@@ -87,6 +87,26 @@ func address(v []byte) netip.Addr {
 	return a
 }
 
+// refusals are the routes that lead nowhere on purpose, by what they do. They
+// stand where others name their interface.
+var refusals = map[byte]string{unix.RTN_BLACKHOLE: "blackhole", unix.RTN_UNREACHABLE: "unreachable", unix.RTN_PROHIBIT: "prohibit"}
+
+// tableName gives the name of a routing table. The own addresses of the main
+// table have a table apart, which nobody asks for by itself. Tables that other
+// programs made have a number.
+func tableName(tables map[int]string, n int) string {
+	if name := tables[n]; name != "" || tables == nil {
+		return name
+	}
+	if n == unix.RT_TABLE_LOCAL {
+		n = unix.RT_TABLE_MAIN
+		if name := tables[n]; name != "" {
+			return name
+		}
+	}
+	return strconv.Itoa(n)
+}
+
 // parse reads a message about a route. tables names the routing tables that
 // count, nil stands for all, and ports are the interfaces by their number.
 func parse(b []byte, tables map[int]string, ports map[int]string) (Route, bool) {
@@ -95,7 +115,8 @@ func parse(b []byte, tables map[int]string, ports map[int]string) (Route, bool) 
 	}
 	family, bits, table, protocol, kind := b[0], int(b[1]), int(b[4]), b[5], b[7]
 	flags := binary.NativeEndian.Uint32(b[8:])
-	if kind != unix.RTN_UNICAST && (kind != unix.RTN_LOCAL || tables != nil) {
+	refuses := refusals[kind]
+	if kind != unix.RTN_UNICAST && kind != unix.RTN_LOCAL && refuses == "" {
 		return Route{}, false
 	}
 	r := Route{Distance: -1, Age: -1, local: kind == unix.RTN_LOCAL}
@@ -140,11 +161,7 @@ func parse(b []byte, tables map[int]string, ports map[int]string) (Route, bool) 
 			}
 		}
 	})
-	name, known := tables[table]
-	if tables != nil && !known {
-		return r, false
-	}
-	r.Table = name
+	r.Table = tableName(tables, table)
 	if !to.IsValid() {
 		to = netip.IPv4Unspecified()
 		if family == unix.AF_INET6 {
@@ -152,12 +169,22 @@ func parse(b []byte, tables map[int]string, ports map[int]string) (Route, bool) 
 		}
 	}
 	// Every interface has a route to the addresses of its own link.
-	if to.IsLinkLocalUnicast() && to.Is6() && !r.local {
+	if to.IsLinkLocalUnicast() && to.Is6() && (!r.local || tables != nil) {
+		return r, false
+	}
+	// The same on every Linux, and no way to anywhere.
+	if r.local && to.IsLoopback() && tables != nil {
 		return r, false
 	}
 	r.Destination = netip.PrefixFrom(to, bits)
 	if r.Protocol = protocols[protocol]; r.Protocol == "" {
 		r.Protocol = strconv.Itoa(int(protocol))
+	}
+	if r.local {
+		r.Protocol = "local"
+	}
+	if refuses != "" {
+		r.Hops = []Hop{{Interface: refuses, Active: true}}
 	}
 	if len(r.Hops) == 0 {
 		hop(gateway, port, flags)
@@ -317,7 +344,7 @@ func which(ctx context.Context, to netip.Addr, vrf string, tables map[int]string
 	}
 	err = ask(ctx, question[0], 0, question, func(b []byte) {
 		if r, found = parse(b, nil, ports); found && !r.local {
-			r.Table = tables[tableOf(b)]
+			r.Table = tableName(tables, tableOf(b))
 			r.Used = true
 		}
 	})

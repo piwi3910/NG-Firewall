@@ -72,6 +72,10 @@ type Manager struct {
 	queue    []turning
 	switched []Switched
 
+	// Tell hears of each monitor that goes down or comes back, also without actions.
+	// One that is changed or deleted while it is down comes back.
+	Tell func(kind, name, text string)
+
 	// Power fails while the power is out.
 	Power func() error
 	// Redial connects a mobile connection again.
@@ -127,6 +131,9 @@ func (m *Manager) Running(c model.Config) {
 	for name, s := range m.states {
 		if next[name] != s {
 			forgot = forgot || s.down
+			if s.down && m.Tell != nil {
+				go m.Tell("monitor-up", name, "Monitor "+name+" is no longer there, or tests something else")
+			}
 			if s.cancel != nil {
 				s.cancel()
 			}
@@ -305,6 +312,9 @@ func (m *Manager) result(name string, s *state, took time.Duration, err error) {
 	slog.Info("monitor changed", "monitor", name, "down", kind == "monitor-down")
 	if switches {
 		routes()
+	}
+	if m.Tell != nil {
+		m.Tell(kind, name, text)
 	}
 	m.act(actions, kind, name, text)
 }

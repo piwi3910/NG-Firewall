@@ -286,12 +286,16 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "incident":
+		return c.judgeIncident(ctx, ws[1:])
 	case "change-request":
 		return c.changeRequest(ctx, ws[1:])
 	case "behaviour":
 		return c.behaviour(ctx, ws[1:])
 	case "quarantine":
 		return c.quarantine(ctx, ws[1:])
+	case "honeypot":
+		return c.honeypot(ctx, ws[1:])
 	case "load-balancer":
 		return c.turnServer(ctx, ws[1:])
 	case "block":
@@ -300,6 +304,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.unblock(ctx, ws[1:])
 	case "portal-image":
 		return c.portalImage(ctx, ws[1:])
+	case "threat":
+		return c.threat(ctx, ws[1:])
 	case "voucher":
 		return c.voucher(ctx, ws[1:])
 	case "central":
@@ -636,16 +642,24 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 			return c.showLogSummary(ctx, ws[2:])
 		}
 		return c.log(ctx, ws[1:])
+	case "incidents":
+		return c.showIncidents(ctx, ws[1:])
 	case "behaviour":
 		return c.showBehaviour(ctx, ws[1:])
 	case "security-check":
 		return c.showSecurityCheck(ctx, ws[1:])
 	case "quarantine":
 		return c.showQuarantine(ctx)
+	case "honeypot":
+		return c.showHoneypot(ctx, arg(ws, 1))
 	case "blocked":
 		return c.showBlocked(ctx)
 	case "threats":
 		return c.showThreats(ctx)
+	case "threat-center":
+		return c.showThreatCenter(ctx, ws[1:])
+	case "threat-sources":
+		return c.showThreatSources(ctx)
 	case "threat-feeds":
 		return c.showThreatFeeds(ctx)
 	case "proxy":
@@ -674,6 +688,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDnsFilter(ctx)
 	case "decryption":
 		return c.showDecryption(ctx)
+	case "tenant-restrictions":
+		return c.showTenants(ctx)
 	case "web-firewall":
 		return c.showWebFirewall(ctx)
 	case "services":

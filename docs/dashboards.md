@@ -10,7 +10,7 @@ they are the same on every computer.
 |---|---|
 | **Status** | The machine, traffic, ports, what protects the network, and who uses the line |
 | **Security** | The security check, attacks, blocked connections, quarantine and how much each policy is used |
-| **Network** | Internet lines, sites and VPNs as a diagram, ports, routes and addresses in use |
+| **Network** | Internet lines, sites and VPNs as a diagram, the routing table, routing neighbors, ports, and addresses in use |
 | **Devices** | Devices by kind and system, new ones, and the busiest devices and users |
 
 ## Arrange a dashboard

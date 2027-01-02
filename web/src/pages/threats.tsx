@@ -1,14 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { client, type Config, take, useDraft, useEdit, useHardware, useRights } from "../api";
+import { client, take, useDraft, useHardware } from "../api";
 import { Feature, turn } from "../feature";
+import { Catalogue, toggleFeed, useFeeds } from "../feeds";
 import type { Field } from "../form";
 import { scope, live as onFirewall } from "../scope";
-import { Cell, Check, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { names } from "./collections";
+import { Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { addressObjects, names } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/threats";
-
-const useFeeds = () => useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
 
 const settings: Field[] = [
   {
@@ -19,8 +18,8 @@ const settings: Field[] = [
     options: names("zones"),
     help: texts.zones,
   },
-  { key: "lists", label: "Custom blocklists (address objects)", type: "list", only: true, options: names("addresses"), help: texts.lists },
-  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: names("addresses"), help: texts.exceptions },
+  { key: "lists", label: "Custom blocklists (address objects)", type: "list", only: true, options: addressObjects, help: texts.lists },
+  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: addressObjects, help: texts.exceptions },
   {
     key: "earlyDrop",
     label: "Hardware offload (XDP)",
@@ -30,28 +29,6 @@ const settings: Field[] = [
     help: texts.earlyDrop,
   },
 ];
-
-/** Turns a ready-made list on or off, with the address object it needs. */
-function toggle(c: Config, feed: string, on: boolean) {
-  c.threatBlocking ??= {};
-  const t = c.threatBlocking;
-  const objects = c.addresses.filter((a) => a.type === "feed" && a.catalog === feed).map((a) => a.name);
-  if (!on) {
-    t.lists = (t.lists ?? []).filter((l) => !objects.includes(l));
-    if (t.lists.length === 0) t.enabled = false;
-    return;
-  }
-  let name = objects[0];
-  if (!name) {
-    name = feed;
-    for (let n = 2; c.addresses.some((a) => a.name === name); n++) name = `${feed}-${n}`;
-    c.addresses.push({ name, type: "feed", catalog: feed as NonNullable<Config["addresses"][number]["catalog"]> });
-  }
-  t.lists = [...(t.lists ?? []), name];
-  t.enabled = true;
-  // Where the firewall hides inside addresses is where the internet is.
-  if (!t.zones?.length) t.zones = [...new Set((c.standards ?? []).filter((s) => !s.disabled && s.sender).map((s) => s.to))];
-}
 
 function Hours({ hours }: { hours: { time: string; packetsIn: number; packetsOut: number }[] }) {
   const top = Math.max(1, ...hours.map((h) => h.packetsIn + h.packetsOut));
@@ -79,21 +56,17 @@ function Hours({ hours }: { hours: { time: string; packetsIn: number; packetsOut
 
 export function Threats() {
   const draft = useDraft();
-  const edit = useEdit();
   const { can } = useHardware();
-  const { operate } = useRights();
   const feeds = useFeeds();
   const live = useQuery({ queryKey: ["threats"], queryFn: () => take(client.GET("/status/threats")), refetchInterval: 10000, enabled: onFirewall });
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
   const t = config.threatBlocking;
-  const used = (feed: string) => config.addresses.some((a) => a.type === "feed" && a.catalog === feed && t?.lists?.includes(a.name));
   const s = scope.kind === "shared" ? undefined : live.data;
   return (
     <>
       <PageHead title="Threat blocking" about={texts.threatBlocking} />
       <div className="mb-4 space-y-2 empty:hidden">
-        {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {live.error && scope.kind !== "shared" && <Notice tone="bad">{live.error.message}</Notice>}
       </div>
       <Feature
@@ -105,7 +78,7 @@ export function Threats() {
           { value: "on", label: "On", about: t?.lists?.length ? "Drops traffic from and to the addresses on the lists you chose." : "Starts with the recommended lists, which you can change below." },
         ]}
         onChange={(c, v) => {
-          if (v === "on" && !c.threatBlocking?.lists?.length) for (const f of feeds.data ?? []) if (f.advised) toggle(c, f.name, true);
+          if (v === "on" && !c.threatBlocking?.lists?.length) for (const f of feeds.data ?? []) if (f.advised && f.kind === "addresses") toggleFeed(c, f, true);
           turn(c, "threatBlocking", v === "on");
         }}
       >
@@ -157,29 +130,7 @@ export function Threats() {
           </Panel>
         </div>
       )}
-      <Panel title="Predefined feeds">
-        <Table head={["Block", "Feed", "Terms"]} empty={feeds.error?.message ?? "Loading…"}>
-          {(feeds.data ?? []).map((f) => (
-            <tr key={f.name}>
-              <Cell>
-                <Check aria-label={`Block ${f.title}`} checked={used(f.name)} disabled={!operate || edit.isPending} onChange={() => edit.mutate((c) => toggle(c, f.name, !used(f.name)))} />
-              </Cell>
-              <Cell>
-                <span className="flex flex-wrap items-center gap-2 font-medium">
-                  {f.title} {f.advised && <Tag tone="good">recommended</Tag>}
-                </span>
-                <p className="mt-1 max-w-lg text-sm text-soft">{f.description}</p>
-              </Cell>
-              <Cell className="text-xs text-soft">
-                <p className="max-w-xs">{f.credit}</p>
-                <a href={f.terms} target="_blank" rel="noreferrer" className="text-link">
-                  Terms of use
-                </a>
-              </Cell>
-            </tr>
-          ))}
-        </Table>
-      </Panel>
+      <Catalogue title="Predefined feeds" kind="addresses" />
       <div className="mt-4">
         <Section part={{ key: "threatBlocking", title: "Settings", fields: settings.filter((f) => f.key !== "earlyDrop" || can("early-drop") || t?.earlyDrop) }} config={config} />
       </div>

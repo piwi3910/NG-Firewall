@@ -3,6 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { client, take, useDraft } from "../api";
 import { Words } from "../collection";
 import type { components } from "../schema";
+import { isJoined, isMember, serviceOf } from "../tunnels";
 import { Cell, Notice, Panel, Table, Tag, bytes, when } from "../ui";
 
 type Peer = components["schemas"]["VpnPeerStatus"];
@@ -30,22 +31,30 @@ export const Traffic = ({ of: s, networks }: { of?: Peer; networks?: unknown }) 
   </>
 );
 
-/** The Tailscale network and the Cloudflare Tunnel that this firewall is in, below the list of interfaces. */
+/** What stands above the address of the other side. */
+const from: Record<string, string> = { cloudflared: "Edge locations", ngrok: "Public URL" };
+
+/** The networks and publishing services that this firewall is in, below the list of interfaces. */
 export function JoinedPanels() {
-  const joined = (useDraft().data?.config.interfaces ?? []).filter((i) => i.type === "tailscale" || i.type === "cloudflared");
+  const joined = (useDraft().data?.config.interfaces ?? []).filter(isJoined);
   const live = useQuery({ queryKey: ["vpn"], queryFn: () => take(client.GET("/status/vpn")), refetchInterval: 5000, enabled: joined.length > 0 });
   return joined.map((i) => {
     const now = live.data?.find((s) => s.interface === i.name);
-    const tailscale = i.type === "tailscale";
+    const service = serviceOf(i, i.type);
     return (
       <div key={i.name} className="mt-4">
-        <Panel title={`${tailscale ? "Tailscale" : "Cloudflare Tunnel"}: ${i.name}`}>
+        <Panel title={`${service}: ${i.name}`}>
           <div className="space-y-3 px-4 py-4 empty:hidden">
             {now?.error && <Notice tone="warn">{now.error}</Notice>}
             {now?.loginUrl && (
               <a className="az-btn az-btn--primary" href={now.loginUrl} target="_blank" rel="noreferrer">
-                <ExternalLink size={16} /> Sign in to Tailscale
+                <ExternalLink size={16} /> Sign in to {service}
               </a>
+            )}
+            {now?.nodeId && (
+              <p className="text-sm text-soft">
+                Node ID <Words of={[now.nodeId]} any="—" />
+              </p>
             )}
             {now?.addresses && (
               <p className="text-sm text-soft">
@@ -53,7 +62,7 @@ export function JoinedPanels() {
               </p>
             )}
           </div>
-          <Table head={["Name", "State", ...peerHeads("Edge locations")]} empty={!now ? "Commit the draft to start it." : tailscale ? "No other devices yet." : "Not connected to Cloudflare yet."}>
+          <Table head={["Name", "State", ...peerHeads(from[i.type] ?? "Endpoint")]} empty={!now ? "Commit the draft to start it." : isMember(i) ? "No other devices yet." : "Not connected yet."}>
             {(now?.peers ?? []).map((p) => (
               <tr key={p.name}>
                 <Cell className="font-medium">{p.name}</Cell>

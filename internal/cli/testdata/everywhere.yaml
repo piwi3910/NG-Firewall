@@ -24,6 +24,7 @@ operations-on-the-command-line:
     getSignInOptions: Signing in through another service happens in a browser
     previewPortalPage: The editor in the web interface draws the page with it. A command line cannot show it
     openTerminal: It opens this command line in the web interface
+    typeInSshSession: Typing along needs the screen of the session next to it, which the web interface shows
     openVirtualMachineScreen: A screen needs a browser. The guide says to use SSH otherwise
     replaceKubernetesCluster: The operator in the cluster calls it. People see the result with show kubernetes
     replaceObject: For programs that know all entries of an object. People use set, or block
@@ -59,9 +60,12 @@ settings-in-the-web-interface:
     central server-key: Joining fills it in, nobody types it
     certificate key-type ec256: The same as no choice, which the menu has in words
     cluster secret: Joining fills it in, nobody types it
+    incidents analysis on-request: The same as no choice, which the menu has in words
+    incidents sensitivity normal: The same as no choice, which the menu has in words
     interface ipsec post-quantum preferred: The same as no choice, which the menu has in words
     interface wifi country: The list of countries comes from the firewall
     interface wifi width 160: The menu makes the widths from numbers
+    ips source catalog: The page takes the ready-made sources from the firewall
     policy decrypt: Earlier way to write tls open, which pages offer
     ptp-server delay end-to-end: The same as no choice, which the menu has in words
     ptp-server transport ipv4: The same as no choice, which the menu has in words

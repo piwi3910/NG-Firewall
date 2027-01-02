@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "./azrty/tokens.css" layer(base);
 @import "./azrty/components/bundle.css" layer(components);
+/* The portal for users has the terminal too, but is built from a directory of its own. */
+@source "./console.tsx";
 
 /* The names pages use, on top of the Azrty tokens. Both themes come from there. */
 @theme inline {

@@ -154,6 +154,7 @@ Most phones and Macs need the address of the script in their network settings. T
 | --- | --- |
 | `set proxy source office` | Only devices in this address object, instead of everyone in the zones |
 | `set proxy protocol http` | Only this protocol. Without it all three: `http`, `socks` and `ftp` |
+| `set proxy tenant-restriction office-accounts` | Which accounts people may use in cloud services, unless the policy has its own [tenant restriction](company-accounts.md#through-the-proxy) |
 | `set proxy http-port 8080` | Another port. Also `socks-port` and `ftp-port` |
 
 ## What it cannot do
