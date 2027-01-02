@@ -250,7 +250,7 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
 export const Cell = ({ children, className = "" }: { children?: ReactNode; className?: string; sort?: string | number }) => <td className={`align-middle first:text-ink ${className}`}>{children}</td>;
 
 /** wide is for forms with many inputs. */
-export function Dialog({ title, onClose, children, side = false, wide = false }: { title: string; onClose: () => void; children: ReactNode; side?: boolean; wide?: boolean }) {
+export function Dialog({ title, about, onClose, children, side = false, wide = false }: { title: string; /** What it does, behind a question mark at the title. */ about?: About; onClose: () => void; children: ReactNode; side?: boolean; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const ask = useContext(Asking);
   useEffect(() => {
@@ -273,7 +273,10 @@ export function Dialog({ title, onClose, children, side = false, wide = false }:
       className={`p-0 ${side ? "az-drawer right-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-[min(36rem,100vw)]" : `az-modal m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px))]" : "max-w-[min(570px,calc(100vw-24px))]"}`} not-open:hidden`}
     >
       <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 border-b border-line bg-raised px-6 py-3">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          {about && <Help title={title} about={about} />}
+        </div>
         <div className="flex shrink-0 gap-1">
           {ask && (
             <IconButton label="Ask the assistant" onClick={ask}>

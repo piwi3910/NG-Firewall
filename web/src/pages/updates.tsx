@@ -9,6 +9,7 @@ import { timeRanges } from "../policy";
 import { scope } from "../scope";
 import { bytes, Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Section } from "./system";
+import { texts } from "../texts/updates";
 
 type System = components["schemas"]["InstalledSystem"];
 type File = components["schemas"]["UpdateFile"];
@@ -36,8 +37,6 @@ const automatic = [
 
 const some = (v: unknown) => Array.isArray(v) && v.length > 0;
 const days = choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday");
-
-const other = (partition: string) => (partition === "a" ? "b" : "a");
 
 const looks = (i: Item) => i.disabled !== true;
 
@@ -170,16 +169,16 @@ export function Updates() {
         key: "updates",
         title: "Release channel and schedule",
         fields: [
-          { key: "channel", label: "Channel", type: "choice", none: "All releases", options: () => channels, help: "Which versions of Kuvryn Guard this firewall gets. The base OS and modules do not depend on it" },
-          { key: "checkTime", label: "Check at", placeholder: "02:00", show: (i) => looks(i) && !some(i.checkDuring), help: "Local time of the firewall. Empty means once a day at no fixed time" },
-          { key: "checkDays", label: "Check on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.checkTime) && !some(i.checkDuring) },
-          { key: "checkDuring", label: "Or check schedule", type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && !i.checkTime },
-          { key: "automatic", label: "Update policy", type: "choice", none: "Notify only", options: () => automatic, show: looks, help: "A version that does not work is undone by itself, and not tried again" },
-          { key: "installTime", label: "Install at", placeholder: "03:30", show: (i) => looks(i) && Boolean(i.automatic) && !some(i.installDuring), help: "Local time of the firewall. Most versions need no restart. One takes one or two minutes without any connection" },
-          { key: "installDays", label: "Install on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.automatic) && Boolean(i.installTime) && !some(i.installDuring) },
-          { key: "installDuring", label: "Or maintenance window", type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && Boolean(i.automatic) && !i.installTime, help: "Such as every third Friday night. Work only begins while it holds" },
-          { key: "url", label: "Release server URL", placeholder: "Releases of Kuvryn Guard", help: "Only for a server of your own" },
-          { key: "disabled", label: "Disable update checks", type: "check" },
+          { key: "channel", label: "Channel", type: "choice", none: "All releases", options: () => channels, help: texts.channel },
+          { key: "checkTime", label: "Check at", placeholder: "02:00", show: (i) => looks(i) && !some(i.checkDuring), help: texts.checkTime },
+          { key: "checkDays", label: "Check on", help: texts.checkDays, type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.checkTime) && !some(i.checkDuring) },
+          { key: "checkDuring", label: "Or check schedule", help: texts.checkDuring, type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && !i.checkTime },
+          { key: "automatic", label: "Update policy", type: "choice", none: "Notify only", options: () => automatic, show: looks, help: texts.automatic },
+          { key: "installTime", label: "Install at", placeholder: "03:30", show: (i) => looks(i) && Boolean(i.automatic) && !some(i.installDuring), help: texts.installTime },
+          { key: "installDays", label: "Install on", help: texts.installDays, type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.automatic) && Boolean(i.installTime) && !some(i.installDuring) },
+          { key: "installDuring", label: "Or maintenance window", type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && Boolean(i.automatic) && !i.installTime, help: texts.installDuring },
+          { key: "url", label: "Release server URL", placeholder: "Releases of Kuvryn Guard", help: texts.url },
+          { key: "disabled", label: "Disable update checks", help: texts.disabled, type: "check" },
         ],
       }}
       config={draft.data.config}
@@ -203,7 +202,7 @@ export function Updates() {
   const uploaded = s?.uploaded?.newer && s.uploaded.version !== online?.version ? s.uploaded : undefined;
   return (
     <>
-      <PageHead title="Updates" about="An update that does not work is undone by itself.">
+      <PageHead title="Updates" about={texts.updates}>
         <Button onClick={() => setReading(true)}>
           <Megaphone size={16} /> Release notes
         </Button>
@@ -309,10 +308,7 @@ export function Updates() {
           </Panel>
         )}
         {s?.supported && (
-          <Panel title="Boot partitions">
-            <p className="px-4 py-4 text-sm text-soft">
-              The firewall has two partitions and runs from one of them{running && `, now ${running.name.toUpperCase()}`}. An update that needs no restart changes that one. The other{running && `, now ${other(running.name).toUpperCase()},`} is the backup with an earlier version. It gets the updates that need a restart, and otherwise a copy of the running version after five updates or a week.
-            </p>
+          <Panel title="Boot partitions" about={{ doc: "updates#how-an-update-with-a-restart-works", text: "Two system partitions, A and B. The firewall runs from one, and the other holds an earlier version to which it can return.\n- Updates without a restart change the active partition\n- Updates with a restart are installed on the other one, which becomes active\n\nAfter five updates or a week, the running version is copied to the standby partition." }}>
             <Table head={["Partition", "Version", "State", "Installed", ""]} empty="Loading…">
               {["a", "b"].map((name) => ({ name, x: s.systems.find((x) => x.name === name) })).map(({ name, x }) => !x ? (
                 <tr key={name}>

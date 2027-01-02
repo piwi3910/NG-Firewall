@@ -32,7 +32,7 @@ function Progress({ modules }: { modules: string[] }) {
           </li>
         ))}
       </ul>
-      {rows.some((m) => m.state === "starting") && <p className="text-soft">Starting usually takes one to two minutes. This line follows it.</p>}
+      {rows.some((m) => m.state === "starting") && <p className="text-soft">Starting takes one to two minutes.</p>}
     </div>
   );
 }

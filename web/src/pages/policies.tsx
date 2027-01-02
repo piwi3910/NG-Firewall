@@ -21,6 +21,7 @@ import { Button, Cell, Check, Choice, Dialog, IconButton, Notice, PageHead, Pane
 import { Act } from "./dashboard";
 import { useSecurityCheck } from "./securitycheck";
 import { descriptionField, disabledField, nameColumn, nameField, names, NetworkTranslation } from "./collections";
+import { texts } from "../texts/policies";
 
 type Policy = Config["policies"][number];
 type Standard = NonNullable<Config["standards"]>[number];
@@ -313,14 +314,14 @@ const kinds = {
 export const standardFields: Field[] = [
   nameField,
   descriptionField,
-  { key: "from", label: "From zone", type: "choice", none: "Any zone", options: names("zones") },
-  { key: "to", label: "To zone", type: "choice", options: making((c, i) => [...names("zones")(c, i), { value: "firewall", label: "Firewall (local)" }], "zones") },
+  { key: "from", label: "From zone", help: texts.from, type: "choice", none: "Any zone", options: names("zones") },
+  { key: "to", label: "To zone", help: texts.to, type: "choice", options: making((c, i) => [...names("zones")(c, i), { value: "firewall", label: "Firewall (local)" }], "zones") },
   ...senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: "No source NAT" } : f)).map((f) => ({ ...f, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
   { ...ipsField, label: "IPS action", none: "Disabled", show: (i) => i.to !== "firewall" },
-  { key: "bandwidth", label: "Traffic shaping", type: "choice", none: "Unlimited", options: bandwidths, help: "For policies without a traffic shaper", show: (i) => i.to !== "firewall" },
+  { key: "bandwidth", label: "Traffic shaping", type: "choice", none: "Unlimited", options: bandwidths, help: texts.bandwidth, show: (i) => i.to !== "firewall" },
   ...wayOutFields.map((f) => ({ ...f, more: true, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
-  { key: "quiet", label: "Do not log implicit deny", type: "check", more: true },
-  { ...keywordField, help: "For implicit deny", more: true },
+  { key: "quiet", label: "Do not log implicit deny", help: texts.quiet, type: "check", more: true },
+  { ...keywordField, help: texts.forImplicitDeny, more: true },
   disabledField,
 ];
 
@@ -546,7 +547,7 @@ export function Policies() {
       name="standards"
       noun="zone default"
       title="Zone defaults"
-      about="Used by all policies between two zones that say nothing else."
+      about={texts.zoneDefaults}
       ordered
       empty="No zone defaults: no source NAT, main routing table, no inspection."
       fresh={() => ({ name: "", to: "" })}
@@ -745,7 +746,7 @@ export function Policies() {
 
   return (
     <>
-      <PageHead title="Policies" about="The first match from the top decides. Each zone pair ends with an implicit deny.">
+      <PageHead title="Policies" about={texts.policies}>
         {onFirewall && (
           <Link to="/troubleshoot" className="no-underline!">
             <Button tabIndex={-1}>
@@ -989,7 +990,6 @@ export function Policies() {
           </div>
         </Dialog>
       )}
-      <p className="mt-3 text-xs text-soft">The implicit deny of a zone pair cannot be removed. Services such as DHCP or a VPN open what they need on this firewall by themselves.{kind !== "addresses" && <> Networks that are swapped as a whole, and IPv4 for devices with only IPv6, are in the view <Link className="text-link" to="?view=addresses">Address translation</Link>.</>}</p>
       {standards}
       {kind === "addresses" && <NetworkTranslation />}
       {removal}

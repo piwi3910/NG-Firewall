@@ -3,6 +3,7 @@ import { useState } from "react";
 import { client, take, useAction, useRights } from "../api";
 import type { components } from "../schema";
 import { bytes, Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { texts } from "../texts/drives";
 
 type Drive = components["schemas"]["Drive"];
 type Status = components["schemas"]["DriveStatus"];
@@ -58,7 +59,7 @@ export function Drives() {
   };
   return (
     <>
-      <PageHead title="Drives" about="Mirrors the firewall, so that it survives a failed drive." />
+      <PageHead title="Drives" about={texts.drives} />
       <div className="space-y-4">
         {live.error && s?.job?.step !== "restarting" && <Notice tone="bad">{live.error.message}</Notice>}
         {failed && <Notice tone="bad">{failed.message}</Notice>}
