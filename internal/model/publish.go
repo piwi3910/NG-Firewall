@@ -213,8 +213,10 @@ func (l Listener) Challenged(c Config) bool {
 var managementPorts = map[api.ZoneAccess]int{"https": 443, "ssh": 22, "dns": 53}
 
 // Manages says whether the firewall itself answers on port for zone.
-func Manages(z api.Zone, port int) bool {
-	return z.Access != nil && slices.ContainsFunc(*z.Access, func(a api.ZoneAccess) bool { return managementPorts[a] == port })
+func Manages(c Config, z api.Zone, port int) bool {
+	return z.Access != nil && slices.ContainsFunc(*z.Access, func(a api.ZoneAccess) bool {
+		return managementPorts[a] == port || a == api.ZoneAccessApi && port == ApiPort(c)
+	})
 }
 
 // Occupied says what already gets the IPv4 traffic from zone to a port of the firewall,
@@ -253,7 +255,7 @@ func Occupied(c Config, zone string, addr netip.Addr, protocol string, port int)
 		return "" // an address just for this
 	}
 	for _, z := range c.Zones {
-		if z.Name == zone && (tcp || port == 53) && Manages(z, port) {
+		if z.Name == zone && (tcp || port == 53) && Manages(c, z, port) {
 			return "the firewall itself"
 		}
 	}
@@ -583,7 +585,7 @@ func (v *checker) published() {
 // manages the firewall.
 func (v *checker) ownAddress(s api.PublishedService, a netip.Addr, zones map[string]api.Zone, path []string) {
 	for _, n := range s.From {
-		if !Manages(zones[n], s.Port) {
+		if !Manages(v.c, zones[n], s.Port) {
 			continue
 		}
 		for _, i := range v.c.Interfaces {

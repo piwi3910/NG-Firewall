@@ -408,7 +408,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
-	https, err := tls.Listen("tcp", o.listen, &tls.Config{
+	conf := &tls.Config{
 		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 			if c := certificates.Web(); c != nil {
 				return c, nil
@@ -417,7 +417,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		},
 		GetConfigForClient: proofs.Config,
 		MinVersion:         tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"},
-	})
+	}
+	https, err := tls.Listen("tcp", o.listen, conf)
 	if err != nil {
 		return err
 	}
@@ -550,6 +551,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	} else if c := s.SetupCode(); c != "" {
 		fmt.Println("setup code:", c)
 	}
+	plain := conf.Clone()
+	plain.GetConfigForClient = nil // proofs for certificates come to the port of the web interface
+	go s.ServeAPI(ctx, plain)
 	slog.Info("ready", "version", version, "address", o.listen)
 	return s.Serve(ctx, socket, https)
 }

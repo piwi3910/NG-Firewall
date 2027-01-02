@@ -14,7 +14,7 @@ func TestTokensFromBeforeTheProductHadItsNameStayValid(t *testing.T) {
 	a := start(t, api.Provider{Name: "company", Type: api.ProviderTypeOidc, Issuer: model.Ptr("https://login.example.com"), ClientId: model.Ptr("x"), ClientSecret: model.Ptr("y")}, func(c *model.Config) {
 		c.Users[0].Tokens = &[]api.Token{{Name: "script", Hash: model.Ptr(passwd.Digest(old))}}
 	})
-	made, _, err := a.NewToken("admin", "new", nil, 0)
+	made, err := a.NewToken("admin", api.Token{Name: "new"})
 	if err != nil || !strings.HasPrefix(made, "kvguard_") {
 		t.Fatal(made, err)
 	}

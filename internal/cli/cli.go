@@ -268,6 +268,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "change-request":
+		return c.changeRequest(ctx, ws[1:])
 	case "behaviour":
 		return c.behaviour(ctx, ws[1:])
 	case "quarantine":
@@ -731,6 +733,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.published(ctx)
 	case "users":
 		return c.showUsers(ctx)
+	case "change-requests":
+		return c.changeRequests(ctx)
+	case "api":
+		return c.showAPI(ctx)
 	case "devices":
 		return c.showDevices(ctx, arg(ws, 1))
 	case "device-traffic":

@@ -22,11 +22,11 @@ const (
 // importance.
 var checks = []check{
 	{"management-from-internet", access, high, "The internet cannot reach the web interface or SSH of the firewall", (*reviewer).management},
-	{"service-from-internet", access, high, "The internet cannot use the DNS, time, SNMP and RADIUS services of the firewall", (*reviewer).services},
+	{"service-from-internet", access, high, "The internet cannot use the DNS, time, SNMP, RADIUS and API services of the firewall", (*reviewer).services},
 	{"two-factor", access, high, "Everyone who manages the firewall with a password also needs a second factor", (*reviewer).twoFactor},
 	{"portal-two-factor", access, high, "Everyone on the SSL VPN portal needs a second factor", (*reviewer).portalTwoFactor},
 	{"open-sign-in", access, high, "Outside sign-in services only let in your own people", (*reviewer).providers},
-	{"endless-token", access, medium, "Tokens that can change the firewall have an end date", (*reviewer).tokens},
+	{"endless-token", access, medium, "API keys that can change the firewall have an end date", (*reviewer).tokens},
 	{"long-session", access, low, "Who signs in has to do it again after a day", (*reviewer).sessions},
 	{"own-certificate", access, low, "The web interface has a certificate that browsers trust", (*reviewer).certificate},
 
@@ -168,6 +168,10 @@ func (r *reviewer) services() bool {
 			r.opened(z, "ntp-"+z, medium, "The time service of the firewall is open to the internet",
 				"Few networks need that, and every open service can be attacked.", []api.ZoneAccess{api.ZoneAccessNtp}, []reach{x})
 		}
+		if x, ok := r.reaches(z, api.ServiceProtocolTcp, model.ApiPort(r.c), api.ZoneAccessApi); ok {
+			r.opened(z, "api-"+z, medium, "The API of the firewall is open to the internet",
+				"Nothing works there without an API key, but one that leaks is then enough from everywhere. Let programs in through a VPN, or limit each key to its source addresses.", []api.ZoneAccess{api.ZoneAccessApi}, []reach{x})
+		}
 		if s := snmp(r.c); s != nil && slices.Contains(model.List(s.Zones), z) && len(model.List(s.Sources)) == 0 {
 			r.addOutside(z, found{of: "snmp-" + z, importance: high, title: "Everyone on the internet can ask this firewall over SNMP",
 				text: "It tells a lot about your network. Choose the addresses that may ask, or only zones inside.", path: []string{"telemetry", "snmp"}})
@@ -244,13 +248,13 @@ func (r *reviewer) tokens() bool {
 			if role == nil || *role == "" {
 				role = u.Role
 			}
-			if model.RightsOf(role)&(model.Operate|model.Manage) == 0 {
+			if model.RightsOf(role)&(model.Operate|model.Manage) == 0 || model.Bool(t.Approval) {
 				continue
 			}
 			applies = true
 			if model.Str(t.Expires) == "" {
-				r.add(found{of: u.Name + "-" + safe(t.Name), importance: medium, title: "The token " + t.Name + " of " + u.Name + " never ends",
-					text: "Whoever finds it can change this firewall, also years from now. Make a new one with an end date and delete this one.", path: []string{"users", u.Name}})
+				r.add(found{of: u.Name + "-" + safe(t.Name), importance: medium, title: "The API key " + t.Name + " of " + u.Name + " never ends",
+					text: "Whoever finds it can change this firewall, also years from now. Give it an end date.", path: []string{"users", u.Name}})
 			}
 		}
 	}
