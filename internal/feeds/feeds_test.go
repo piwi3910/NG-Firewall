@@ -35,7 +35,7 @@ func TestFormats(t *testing.T) {
 
 func TestEveryCatalogEntryIsKnown(t *testing.T) {
 	for _, f := range All {
-		if !api.AddressCatalog(f.Name).Valid() || f.UpdateMinutes < 60 || len(f.URLs) == 0 || f.Terms == "" || f.Credit == "" {
+		if !api.AddressCatalog(f.Name).Valid() || f.UpdateMinutes < 60 || len(f.URLs) == 0 && f.fetch == nil || f.Terms == "" || f.Credit == "" {
 			t.Errorf("%s is incomplete", f.Name)
 		}
 	}

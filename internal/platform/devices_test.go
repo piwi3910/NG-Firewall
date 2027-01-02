@@ -55,9 +55,10 @@ func TestDevicesAfterPluggingIn(t *testing.T) {
 		return d.stamp("zigbee")
 	}
 	x := (*c.Containers)[0]
-	if look() != "" || model.Str(d.absent(c, x)) != "The device zigbee is not connected" {
-		t.Errorf("without the stick: %q, %v", d.stamp("zigbee"), d.absent(c, x))
+	if look() != "" || model.Str(d.absent(x)) != "The devices zigbee, radio are not connected" {
+		t.Errorf("without the stick: %q, %v", d.stamp("zigbee"), d.absent(x))
 	}
+	x.HostDevices = &[]api.ContainerDevice{{Device: "zigbee"}}
 	// Its driver needs a moment, and nothing starts again before all files are there.
 	connected = []hardware.HostDevice{stick(stickID, "1-2", 3, 0)}
 	look()
@@ -65,8 +66,8 @@ func TestDevicesAfterPluggingIn(t *testing.T) {
 	if look() != "" {
 		t.Error("it is given away before it is ready")
 	}
-	if look() != "1-2 3" || d.absent(c, x) != nil {
-		t.Errorf("the stick is not there: %v", d.absent(c, x))
+	if look() != "1-2 3" || d.absent(x) != nil {
+		t.Errorf("the stick is not there: %v", d.absent(x))
 	}
 	if b, err := os.ReadFile(filepath.Join(d.dir, "zigbee", "1")); err != nil || string(b) != "/dev/ttyUSB0" {
 		t.Errorf("no file for it: %s, %v", b, err)
@@ -77,13 +78,13 @@ func TestDevicesAfterPluggingIn(t *testing.T) {
 		t.Error("the app starts again when a driver leaves")
 	}
 	connected = nil
-	if look() != "1-2 3" || d.absent(c, x) == nil {
+	if look() != "1-2 3" || d.absent(x) == nil {
 		t.Error("the app starts again when the stick is pulled out, or nobody hears of it")
 	}
 	// Another port.
 	connected = []hardware.HostDevice{stick(stickID, "1-4", 5, 1)}
 	look()
-	if look() != "1-4 5" || d.absent(c, x) != nil {
+	if look() != "1-4 5" || d.absent(x) != nil {
 		t.Error("the app does not notice that the stick is back")
 	}
 	// The file of a device that is gone can belong to another one.
@@ -121,6 +122,8 @@ func TestDevicesInContainers(t *testing.T) {
 	b, _ := json.Marshal(workloads(c, nil, d.stamp))
 	if s := string(b); !strings.Contains(s, `"limits":{"kvguard.local/zigbee":"1"}`) || strings.Contains(s, `"privileged":true`) {
 		t.Error(s)
+	} else if !strings.Contains(s, `{"mountPath":"/run/dbus","name":"volume-0","readOnly":true}`) || !strings.Contains(s, `"value":"unix:path=/run/dbus/system_bus_socket"`) {
+		t.Errorf("no Bluetooth: %s", s)
 	}
 	a := d.forContainer("zigbee", d.given["zigbee"], "/dev/stick")
 	at := map[string]string{}

@@ -740,7 +740,7 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 				s.Message = model.Ptr("Waiting for " + *x.WaitFor + " to answer")
 			}
 			if s.State == api.ModuleStateRunning && s.Message == nil {
-				s.Message = m.devices.absent(c, x)
+				s.Message = m.devices.absent(x)
 			}
 			// Otherwise a container that stops again and again would be well
 			// for a moment each time.

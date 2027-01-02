@@ -3,9 +3,9 @@ import type { Topic } from "../help";
 /** Help behind the question marks of pages/portal.tsx. */
 export const texts = {
   sslVpn: { doc: "ssl-vpn", text: 
-      "A clientless SSL VPN: users sign in at a portal in the browser and open internal websites, SSH terminals and VNC screens there, without a VPN client. They get no route into the network, only the apps published for them.\n" +
+      "A clientless SSL VPN: users sign in at a portal in the browser and open internal websites, SSH terminals, files and the screens of computers (RDP and VNC) there, without a VPN client. They get no route into the network, only the apps published for them.\n" +
       "\n" +
-      "The firewall connects to the servers itself, so policies between zones do not apply. The user list of each app decides. RDP is not supported yet.",
+      "The firewall connects to the servers itself, so policies between zones do not apply. The user list of each app decides.",
   },
   off: { doc: "ssl-vpn", text: "The portal does not run and uses no memory. Nobody can connect." },
   on: { doc: "ssl-vpn", text: 
@@ -29,12 +29,13 @@ export const texts = {
   kind: { doc: "ssl-vpn#what-can-be-on-it", text: 
       "What the app opens:\n" +
       "- Website: an internal web server, proxied under a hostname of its own\n" +
+      "- RDP: the screen of a Windows computer, or of Linux with xrdp, shown in the browser\n" +
       "- VNC: the screen of a computer, shown in the browser\n" +
       "\n" +
-      "Terminals come from the SSH bastion: edit a server there and publish it on the portal.",
+      "Terminals and files are in the list SSH sessions on the same page.",
   },
   address: { doc: "ssl-vpn", text: "Hostname or IP address of the internal server. The firewall connects to it. Addresses of the firewall itself are refused, also when the name resolves to one later." },
-  port2: { doc: "ssl-vpn", text: "TCP port of the server. The default is 80 for HTTP, 443 for HTTPS and 5900 for VNC." },
+  port2: { doc: "ssl-vpn", text: "TCP port of the server. The default is 80 for HTTP, 443 for HTTPS, 3389 for RDP and 5900 for VNC." },
   users: { doc: "ssl-vpn#who-may-use-what", text: "Users and groups that see and open this app. Empty means nobody, so a new app is not visible by accident. The user also needs `portal` under Remote access, if that is set." },
   serverTls: { doc: "ssl-vpn", text: 
       "How the firewall connects to the server: HTTP, or HTTPS with or without checking the certificate. Traffic between browser and firewall is always encrypted.\n" +
@@ -47,5 +48,13 @@ export const texts = {
       "Empty uses the name of the app in front of the portal hostname.",
   },
   path: { doc: "ssl-vpn", text: "Path that opens first, such as `/login`. The default is `/`. It is a start page, not a restriction: other paths of the website can be opened too." },
+  files: { doc: "ssl-vpn#remote-desktop", text: "Shows buttons to copy files in both directions, through the clipboard of the remote computer. The browser does this, so the firewall does not log the names of these files. For a strict ban on copying, also turn off clipboard and drive redirection on the computer itself." },
+  withoutNla: { doc: "ssl-vpn#remote-desktop", text: 
+      "Also connects to computers that offer TLS but no Network Level Authentication, such as xrdp on Linux. By default the connection is refused.\n" +
+      "\n" +
+      "With NLA, a computer proves that it knows the account before it gets anything to use. Without it, another computer that takes over the address could collect passwords.",
+  },
+  ssh: { doc: "ssl-vpn#ssh-sessions", text: "The servers of the SSH bastion. Switch on **Published** for those that the portal offers as a terminal in the browser. Only the users of a server see it. Recording, approval and time ranges of the server apply here too. The SSH bastion itself can stay off." },
+  sites: { doc: "ssl-vpn#what-can-be-on-it", text: "Websites that a policy publishes with pre-authentication. Switch on **Published** to also show them on the portal, to the users of the policy. Visitors then sign in there." },
   disabled: { doc: "turning-off", text: "Removes the app from the portal without deleting its settings. Open sessions end." },
 } satisfies Record<string, Topic>;

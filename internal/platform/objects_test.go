@@ -45,6 +45,25 @@ func TestContainersStayInTheirPlace(t *testing.T) {
 	}
 }
 
+func TestSharedMemoryFollowsTheLimit(t *testing.T) {
+	x := api.Container{Name: "nvr", Image: "x:1", Interface: "apps", Address: "192.168.50.10", MemoryMb: model.Ptr(4096), Companions: &[]api.ContainerCompanion{{Name: "db", Image: "y:1"}}}
+	pod := func() string {
+		b, _ := json.Marshal(userContainer(model.Config{}, x, newDevices().stamp))
+		return string(b)
+	}
+	if got := pod(); !strings.Contains(got, `"sizeLimit":"2048Mi"`) || strings.Count(got, `"mountPath":"/dev/shm"`) != 2 {
+		t.Errorf("the programs do not share half of the memory: %s", got)
+	}
+	x.Volumes = &[]string{"/dev/shm"}
+	if strings.Contains(pod(), "emptyDir") {
+		t.Error("it covers a directory of the user")
+	}
+	x.Volumes, x.MemoryMb = nil, nil
+	if strings.Contains(pod(), "/dev/shm") {
+		t.Error("without a limit it could take all memory of the firewall")
+	}
+}
+
 func TestCompanionsStartFirst(t *testing.T) {
 	c := model.Config{Interfaces: []api.Interface{{Name: "apps", Type: api.InterfaceTypeBridge, Addresses: &[]string{"192.168.50.1/24"}}}, Containers: &[]api.Container{
 		{Name: "wifi", Image: "x:1", Interface: "apps", Address: "192.168.50.10", Volumes: &[]string{"/data"}, WaitFor: model.Ptr("127.0.0.1:27017"),

@@ -1,0 +1,38 @@
+[Unit]
+Description=Pangolin connector of Kuvryn Guard
+After=kvguard-pangolin-net.service network.target
+Requires=kvguard-pangolin-net.service
+
+[Service]
+Type=exec
+# Everything the program does passes the policies.
+NetworkNamespacePath=/run/netns/kvguard-pangolin
+BindReadOnlyPaths=/etc/kvguard/generated/pangolin.resolv:/etc/resolv.conf
+LoadCredential=config.json:/etc/kvguard/generated/pangolin.json
+# It neither replaces itself nor lets the Pangolin server sign in to this machine.
+Environment=NEWT_SYSTEM_SUBSTRATE=CONTAINER HOME=/run/kvguard-pangolin
+RuntimeDirectory=kvguard-pangolin
+ExecStart=/usr/lib/kvguard/newt --config-file ${CREDENTIALS_DIRECTORY}/config.json --disable-ssh
+Restart=always
+RestartSec=5
+DynamicUser=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+SystemCallFilter=~@clock @cpu-emulation @debug @module @obsolete @raw-io @reboot @swap

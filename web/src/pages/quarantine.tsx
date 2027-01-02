@@ -8,7 +8,7 @@ import { outsideZones } from "../objects";
 import type { components } from "../schema";
 import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, when } from "../ui";
-import { names } from "./collections";
+import { addressObjects, names } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/quarantine";
 
@@ -34,8 +34,8 @@ const settings: Field[] = [
   { key: "severity", label: "Minimum IPS severity", help: texts.severity, type: "choice", none: "major", options: choices("critical", "minor") },
   { key: "minutes", label: "Quarantine duration (minutes)", help: texts.minutes, type: "number", placeholder: "60" },
   { key: "atSwitch", label: "Enforce on switches and access points", type: "check", help: texts.atSwitch },
-  { key: "exceptions", label: "Exempt devices", type: "list", only: true, options: names("addresses"), help: texts.exceptions },
-  { key: "allow", label: "Allowed destinations", type: "list", only: true, options: names("addresses"), help: texts.allow },
+  { key: "exceptions", label: "Exempt devices", type: "list", only: true, options: addressObjects, help: texts.exceptions },
+  { key: "allow", label: "Allowed destinations", type: "list", only: true, options: addressObjects, help: texts.allow },
 ];
 
 /** The zones with networks inside, which are those that go out through NAT. */

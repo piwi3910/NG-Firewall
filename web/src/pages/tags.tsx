@@ -2,7 +2,7 @@ import { useDraft } from "../api";
 import { CollectionPage, Words } from "../collection";
 import type { Item } from "../form";
 import { Tag } from "../ui";
-import { descriptionField, disabledField, nameColumn, nameField, names, priorities, tagOptions, text } from "./collections";
+import { addressObjects, descriptionField, disabledField, nameColumn, nameField, names, priorities, tagOptions, text } from "./collections";
 import { serviceOptions } from "../services";
 import { texts } from "../texts/tags";
 
@@ -39,8 +39,8 @@ export function TrafficTags() {
           nameField,
           descriptionField,
           { key: "from", label: "From zone", help: texts.from, type: "choice", none: "Any zone", options: names("zones") },
-          { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: texts.sources },
-          { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: texts.destinations },
+          { key: "sources", label: "Sources", type: "list", only: true, options: addressObjects, help: texts.sources },
+          { key: "destinations", label: "Destinations", type: "list", only: true, options: addressObjects, help: texts.destinations },
           { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, help: texts.services },
           { key: "dscp", label: "Match DSCP", type: "list", only: true, options: priorities, help: texts.dscp },
           { key: "tag", label: "Set tag", help: texts.tag, type: "choice", options: tagOptions },

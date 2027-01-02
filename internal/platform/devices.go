@@ -93,11 +93,16 @@ func (d *devices) keep(ctx context.Context, c model.Config) {
 func (d *devices) find(c model.Config) error {
 	want := taken(c)
 	var all []hardware.HostDevice
-	if len(want) > 0 && d.look != nil {
+	used := model.UsedDevices(c)
+	if len(used) > 0 && d.look != nil {
 		all = d.look(c)
 	}
 	given, seen := map[string]attached{}, map[string]attached{}
 	d.here = map[string]bool{}
+	for _, x := range used { // also those that BlueZ shares
+		h, ok, _ := hardware.FindDevice(all, x.Device)
+		d.here[x.Name] = ok && h.Held == ""
+	}
 	for _, x := range want {
 		h, ok, _ := hardware.FindDevice(all, x.Device)
 		ok = ok && h.Held == ""
@@ -244,13 +249,11 @@ func (d *devices) missing(names []string) []string {
 }
 
 // absent says which devices of a container are missing, or nothing.
-func (d *devices) absent(c model.Config, x api.Container) *string {
+func (d *devices) absent(x api.Container) *string {
 	var names []string
 	for _, p := range append(model.Companions(x), model.MainProgram(x)) {
 		for _, y := range model.List(p.HostDevices) {
-			if slices.ContainsFunc(taken(c), func(t api.HostDevice) bool { return t.Name == y.Device }) {
-				names = append(names, y.Device)
-			}
+			names = append(names, y.Device)
 		}
 	}
 	return notConnected(d.missing(names))

@@ -190,6 +190,13 @@ func program(x api.ContainerCompanion, pod, dir string, volumes *[]object, devic
 	for _, f := range model.List(x.Files) {
 		mounts = append(mounts, object{"name": volume(path.Join(containerFiles, pod, fileName(f)), "File"), "mountPath": f.Path, "readOnly": true})
 	}
+	if bluetooth(x, devices) {
+		mounts = append(mounts, object{"name": volume(render.BluetoothDir, "Directory"), "mountPath": "/run/dbus", "readOnly": true})
+		const address = "DBUS_SYSTEM_BUS_ADDRESS"
+		if !slices.ContainsFunc(env, func(e object) bool { return e["name"] == address }) {
+			env = append(env, object{"name": address, "value": "unix:path=/run/dbus/" + render.BluetoothSocket})
+		}
+	}
 	security := object{
 		"privileged":     false,
 		"seccompProfile": object{"type": "RuntimeDefault"},
@@ -243,6 +250,12 @@ func program(x api.ContainerCompanion, pod, dir string, volumes *[]object, devic
 	return container
 }
 
+// bluetooth reports whether x has a device that Kubernetes does not hand out, because
+// BlueZ on the firewall shares it.
+func bluetooth(x api.ContainerCompanion, devices map[string]bool) bool {
+	return slices.ContainsFunc(model.List(x.HostDevices), func(d api.ContainerDevice) bool { return !devices[d.Device] })
+}
+
 // userContainer runs a container of the user and its companions, which make one
 // pod. Its root is an unprivileged user on the firewall, and it has no way to reach
 // Kubernetes. plugged says since when a device is connected.
@@ -275,6 +288,7 @@ func userContainer(c model.Config, x api.Container, plugged func(device string) 
 		}
 		first = append(first, p)
 	}
+	volumes = append(volumes, sharedMemory(x.MemoryMb, append(slices.Clone(first), container))...)
 	if a, err := netip.ParseAddrPort(model.Str(x.WaitFor)); err == nil {
 		first = append(first, object{
 			"name": model.WaitName, "image": render.PauseImage, "imagePullPolicy": "Never", "args": []string{"wait", a.Addr().String(), fmt.Sprint(a.Port())},
@@ -311,6 +325,27 @@ func userContainer(c model.Config, x api.Container, plugged func(device string) 
 		"updateStrategy":      object{"type": "OnDelete"},
 		"podManagementPolicy": "Parallel",
 	}, pod)
+}
+
+// sharedMemory gives the programs of a pod half of its memory at /dev/shm, as Linux does
+// outside containers. Kubernetes has 64 MB there and no setting for it, which is too little
+// for recorders that keep the pictures of cameras in it. What they use counts as
+// their memory, so it needs no setting here either.
+func sharedMemory(memoryMb *int, programs []object) []object {
+	const at, name, least = "/dev/shm", "shared-memory", 64
+	if memoryMb == nil || *memoryMb/2 <= least {
+		return nil
+	}
+	for _, p := range programs {
+		mounts := p["volumeMounts"].([]object)
+		if slices.ContainsFunc(mounts, func(m object) bool { return m["mountPath"] == at }) {
+			return nil // the user has something else there
+		}
+	}
+	for _, p := range programs {
+		p["volumeMounts"] = append(p["volumeMounts"].([]object), object{"name": name, "mountPath": at})
+	}
+	return []object{{"name": name, "emptyDir": object{"medium": "Memory", "sizeLimit": fmt.Sprintf("%dMi", *memoryMb/2)}}}
 }
 
 // hostAliases are the names that only this pod knows, by their address.
