@@ -192,6 +192,7 @@ var operational = []command{
 		}},
 		leaf("containers", "Your containers"),
 		leaf("virtual-machines", "Your virtual machines"),
+		leaf("host-devices", "USB and Bluetooth devices for containers and virtual machines"),
 		{word: "removal", help: "What goes along when a container or virtual machine is deleted from the draft", args: func(c *CLI, ws []string) []Option {
 			if len(ws) > 0 {
 				return nil
@@ -665,6 +666,9 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 			for _, s := range services.All {
 				out = append(out, Option{s.Code, s.Name})
 			}
+			continue
+		case "builtinHostDevices":
+			out = append(out, c.hostDeviceOptions()...)
 			continue
 		case "builtinDnsProviders":
 			for _, p := range dnsproviders.All() {

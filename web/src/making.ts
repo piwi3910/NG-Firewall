@@ -46,6 +46,7 @@ export const nouns = {
   "dnsFilter.groups": "device group",
   "workloadBackup.destinations": "destination",
   "quarantine.rules": "quarantine rule",
+  hostDevices: "host device",
 };
 export type Kind = keyof typeof nouns;
 

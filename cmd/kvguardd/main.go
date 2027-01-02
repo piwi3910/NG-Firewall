@@ -303,6 +303,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	s.Kube = services
 	s.Hardware = hardware.New(sys.Services)
+	mods.Devices(s.Hardware.HostDevices)
 	e.Lacks = func(c model.Config) []api.Problem {
 		// Without services, ports need not be real. The cards that are there still count.
 		return append(s.Hardware.Lacks(c), wifi.Lacks(c, sys.Services)...)

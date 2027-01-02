@@ -84,7 +84,7 @@ runs on a whole system.
   installing it you agree to Ubiquiti's terms. **UniFi Network**, also in the catalogue, is the older one and needs less
   memory. To move, make a backup there and restore it in the new one.
 - **Home Assistant OS** has the add-ons that the smaller app **Home Assistant** lacks. It asks for no user here: open
-  port 8123 after some minutes and make one. USB sticks in the firewall do not reach it.
+  port 8123 after some minutes and make one. It can have [USB sticks of the firewall](host-devices.md#virtual-machines).
 
 ## What the firewall needs
 
@@ -235,4 +235,4 @@ In the web interface these are in the same form, rarely used ones under **More s
   [configuration](configuration.md) only hold their settings.
 - In a [cluster](cluster.md), the other member starts the machine with disks of its own.
 - Settings that UEFI keeps, and the keys of the security chip, are gone after a restart.
-- Cards and USB devices of the firewall can't be given to a machine.
+- A machine can have [USB devices of the firewall](host-devices.md#virtual-machines), but not its PCI cards.

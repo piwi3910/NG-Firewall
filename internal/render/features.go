@@ -20,6 +20,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	identify,
 	antivirus,
 	platform,
+	bluetooth,
 	cluster,
 	ups,
 	modem,

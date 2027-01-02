@@ -3230,6 +3230,23 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/VirtualMachineStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/host-devices:
+    get:
+      operationId: getHostDevices
+      tags: [Apps and modules]
+      summary: Devices of the firewall for containers and virtual machines
+      description: |
+        Devices that are connected, with those in the configuration that are not. Devices that the firewall needs itself
+        are listed with the reason why nothing else can have them.
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HostDeviceStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /virtual-machines/{name}/restart:
     post:
       operationId: restartVirtualMachine
@@ -6373,6 +6390,23 @@ components:
         available: { type: boolean }
         found: { type: array, items: { type: string }, description: 'The parts that do it, such as the interface of a modem' }
         reason: { type: string, description: Why it is not available }
+    HostDeviceStatus:
+      type: object
+      required: [device, title, kind, connected, shared, forContainers, forVirtualMachines, usedBy, files]
+      properties:
+        name: { type: string, description: Its name in the configuration. Left out when it is not there }
+        device: { type: string, description: 'What to enter as device of a host device, such as usb:10c4:ea60:0001' }
+        title: { type: string, description: 'Maker and model, such as Silicon Labs CP2102N USB to UART Bridge' }
+        kind: { type: string, enum: [serial, bluetooth, camera, audio, tuner, accelerator, printer, smart-card, input, storage, network, other] }
+        serial: { type: string, description: Serial number }
+        port: { type: string, description: 'Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1' }
+        connected: { type: boolean }
+        shared: { type: boolean, description: Several containers can use it at the same time }
+        forContainers: { type: boolean, description: Containers can use it }
+        forVirtualMachines: { type: boolean, description: Virtual machines can use it }
+        usedBy: { type: array, items: { type: string }, description: 'Containers and virtual machines that have it in the running configuration. A companion is such as unifi/db' }
+        files: { type: array, items: { type: string }, description: 'Where a program in a container finds it, such as /dev/ttyUSB0' }
+        message: { type: string, description: 'Why it cannot be used or does not work' }
     HardwareAcceleration:
       type: object
       required: [name, title, state, found, text]
@@ -8168,6 +8202,12 @@ components:
           x-cli-key: name
           description: Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do
           items: { $ref: '#/components/schemas/VirtualMachine' }
+        hostDevices:
+          type: array
+          x-cli-name: host-device
+          x-cli-key: name
+          description: Devices of this machine that containers and virtual machines may use, such as USB sticks and Bluetooth adapters
+          items: { $ref: '#/components/schemas/HostDevice' }
         acme: { $ref: '#/components/schemas/Acme' }
         dnsAccounts:
           type: array
@@ -8420,7 +8460,7 @@ components:
             central. With central these parts cannot be changed on the firewall and shared policies come
             before its own. With local they are only defaults, and shared policies come after its own
         config:
-          x-cli-omit: [api, controllers, kubernetesClusters, subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64, watchdog, workloadBackup]
+          x-cli-omit: [api, controllers, kubernetesClusters, subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64, watchdog, workloadBackup, hostDevices]
           $ref: '#/components/schemas/Config'
     CentralInvitation:
       type: object
@@ -14134,6 +14174,12 @@ components:
           description: 'Directories that are kept on the firewall, and that several containers of the same pod can use'
           items: { $ref: '#/components/schemas/ContainerShare' }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+        hostDevices:
+          type: array
+          x-cli-name: host-device
+          x-cli-key: device
+          description: 'Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little'
+          items: { $ref: '#/components/schemas/ContainerDevice' }
     ContainerCompanion:
       type: object
       required: [name, image]
@@ -14178,6 +14224,34 @@ components:
           description: 'Directories that are kept on the firewall, and that several containers of the same pod can use'
           items: { $ref: '#/components/schemas/ContainerShare' }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+        hostDevices:
+          type: array
+          x-cli-name: host-device
+          x-cli-key: device
+          description: 'Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little'
+          items: { $ref: '#/components/schemas/ContainerDevice' }
+    ContainerDevice:
+      type: object
+      required: [device]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        device: { type: string, x-ref: [hostDevices], description: 'Name of the host device, such as zigbee' }
+        path: { type: string, description: 'Another path in the container for it, such as /dev/ttyACM0. The program also finds it where Linux has it, such as /dev/ttyUSB0 and below /dev/serial/by-id' }
+    HostDevice:
+      type: object
+      required: [name, device]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Small letters, digits and dashes, such as zigbee', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
+        description: { type: string, description: Free text }
+        device:
+          type: string
+          default: ''
+          x-ref: [builtinHostDevices]
+          description: |
+            Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001 or bluetooth:0a12:0001.
+            It has the vendor, the product and the serial number, so it is found at any port. Without a serial number
+            of its own, @ and the port tell it from others of the same kind, such as usb:10c4:ea60@1-2
     ContainerFile:
       type: object
       required: [path, text]
@@ -14235,6 +14309,12 @@ components:
         firmware: { type: string, enum: [bios, uefi, secure-boot], description: 'How the machine starts. Empty means bios, and uefi on arm64. Windows 11 needs secure-boot' }
         tpm: { type: boolean, description: 'Give it a security chip (TPM 2.0), which Windows 11 asks for. It forgets its keys when the machine restarts, so do not encrypt a disk with it' }
         devices: { type: string, enum: [fast, common], default: fast, description: 'Disk and network card that the system in it sees. fast needs virtio drivers, which Linux has. common also works with Windows as it comes' }
+        hostDevices:
+          type: array
+          x-cli-name: host-device
+          x-ref: [hostDevices]
+          description: 'Devices of the firewall that the machine gets for itself, such as a USB stick. What is plugged in later is there after a restart of the machine'
+          items: { type: string }
         login: { type: string, pattern: '^[a-z_][a-z0-9_-]{0,30}$', description: 'User to make at the first start, who may use sudo. This and the next settings work with images that have cloud-init, as those for clouds do' }
         password: { type: string, format: password, description: Password of this user }
         sshKeys:

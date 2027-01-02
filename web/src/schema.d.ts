@@ -3441,6 +3441,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/host-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devices of the firewall for containers and virtual machines
+         * @description Devices that are connected, with those in the configuration that are not. Devices that the firewall needs itself
+         *     are listed with the reason why nothing else can have them.
+         */
+        get: operations["getHostDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/virtual-machines/{name}/restart": {
         parameters: {
             query?: never;
@@ -6848,6 +6869,33 @@ export interface components {
             /** @description Why it is not available */
             reason?: string;
         };
+        HostDeviceStatus: {
+            /** @description Its name in the configuration. Left out when it is not there */
+            name?: string;
+            /** @description What to enter as device of a host device, such as usb:10c4:ea60:0001 */
+            device: string;
+            /** @description Maker and model, such as Silicon Labs CP2102N USB to UART Bridge */
+            title: string;
+            /** @enum {string} */
+            kind: "serial" | "bluetooth" | "camera" | "audio" | "tuner" | "accelerator" | "printer" | "smart-card" | "input" | "storage" | "network" | "other";
+            /** @description Serial number */
+            serial?: string;
+            /** @description Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1 */
+            port?: string;
+            connected: boolean;
+            /** @description Several containers can use it at the same time */
+            shared: boolean;
+            /** @description Containers can use it */
+            forContainers: boolean;
+            /** @description Virtual machines can use it */
+            forVirtualMachines: boolean;
+            /** @description Containers and virtual machines that have it in the running configuration. A companion is such as unifi/db */
+            usedBy: string[];
+            /** @description Where a program in a container finds it, such as /dev/ttyUSB0 */
+            files: string[];
+            /** @description Why it cannot be used or does not work */
+            message?: string;
+        };
         HardwareAcceleration: {
             /** @enum {string} */
             name: "fast-path" | "fast-path-hardware" | "early-drop" | "segmentation" | "queues" | "udp-gro" | "crypto" | "ipsec-offload" | "pattern-matching" | "virtualization" | "trim" | "idle";
@@ -9027,6 +9075,8 @@ export interface components {
             containers?: components["schemas"]["Container"][];
             /** @description Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             virtualMachines?: components["schemas"]["VirtualMachine"][];
+            /** @description Devices of this machine that containers and virtual machines may use, such as USB sticks and Bluetooth adapters */
+            hostDevices?: components["schemas"]["HostDevice"][];
             acme?: components["schemas"]["Acme"];
             /** @description Access to the DNS provider of your domains */
             dnsAccounts?: components["schemas"]["DnsAccount"][];
@@ -15025,6 +15075,8 @@ export interface components {
             sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
+            /** @description Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little */
+            hostDevices?: components["schemas"]["ContainerDevice"][];
         };
         ContainerCompanion: {
             uuid?: components["schemas"]["Uuid"];
@@ -15059,6 +15111,29 @@ export interface components {
             sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
+            /** @description Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little */
+            hostDevices?: components["schemas"]["ContainerDevice"][];
+        };
+        ContainerDevice: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Name of the host device, such as zigbee */
+            device: string;
+            /** @description Another path in the container for it, such as /dev/ttyACM0. The program also finds it where Linux has it, such as /dev/ttyUSB0 and below /dev/serial/by-id */
+            path?: string;
+        };
+        HostDevice: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Small letters, digits and dashes, such as zigbee */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001 or bluetooth:0a12:0001.
+             *     It has the vendor, the product and the serial number, so it is found at any port. Without a serial number
+             *     of its own, @ and the port tell it from others of the same kind, such as usb:10c4:ea60@1-2
+             * @default
+             */
+            device: string;
         };
         ContainerFile: {
             uuid?: components["schemas"]["Uuid"];
@@ -15164,6 +15239,8 @@ export interface components {
              * @enum {string}
              */
             devices: "fast" | "common";
+            /** @description Devices of the firewall that the machine gets for itself, such as a USB stick. What is plugged in later is there after a restart of the machine */
+            hostDevices?: string[];
             /** @description User to make at the first start, who may use sudo. This and the next settings work with images that have cloud-init, as those for clouds do */
             login?: string;
             /**
@@ -20361,6 +20438,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VirtualMachineStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getHostDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostDeviceStatus"][];
                 };
             };
             default: components["responses"]["Error"];

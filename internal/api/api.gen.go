@@ -3535,6 +3535,54 @@ func (e HistoryRange) Valid() bool {
 	}
 }
 
+// Defines values for HostDeviceStatusKind.
+const (
+	HostDeviceStatusKindAccelerator HostDeviceStatusKind = "accelerator"
+	HostDeviceStatusKindAudio       HostDeviceStatusKind = "audio"
+	HostDeviceStatusKindBluetooth   HostDeviceStatusKind = "bluetooth"
+	HostDeviceStatusKindCamera      HostDeviceStatusKind = "camera"
+	HostDeviceStatusKindInput       HostDeviceStatusKind = "input"
+	HostDeviceStatusKindNetwork     HostDeviceStatusKind = "network"
+	HostDeviceStatusKindOther       HostDeviceStatusKind = "other"
+	HostDeviceStatusKindPrinter     HostDeviceStatusKind = "printer"
+	HostDeviceStatusKindSerial      HostDeviceStatusKind = "serial"
+	HostDeviceStatusKindSmartCard   HostDeviceStatusKind = "smart-card"
+	HostDeviceStatusKindStorage     HostDeviceStatusKind = "storage"
+	HostDeviceStatusKindTuner       HostDeviceStatusKind = "tuner"
+)
+
+// Valid indicates whether the value is a known member of the HostDeviceStatusKind enum.
+func (e HostDeviceStatusKind) Valid() bool {
+	switch e {
+	case HostDeviceStatusKindAccelerator:
+		return true
+	case HostDeviceStatusKindAudio:
+		return true
+	case HostDeviceStatusKindBluetooth:
+		return true
+	case HostDeviceStatusKindCamera:
+		return true
+	case HostDeviceStatusKindInput:
+		return true
+	case HostDeviceStatusKindNetwork:
+		return true
+	case HostDeviceStatusKindOther:
+		return true
+	case HostDeviceStatusKindPrinter:
+		return true
+	case HostDeviceStatusKindSerial:
+		return true
+	case HostDeviceStatusKindSmartCard:
+		return true
+	case HostDeviceStatusKindStorage:
+		return true
+	case HostDeviceStatusKindTuner:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Importance.
 const (
 	ImportanceHigh   Importance = "high"
@@ -11059,6 +11107,9 @@ type Config struct {
 	// guests on Wi-Fi. After that, policies decide as usual
 	GuestAccess *GuestAccess `json:"guestAccess,omitempty"`
 
+	// HostDevices Devices of this machine that containers and virtual machines may use, such as USB sticks and Bluetooth adapters
+	HostDevices *[]HostDevice `json:"hostDevices,omitempty"`
+
 	// IgmpProxy Multicast from the provider, such as television (IPTV). A policy must also allow it, from the zone of the provider to the zone of the receivers
 	IgmpProxy *IgmpProxy `json:"igmpProxy,omitempty"`
 
@@ -11336,6 +11387,9 @@ type Container struct {
 	// Group Number of the group that runs the program. Empty means what the image says
 	Group *int `json:"group,omitempty"`
 
+	// HostDevices Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little
+	HostDevices *[]ContainerDevice `json:"hostDevices,omitempty"`
+
 	// HostPart End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice
 	HostPart *string `json:"hostPart,omitempty"`
 
@@ -11446,6 +11500,9 @@ type ContainerCompanion struct {
 	// Group Number of the group that runs the program. Empty means what the image says
 	Group *int `json:"group,omitempty"`
 
+	// HostDevices Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little
+	HostDevices *[]ContainerDevice `json:"hostDevices,omitempty"`
+
 	// Image Image to run, such as docker.io/library/mongo:8.0.40
 	Image string `json:"image"`
 
@@ -11498,6 +11555,20 @@ type ContainerData struct {
 
 	// UsedBytes Space that it takes on the drive of the firewall
 	UsedBytes int64 `json:"usedBytes"`
+}
+
+// ContainerDevice defines model for ContainerDevice.
+type ContainerDevice struct {
+	// Device Name of the host device, such as zigbee
+	Device string `json:"device"`
+
+	// Path Another path in the container for it, such as /dev/ttyACM0. The program also finds it where Linux has it, such as /dev/ttyUSB0 and below /dev/serial/by-id
+	Path *string `json:"path,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ContainerFile defines model for ContainerFile.
@@ -14419,6 +14490,67 @@ type HoneypotStatus struct {
 	// Senders Who connected in the last 30 days, the latest first
 	Senders []HoneypotSender `json:"senders"`
 }
+
+// HostDevice defines model for HostDevice.
+type HostDevice struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Device Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001 or bluetooth:0a12:0001.
+	// It has the vendor, the product and the serial number, so it is found at any port. Without a serial number
+	// of its own, @ and the port tell it from others of the same kind, such as usb:10c4:ea60@1-2
+	Device string `json:"device"`
+
+	// Name Small letters, digits and dashes, such as zigbee
+	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// HostDeviceStatus defines model for HostDeviceStatus.
+type HostDeviceStatus struct {
+	Connected bool `json:"connected"`
+
+	// Device What to enter as device of a host device, such as usb:10c4:ea60:0001
+	Device string `json:"device"`
+
+	// Files Where a program in a container finds it, such as /dev/ttyUSB0
+	Files []string `json:"files"`
+
+	// ForContainers Containers can use it
+	ForContainers bool `json:"forContainers"`
+
+	// ForVirtualMachines Virtual machines can use it
+	ForVirtualMachines bool                 `json:"forVirtualMachines"`
+	Kind               HostDeviceStatusKind `json:"kind"`
+
+	// Message Why it cannot be used or does not work
+	Message *string `json:"message,omitempty"`
+
+	// Name Its name in the configuration. Left out when it is not there
+	Name *string `json:"name,omitempty"`
+
+	// Port Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1
+	Port *string `json:"port,omitempty"`
+
+	// Serial Serial number
+	Serial *string `json:"serial,omitempty"`
+
+	// Shared Several containers can use it at the same time
+	Shared bool `json:"shared"`
+
+	// Title Maker and model, such as Silicon Labs CP2102N USB to UART Bridge
+	Title string `json:"title"`
+
+	// UsedBy Containers and virtual machines that have it in the running configuration. A companion is such as unifi/db
+	UsedBy []string `json:"usedBy"`
+}
+
+// HostDeviceStatusKind defines model for HostDeviceStatus.Kind.
+type HostDeviceStatusKind string
 
 // HttpAnswers Answers by the first digit of their status
 type HttpAnswers struct {
@@ -21842,6 +21974,9 @@ type VirtualMachine struct {
 	// Firmware How the machine starts. Empty means bios, and uefi on arm64. Windows 11 needs secure-boot
 	Firmware *VirtualMachineFirmware `json:"firmware,omitempty"`
 
+	// HostDevices Devices of the firewall that the machine gets for itself, such as a USB stick. What is plugged in later is there after a restart of the machine
+	HostDevices *[]string `json:"hostDevices,omitempty"`
+
 	// Image Address of a disk image with a ready system, such as https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-amd64.img. Formats: qcow2 and raw, also packed with xz or gz. It is only used when the disk is made. Empty means an empty disk
 	Image *string `json:"image,omitempty"`
 
@@ -25467,6 +25602,14 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /status/honeypot/{sender} (the `ForgetHoneypotSender` operationId).
 	ForgetHoneypotSender(ctx context.Context, sender string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetHostDevices Devices of the firewall for containers and virtual machines
+	//
+	// Devices that are connected, with those in the configuration that are not. Devices that the firewall needs itself
+	// are listed with the reason why nothing else can have them.
+	//
+	// Corresponds with GET /status/host-devices (the `GetHostDevices` operationId).
+	GetHostDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetIncidents Incidents, with what belongs to each and the probable cause
 	//
@@ -30386,6 +30529,24 @@ func (c *Client) GetHoneypot(ctx context.Context, reqEditors ...RequestEditorFn)
 // Corresponds with DELETE /status/honeypot/{sender} (the `ForgetHoneypotSender` operationId).
 func (c *Client) ForgetHoneypotSender(ctx context.Context, sender string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewForgetHoneypotSenderRequest(c.Server, sender)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetHostDevices Devices of the firewall for containers and virtual machines
+//
+// Devices that are connected, with those in the configuration that are not. Devices that the firewall needs itself
+// are listed with the reason why nothing else can have them.
+//
+// Corresponds with GET /status/host-devices (the `GetHostDevices` operationId).
+func (c *Client) GetHostDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHostDevicesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -39664,6 +39825,33 @@ func NewForgetHoneypotSenderRequest(server string, sender string) (*http.Request
 	return req, nil
 }
 
+// NewGetHostDevicesRequest constructs an http.Request for the GetHostDevices method
+func NewGetHostDevicesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/host-devices"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetIncidentsRequest constructs an http.Request for the GetIncidents method
 func NewGetIncidentsRequest(server string) (*http.Request, error) {
 	var err error
@@ -45437,6 +45625,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /status/honeypot/{sender} (the `ForgetHoneypotSender` operationId).
 	ForgetHoneypotSenderWithResponse(ctx context.Context, sender string, reqEditors ...RequestEditorFn) (*ForgetHoneypotSenderResponse, error)
+
+	// GetHostDevicesWithResponse Devices of the firewall for containers and virtual machines
+	//
+	// Devices that are connected, with those in the configuration that are not. Devices that the firewall needs itself
+	// are listed with the reason why nothing else can have them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/host-devices (the `GetHostDevices` operationId).
+	GetHostDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHostDevicesResponse, error)
 
 	// GetIncidentsWithResponse Incidents, with what belongs to each and the probable cause
 	//
@@ -54860,6 +55058,54 @@ func (r ForgetHoneypotSenderResponse) ContentType() string {
 	return ""
 }
 
+type GetHostDevicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]HostDeviceStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetHostDevicesResponse) GetJSON200() *[]HostDeviceStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetHostDevicesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHostDevicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHostDevicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHostDevicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHostDevicesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetIncidentsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -62796,6 +63042,22 @@ func (c *ClientWithResponses) ForgetHoneypotSenderWithResponse(ctx context.Conte
 	return ParseForgetHoneypotSenderResponse(rsp)
 }
 
+// GetHostDevicesWithResponse Devices of the firewall for containers and virtual machines
+//
+// Devices that are connected, with those in the configuration that are not. Devices that the firewall needs itself
+// are listed with the reason why nothing else can have them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/host-devices (the `GetHostDevices` operationId).
+func (c *ClientWithResponses) GetHostDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHostDevicesResponse, error) {
+	rsp, err := c.GetHostDevices(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHostDevicesResponse(rsp)
+}
+
 // GetIncidentsWithResponse Incidents, with what belongs to each and the probable cause
 //
 // Deviations in measurements, events and messages of services that have to do with each other are one incident. The
@@ -70414,6 +70676,39 @@ func ParseForgetHoneypotSenderResponse(rsp *http.Response) (*ForgetHoneypotSende
 	return response, nil
 }
 
+// ParseGetHostDevicesResponse parses an HTTP response from a GetHostDevicesWithResponse call
+func ParseGetHostDevicesResponse(rsp *http.Response) (*GetHostDevicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHostDevicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []HostDeviceStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetIncidentsResponse parses an HTTP response from a GetIncidentsWithResponse call
 func ParseGetIncidentsResponse(rsp *http.Response) (*GetIncidentsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -74134,6 +74429,9 @@ type ServerInterface interface {
 	// ForgetHoneypotSender Forget a sender that connected to the honeypot
 	// (DELETE /status/honeypot/{sender})
 	ForgetHoneypotSender(w http.ResponseWriter, r *http.Request, sender string)
+	// GetHostDevices Devices of the firewall for containers and virtual machines
+	// (GET /status/host-devices)
+	GetHostDevices(w http.ResponseWriter, r *http.Request)
 	// GetIncidents Incidents, with what belongs to each and the probable cause
 	// (GET /status/incidents)
 	GetIncidents(w http.ResponseWriter, r *http.Request)
@@ -78670,6 +78968,20 @@ func (siw *ServerInterfaceWrapper) ForgetHoneypotSender(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetHostDevices operation middleware
+func (siw *ServerInterfaceWrapper) GetHostDevices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHostDevices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetIncidents operation middleware
 func (siw *ServerInterfaceWrapper) GetIncidents(w http.ResponseWriter, r *http.Request) {
 
@@ -81147,6 +81459,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/virtual-machines", wrapper.GetVirtualMachines)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/host-devices", wrapper.GetHostDevices)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/virtual-machines/{name}/restart", wrapper.RestartVirtualMachine)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/virtual-machines/{name}/screen", wrapper.OpenVirtualMachineScreen)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/container-data", wrapper.GetContainerData)
@@ -88221,6 +88534,44 @@ func (response ForgetHoneypotSenderdefaultJSONResponse) VisitForgetHoneypotSende
 	return err
 }
 
+type GetHostDevicesRequestObject struct {
+}
+
+type GetHostDevicesResponseObject interface {
+	VisitGetHostDevicesResponse(w http.ResponseWriter) error
+}
+
+type GetHostDevices200JSONResponse []HostDeviceStatus
+
+func (response GetHostDevices200JSONResponse) VisitGetHostDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHostDevicesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetHostDevicesdefaultJSONResponse) VisitGetHostDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetIncidentsRequestObject struct {
 }
 
@@ -92496,6 +92847,9 @@ type StrictServerInterface interface {
 	// ForgetHoneypotSender Forget a sender that connected to the honeypot
 	// (DELETE /status/honeypot/{sender})
 	ForgetHoneypotSender(ctx context.Context, request ForgetHoneypotSenderRequestObject) (ForgetHoneypotSenderResponseObject, error)
+	// GetHostDevices Devices of the firewall for containers and virtual machines
+	// (GET /status/host-devices)
+	GetHostDevices(ctx context.Context, request GetHostDevicesRequestObject) (GetHostDevicesResponseObject, error)
 	// GetIncidents Incidents, with what belongs to each and the probable cause
 	// (GET /status/incidents)
 	GetIncidents(ctx context.Context, request GetIncidentsRequestObject) (GetIncidentsResponseObject, error)
@@ -97677,6 +98031,30 @@ func (sh *strictHandler) ForgetHoneypotSender(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ForgetHoneypotSenderResponseObject); ok {
 		if err := validResponse.VisitForgetHoneypotSenderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHostDevices operation middleware
+func (sh *strictHandler) GetHostDevices(w http.ResponseWriter, r *http.Request) {
+	var request GetHostDevicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHostDevices(ctx, request.(GetHostDevicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHostDevices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHostDevicesResponseObject); ok {
+		if err := validResponse.VisitGetHostDevicesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
