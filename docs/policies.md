@@ -301,7 +301,7 @@ To see what would happen to a connection, ask. Nothing is sent:
 
 === "Web interface"
 
-    **Alerts and automation › Diagnostics**, part **Policy lookup** It can also try the draft before you commit.
+    **Traffic and logs › Diagnostics**, part **Policy lookup** It can also try the draft before you commit.
 
     ![Which policy decides](images/gui/policies/troubleshoot~policy-lookup.png)
 
