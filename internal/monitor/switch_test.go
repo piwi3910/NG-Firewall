@@ -114,3 +114,13 @@ func TestAPersonTakesOver(t *testing.T) {
 		}
 	})
 }
+
+func TestDeviceAction(t *testing.T) {
+	m := New(false)
+	var got []string
+	m.Device = func(by string, a api.Action) { got = append(got, by+" "+string(a.Type)) }
+	a := api.Action{Name: "off", Type: api.ActionTypeDeviceInterfaceOff, Controller: model.Ptr("router"), DeviceInterface: model.Ptr("wwan")}
+	if err := m.do(t.Context(), a, "fw", "watchdog-good", "line", ""); err != nil || len(got) != 1 || got[0] != "watchdog line device-interface-off" {
+		t.Errorf("%v %q", err, got)
+	}
+}

@@ -133,3 +133,48 @@
   of 1450, unless the networks between the sites carry more.
 - It does not work in a cluster yet, and far ends have IPv4 addresses. One
   firewall is the gateway of a stretched network, not one at each site.
+
+## Settings of the routing protocols
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+```
+fw# set routing router-id 192.0.2.2
+fw# set routing ospf interface eth2 area 0 point-to-point hello-seconds 5
+fw# set routing ospf interface eth1 passive
+fw# set routing ospf area 10 type stub
+fw# set routing isis area 49.0001 interface eth2 metric 20
+fw# set routing rip interface eth2
+fw# set routing bgp max-paths 2 neighbor 192.0.2.1 hold-seconds 30
+fw# set routing bfd interval-ms 200 multiplier 4
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `router-id` | Identifies this router, written as an IPv4 address. Empty picks an address of the firewall |
+| `default-route` | OSPF and IS-IS announce a default route while the firewall has one, RIP always does. For BGP it is set per neighbor |
+| `passive` | The network of the interface is announced, but the firewall looks for no neighbors there. With RIP it listens without announcing |
+| `point-to-point` | OSPF and IS-IS: only one neighbor can be on this link, so none is elected to speak for the network |
+| `area` | OSPF: area of an interface, 0 unless set. Under `ospf`, `area` lists the areas that are not normal ones. IS-IS: the area address, such as 49.0001 |
+| `system-id` | IS-IS: identifies the router, such as 1921.6800.1001. Empty derives it from the router ID |
+| `metric` | IS-IS: cost of an interface, 10 unless set. The lower is preferred. Static routes have a `metric` too |
+| `hello-seconds` | OSPF: time between hello packets, 10 unless set. A neighbor is dead after four |
+| `max-paths` | BGP: equally good paths to use at the same time, 1 unless set |
+| `hold-seconds` | BGP: silence after which a session ends, 180 unless set |
+| `multihop` | BGP: hops the neighbor may be away, for one that is not on a connected network |
+| `next-hop-self` | BGP: announce this firewall as the next hop to this neighbor |
+| `route-reflector-client` | BGP: pass routes on between this neighbor and others of the own autonomous system |
+| `interval-ms` | BFD: time between packets, 300 milliseconds unless set |
+| `multiplier` | BFD: lost packets until a neighbor counts as dead, 3 unless set |
+
+
+A VRF has the same settings under `vrf <name> routing`.
+
+### Tunnels
+
+| Setting | Meaning |
+| --- | --- |
+| `ttl` | Hops a tunnel packet may take, 64 unless set |
+| `session-id` | L2TP: session number on this side. Empty means the same as `id` |
+| `peer-id` | L2TP: tunnel number at the far end. Empty means the same as `id` |
+| `peer-session-id` | L2TP: session number at the far end. Empty means the same as `peer-id` |

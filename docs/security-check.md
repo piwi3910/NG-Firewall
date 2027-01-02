@@ -89,6 +89,12 @@ matches, and stays when you only rename it. The members of a [cluster](cluster.m
 
 ## New problems in a draft
 
+`show security-check draft` tells what the draft would change about the findings:
+
+```
+fw> show security-check draft
+```
+
 Before a commit, the firewall compares the draft with what runs now. The dialog **Review and commit** lists what
 the draft makes less safe, and so do `commit` and `commit check`. It is a warning. You can commit anyway.
 

@@ -13,7 +13,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
 )
 
-const updateUsage = "use: update check, update install [<file> | held | base-os | module <name> | container <name>] [complete] [restart], update start <version | a | b> or update signatures"
+const updateUsage = "use: update check, update install [<file> | held | base-os | module <name> | container <name>] [complete] [restart], update start <version | a | b>, update signatures, update app-catalog or update dns-list <list>"
 
 func (c *CLI) updates(ctx context.Context) (api.UpdateStatus, error) {
 	var s api.UpdateStatus
@@ -145,11 +145,15 @@ func installWith(p api.UpdatePart) string {
 }
 
 func (c *CLI) update(ctx context.Context, ws []string) error {
-	op, err := conf.Pick(arg(ws, 0), []string{"check", "install", "start", "signatures"})
+	op, err := conf.Pick(arg(ws, 0), []string{"check", "install", "start", "signatures", "app-catalog", "dns-list"})
 	if err != nil {
 		return errors.New(updateUsage)
 	}
 	switch op {
+	case "app-catalog":
+		return c.updateAppCatalog(ctx)
+	case "dns-list":
+		return c.updateDnsList(ctx, arg(ws, 1))
 	case "signatures":
 		r, err := c.Client.UpdateSignatures(ctx)
 		if err := read(r, err, nil); err != nil {
@@ -308,4 +312,8 @@ var updateCommands = []command{
 	}},
 	{word: "start", help: "Restart into another installed version, also to go back", args: (*CLI).otherVersions},
 	leaf("signatures", "Download signatures of intrusion prevention"),
+	leaf("app-catalog", "Fetch the newest app catalogue now"),
+	{word: "dns-list", help: "Download a list of the DNS filter now", args: func(*CLI, []string) []Option {
+		return []Option{{"<list>", "From show dns-lists"}}
+	}},
 }

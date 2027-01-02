@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/watchdog"
 )
 
 // The disk has two partitions for the system, A and B. One of them runs, and an
@@ -238,8 +239,14 @@ func fill(device, label, fs, from string, change func(dir string) error) (err er
 		return err
 	}
 	defer func() { err = errors.Join(err, unmount()) }()
-	if err := copyTree(from, to); err != nil || change == nil {
+	if err := copyTree(from, to); err != nil {
 		return err
+	}
+	if err := watchdog.Rest(to); err != nil {
+		return err
+	}
+	if change == nil {
+		return nil
 	}
 	return change(to)
 }
