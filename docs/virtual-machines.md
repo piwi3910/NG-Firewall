@@ -213,6 +213,17 @@ What was deleted without its data is listed with its size, also from before:
 
 What the running configuration, the draft or a commit that waits for confirmation still needs cannot be deleted there.
 
+## Disks, checksums and TPM
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `disk <name> size-gb` | Size of one more disk, 20 GB unless set. It can grow later, but not shrink |
+| `image-sha256` | SHA-256 of the file at `image`. The firewall refuses another file |
+| `installer-sha256` | The same for the file at `installer` |
+| `tpm` | A TPM 2.0, which Windows 11 asks for. It forgets its keys when the machine restarts, so do not encrypt a disk with it |
+
 ## What to know
 
 - A machine has one network card, with IPv4 from the firewall. With IPv6 in its network it makes its

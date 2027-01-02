@@ -348,10 +348,3 @@ func (b *Backups) Stored(name string) int {
 	}
 	return n
 }
-
-// Backups gives access to the backups of containers and machines. It can be nil.
-func (m *Manager) Backups() *Backups {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.backups
-}

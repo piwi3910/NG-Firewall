@@ -95,6 +95,16 @@ knows object storage such as S3. For the others, the firewall stands in between 
 - Virtual machines need the disk layout of an installed firewall, with btrfs. All installations from the ISO have it.
 - The modules of the firewall itself, such as the DNS filter, are not in these backups.
 
+## Delete a backup, or trust a new server
+
+```
+fw> workload-backup delete BACKUP
+fw> workload-backup trust-new-key nas
+```
+
+`trust-new-key` is for an SFTP server that was installed again and has another key. A destination of the type `s3` has a
+`bucket`.
+
 ## When something fails
 
 The page and `show workload-backups` tell why a destination does not work or a backup failed. The firewall tries a destination again by itself. The event
