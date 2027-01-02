@@ -119,7 +119,7 @@ func plan(c model.Config, commands []string) ([]api.Change, []string, []api.Prop
 	if review.Entrance(c) != review.Entrance(next) || slices.ContainsFunc(changes, func(x api.Change) bool { return slices.Contains(gives, x.Path[0]) || x.Path[0] == "central" }) {
 		touches = append(touches, api.ProposalTouchesAccess)
 	}
-	if slices.ContainsFunc(changes, func(x api.Change) bool { return slices.Contains(sends, x.Path[0]) }) {
+	if slices.ContainsFunc(changes, func(x api.Change) bool { return slices.Contains(sends, x.Path[0]) || model.SendsIncidents(x.Path) }) {
 		touches = append(touches, api.ProposalTouchesData)
 	}
 	return changes, append(ways(c, next), warnings(c, next, changes)...), touches, nil
@@ -294,6 +294,8 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			add("Updates are installed in another way or at another time.")
 		case "threatBlocking", "blockAttackers", "quarantine", "decoy", "behaviour", "antivirus", "dnsFilter", "webFirewall":
 			add("Protection changes: %s. Check that it still stops what you expect, and does not block yourself.", conf.PathWords(x.Path[:1]))
+		case "incidents":
+			add("Incidents are found in another way, or sent to the service of the assistant by themselves or no longer.")
 		case "securityCheck":
 			add("The security check no longer warns about something, or warns again.")
 		case "dns":

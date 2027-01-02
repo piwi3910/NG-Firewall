@@ -58,6 +58,8 @@ settings-in-the-web-interface:
     central server-key: Joining fills it in, nobody types it
     certificate key-type ec256: The same as no choice, which the menu has in words
     cluster secret: Joining fills it in, nobody types it
+    incidents analysis on-request: The same as no choice, which the menu has in words
+    incidents sensitivity normal: The same as no choice, which the menu has in words
     interface ipsec post-quantum preferred: The same as no choice, which the menu has in words
     interface wifi country: The list of countries comes from the firewall
     interface wifi width 160: The menu makes the widths from numbers

@@ -22,6 +22,7 @@ import { openAt } from "./policy";
 import { pageOfTunnel, publishes, serviceOf } from "./tunnels";
 import { PortIcon, portKinds } from "./ports";
 import { moment, origins, State, ThreatHours } from "./pages/threatcenter";
+import { severities, useIncidents } from "./pages/incidents";
 import type { components } from "./schema";
 import { enter, scope } from "./scope";
 import { logPage, word } from "./search";
@@ -476,6 +477,12 @@ function Attacks({ card, range }: CardProps) {
       <Ranking empty={why(r, r.data && !r.data.enabled ? "Reporting is disabled." : on ? "No attacks found." : "Intrusion prevention is disabled.")} rows={rows.map((x) => ({ key: x.key, label: x.label ?? x.key, value: x.count, text: `${x.count.toLocaleString()}×`, title: `${x.label ?? x.key}, last ${when(x.last)}`, to: () => void go(reportPage("attacks", range)) }))} />
     </div>
   );
+}
+
+function IncidentList() {
+  const s = useIncidents();
+  const shown = (s.data?.incidents ?? []).filter((i) => i.decision !== "ignore" && (i.state === "open" || Date.now() - Date.parse(i.ended ?? i.last) < 86_400_000));
+  return <Lines empty={why(s, s.data?.enabled ? "No incidents in the last 24 hours." : "Incident detection is disabled. Enable it from the title.")} lines={shown.map((i) => ({ key: i.id, main: i.title, about: i.cause, title: `${i.title}. ${i.cause}`, to: `/incidents?id=${i.id}`, end: <Tag tone={i.state === "open" ? severities[i.severity] : "good"}>{i.state === "open" ? i.severity : "resolved"}</Tag> }))} />;
 }
 
 function Behaviour() {
@@ -972,6 +979,7 @@ export const kinds: Record<string, Kind> = {
   "routing-neighbors": { title: "Routing neighbors", about: "BGP, OSPF, IS-IS, RIP and BFD sessions, and whether they are up", group: "Network", width: 4, height: 3, to: "/routing", Body: RouteNeighbors },
   routes: { title: "Routes", about: "Where they come from", group: "Network", width: 4, height: 3, to: "/routes", Body: RouteRing },
   subnets: { title: "Addresses in use", about: "How full each network is", group: "Network", width: 4, height: 3, to: "/address-plan", Body: Subnets },
+  incidents: { title: "Incidents", about: "What goes wrong, with its probable cause", group: "Firewall", width: 6, height: 3, to: "/incidents", Body: IncidentList },
   monitors: { title: "Monitors", about: "What you watch, and whether it answers", group: "Network", width: 4, height: 3, to: "/monitors", Body: Monitors },
 
   balancer: {

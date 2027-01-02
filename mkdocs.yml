@@ -106,6 +106,7 @@ nav:
   - Operation:
       - Reports: reports.md
       - Monitoring: monitoring.md
+      - Incidents: incidents.md
       - Watchdog: watchdog.md
       - Speedtest: internet-lines.md
       - Hardware: hardware.md

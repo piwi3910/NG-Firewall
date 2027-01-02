@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, Braces, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, PanelsTopLeft, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Rss, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, ShipWheel, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2, GitPullRequestArrow, KeySquare } from "lucide-react";
+import { Siren, type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, Braces, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, PanelsTopLeft, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Rss, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, ShipWheel, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2, GitPullRequestArrow, KeySquare } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
@@ -13,7 +13,7 @@ import "./index.css";
 import { MainMenu, PageTabs, SearchButton, type Section } from "./menu";
 import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
-import { Asking } from "./asking";
+import { Asking, Discussing } from "./asking";
 import { Fresh } from "./fresh";
 import { AssistantPanel } from "./assistant";
 import { Minimized, usePanel, usePageClick } from "./panels";
@@ -77,6 +77,7 @@ import { System } from "./pages/system";
 import { TelemetryPage } from "./pages/telemetry";
 import { Blocked } from "./pages/blocked";
 import { Behaviour } from "./pages/behaviour";
+import { Incidents } from "./pages/incidents";
 import { Decoy } from "./pages/decoy";
 import { Quarantine } from "./pages/quarantine";
 import { ThreatCenter, ThreatSources } from "./pages/threatcenter";
@@ -153,7 +154,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/blocked", label: "Automatic blocklist", doc: "automatic-blocks", icon: Ban, page: <Blocked />, share: true, of: ["blockAttackers"], words: "fail2ban brute force ban black hole block sender failed sign-ins flood port scan limit" },
   { to: "/decoy", label: "Honeypot", doc: "decoy", icon: Radar, page: <Decoy />, share: true, of: ["decoy"], words: "honeypot trap scan port scanner canary" },
   { to: "/behaviour", label: "Behaviour analytics", doc: "unusual-behaviour", icon: ScanEye, page: <Behaviour />, share: true, of: ["behaviour"], words: "anomaly detection ueba baseline abnormal new country exfiltration scan compromised camera iot" },
-  { to: "/interfaces", label: "Interfaces", doc: "home-network", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge stp rstp mstp spanning tree bpdu guard root loop protection bond lag pppoe wan lan mtu mac address ipv6 prefix tunnel gre ipip tailscale headscale zerotier cloudflare cloudflared pangolin newt ngrok link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
+  { to: "/interfaces", label: "Interfaces", doc: "home-network", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix tunnel gre ipip tailscale headscale zerotier cloudflare cloudflared pangolin newt ngrok link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
   { to: "/switches", label: "Network integrations", doc: "switches", icon: Link2, page: <Switches />, of: ["controllers"], words: "switches and wi-fi wifi switch integration unifi ubiquiti omada tp-link mikrotik routeros openwrt sonic dell snmp meraki cisco zyxel nebula aruba hpe ruckus controller access points ap vlan ports ssid sdn" },
   { to: "/dhcp", label: "DHCP", doc: "home-network#fixed-addresses-and-names", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"], words: "leases reservations relay address pool gateway options 43 66 67 150 pxe netboot network boot tftp boot files ntp domain provisioning phones wins unifi" },
   { to: "/dns", label: "DNS servers", doc: "home-network#dns", item: "DNS", icon: BookA, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns resolver forwarders upstream servers names hosts encrypted dot doh dnssec cache recursive rewrites local domain" },
@@ -179,7 +180,8 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/virtual-machines", label: "Virtual machines", doc: "virtual-machines", icon: MonitorCog, page: <VirtualMachines />, share: true, of: ["virtualMachines"], needs: "virtual-machines", words: "vm kubevirt kvm qemu hypervisor ubuntu debian windows cloud image iso guest screen vnc console" },
   { to: "/workload-backup", label: "VM and pod backup", doc: "vm-backup", icon: ArchiveRestore, page: <WorkloadBackup />, manage: true, of: ["workloadBackup"], needs: "modules", words: "velero kopia kubernetes pods docker virtual machines data disks snapshot schedule destination restore nas smb nfs sftp s3 google drive" },
   { to: "/modules", label: "Modules", doc: "modules", icon: Puzzle, page: <Modules />, needs: "modules", words: "k3s memory optional features" },
-  { to: "/notifications", label: "Notifications", doc: "notifications", icon: Bell, page: <Notifications />, share: true, of: ["alerts", "notificationRules"], group: "Alerts and automation", words: "alerts rules email mail microsoft 365 outlook gmail google slack teams whatsapp sms telegram ntfy pushover discord matrix gotify pagerduty webhook phone push" },
+  { to: "/incidents", label: "Incidents", doc: "incidents", icon: Siren, page: <Incidents />, share: true, of: ["incidents"], group: "Alerts and automation", words: "aiops anomaly detection root cause analysis correlation outage problem baseline forecast deviation" },
+  { to: "/notifications", label: "Notifications", doc: "notifications", icon: Bell, page: <Notifications />, share: true, of: ["alerts", "notificationRules"], words: "alerts rules email mail microsoft 365 outlook gmail google slack teams whatsapp sms telegram ntfy pushover discord matrix gotify pagerduty webhook phone push" },
   { to: "/monitors", label: "Monitors", doc: "monitoring#monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },
   { to: "/watchdog", label: "Watchdog", doc: "watchdog", icon: LifeBuoy, page: <Watchdog />, of: ["watchdog"], words: "restart reboot hang freeze recover repair self healing failed interface down up container not responding netwatch link monitor automation stitch" },
   { to: "/actions", label: "Actions", doc: "monitoring#monitors", icon: Zap, page: <Actions />, share: true, of: ["actions"], words: "script webhook redial" },
@@ -299,6 +301,10 @@ function Shell({ user }: { user: string }) {
   };
   const assistant = usePanel();
   const [conversation, setConversation] = useState("");
+  const discuss = (id: string) => {
+    setConversation(id);
+    assistant.open();
+  };
   const { pathname } = useLocation();
   const terminal = usePanel();
   usePageClick(assistant.minimize, terminal.minimize);
@@ -356,6 +362,7 @@ function Shell({ user }: { user: string }) {
       <Makers value={maker}>
       <Places value={place}>
       <Asking value={manage && !assistant.shown ? assistant.open : null}>
+      <Discussing value={manage ? discuss : null}>
       <div data-page className="flex min-w-0 flex-1 flex-col md:min-h-dvh">
         <Fresh keep={assistant.state !== "closed" || terminal.state !== "closed"} />
         <ScopeBanner />
@@ -428,6 +435,7 @@ function Shell({ user }: { user: string }) {
         {terminal.state !== "closed" && look && <TerminalPanel panel={terminal} beside={assistant.shown} />}
       </div>
       {assistant.state !== "closed" && manage && <AssistantPanel panel={assistant} page={labelOf(pathname)} chosen={conversation} choose={setConversation} />}
+      </Discussing>
       </Asking>
       </Places>
       </Makers>

@@ -141,6 +141,7 @@ var operational = []command{
 		leaf("blocked", "Senders on the internet that are blocked for a while"),
 		leaf("quarantine", "Devices that are cut off, and why"),
 		{word: "honeypot", help: "Who connected to the honeypot, or what one of them tried", args: honeypotSenders},
+		{word: "incidents", help: "What goes wrong, with its probable cause, or one incident with its signals", args: incidentArgs},
 		{word: "behaviour", help: "Devices that behave in another way than usual", next: []command{
 			leaf("devices", "What is usual for each device"),
 		}},
@@ -356,6 +357,11 @@ var operational = []command{
 	{word: "voucher", help: "Codes that let guests in", next: []command{
 		{word: "add", help: "Make vouchers", args: settingOptions(voucherSettings)},
 		{word: "delete", help: "Take a voucher back, and end its devices", args: voucherCodes},
+	}},
+	{word: "incident", help: "Let the assistant look at an incident, or say whether it is real", next: []command{
+		{word: "analyze", help: "The assistant looks for the root cause and can propose a fix", args: incidentIDs},
+		{word: "real", help: "It was worth knowing", args: incidentIDs},
+		{word: "false-alarm", help: "It was none. The same raises no alert for 30 days", args: incidentIDs},
 	}},
 	{word: "behaviour", help: "Say what is normal for a device", next: []command{
 		{word: "normal", help: "Something unusual counts as usual from now on", args: unusual},

@@ -977,6 +977,35 @@ def t_watchdog():
     commit(undo)
 
 
+def t_incidents():
+    "a commit that breaks something is found as the probable cause, and its incident ends after the way back"
+    c0 = api("GET", "/config/running")
+    listen("wan", 8116, "observed")
+    service = procs[-1]
+    def f(c):
+        c["incidents"] = {"enabled": True}
+        c["monitors"] = [{"name": "observed", "type": "tcp", "target": "203.0.113.1", "port": 8116, "interface": "wan0", "intervalSeconds": 2, "failures": 2}]
+    found = lambda: [i for i in api("GET", "/status/incidents")["incidents"] if "observed" in i["title"]]
+    try:
+        commit(f)
+        wait(lambda: api("GET", "/status/monitors")[0]["tested"] and api("GET", "/status/incidents")["enabled"], "the first test", 40)
+        good = api("GET", "/config/history")[0]["version"]
+        assert api("GET", "/status/monitors")[0]["up"] and not found()
+        commit(lambda c: c["monitors"][0].update(port=8117))
+        wait(found, "the incident", 40)
+        i = found()[0]
+        assert i["state"] == "open" and i["decision"] == "alert" and i["commit"]["related"] and i["commit"]["previous"] == good, i
+        api("PUT", f"/status/incidents/{i['id']}/verdict", {"verdict": "real"})
+        commit(lambda c: c["monitors"][0].update(port=8116))
+        wait(lambda: not found()[0]["signals"][0]["active"], "the end of the signal", 40)
+        assert found()[0]["verdict"] == "real"
+    finally:
+        service.terminate(); service.wait()
+        def undo(c):
+            c["incidents"], c["monitors"] = c0.get("incidents"), c0.get("monitors")
+        commit(undo)
+
+
 def t_feed():
     "a downloaded list is used in policies"
     d = tempfile.mkdtemp(dir=tmp)

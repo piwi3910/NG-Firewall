@@ -101,7 +101,7 @@ var needs = map[string]model.Rights{
 	"BeginTwoFactor": 0, "EnableTwoFactor": 0, "DisableTwoFactor": 0,
 	"SetUserPassword": model.Manage, "ResetTwoFactor": model.Manage, "GetAudit": model.Manage,
 	"GetAssistant": model.Manage, "GetAssistantModels": model.Manage, "AskAssistant": model.Manage, "CheckWithAssistant": model.Manage, "GetConversation": model.Manage,
-	"ContinueConversation": model.Manage, "DeleteConversation": model.Manage, "ApplyProposal": model.Manage,
+	"AnalyzeIncident": model.Manage, "ContinueConversation": model.Manage, "DeleteConversation": model.Manage, "ApplyProposal": model.Manage,
 	"GetMetrics":     model.Metrics,
 	"InviteFirewall": model.Manage, "JoinCentral": model.Manage, "LeaveCentral": model.Manage,
 	"CreateCluster": model.Manage, "InviteMember": model.Manage, "JoinCluster": model.Manage, "LeaveCluster": model.Manage, "RemoveMember": model.Manage,

@@ -60,7 +60,7 @@ tags:
   - name: Apps and modules
     description: Modules, containers, virtual machines, the app catalogue and their backups.
   - name: Alerts and automation
-    description: Notifications, monitors and the watchdog.
+    description: Notifications, incidents, monitors and the watchdog.
   - name: Central management
     description: A server that manages several firewalls.
   - name: Cluster
@@ -3853,6 +3853,56 @@ paths:
       responses:
         '204': { description: Forgotten }
         default: { $ref: '#/components/responses/Error' }
+  /status/incidents:
+    get:
+      operationId: getIncidents
+      tags: [Alerts and automation]
+      summary: Incidents, with what belongs to each and the probable cause
+      description: |
+        Deviations in measurements, events and messages of services that have to do with each other are one incident. The
+        latest come first
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncidentStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/incidents/{id}/analysis:
+    post:
+      operationId: analyzeIncident
+      tags: [Alerts and automation]
+      summary: Let the AI assistant find the root cause of an incident
+      description: |
+        Starts a conversation of the assistant, which reads the configuration, status and logs, and proposes a fix if it
+        knows one. Nothing changes until an administrator approves that
+      parameters:
+        - { name: id, in: path, required: true, description: The id in the list, schema: { type: string } }
+      responses:
+        '202':
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/incidents/{id}/verdict:
+    put:
+      operationId: judgeIncident
+      tags: [Alerts and automation]
+      summary: Say whether an incident was real
+      description: |
+        Of an incident that was a false alarm, the same signals do not raise another one for 30 days. The verdicts also are
+        the examples from which the firewall can learn to decide
+      parameters:
+        - { name: id, in: path, required: true, description: The id in the list, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IncidentJudgement' }
+      responses:
+        '204': { description: Remembered }
+        default: { $ref: '#/components/responses/Error' }
   /status/behaviour:
     get:
       operationId: getBehaviour
@@ -5731,7 +5781,7 @@ components:
       description: 'Service has what the services of the firewall say about their work, such as DHCP and VPN, together with the system events. It is only kept in memory. Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall'
     LogPart:
       type: string
-      enum: [interfaces, internet, sdwan, dhcp, dns, dynamic-dns, routing, ipv6, multicast, wifi, switches, devices, vpn, portal, bastion, reverse-proxy, certificates, wifi-accounts, guests, proxy, ai-gateway, dns-filter, ips, malware, threats, web-firewall, decryption, apps, quarantine, blocks, decoy, behaviour, changes, configuration, modules, containers, monitors, watchdog, schedules, updates, backups, workload-backup, hardware, ups, time, cluster, central, telemetry, assistant, firewall]
+      enum: [interfaces, internet, sdwan, dhcp, dns, dynamic-dns, routing, ipv6, multicast, wifi, switches, devices, vpn, portal, bastion, reverse-proxy, certificates, wifi-accounts, guests, proxy, ai-gateway, dns-filter, ips, malware, threats, web-firewall, decryption, apps, quarantine, blocks, decoy, behaviour, changes, configuration, modules, containers, monitors, incidents, watchdog, schedules, updates, backups, workload-backup, hardware, ups, time, cluster, central, telemetry, assistant, firewall]
       description: |
         Service or feature that an entry of the log comes from. Changes are sign-ins and everything that
         somebody did, which only administrators see. Firewall is the rest
@@ -7798,6 +7848,7 @@ components:
         quarantine: { $ref: '#/components/schemas/Quarantine' }
         decoy: { $ref: '#/components/schemas/Decoy' }
         behaviour: { $ref: '#/components/schemas/Behaviour' }
+        incidents: { $ref: '#/components/schemas/Incidents' }
         securityCheck: { $ref: '#/components/schemas/SecurityCheck' }
         blockAttackers: { $ref: '#/components/schemas/BlockAttackers' }
         apps:
@@ -11832,7 +11883,7 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, watchdog, schedule, power, time, mobile, threat, malware, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, ssh-request, backup, workload-backup, device, line, api-key, change-request, load-balancer]
+      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, watchdog, schedule, power, time, mobile, threat, malware, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, ssh-request, backup, workload-backup, device, line, api-key, change-request, load-balancer, incident]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
@@ -11856,7 +11907,8 @@ components:
         detection reports them, line is an internet line that does not work or is slower than promised,
         api-key is an API key that ends soon or may have been copied, change-request is a change of the
         configuration that waits for approval,
-        load-balancer is a server of a load balancer that goes down or comes back, or the last one that works
+        load-balancer is a server of a load balancer that goes down or comes back, or the last one that works,
+        incident is several of these, and deviations in measurements, that belong together
     AlertTarget:
       type: object
       required: [name, type]
@@ -12418,6 +12470,98 @@ components:
           type: array
           description: 'What the sender tried, such as user names, requests and its program. Passwords are never kept'
           items: { type: string }
+    Incidents:
+      type: object
+      description: |
+        Watches measurements, events and messages of services all the time, and puts what belongs together in one incident
+        with its probable cause. It changes nothing by itself
+      properties:
+        enabled: { type: boolean, description: Detect incidents }
+        sensitivity:
+          type: string
+          enum: [low, normal, high]
+          description: 'How far a measurement must be from what is usual to count. Low finds only large deviations, high also small ones. Empty means normal'
+        analysis:
+          type: string
+          enum: [on-request, automatic]
+          description: |
+            When the AI assistant looks for the root cause. Automatic sends each incident that needs it to the service of the
+            assistant, at most 10 a day. Empty means on-request
+    IncidentCategory:
+      type: string
+      enum: [network, internet, service, hardware, load, security, configuration]
+      description: What sort of trouble it is
+    IncidentVerdict:
+      type: string
+      enum: [real, false-alarm]
+      description: What somebody said about an incident
+    IncidentJudgement:
+      type: object
+      required: [verdict]
+      properties:
+        verdict: { $ref: '#/components/schemas/IncidentVerdict' }
+    IncidentStatus:
+      type: object
+      required: [enabled, measurements, learned, patterns, incidents]
+      properties:
+        enabled: { type: boolean, description: Whether it watches now }
+        measurements: { type: integer, description: Measurements that it follows }
+        learned: { type: integer, description: Measurements of which it knows what is usual. That takes six hours }
+        patterns: { type: integer, description: Different warnings and errors of services that it knows }
+        logsLearnedAt: { type: string, format: date-time, description: 'When it has known the messages of services for a day, and new ones begin to count' }
+        incidents:
+          type: array
+          description: Those of the last 30 days, the latest first
+          items: { $ref: '#/components/schemas/Incident' }
+    Incident:
+      type: object
+      required: [id, title, state, severity, category, decision, reasons, started, last, cause, affected, signals]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        state: { type: string, enum: [open, resolved] }
+        severity: { type: string, enum: [info, warning, critical] }
+        category: { $ref: '#/components/schemas/IncidentCategory' }
+        decision: { type: string, enum: [ignore, show, alert], description: 'What the firewall did with it. Ignore is for a weak signal that stands alone, and alert also sends a notification' }
+        reasons: { type: array, description: Why it decided that, items: { type: string } }
+        started: { type: string, format: date-time }
+        last: { type: string, format: date-time, description: When the last signal came }
+        ended: { type: string, format: date-time }
+        cause: { type: string, description: Probable cause }
+        affected: { type: array, description: What else has trouble, items: { type: string } }
+        commit: { $ref: '#/components/schemas/IncidentCommit' }
+        signals:
+          type: array
+          description: What belongs to it, in order of time
+          items: { $ref: '#/components/schemas/IncidentSignal' }
+        verdict: { $ref: '#/components/schemas/IncidentVerdict' }
+        conversation: { type: string, description: Id of the conversation in which the assistant looked at it }
+    IncidentCommit:
+      type: object
+      required: [version, previous, user, time, related]
+      description: The last commit within 10 minutes before it began
+      properties:
+        version: { type: integer }
+        previous: { type: integer, description: Version to go back to. Zero if it is gone }
+        user: { type: string }
+        comment: { type: string }
+        time: { type: string, format: date-time }
+        related: { type: boolean, description: 'Whether the commit changed something that the incident is about. Otherwise only the time fits' }
+    IncidentSignal:
+      type: object
+      required: [time, last, source, kind, subject, text, severity, active, count]
+      properties:
+        time: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        source: { type: string, enum: [event, metric, log, forecast], description: 'An event of the firewall, a measurement that is not as usual, messages of a service, or what will happen if it goes on like this' }
+        kind: { type: string, description: 'Such as link-down or latency' }
+        subject: { type: string, description: What it is about }
+        text: { type: string }
+        severity: { type: string, enum: [info, warning, critical] }
+        active: { type: boolean, description: Whether it still goes on }
+        count: { type: integer, description: How often it came }
+        value: { type: number, format: double, description: What was measured }
+        usual: { type: number, format: double, description: What is usual }
     Behaviour:
       type: object
       description: |

@@ -172,6 +172,9 @@ async function shoot(box, file) {
   await box.waitFor();
   await page.setViewportSize({ width: 1280, height: 2400 });
   await page.evaluate(() => document.activeElement?.blur());
+  // A dialog at the side is as high as the window, so that gets the height of what is in it.
+  const end = await box.evaluate((e) => e.matches(".az-drawer") && Math.ceil(e.lastElementChild.lastElementChild.getBoundingClientRect().bottom - e.getBoundingClientRect().top) + 24);
+  if (end) await page.setViewportSize({ width: 1280, height: Math.min(Math.max(end, 400), 2400) });
   await page.waitForTimeout(150);
   await box.screenshot({ path: file });
 }

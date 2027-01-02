@@ -21,6 +21,7 @@ const sources: { [K in keyof Live]-?: { key: string; ask: () => Promise<Live[K]>
   dnsFilter: { key: "dns-filter", ask: () => take(client.GET("/status/dns-filter")) },
   guests: { key: "guests", ask: () => take(client.GET("/status/guests")) },
   honeypot: { key: "honeypot", ask: () => take(client.GET("/status/honeypot")) },
+  incidents: { key: "incidents", ask: () => take(client.GET("/status/incidents")) },
   interfaces: { key: "interfaces", ask: () => take(client.GET("/status/interfaces")) },
   monitors: { key: "monitors", ask: () => take(client.GET("/status/monitors")) },
   neighbors: { key: "neighbors", ask: () => take(client.GET("/status/routing")) },

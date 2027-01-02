@@ -10,7 +10,7 @@ import type { Field } from "../form";
 import { Select } from "../picker";
 import type { components } from "../schema";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { addressObjects, offField } from "./collections";
+import { addressObjects, names, offField } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/ips";
 

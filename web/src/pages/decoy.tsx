@@ -12,7 +12,7 @@ import { RuleDialog, type Seen } from "../rule";
 import type { components } from "../schema";
 import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { names } from "./collections";
+import { addressObjects } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/decoy";
 
@@ -63,7 +63,7 @@ const settings = (config: Config, networks: Net[]): Field[] => [
     ],
     help: texts.services,
   },
-  { key: "exceptions", label: "Exempt senders", type: "list", only: true, any: "None", options: names("addresses"), help: texts.exceptions },
+  { key: "exceptions", label: "Exempt senders", type: "list", only: true, any: "None", options: addressObjects, help: texts.exceptions },
 ];
 
 type Sender = components["schemas"]["HoneypotSender"];

@@ -44,6 +44,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/forward"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/guests"
 	hw "github.com/azrtydxb/Kuvryn-Guard/internal/hardware"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/incident"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/inuse"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ips"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/kube"
@@ -138,6 +139,8 @@ type Server struct {
 	Usage *review.Usage
 	// Past remembers measurements for graphs.
 	Past *Past
+	// Incidents puts together what goes wrong.
+	Incidents *incident.Manager
 	// Kube knows the services in Kubernetes clusters.
 	Kube *kube.Manager
 	// Hardware watches the machine itself.
