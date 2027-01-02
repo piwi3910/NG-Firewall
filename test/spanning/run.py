@@ -14,7 +14,6 @@ HELPER = "/sbin/bridge-stp"
 UNIT = "kvguard-stp-test.service"
 # Not below /home, which the service cannot see.
 DIR = tempfile.mkdtemp(prefix="kvguard-stp-", dir="/opt")
-os.chmod(DIR, 0o755)
 plan = DIR + "/plan.json"
 log = open(DIR + "/log", "w+")
 systemd = os.path.exists("/run/systemd/system")  # then with the limits of the real unit
@@ -277,7 +276,7 @@ def t_other_vlans():
 def t_kernel():
     """Where the kernel does not hand over, its own protocol keeps the loop open."""
     stop()
-    os.chmod(HELPER, 0o644)
+    os.chmod(HELPER, 0o600)
     network()
     write(bridge(f1={}, f2={}))
     start()
