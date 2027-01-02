@@ -61,7 +61,7 @@ func (p path) way() string {
 
 func pathOf(c model.Config, r api.PolicyRoute) path {
 	iface, gw := model.WayOut(c, r)
-	return path{iface: iface, gw: gw, all: len(model.List(r.Destinations)) > 0, strict: model.Bool(r.Strict)}
+	return path{iface: iface, gw: gw, all: model.Replaces(r), strict: model.Bool(r.Strict)}
 }
 
 // paths lists the ways out in use. The number of a path depends on where it
@@ -259,6 +259,44 @@ func (n *nft) chain(c ruleChain) {
 	n.line("  }")
 }
 
+// tagSteering is the chain with the rules of SD-WAN for tags.
+const tagSteering = "route_by_tag"
+
+// steerByTag writes that chain, and reports whether there is one.
+func (n *nft) steerByTag() bool {
+	var rules []string
+	for _, r := range model.List(n.c.PolicyRoutes) {
+		if model.ByTag(r) {
+			rules = append(rules, n.tagged(r.Tags)+"goto "+steerChain(r.Name))
+		}
+	}
+	if len(rules) == 0 {
+		return false
+	}
+	if not := model.NotSteered(n.c); len(not) > 0 {
+		rules = append([]string{"iifname " + quoted(not) + " return"}, rules...)
+	}
+	n.chain(ruleChain{tagSteering, rules})
+	return true
+}
+
+// entersBy matches where the traffic of r comes in. ok is false if it cannot.
+func (n *nft) entersBy(r api.PolicyRoute, zones map[string]api.Zone) (match string, ok bool) {
+	z, ok := zones[r.From]
+	if model.SteeringOf(r) == "" {
+		return "iifname " + quoted(z.Interfaces) + " ", ok
+	}
+	not := model.NotSteered(n.c)
+	if r.From == "" {
+		if len(not) == 0 {
+			return "", true
+		}
+		return "iifname != " + quoted(not) + " ", true
+	}
+	z.Interfaces = slices.DeleteFunc(slices.Clone(z.Interfaces), func(i string) bool { return slices.Contains(not, i) })
+	return "iifname " + quoted(z.Interfaces) + " ", ok && len(z.Interfaces) > 0
+}
+
 // policyRoutes writes the chains that choose the way out of new connections
 // and put its number on every packet.
 func (n *nft) policyRoutes(zones map[string]api.Zone) {
@@ -275,13 +313,17 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 		n.chain(ch)
 	}
 	const only4, only6 = "meta nfproto ipv4 ", "meta nfproto ipv6 "
+	byTag := n.steerByTag()
 	n.line("  chain route_new {")
 	for _, r := range model.List(n.c.PolicyRoutes) {
-		z, ok := zones[r.From]
-		if model.Bool(r.Disabled) || !ok {
+		in, ok := n.entersBy(r, zones)
+		if model.Bool(r.Disabled) || !ok || model.ByTag(r) {
 			continue
 		}
 		verdict := "return"
+		if byTag && model.Passes(r) {
+			verdict = "goto " + tagSteering
+		}
 		family := ""
 		if model.Steered(r) {
 			verdict = "goto " + steerChain(r.Name)
@@ -318,8 +360,11 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 			if v4 || v6 {
 				f = ""
 			}
-			n.line("    iifname %s %s%s", quoted(z.Interfaces), f, m)
+			n.line("    %s%s%s", in, f, m)
 		}
+	}
+	if byTag {
+		n.line("    goto %s", tagSteering)
 	}
 	n.line("  }")
 	n.chain(steering[last])

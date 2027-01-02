@@ -9,7 +9,7 @@ import { Making, making } from "./making";
 import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
 import { addressObjects, descriptionField, nameField, names, priorities, tagOptions } from "./pages/collections";
 import { appChoices, useApps } from "./pages/apps";
-import { sdwanHubs, sdwanLines, sdwanQualities } from "./pages/sdwan";
+import { bandwidths, prefer, sdwanHubs, sdwanLines, sdwanQualities } from "./pages/sdwan";
 import { serviceOptions } from "./services";
 import { Button, Check, Choice, Dialog, IconButton, Notice } from "./ui";
 import { texts } from "./texts/policy";
@@ -22,13 +22,7 @@ const filled = (v: unknown): boolean => (Array.isArray(v) ? v.length > 0 : v !==
 const has = (i: Item, key: string) => Object.entries(i).some(([k, v]) => (k === key || k.startsWith(`${key}.`)) && filled(v));
 const list = (v: unknown) => (v as string[] | undefined) ?? [];
 
-export const prefer = {
-  order: "priority order",
-  latency: "lowest latency",
-  jitter: "lowest jitter",
-  loss: "lowest packet loss",
-  share: "weighted load balancing",
-};
+export { bandwidths, prefer };
 const steered = (i: Item) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] && (list(i["wayOut.lines"]).length > 0 || !!i["wayOut.site"]);
 
 export const pools = making((c) => (c.serverPools ?? []).map((p) => ({ value: p.name })), "serverPools");
@@ -38,8 +32,6 @@ export const timeRanges = making((c) => (c.timeRanges ?? []).map((t) => ({ value
 export const webFilters = making((c) => (c.webFilters ?? []).map((f) => ({ value: f.name })), "webFilters");
 export const tenantRestrictions = making((c) => (c.tenantRestrictions ?? []).map((t) => ({ value: t.name })), "tenantRestrictions");
 export const ruleSets = making((c) => (c.ruleSets ?? []).map((t) => ({ value: t.name })), "ruleSets");
-
-export const bandwidths = making((c) => (c.bandwidths ?? []).map((b) => ({ value: b.name })), "bandwidths");
 
 export const senderFields: Field[] = [
   {
@@ -62,7 +54,7 @@ export const wayOutFields: Field[] = [
   { key: "wayOut.interface", label: "Outgoing interface", help: texts.wayOutInterface, type: "choice", none: "None", options: names("interfaces"), show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !steered(i) },
   { key: "wayOut.gateway", label: "Next hop", help: texts.wayOutGateway, net: {}, options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i["wayOut.normal"] && !i["wayOut.interface"] && !steered(i) },
   { key: "wayOut.site", label: "SD-WAN hub", help: texts.wayOutSite, type: "choice", none: "None (direct)", options: sdwanHubs, show: (i) => steered(i) },
-  { key: "wayOut.prefer", label: "Link selection strategy", help: texts.wayOutPrefer, type: "choice", none: prefer.order, options: () => Object.entries(prefer).filter(([value]) => value !== "order").map(([value, label]) => ({ value, label })), show: steered },
+  { key: "wayOut.prefer", label: "Link selection strategy", help: texts.wayOutPrefer, type: "choice", none: prefer.order, options: () => (["latency", "jitter", "loss", "share"] as const).map((value) => ({ value, label: prefer[value] })), show: steered },
   { key: "wayOut.quality", label: "SLA profile", help: texts.wayOutQuality, type: "choice", none: "No SLA", options: sdwanQualities, show: steered },
   { key: "wayOut.strict", label: "Drop if path is down (no fallback)", type: "check", show: (i) => !i["wayOut.normal"] && has(i, "wayOut"), help: texts.wayOutStrict },
 ];

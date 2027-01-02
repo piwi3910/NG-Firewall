@@ -11415,6 +11415,8 @@ export interface components {
             lines?: components["schemas"]["SdwanLine"][];
             /** @description What a kind of traffic needs from a line, for policy routes */
             qualities?: components["schemas"]["SdwanQuality"][];
+            /** @description Which lines traffic takes by its tag or its bandwidth. Policies with a way out of their own come first, then the first of these that matches */
+            steering?: components["schemas"]["SdwanSteering"][];
             /** @description Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone */
             defaultLines?: string[];
             /** @description Name of this firewall in the list of sites. Empty means it has no tunnels to other sites */
@@ -11431,6 +11433,8 @@ export interface components {
             /** @description All sites, this one too. The list is the same on every firewall */
             sites?: components["schemas"]["SdwanSite"][];
             acceleration?: components["schemas"]["Acceleration"];
+            /** @description Do not copy the priority (DSCP) of traffic to the encrypted packets of tunnels between sites. Then no provider sees it, and no shaper can put calls in a tunnel first */
+            hideDscp?: boolean;
             /** @description First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 */
             port?: number;
             /** @description Time between two measurements in milliseconds. Empty means 500 */
@@ -11470,6 +11474,31 @@ export interface components {
             jitterMs?: number;
             /** @description Largest share of lost packets in percent */
             lossPercent?: number;
+        };
+        SdwanSteering: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this rule, without deleting it */
+            disabled?: boolean;
+            /** @description Traffic with one of these tags, from tagging rules. A tag that a policy sets comes too late */
+            tags?: string[];
+            /** @description Traffic that a policy gives one of these bandwidths. Not by policies that look at apps, because the app shows only after the line is chosen */
+            bandwidths?: string[];
+            /** @description Lines to choose from, in the order of preference. Traffic to other sites uses the tunnels over them */
+            lines?: string[];
+            /** @description Hub whose internet connection this traffic uses. Without lines, all lines can carry it */
+            site?: string;
+            /**
+             * @description How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+             * @enum {string}
+             */
+            prefer?: "order" | "latency" | "jitter" | "loss" | "share";
+            /** @description What a line must offer. A line that does not is only used when no other does */
+            quality?: string;
+            /** @description Drop the traffic while none of the lines works. Otherwise it follows the routing table meanwhile */
+            strict?: boolean;
         };
         SdwanSite: {
             uuid?: components["schemas"]["Uuid"];
@@ -11591,8 +11620,10 @@ export interface components {
             measure: components["schemas"]["SdwanMeasure"];
         };
         SdwanChoice: {
-            /** @description Policy route that chose. Empty for all other traffic */
+            /** @description Policy that chose. Empty for all other traffic */
             policyRoute?: string;
+            /** @description Steering rule that chose */
+            steering?: string;
             /** @description Site or internet */
             to: string;
             /** @description Lines in use. Empty means the traffic follows the routing table */
@@ -11866,7 +11897,7 @@ export interface components {
              * @description For turn-on and turn-off: what kind of entry it is
              * @enum {string}
              */
-            kind?: "interface" | "policy" | "standard" | "network-translation" | "tagging-rule" | "route" | "dhcp-server" | "dhcp-relay" | "dns-host" | "sdwan-line" | "sdwan-site" | "shaping" | "dynamic-dns" | "container" | "virtual-machine" | "monitor" | "schedule" | "watchdog-rule" | "radius-client" | "network-account" | "ssh-server" | "dns-list" | "ai-model" | "ai-rule";
+            kind?: "interface" | "policy" | "standard" | "network-translation" | "tagging-rule" | "route" | "dhcp-server" | "dhcp-relay" | "dns-host" | "sdwan-line" | "sdwan-site" | "sdwan-steering" | "shaping" | "dynamic-dns" | "container" | "virtual-machine" | "monitor" | "schedule" | "watchdog-rule" | "radius-client" | "network-account" | "ssh-server" | "dns-list" | "ai-model" | "ai-rule";
             /** @description For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface */
             item?: string;
             /** @description For device-interface-on, device-interface-off and device-reboot: the controller or device */

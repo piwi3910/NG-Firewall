@@ -9,8 +9,8 @@ through it goes on.
 
 === "Web interface"
 
-    1. **Network › SD-WAN**: **Add line** for each internet connection, and **Add quality** for traffic with special needs.
-    2. **Settings** on the same page: choose the **Default WAN links**.
+    1. **Network › SD-WAN**: **Add WAN link** for each internet connection, and **Add SLA profile** for traffic with special needs.
+    2. **General**, **Change** on the same page: choose the **Default WAN links**.
     3. **Policies and objects › Policies**: **Add policy** with the part **Policy routing**, the lines in their order, and the quality.
 
     ![Lines and quality](images/gui/sd-wan/sdwan.png)
@@ -39,13 +39,68 @@ through it goes on.
 - Connections to the internet break when they change the line, because the
   address changes. Those between sites go on.
 
+## Steer by tag and traffic shaper
+
+Traffic that is classified already does not need a policy for its way out. **Steering rules** take the
+[traffic tags](tags.md) and the [traffic shapers](bandwidth.md) that exist, and choose the WAN links for them.
+
+=== "Web interface"
+
+    1. **Policies and objects › Traffic tags**: add a tag, and a tagging rule for the phones. Give the tag the DSCP `ef`.
+    2. **Policies and objects › Traffic shaping**: add a shaper with a low priority, and choose it in the policy for backups.
+    3. **Network › SD-WAN**: **Add steering rule** for the tag, with both links and the SLA profile.
+    4. **Add steering rule** for the shaper, with the link that backups may fill.
+
+    ![A steering rule for calls](images/gui/sd-wan/sdwan+calls.png)
+
+=== "Command line"
+
+    ```
+    fw# set tag voice number 1 dscp ef
+    fw# set tagging phones from inside dscp ef tag voice
+    fw# set bandwidth backups priority low
+    fw# set policy backups from inside to outside action continue service ssh bandwidth backups
+    fw# set sdwan steering calls tag voice line fiber line lte quality voice
+    fw# set sdwan steering backups bandwidth backups line lte
+    ```
+
+- **Order**: policies with a way out of their own (or from the standard of their zones) come first, and the first policy that
+  matches counts. A policy that gives a steered bandwidth counts as one with a way out. Then come the steering rules for tags,
+  and the rest takes the default links.
+- **Options** are those of a policy: `prefer`, `quality`, `site` for the internet connection of a hub, and `strict`, which
+  drops the traffic while none of its links works.
+- **Known networks** stay reachable: a steering rule only moves traffic to the internet and to other sites.
+- **Not steered**: what comes in on a WAN link, traffic in a VRF, tags that a policy sets with `set-tag`, and bandwidths of policies
+  that look at apps. Those are decided after the link is chosen.
+- `show sdwan` names the rule next to the links in use, and `test policy` tells which rule steers a connection.
+
+## QoS in tunnels
+
+Tunnels between sites are encrypted, so nothing on the line can see which packets are urgent. The firewall therefore copies
+the class of each packet to the outer header:
+
+| Traffic | DSCP outside |
+| --- | --- |
+| Bandwidth with the priority `low`, `normal`, `high`, `highest` | `cs1`, `cs0`, `af41`, `ef` |
+| Anything else | The DSCP of the packet, such as the one that its tag writes |
+
+- [Traffic shaping](bandwidth.md) of the line then puts calls in a tunnel before downloads in a tunnel, when
+  sending here and when receiving at the other site, as far as the provider leaves the DSCP alone.
+- A tag or a bandwidth belongs to one firewall. At the other site, a tagging rule can match the DSCP inside, which
+  arrives unchanged.
+- `set sdwan hide-dscp` (**Suppress DSCP on the outer header**) keeps the class from the providers. Then all tunnel traffic
+  waits in one queue.
+- Connections that WAN optimization accelerates have no class outside.
+
+## Connect sites
+
 To connect sites, give every firewall the same list of them. It holds no secrets.
 <!-- pictures: set sdwan site office hub 1 public-key BxQTChsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0dg= network 10.1.0.0/16; set sdwan site warehouse network 10.2.0.0/16 -->
 
 
 === "Web interface"
 
-    1. **Network › SD-WAN**, **Settings**: enter the name of this firewall and the zone of the tunnels.
+    1. **Network › SD-WAN**, **General**, **Change**: enter the name of this firewall and the zone of the tunnels.
     2. **Add this firewall** makes its entry with its key. **Add site** adds the others.
     3. **Policies and objects › Policies**: allow traffic to and from that zone.
 
@@ -95,4 +150,5 @@ In the web interface these are in the same form, rarely used ones under **More s
 | --- | --- |
 | `interval-ms` | Time between two measurements of a line, 500 milliseconds unless set |
 | `site-quality` | Quality that traffic between sites needs. Policies can ask for another one |
+| `hide-dscp` | Do not copy the class of traffic to the outside of tunnels |
 | `acceleration uncompressed` | Do not compress what this site sends. Saves processor time on fast lines |

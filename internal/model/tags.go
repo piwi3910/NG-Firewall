@@ -116,6 +116,9 @@ func (v *checker) tags() {
 		one(r.SetTag, "policies", r.Name, "setTag")
 	}
 	for _, r := range List(c.PolicyRoutes) {
+		if SteeringOf(r) != "" {
+			continue
+		}
 		use(r.Tags, "policyRoutes", r.Name, "tags")
 	}
 	for _, r := range c.SourceNat {

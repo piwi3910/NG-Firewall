@@ -52,6 +52,7 @@ func withoutOff(c Config) Config {
 		c.Sdwan = Ptr(*c.Sdwan)
 		c.Sdwan.Lines = listOn(c.Sdwan.Lines, func(x api.SdwanLine) *bool { return x.Disabled })
 		c.Sdwan.Sites = listOn(c.Sdwan.Sites, func(x api.SdwanSite) *bool { return x.Disabled })
+		c.Sdwan.Steering = listOn(c.Sdwan.Steering, func(x api.SdwanSteering) *bool { return x.Disabled })
 	}
 	if c.Ips != nil {
 		c.Ips = Ptr(*c.Ips)

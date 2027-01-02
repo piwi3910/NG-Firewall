@@ -241,6 +241,9 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 	}
 	if !hop.Local {
 		way = chooseWay(c, sys, func(r api.PolicyRoute) bool {
+			if model.SteeringOf(r) != "" && slices.Contains(model.NotSteered(c), in) {
+				return false
+			}
 			return (r.From == from || r.From == "") && (model.Str(r.To) == "" || *r.To == zoneOf(hop.Interface)) && sender(r.Name, r.Users) && model.Holds(c, r.During, now) && tagged(r.Tags) && prioritized(r.Dscp) && sends(r.Sources) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port)
 		}, dst)
 	}

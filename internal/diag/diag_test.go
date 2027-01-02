@@ -420,6 +420,47 @@ func TestPolicyWithTagsAndPolicyRoutes(t *testing.T) {
 	}
 }
 
+func TestPolicyWithSteeringRules(t *testing.T) {
+	names := func(s ...string) *[]string { return &s }
+	c := model.Effective(model.Config{
+		Zones:      []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0", "wan1"}}},
+		Interfaces: []api.Interface{{Name: "wan0"}, {Name: "wan1"}, {Name: "lan0"}},
+		Tags:       &[]api.Tag{{Name: "voice", Number: 1}},
+		Tagging:    &[]api.TagRule{{Name: "calls", Dscp: &[]api.Dscp{"ef"}, Tag: "voice"}},
+		Services:   []api.Service{{Name: "mail", Protocol: "tcp", Ports: names("25")}},
+		Bandwidths: &[]api.Bandwidth{{Name: "slow", Priority: model.Ptr(api.BandwidthPriorityLow)}},
+		Sdwan: &api.Sdwan{Lines: &[]api.SdwanLine{{Name: "fiber", Interface: "wan0"}, {Name: "lte", Interface: "wan1"}},
+			Steering: &[]api.SdwanSteering{{Name: "phones", Tags: names("voice"), Lines: names("lte")}, {Name: "copies", Bandwidths: names("slow"), Lines: names("lte")}}},
+		Policies: []api.Policy{
+			{Name: "all", From: "inside", To: "outside", Action: "allow", Services: names("http")},
+			{Name: "mail", From: "inside", To: "outside", Action: "allow", Services: names("mail"), Bandwidth: model.Ptr("slow")},
+			{Name: "in", From: "outside", To: "inside", Action: "allow", Bandwidth: model.Ptr("slow")},
+		},
+	})
+	lte := render.Choice{Internet4: []render.Way{{Line: "lte", Weight: 1}}}
+	sys := System{Steering: render.Steering{Routes: map[string]render.Choice{"sdwan/phones": lte, "mail/sdwan/copies": lte, "in/sdwan/copies": lte}}, Route: func(a netip.Addr, _ string) (Hop, error) {
+		if strings.HasPrefix(a.String(), "192.168.1.") {
+			return Hop{Interface: "lan0"}, nil
+		}
+		return Hop{Interface: "wan0", Default: true}, nil
+	}}
+	for _, x := range []struct {
+		from, to, dscp string
+		port           int
+		want, not      string
+	}{
+		{"192.168.1.5", "203.0.113.1", "", 25, "Steering rule copies, for the bandwidth of policy mail, sends it over lte", "phones"},
+		{"192.168.1.5", "203.0.113.1", "ef", 80, "Steering rule phones sends it over lte", "copies"},
+		{"192.168.1.5", "203.0.113.1", "", 80, "Policy all leaves it to the routing table", "sends it over"},
+		{"203.0.113.1", "192.168.1.5", "", 80, "Policy in matches", "sends it over"},
+	} {
+		r, err := Policy(c, nil, sys, Question{Source: netip.MustParseAddr(x.from), Destination: netip.MustParseAddr(x.to), Protocol: "tcp", Port: x.port, Dscp: x.dscp})
+		if steps := strings.Join(r.Steps, "\n"); err != nil || r.Action != "allow" || !strings.Contains(steps, x.want) || strings.Contains(steps, x.not) {
+			t.Errorf("%+v: %+v %v", x, r, err)
+		}
+	}
+}
+
 func TestPolicyWithNatConditions(t *testing.T) {
 	c := model.Config{
 		Zones:     []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
