@@ -103,7 +103,7 @@ has a shell. Passwords in it are encrypted with `/var/lib/kvguard/secret.key`, w
 
 ### Make a copy
 
-On the page **History**, choose **Download a backup** and give it a password of at least 10
+On the page **History**, choose **Download backup** and give it a password of at least 10
 characters. It protects the passwords and keys in the file, and with it the file works on any
 firewall, also after a new installation. Without a password, only this firewall can read them.
 
@@ -122,7 +122,7 @@ an event for [notifications](notifications.md).
 
 === "Web interface"
 
-    **System › Backups**: **Add place**. **Store a copy now** tries it, also before the commit.
+    **System › Backups**: **Add place**. **Back up now** tries it, also before the commit.
 
     ![A place for copies](images/gui/configuration/backups+nas.png)
 
@@ -229,7 +229,7 @@ have to sign in again.
 
 ### Use a copy
 
-On the page **History**, choose **Load a file**. It goes into the draft, so you see the differences before
+On the page **History**, choose **Import**. It goes into the draft, so you see the differences before
 you commit. In configuration mode of `kvguard -connect`, `load <file>` and `show | compare` do the same.
 
 ### Edit it on the firewall
@@ -260,7 +260,7 @@ The API is described in [API](reference/api.md). Make a token for the program:
 
 === "Web interface"
 
-    **Your account**, at the bottom of the menu: enter a name under **API tokens** and choose **Make token**. It is shown only once.
+    **Your account**, at the bottom of the menu: enter a name under **API tokens** and choose **Create token**. It is shown only once.
 
     ![Make a token](images/gui/configuration/account~api-tokens.png)
 

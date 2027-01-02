@@ -81,7 +81,7 @@ function Live() {
               <Cell sort={x.started} className="whitespace-nowrap">{when(x.started)}</Cell>
               <Cell className="w-0 py-1">
                 <Button look="danger" disabled={end.isPending} onClick={() => end.mutate(x.id)}>
-                  End
+                  Disconnect
                 </Button>
               </Cell>
             </tr>

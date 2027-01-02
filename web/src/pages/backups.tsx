@@ -116,7 +116,7 @@ export function SignIn({ name, workloads, onClose }: { name: string; /** The pla
         <div className="flex justify-end gap-2">
           {error && (
             <Button type="button" onClick={() => (setCode(""), finish.reset(), begin.mutate(undefined))}>
-              Begin again
+              Start over
             </Button>
           )}
           {to?.returnsCode && !done ? (
@@ -161,7 +161,7 @@ export function Backups() {
             <div className="flex flex-wrap gap-2">
               {(!isCloud(i) || Boolean(i.token)) && (
                 <Button className="whitespace-nowrap" disabled={!manage || copy.isPending || scope.kind === "shared"} onClick={() => copy.mutate(String(i.name))}>
-                  Store a copy now
+                  Back up now
                 </Button>
               )}
               {isCloud(i) && (

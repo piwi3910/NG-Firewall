@@ -131,7 +131,7 @@ object.
 
 === "Web interface"
 
-    **Users and devices › Devices**: the pencil next to the device, or **Correct what it is** on the map. Choose the first entry of
+    **Users and devices › Devices**: the pencil next to the device, or **Edit** on the map. Choose the first entry of
     each menu to go back to what the firewall finds out.
 
     ![The kind of a named device](images/gui/devices/devices+kitchen-screen.png)

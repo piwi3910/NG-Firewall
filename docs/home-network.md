@@ -445,7 +445,7 @@ and use it as `upstream`.
 
 === "Web interface"
 
-    **Alerts and automation › Notifications**: **Add channel**. **Send a test** in the list tries it.
+    **Alerts and automation › Notifications**: **Add channel**. **Send test** in the list tries it.
 
     ![An alert by mail](images/gui/home-network/notifications+me.png)
 

@@ -34,7 +34,7 @@ function Screen({ onExit }: { onExit: () => void }) {
         <Notice tone="warn">
           <div className="flex flex-wrap items-center gap-3">
             <span className="flex-1">{text}</span>
-            <Button onClick={again}>Connect again</Button>
+            <Button onClick={again}>Reconnect</Button>
           </div>
         </Notice>
       )}
@@ -119,7 +119,7 @@ export function TerminalWindow() {
         <div className="m-auto space-y-3 text-center">
           <p>You left the command line.</p>
           <Button look="main" onClick={() => setOver(false)}>
-            Open it again
+            Reopen
           </Button>
         </div>
       ) : (
