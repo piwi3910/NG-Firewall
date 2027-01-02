@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
-import { type Field, flatten, Input, type Item, unflatten, same } from "../form";
+import { type Field, flatten, Input, type Item, PartOf, unflatten, same } from "../form";
 import type { About } from "../help";
 import { Lines, wholeLine } from "../lines";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
@@ -151,6 +151,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
         }}
       >
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
+        <PartOf value={part.key}>
         <Lines fields={shown}>
           {(f) => (
             <div key={f.key} data-field={f.key} className={wholeLine(f) ? "col-span-full" : "min-w-0"}>
@@ -165,6 +166,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
             </div>
           )}
         </Lines>
+        </PartOf>
       </form>
     </Panel>
   );
