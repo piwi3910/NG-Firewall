@@ -10,6 +10,7 @@ import { KubernetesFile } from "./kubernetes";
 import { moduleNames, State } from "../feature";
 import { bytes, Cell, Notice, PageHead, Panel, Table } from "../ui";
 import { addressAsIp, addressColumn, descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
+import { containerDevices } from "./hostdevices";
 import { ofInterface } from "../networks";
 import { fixedObjects, ports } from "../objects";
 import { live as onFirewall } from "../scope";
@@ -80,6 +81,7 @@ const sharedDirectories: Field = {
   key: "sharedDirectories",
   label: "Shared volumes",
   type: "items",
+  of: "containers.sharedDirectories",
   help: texts.sharedDirectories,
   fields: [
     { key: "path", label: "Mount path", placeholder: "/data" },
@@ -92,6 +94,7 @@ const hosts: Field = {
   key: "hosts",
   label: "Host aliases",
   type: "items",
+  of: "containers.hosts",
   more: true,
   help: texts.hosts,
   fields: [
@@ -159,6 +162,7 @@ export function Containers() {
         { key: "user", label: "User ID (UID)", type: "number", placeholder: "What the image says", help: texts.user },
         { key: "waitFor", label: "Depends on", placeholder: "192.168.50.11:5432", help: texts.waitFor },
         { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Unlimited", help: texts.memoryMb },
+        containerDevices,
         {
           key: "companions",
           label: "Sidecar containers",
@@ -166,7 +170,7 @@ export function Containers() {
           more: true,
           help: texts.companions,
           fresh: { name: "", image: "" },
-          entry: "companion",
+          of: "containers.companions",
           fields: [
             { key: "name", label: "Name", placeholder: "db", help: texts.companionName },
             { key: "image", label: "Image", placeholder: "docker.io/library/mongo:8.0.40", help: texts.image },
@@ -176,6 +180,7 @@ export function Containers() {
             { key: "arguments", label: "Command arguments", type: "list", help: texts.arguments },
             { key: "once", label: "Init container", type: "check", help: texts.once },
             ...rare,
+            containerDevices,
             environment,
           ],
         },

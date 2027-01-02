@@ -119,6 +119,8 @@ func AppPort(a api.PortalApp) int {
 		return *a.Port
 	case AppKind(a) == api.PortalAppKindVnc:
 		return 5900
+	case AppKind(a) == api.PortalAppKindRdp:
+		return 3389
 	case a.ServerTls != nil && *a.ServerTls != "" && *a.ServerTls != api.PortalAppServerTlsNone:
 		return 443
 	}
@@ -304,7 +306,7 @@ func (v *checker) portal() {
 	if len(Str(p.Title)) > 60 {
 		v.add(where("title"), "Use up to 60 letters")
 	}
-	if runs && strings.EqualFold(host, c.System.Hostname) || host != "" && strings.HasPrefix(strings.ToLower(Str(c.SignIn.Url))+"/", "https://"+host+"/") {
+	if runs && strings.EqualFold(host, c.System.Hostname) || host != "" && strings.EqualFold(webHost(c), host) {
 		v.add(where("hostName"), "The web interface of the firewall has this name. Give the portal another one")
 	}
 	if b, on := Bastion(c); runs && on && *b.Port == *p.Port && slices.ContainsFunc(List(p.From), func(z string) bool { return slices.Contains(List(b.From), z) }) {
@@ -325,6 +327,13 @@ func (v *checker) portal() {
 			v.add(q("port"), "The port must be between 1 and 65535")
 		}
 		v.portalAddress(a.Address, q("address"))
+		if AppKind(a) != api.PortalAppKindRdp {
+			for f, set := range map[string]bool{"files": Bool(a.Files), "withoutNla": Bool(a.WithoutNla)} {
+				if set {
+					v.add(q(f), "Only a screen with RDP has this")
+				}
+			}
+		}
 		switch AppKind(a) {
 		case api.PortalAppKindWebsite:
 			if t := a.ServerTls; t != nil && *t != "" && !t.Valid() {
@@ -336,7 +345,7 @@ func (v *checker) portal() {
 			if x := Str(a.Path); x != "" && !healthRE.MatchString(x) {
 				v.add(q("path"), "%q is not a path, such as /admin", x)
 			}
-		case api.PortalAppKindVnc:
+		case api.PortalAppKindVnc, api.PortalAppKindRdp:
 			for f, set := range map[string]bool{"hostName": Str(a.HostName) != "", "path": Str(a.Path) != "", "serverTls": a.ServerTls != nil && *a.ServerTls != ""} {
 				if set {
 					v.add(q(f), "Only a website has this")

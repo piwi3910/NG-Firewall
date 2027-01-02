@@ -139,11 +139,13 @@ func (n *nft) bandwidths(zones map[string]api.Zone) {
 		n.line("  }")
 	}
 
-	if ps, shaped := PrioritizedBandwidths(n.c), ActiveShaping(n.c); len(ps) > 0 && len(shaped) > 0 {
-		var ifs []string
-		for _, s := range shaped {
-			ifs = append(ifs, s.Interface)
-		}
+	// Traffic into a tunnel to another site needs its priority too, which goes on the
+	// outside of its packets, see internal/sdwan/class.go.
+	ifs := linkNames(n.c, func(model.OverlayLink) bool { return true })
+	for _, s := range ActiveShaping(n.c) {
+		ifs = append(ifs, s.Interface)
+	}
+	if ps := PrioritizedBandwidths(n.c); len(ps) > 0 && len(ifs) > 0 {
 		n.line("  chain bandwidth_priority {")
 		n.line("    type filter hook postrouting priority srcnat + 11; policy accept;")
 		n.line("    oifname != %s accept", quoted(ifs))

@@ -6,6 +6,7 @@ import { client, type Config, samePath, take, useAction, useDraft, useEdit, useR
 import { CollectionPage, Words } from "../collection";
 import { Feature, turn } from "../feature";
 import type { Field, Item } from "../form";
+import { domainLists } from "../known";
 import { Making, making } from "../making";
 import { fixedObjects } from "../objects";
 import type { components } from "../schema";
@@ -318,7 +319,7 @@ const suspicious: Field[] = [
     help: texts.suspiciousAction,
   },
   { key: "suspicious.hours", label: "Block duration (hours)", type: "number", placeholder: "24", help: texts.suspiciousHours, show: (i) => i["suspicious.action"] === "block" },
-  { key: "suspicious.ignore", label: "Detection exceptions", type: "list", placeholder: "example.com", help: texts.suspiciousIgnore, show: (i) => i["suspicious.action"] !== "off" },
+  { key: "suspicious.ignore", label: "Detection exceptions", type: "list", placeholder: "example.com", options: domainLists, help: texts.suspiciousIgnore, show: (i) => i["suspicious.action"] !== "off" },
 ];
 
 /** Devices that no list would find. */
@@ -331,7 +332,7 @@ function Finds() {
   return (
     <Panel title="Detections, last 30 days">
       {error && <Notice tone="bad">{error.message}</Notice>}
-      <Table sorts head={["Device", "Detection", "Last seen", ""]} empty="No device did anything suspicious.">
+      <Table sorts head={["Device", "Detection", "Last seen", ""]} empty="No suspicious activity.">
         {(found.data ?? []).map((f) => (
           <tr key={`${f.device} ${f.domain}`}>
             <Cell className="font-mono">{f.device}</Cell>
@@ -371,7 +372,7 @@ function Finds() {
 }
 
 const exceptions: Field[] = [
-  { key: "allow", label: "Never block", type: "list", placeholder: "example.com", help: texts.allow },
+  { key: "allow", label: "Never block", type: "list", placeholder: "example.com", options: domainLists, help: texts.allow },
   {
     key: "answer",
     label: "Block response", help: texts.answer,
@@ -412,8 +413,8 @@ function OwnLists() {
       name="dnsFilter.lists"
       title="Custom lists"
       about={texts.customLists}
-      noun="list"
-      empty="No lists of your own. The categories above do not need any."
+      noun="custom list"
+      empty="No custom lists."
       fresh={() => ({ name: "", kind: "block", url: "" })}
       columns={[
         {
@@ -542,7 +543,7 @@ export function DnsGroups() {
       title="Device groups"
       about={texts.deviceGroups}
       noun="device group"
-      empty="No groups. The rules for everyone count for each device."
+      empty="No device groups. The default rules apply to all devices."
       fresh={() => ({ name: "", networks: [] })}
       columns={[
         nameColumn,
@@ -566,7 +567,7 @@ export function DnsGroups() {
           help: texts.categories,
         },
         { key: "lists", label: "Custom lists", help: texts.lists, type: "list", only: true, any: "None", options: ownLists },
-        { key: "allow", label: "Never block", type: "list", placeholder: "example.com", help: texts.allow2 },
+        { key: "allow", label: "Never block", type: "list", placeholder: "example.com", options: domainLists, help: texts.allow2 },
         ...safeSearch,
       ]}
     >

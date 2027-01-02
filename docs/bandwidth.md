@@ -18,7 +18,7 @@ download program on the NAS marks with `cs1`, and lets everything else go first:
 === "Web interface"
 
     1. **Policies and objects › Traffic shaping**, part **Bufferbloat control (SQM)**: **Add SQM interface** and enter both rates.
-    2. On the same page: **Add bandwidth**.
+    2. On the same page: **Add traffic shaper**.
     3. **Policies and objects › Policies**: **Add policy** with the action **Continue**.
     4. Below **Add**, choose **Traffic shaping** and **Match DSCP**.
     5. **Save to draft** puts it above the policies that allow or deny. Then **Review and commit**.
@@ -146,6 +146,8 @@ bandwidth of a policy both counted, and now the first policy does.
 - **Priority** counts while a shaped connection is full, in both directions: `low` for downloads,
   `high` for video, `highest` for calls. Without one, the marks in the packets decide. It needs
   [bufferbloat control](#bufferbloat-control-sqm) on the WAN interface.
+- **SD-WAN**: a [steering rule](sd-wan.md#steer-by-tag-and-traffic-shaper) chooses the lines for a bandwidth, and its priority
+  also counts [inside tunnels between sites](sd-wan.md#qos-in-tunnels).
 - **DSCP values** are read from the first packet of a connection. To write marks, use a [tag](tags.md) with `dscp`.
 - **Limits drop** what is too fast, which makes programs slow down. Some dropped packets are normal.
   Nothing reserves a minimum speed.

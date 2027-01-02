@@ -88,11 +88,13 @@ func overlayAddress(key string, hub, line, remote int) netip.Addr {
 	return netip.AddrFrom16(b)
 }
 
+// SdwanPorts gives the first UDP port of tunnels between sites, and how many there are.
+func SdwanPorts(c Config) (first, n int) {
+	return or(Sdwan(c).Port, sdwanPort), (sdwanHubs + 1) * sdwanLines * sdwanLines
+}
+
 func overlayPort(c Config, hub, line, remote int) int {
-	base := sdwanPort
-	if p := Sdwan(c).Port; p != nil {
-		base = *p
-	}
+	base, _ := SdwanPorts(c)
 	return base + (hub*sdwanLines+line-1)*sdwanLines + remote - 1
 }
 
@@ -321,7 +323,7 @@ func (v *checker) sdwan() {
 		case i.Name == "":
 		case vrfOf[i.Name] != "":
 			v.add(p("interface"), "%s is in VRF %s. Lines work only in the main routing table", i.Name, vrfOf[i.Name])
-		case i.Type == api.InterfaceTypeTailscale || i.Type == api.InterfaceTypeCloudflared:
+		case Joined(i.Type) || Publisher(i.Type):
 			v.add(p("interface"), "%s cannot take traffic for other networks", i.Name)
 		case i.Type == api.InterfaceTypeMobile && Bool(Mobile(i).OnDemand):
 			v.add(p("interface"), "%s connects only on demand, and a line must always be connected to be measured. Turn off on-demand for it", i.Name)
@@ -366,6 +368,7 @@ func (v *checker) sdwan() {
 	}
 	v.sdwanSites(s)
 	v.steeredRoutes(lines, qualities)
+	v.steering(lines, qualities)
 	if n := pathCount(v.c); n > MaxPaths {
 		v.add(at("sdwan"), "Lines, tunnels and policy routes together need %d ways out, and %d are possible. Use fewer lines or hubs", n, MaxPaths)
 	}
@@ -447,7 +450,7 @@ func (v *checker) sdwanSites(s api.Sdwan) {
 			}
 		}
 	}
-	ports := map[int]bool{TailscalePort: true, 4500: true}
+	ports := map[int]bool{TailscalePort: true, ZerotierPort: true, 4500: true}
 	for _, i := range v.c.Interfaces {
 		if p := Wireguard(i).ListenPort; p != nil {
 			ports[*p] = true
@@ -466,15 +469,38 @@ func (v *checker) sdwanSites(s api.Sdwan) {
 	}
 }
 
+// choosesLines checks the lines, the hub and the quality that r names.
+func (v *checker) choosesLines(r api.PolicyRoute, lines map[string]api.SdwanLine, qualities map[string]api.SdwanQuality, p func(string) []string) {
+	refs(v, lines, "SD-WAN line", List(r.Lines), p("lines"))
+	if q := Str(r.Quality); q != "" {
+		ref(v, qualities, "quality", q, p("quality"))
+	}
+	n := Str(r.Site)
+	if n == "" {
+		return
+	}
+	sites := byKey(List(Sdwan(v.c).Sites), func(s api.SdwanSite) string { return s.Name })
+	ref(v, sites, "site", n, p("site"))
+	if x, ok := sites[n]; ok && Int(x.Hub) == 0 {
+		v.add(p("site"), "%s is not a hub. Only a hub passes on traffic", n)
+	} else if n == Str(Sdwan(v.c).Name) {
+		v.add(p("site"), "%s is this firewall", n)
+	}
+	for _, l := range LinesOf(v.c, r) {
+		if l.Number == nil && len(List(r.Lines)) > 0 {
+			v.add(p("lines"), "Line %s has no number, so it has no tunnels to other sites", l.Name)
+		}
+	}
+}
+
 // steeredRoutes checks the policy routes that choose between lines.
 func (v *checker) steeredRoutes(lines map[string]api.SdwanLine, qualities map[string]api.SdwanQuality) {
-	sites := byKey(List(Sdwan(v.c).Sites), func(s api.SdwanSite) string { return s.Name })
 	for _, r := range List(v.c.PolicyRoutes) {
-		p := func(f string) []string { return at("policyRoutes", r.Name, f) }
-		refs(v, lines, "SD-WAN line", List(r.Lines), p("lines"))
-		if q := Str(r.Quality); q != "" {
-			ref(v, qualities, "quality", q, p("quality"))
+		if SteeringOf(r) != "" {
+			continue // checked with its rule
 		}
+		p := func(f string) []string { return at("policyRoutes", r.Name, f) }
+		v.choosesLines(r, lines, qualities, p)
 		if r.Prefer != nil && !r.Prefer.Valid() {
 			v.add(p("prefer"), "%q is not a way to choose", *r.Prefer)
 		}
@@ -488,19 +514,6 @@ func (v *checker) steeredRoutes(lines map[string]api.SdwanLine, qualities map[st
 		if zoneVrf(v.c, r.From) != "" {
 			v.add(p("from"), "Zone %s is in a VRF. SD-WAN works only in the main routing table", r.From)
 		}
-		if n := Str(r.Site); n != "" {
-			ref(v, sites, "site", n, p("site"))
-			if x, ok := sites[n]; ok && Int(x.Hub) == 0 {
-				v.add(p("site"), "%s is not a hub. Only a hub passes on traffic", n)
-			} else if n == Str(Sdwan(v.c).Name) {
-				v.add(p("site"), "%s is this firewall", n)
-			}
-			for _, l := range LinesOf(v.c, r) {
-				if l.Number == nil && len(List(r.Lines)) > 0 {
-					v.add(p("lines"), "Line %s has no number, so it has no tunnels to other sites", l.Name)
-				}
-			}
-		}
 	}
 }
 
@@ -510,7 +523,7 @@ func pathCount(c Config) int {
 	links := len(Overlay(c))
 	n := len(SdwanLines(c)) + links
 	for _, r := range List(c.PolicyRoutes) {
-		all := len(List(r.Destinations)) > 0
+		all := Replaces(r)
 		switch {
 		case Bool(r.Disabled) || Bool(r.Normal):
 		case !Steered(r):

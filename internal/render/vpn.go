@@ -100,7 +100,7 @@ func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 	for _, i := range c.Interfaces {
 		switch {
 		case i.Type == api.InterfaceTypeCloudflared:
-			own, program, ok := model.CloudflaredAddress(i)
+			own, program, ok := model.PublisherAddress(i)
 			if !ok {
 				continue
 			}
@@ -152,6 +152,10 @@ func vpnInput(c model.Config) []string {
 		switch i.Type {
 		case api.InterfaceTypeTailscale:
 			out = append(out, fmt.Sprintf("udp dport %d accept", model.TailscalePort))
+		case api.InterfaceTypeZerotier:
+			if rule := fmt.Sprintf("udp dport %d accept", model.ZerotierPort); !slices.Contains(out, rule) {
+				out = append(out, rule)
+			}
 		case api.InterfaceTypeWireguard:
 			if p := model.Wireguard(i).ListenPort; p != nil {
 				out = append(out, fmt.Sprintf("udp dport %d accept", *p))
@@ -509,4 +513,24 @@ func tunnelSource(c model.Config, i api.Interface, dst netip.Prefix) string {
 		}
 	}
 	return ""
+}
+
+// OffloadIPsec lets the network card encrypt the tunnels in files. What a card cannot
+// do, the processor does. Only for machines with such a card, because tunnels connect
+// again when their file changes.
+func OffloadIPsec(files map[string]File) {
+	for name, f := range files {
+		if !strings.HasPrefix(name, IPsecDir+"/"+IPsecPrefix) {
+			continue
+		}
+		var b strings.Builder
+		for l := range strings.Lines(f.Content) {
+			b.WriteString(l)
+			if before, _, ok := strings.Cut(l, "esp_proposals = "); ok && strings.TrimSpace(before) == "" {
+				b.WriteString(before + "hw_offload = auto\n")
+			}
+		}
+		f.Content = b.String()
+		files[name] = f
+	}
 }

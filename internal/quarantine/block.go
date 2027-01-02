@@ -53,8 +53,8 @@ func (m *Manager) Failed(from string) {
 	m.mu.Lock()
 	b, on := model.BlockAttackers(m.c)
 	m.mu.Unlock()
-	if a, err := parseSender(from); err == nil && on && model.Blocks(b, api.BlockAttackersReasonsSignIn) {
-		m.Report(Finding{Addr: a, Reason: SignIn, Text: "Repeated failed sign-ins", quiet: true, block: true})
+	if a, err := parseSender(from); err == nil {
+		m.Report(Finding{Addr: a, Reason: SignIn, Text: "Repeated failed sign-ins to the firewall", quiet: true, block: on && model.Blocks(b, api.BlockAttackersReasonsSignIn)})
 	}
 }
 

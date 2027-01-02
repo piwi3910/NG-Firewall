@@ -5,7 +5,7 @@ import { Feature, turn } from "../feature";
 import type { Field } from "../form";
 import { live as onFirewall, scope } from "../scope";
 import { Button, bytes, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { names } from "./collections";
+import { addressObjects } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/behaviour";
 
@@ -23,7 +23,7 @@ const settings: Field[] = [
     help: texts.checks,
   },
   { key: "learnDays", label: "Learning period (days)", type: "number", placeholder: "7", help: texts.learnDays },
-  { key: "exceptions", label: "Exceptions", type: "list", only: true, options: names("addresses"), help: texts.exceptions },
+  { key: "exceptions", label: "Exceptions", type: "list", only: true, options: addressObjects, help: texts.exceptions },
 ];
 
 const kinds = { country: "New country", volume: "Upload volume", scan: "Host or port scan" };
@@ -119,7 +119,7 @@ export function Behaviour() {
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
   const on = config.behaviour?.enabled;
-  const reacts = config.quarantine?.enabled ? (config.quarantine.reasons ?? []).filter((r) => r in kinds) : [];
+  const reacts = config.quarantine?.enabled ? [...new Set((config.quarantine.rules ?? []).filter((r) => !r.disabled && r.action !== "alert").flatMap((r) => r.triggers))].filter((t) => t in kinds) : [];
   return (
     <>
       <PageHead title="Behaviour analytics" about={texts.behaviourAnalytics} />
@@ -139,7 +139,7 @@ export function Behaviour() {
           </Notice>
         )}
         <p className="text-sm text-soft">
-          {reacts.length ? `Quarantine cuts a device off for: ${reacts.join(", ")}. ` : "A device is not cut off for it. To change that, add country, volume or scan to what puts a device in quarantine. "}
+          {reacts.length ? `Quarantine rules act on: ${reacts.join(", ")}. ` : "No quarantine rule acts on it. To change that, add a rule with the trigger country, volume or scan. "}
           <Link to="/quarantine" className="text-link">
             Open quarantine
           </Link>

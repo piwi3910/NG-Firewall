@@ -12,6 +12,7 @@ export const texts = {
       "- Fail closed: policies that scan allow no web traffic",
   },
   maxSize: { doc: "malware-scanning#settings", text: "Maximum file size in MB, 1 to 1000. The default is 100. Larger files pass without a scan. A higher limit needs more memory and delays downloads." },
-  exceptHosts: { doc: "malware-scanning#settings", text: "Domains whose downloads are not scanned, such as `example.com` with all subdomains. For trusted sources with large files." },
-  ports: { doc: "malware-scanning#settings", text: "Ports on which unencrypted HTTP is expected. Empty uses 80 and 8080. The ones for TLS are set under SSL inspection." },
+  exceptFileTypes: { doc: "malware-scanning#settings", text: "File type objects that are passed without a scan, such as disk images or video. Saves time on large files. A file must have the name and the content of the type, so a program named `film.mp4` is still scanned." },
+  exceptHosts: { doc: "malware-scanning#settings", text: "Domains whose downloads are not scanned, such as `example.com` with all subdomains. For trusted sources with large files. Domain lists work too." },
+  ports: { doc: "malware-scanning#settings", text: "Ports on which unencrypted HTTP is expected. Ports, ranges and services such as `http`. Empty uses 80 and 8080. The ones for TLS are set under SSL inspection." },
 } satisfies Record<string, Topic>;

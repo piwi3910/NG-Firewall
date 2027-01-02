@@ -12,6 +12,7 @@ import { MachineScreen } from "../screen";
 import { live as onFirewall, scope } from "../scope";
 import { bytes, Button, Dialog, Notice } from "../ui";
 import { addressAsIp, addressColumn, descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
+import { machineDevices } from "./hostdevices";
 import { texts } from "../texts/machines";
 
 const sizeField: Field = { key: "sizeGb", label: "Size (GB)", help: texts.sizeGb, type: "number" };
@@ -89,6 +90,7 @@ export function VirtualMachines() {
         { key: "cpus", label: "vCPUs", help: texts.cpus, type: "number" },
         { key: "memoryMb", label: "Memory (MB)", type: "number", help: texts.memoryMb },
         { key: "diskGb", label: "Disk (GB)", type: "number", help: texts.diskGb },
+        machineDevices,
         { key: "image", label: "Disk image", placeholder: "https://…/debian-13-generic-amd64.qcow2", help: texts.image },
         { key: "installer", label: "Installer ISO", placeholder: "https://…/installer.iso", help: texts.installer },
         { key: "login", label: "Initial user (cloud-init)", placeholder: "admin", help: texts.login },
@@ -96,7 +98,7 @@ export function VirtualMachines() {
         { key: "sshKeys", label: "SSH authorized keys", type: "paragraphs", more: true, placeholder: "ssh-ed25519 AAAA… me", help: texts.sshKeys },
         { key: "setup", label: "Cloud-init user data", type: "file", more: true, help: texts.setup },
         {
-          key: "disks", label: "Additional disks", help: texts.disks, type: "items", more: true, fresh: { name: "", sizeGb: 20 }, entry: "disk",
+          key: "disks", label: "Additional disks", help: texts.disks, type: "items", more: true, fresh: { name: "", sizeGb: 20 }, of: "virtualMachines.disks",
           fields: [{ key: "name", label: "Name", help: texts.name3, placeholder: "data" }, sizeField],
         },
         {

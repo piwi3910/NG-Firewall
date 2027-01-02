@@ -6,10 +6,13 @@ import { renderSVG } from "uqr";
 import { client, type Config, home, take, useAction, useDraft, useRights } from "../api";
 import { Feature, type Mode, passing, PolicyModes, turn } from "../feature";
 import type { Field } from "../form";
+import { domainLists } from "../known";
 import { making } from "../making";
 import { scope, live as onFirewall } from "../scope";
+import { tcpOptions } from "../services";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { names } from "./collections";
+import { webOrigin } from "../webport";
+import { addressObjects } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/decryption";
 
@@ -22,7 +25,7 @@ const settings: Field[] = [
     options: () => [{ value: "deny", label: "Fail closed: block" }],
     help: texts.onFailure,
   },
-  { key: "ports", label: "TLS ports", type: "list", placeholder: "443", help: texts.ports },
+  { key: "ports", label: "TLS ports", type: "list", placeholder: "443", options: tcpOptions, help: texts.ports },
 ];
 
 const authority: Field = {
@@ -35,8 +38,8 @@ const authority: Field = {
 };
 
 const exceptions: Field[] = [
-  { key: "exceptHosts", label: "Excluded domains", type: "list", placeholder: "example.com", help: texts.exceptHosts },
-  { key: "exceptAddresses", label: "Excluded addresses", type: "list", only: true, options: names("addresses"), help: texts.exceptAddresses },
+  { key: "exceptHosts", label: "Excluded domains", type: "list", placeholder: "example.com", options: domainLists, help: texts.exceptHosts },
+  { key: "exceptAddresses", label: "Excluded addresses", type: "list", only: true, options: addressObjects, help: texts.exceptAddresses },
   {
     key: "decryptAll",
     label: "Ignore the built-in exclusion list",
@@ -125,14 +128,14 @@ export function Decryption() {
   const { config } = draft.data;
   const s = live.data;
   const shared = scope.kind === "shared";
-  const used = passing(config).filter((p) => (p.tls || p.ai || p.companyAccounts) && !p.disabled);
+  const used = passing(config).filter((p) => (p.tls || p.ai || p.tenantRestriction) && !p.disabled);
   const opens = used.filter((p) => p.tls === "open");
   const servers = used.some((p) => p.tls === "own-servers");
   const on = !!config.decryption?.enabled;
   const way: Way = !on ? "off" : opens.length ? "open" : "check";
   const inspects = !!config.ips?.enabled || !!config.antivirus?.enabled;
   const count = (n?: number) => (s?.running ? (n ?? 0).toLocaleString() : "—");
-  const page = scope.kind === "firewall" ? "https://<that firewall>/certificate" : `${location.origin}/certificate`;
+  const page = scope.kind === "firewall" ? `${webOrigin("<that firewall>", config.system.webPort)}/certificate` : `${location.origin}/certificate`;
   return (
     <>
       <PageHead

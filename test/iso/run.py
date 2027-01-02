@@ -84,10 +84,39 @@ def wait(what, f, seconds):
     raise RuntimeError("timed out waiting for " + what)
 
 
+port = 4443  # where the last answer came from
+
+
+def web_port():
+    """4443, or 443 in versions before 2027, which some updates start from or go back to."""
+    global port
+    for p in (port, 443 if port == 4443 else 4443):
+        try:
+            socket.create_connection(("192.168.1.1", p), 3).close()
+        except OSError:
+            continue
+        port = p
+        return p
+    # A longer wait could last over a restart. The next system does not know the session.
+    raise OSError("the web interface does not answer")
+
+
 def api(method, path, body=None, token=None):
+    global port
+    try:
+        return ask(web_port(), method, path, body, token)
+    except RuntimeError as e:
+        # Newer versions lead from 443 to their own port.
+        if port != 443 or ": 308 " not in str(e):
+            raise
+        port = 4443
+        return ask(port, method, path, body, token)
+
+
+def ask(port, method, path, body, token):
     ctx = ssl._create_unverified_context()
     # A commit with several tunnels takes long on an emulated processor.
-    c = http.client.HTTPSConnection("192.168.1.1", timeout=20 if SLOW == 1 else 180, context=ctx)
+    c = http.client.HTTPSConnection("192.168.1.1", port, timeout=20 if SLOW == 1 else 180, context=ctx)
     h = {"Content-Type": "application/json"}
     if token:
         h["Authorization"] = "Bearer " + token
@@ -303,10 +332,10 @@ def modules(con, token):
         wait("its IPv6 address", lambda: con.run("ping -6 -c1 -W2 fd00:50::10")[0] == 0, 30)
         wait("a blocked name", lambda: name("ads.example") == "0.0.0.0", 120)
         assert api("GET", "/status/dns-filter", token=token)["filtering"]
-        page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/dns-filter/"], capture_output=True, text=True).stdout
+        page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1:4443/dns-filter/"], capture_output=True, text=True).stdout
         assert "<title>" in page, page[:300]
         wait("an answer of the AI gateway", lambda: "small Bearer real-key [email 1]" in ask_ai(), 120)
-        page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/ai-gateway/?embed=usage"], capture_output=True, text=True).stdout
+        page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1:4443/ai-gateway/?embed=usage"], capture_output=True, text=True).stdout
         assert "<title>" in page, page[:300]
         wait("the signatures", lambda: api("GET", "/status/ips", token=token)["engines"][0]["signatures"] > 10000, 240)
         # So the next start does not prepare them again.
@@ -551,7 +580,7 @@ def hardened(con):
     out = check("ss -Hltnp | grep -v -e '127.0.0' -e '\\[::1\\]'", "nothing listens")
     print(out, flush=True)
     who = set(re.findall(r'users:\(\("([^"]+)"', out))
-    assert who <= {"kvguardd", "sshd", "systemd", "dnsmasq", "haproxy", "charon-systemd", "bgpd", "ospfd", "zebra", "k3s", "tailscaled", "unbound"}, who
+    assert who <= {"kvguardd", "sshd", "systemd", "dnsmasq", "haproxy", "charon-systemd", "bgpd", "ospfd", "zebra", "k3s", "tailscaled", "unbound", "zerotier-one"}, who
     # DNS64 listens everywhere, because questions are redirected to it. Nobody
     # reaches it another way, and unbound listens for nothing else.
     ports = {l.split()[3].rsplit(":", 1)[1] for l in out.splitlines() if '"unbound"' in l}
@@ -619,7 +648,7 @@ def shells(con, token):
     assert "uid=" not in out, out
     code, out = ssh("admin", extra=["-s"], input="", program="ssh")
     assert "uid=" not in out, out
-    code, out = ssh("admin", extra=["-W", "127.0.0.1:443"], input="")
+    code, out = ssh("admin", extra=["-W", "127.0.0.1:4443"], input="")
     assert code != 0, "SSH passes connections on"
     r = subprocess.run(["sftp", "-F", "none", "-i", key, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-b", "-", "admin@192.168.1.1"],
                        input="get /etc/passwd /dev/null\n", capture_output=True, text=True, timeout=60 * SLOW)
@@ -667,7 +696,7 @@ def upload(name, token):
     print(f"update: {name}", flush=True)
     before = api("GET", "/status/updates", token=token)
     out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", name if os.path.exists(name) else os.path.join(args.patches or args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
-                          "-H", "Content-Type: application/octet-stream", "https://192.168.1.1/api/v1/updates/file"], capture_output=True, text=True)
+                          "-H", "Content-Type: application/octet-stream", f"https://192.168.1.1:{web_port()}/api/v1/updates/file"], capture_output=True, text=True)
     assert out.returncode == 0 and json.loads(out.stdout)["newer"], out.stdout + out.stderr
     return before
 
@@ -1178,6 +1207,10 @@ def upgrade(con, token, vm):
     assert not s["last"]["undone"], s
     new = kept(token)
     assert new != old and state(s) == {"running": new, "previous": old}, s
+    # Earlier versions had the web interface on port 443, which now leads to its own.
+    assert web_port() == 4443, "the web interface has no port of its own"
+    led = subprocess.run(["curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code} %{redirect_url}", "https://192.168.1.1/system"], capture_output=True, text=True).stdout
+    assert led == "308 https://192.168.1.1:4443/system", led
     code, out = con.run("grep -c nomodeset /etc/kvguard/cmdline; findmnt -no SOURCE /var/lib/kvguard && findmnt -no SOURCE /var/lib/kvguard-dns && findmnt -no SOURCE /var/lib/kvguard-volumes && ! grep -E '^[^#].* /var/lib/ngfw' /etc/fstab && ! systemctl list-units --plain --no-legend 'ngfw*' | grep . && ! ls -d /var/lib/ngfw-*.old 2>/dev/null && ls /var/log/kvguard/")
     assert code == 0, "the firewall did not move to the new names: " + out
     print(f"updated from {old} to {new}", con.run("cat /proc/cmdline; efibootmgr; ls -l /boot/efi/EFI/*")[1], flush=True)
@@ -1298,8 +1331,9 @@ def main():
             qemu.secure = True
         vm = qemu(drives=both)
         code = wait("the setup code on the login screen", lambda: re.search(r"first sign-in: (\w+)", log()), 900)[1]
-        assert "https://192.168.1.1" in log(), "the login screen does not show the address"
         api_up = wait("the web interface", lambda: api("GET", "/setup"), 60)
+        at = "https://192.168.1.1" + ("" if web_port() == 443 else ":4443")
+        assert re.search(re.escape(at) + r"\s", log()), "the login screen does not show the address"
         print(f"ready in {time.time() - start:.0f} seconds", flush=True)
         assert api_up["required"] is True
         api("POST", "/setup", {"code": code, "password": ADMIN})
@@ -1454,8 +1488,13 @@ def main():
             # Neither gets out: nothing answers there, and the zone has no policy.
             {"name": "ts0", "type": "tailscale", "mode": "none", "tailscale": {"serverUrl": "http://192.168.1.2:9"}},
             {"name": "cf0", "type": "cloudflared", "mode": "static", "addresses": ["10.255.77.1/30"], "cloudflared": {"token": base64.b64encode(json.dumps(
-                {"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()}}]
-        draft["config"]["zones"].append({"name": "vpn", "interfaces": ["vpn0", "site0", "users0", "ovpn0", "ts0", "cf0"], "access": ["dns"]})
+                {"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()}},
+            {"name": "zt0", "type": "zerotier", "mode": "none", "zerotier": {"networkId": "8056c2e21c000001", "networks": ["10.147.17.0/24"]}},
+            {"name": "pg0", "type": "pangolin", "mode": "static", "addresses": ["10.255.78.1/30"], "pangolin": {
+                "endpoint": "https://192.168.1.2:9", "siteId": "testsite", "secret": "testsecret"}},
+            {"name": "ng0", "type": "ngrok", "mode": "static", "addresses": ["10.255.79.1/30"], "ngrok": {
+                "authtoken": "testtoken1", "endpoints": [{"name": "web", "address": "192.168.1.1", "port": 80}]}}]
+        draft["config"]["zones"].append({"name": "vpn", "interfaces": ["vpn0", "site0", "users0", "ovpn0", "ts0", "cf0", "zt0", "pg0", "ng0"], "access": ["dns"]})
         # Plain tunnels, a VRF, a policy route and routing protocols.
         far = {"remote": "192.168.1.2", "local": "192.168.1.1"}
         draft["config"]["interfaces"] += [
@@ -1485,6 +1524,9 @@ def main():
                         "systemctl is-active kvguard-openvpn@ovpn0 && ip addr show ovpn0 | grep 10.10.0.1/24", "ps -o user= -C openvpn | grep -vx root",
                         "systemctl is-active kvguard-tailscale && ip link show ts0", "systemctl restart systemd-networkd; sleep 3; ip rule | grep 'lookup 52'",
                         "ip netns exec kvguard-cloudflared ping -c 1 -W 2 10.255.77.1 || ping -c 1 -W 2 10.255.77.2", "journalctl -b -u kvguard-cloudflared | grep 'Starting tunnel'",
+                        "ip netns exec kvguard-pangolin ping -c 1 -W 2 10.255.78.1 || ping -c 1 -W 2 10.255.78.2", "journalctl -b -u kvguard-pangolin | grep 'Newt version'",
+                        "ip netns exec kvguard-ngrok ping -c 1 -W 2 10.255.79.1 || ping -c 1 -W 2 10.255.79.2", "journalctl -b -u kvguard-ngrok | grep 'cannot connect to ngrok'",
+                        "systemctl is-active kvguard-zerotier && ss -Hlunp | grep ':9993 .*zerotier-one'",
                         "ip -d link show site1 | grep 'gre remote 192.168.1.2'", "ip -d link show vx0 | grep 'master lab'", "ip link show l2tp0",
                         "ip rule | grep 'fwmark.*blackhole'", "ip rule | grep -c 'fwmark.*lookup' | grep -vx 0", "systemctl is-active frr",
                         "vtysh -c 'show bgp summary json' | grep -c '10.40.0.[23]\"' | grep -x 2", "vtysh -c 'show ip ospf interface site1' | grep -i 'is up'",
@@ -1499,6 +1541,8 @@ def main():
             assert code == 0, "FRRouting fills the log: " + con.run("journalctl -b -u frr --since -5s --no-pager | tail -30")[1]
             server = next(x for x in api("GET", "/status/vpn", token=token) if x["interface"] == "ovpn0")
             assert not server.get("error"), f"OpenVPN does not answer: {server}"
+            member = next(x for x in api("GET", "/status/vpn", token=token) if x["interface"] == "zt0")
+            assert member.get("nodeId"), f"ZeroTier does not answer: {member}"
             st = api("GET", "/status", token=token)
             assert not st.get("fault"), st
 

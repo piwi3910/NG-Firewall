@@ -121,7 +121,7 @@ def whole_system():
     machine = ["-M", "virt", "-cpu", "cortex-a72", "-smp", "4", "-m", "2048", "-bios", args.uboot,
                "-drive", f"if=virtio,format=raw,file={W('card.img')}", "-serial", "chardev:ser",
                # With one port, that port is the inside and asks for an address.
-               "-netdev", "user,id=n,hostfwd=tcp:127.0.0.1:18443-:443", "-device", "virtio-net-pci,netdev=n"]
+               "-netdev", "user,id=n,hostfwd=tcp:127.0.0.1:18443-:4443", "-device", "virtio-net-pci,netdev=n"]
     start(*machine)
     wait("U-Boot", lambda: "U-Boot 20" in log())
     wait("the login screen", lambda: " login:" in log())

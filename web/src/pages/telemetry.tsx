@@ -7,7 +7,8 @@ import { Lines, wholeLine } from "../lines";
 import { scope } from "../scope";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { descriptionField, disabledField, nameField, names, offField } from "./collections";
+import { addressObjects, descriptionField, disabledField, nameField, names, offField } from "./collections";
+import { DnsTracing } from "./dns";
 import { fixedObjects } from "../objects";
 import { texts } from "../texts/telemetry";
 
@@ -108,11 +109,12 @@ const openTelemetry: Field[] = [
 const snmp: Field[] = [
   { key: "enabled", label: "SNMP agent", type: "check", help: texts.enabled2 },
   { key: "zones", label: "Allowed source zones", help: texts.zones, type: "list", only: true, options: names("zones"), show: on },
-  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), show: on, help: texts.sources },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: addressObjects, show: on, help: texts.sources },
   {
     key: "users",
     label: "SNMPv3 users",
     type: "items",
+    of: "telemetry.snmp.users",
     show: on,
     help: texts.users,
     fields: [
@@ -282,10 +284,11 @@ export function TelemetryPage() {
       </Panel>
       <div className="mt-4 space-y-4">
         <Settings name="openTelemetry" title="OpenTelemetry" fields={openTelemetry} config={config} />
+        <DnsTracing config={config} />
         <Settings name="snmp" title="SNMP" fields={snmp} config={config} />
         <Panel title="Prometheus" about={{ doc: "telemetry", text: "Scrape endpoint in the Prometheus exposition format. It is reachable from zones with `https` in their management access. The scraper needs an API token as a bearer token. Create one on the page Your account with the role metrics, which can read nothing else." }}>
           <div className="space-y-3 p-4 text-sm">
-                        <p className="font-mono break-all">{scope.kind === "own" ? window.location.origin : "https://<firewall>"}/api/v1/metrics</p>
+              <p className="font-mono break-all">{scope.kind === "own" ? window.location.origin : "https://<firewall>:4443"}/api/v1/metrics</p>
           </div>
         </Panel>
       </div>

@@ -30,6 +30,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflag
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-wifi" ./cmd/kvguard-wifi
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-ptp" ./cmd/kvguard-ptp
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-stp" ./cmd/kvguard-stp
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-bluetooth" ./cmd/kvguard-bluetooth
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza/v3)/LICENSE" "$root/usr/share/doc/kvguard/coraza.txt"
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza-coreruleset/crs/v4)/LICENSE" "$root/usr/share/doc/kvguard/owasp-crs.txt"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C dnsproof build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-dnsproof" .
@@ -47,8 +48,21 @@ install -Dm644 "$(go -C tailscale list -m -f '{{.Dir}}' tailscale.com)/LICENSE" 
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C cloudflared build -trimpath -buildvcs=false \
 	-ldflags "-s -w -X main.Version=kvguard" -o "$root/usr/lib/kvguard/cloudflared" github.com/cloudflare/cloudflared/cmd/cloudflared
 install -Dm644 "$(go -C cloudflared list -m -f '{{.Dir}}' github.com/cloudflare/cloudflared)/LICENSE" "$root/usr/share/doc/kvguard/cloudflared.txt"
+newt=$(go -C pangolin list -m -f '{{.Version}}' github.com/fosrl/newt)
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C pangolin build -trimpath -buildvcs=false \
+	-ldflags "-s -w -X main.newtVersion=${newt#v}" -o "$root/usr/lib/kvguard/newt" github.com/fosrl/newt
+# Its license asks to say where the source is.
+{
+	echo "Newt $newt, the connector of Pangolin, comes unchanged from https://github.com/fosrl/newt/tree/$newt"
+	echo
+	cat "$(go -C pangolin list -m -f '{{.Dir}}' github.com/fosrl/newt)/LICENSE"
+} >"$root/usr/share/doc/kvguard/newt.txt"
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C ngrok build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/kvguard/kvguard-ngrok" .
+install -Dm644 "$(go -C ngrok list -m -f '{{.Dir}}' golang.ngrok.com/ngrok/v2)/LICENSE.txt" "$root/usr/share/doc/kvguard/ngrok.txt"
 # Not built with Go, so another architecture needs a compiler for it.
-[ "$arch" = "$(dpkg --print-architecture)" ] || : "${CC:?set CC to a C compiler for $arch that finds OpenSSL}"
+[ "$arch" = "$(dpkg --print-architecture)" ] || : "${CC:?set CC to a C compiler for $arch that finds OpenSSL}" "${CXX:?set CXX to a C++ compiler for $arch}"
+packaging/build-zerotier.sh "$root/usr/lib/kvguard/zerotier-one" "$root/usr/share/doc/kvguard/zerotier.txt"
+install -Dm755 packaging/files/zerotier-networks "$root/usr/lib/kvguard/zerotier-networks"
 plugin=usr/lib/ipsec/plugins/libstrongswan-kvguard-mlkem.so
 packaging/build-mlkem.sh "$root/$plugin"
 chmod 644 "$root/$plugin"
@@ -75,6 +89,8 @@ install -Dm644 packaging/files/sshd.conf "$root/usr/lib/kvguard/sshd.conf"
 install -Dm644 packaging/files/ssh-root.txt "$root/usr/lib/kvguard/ssh-root.txt"
 install -Dm755 packaging/files/drive-health "$root/usr/lib/kvguard/drive-health"
 install -Dm755 packaging/files/sensors "$root/usr/lib/kvguard/sensors"
+install -Dm644 packaging/files/bluetooth.conf "$root/usr/lib/kvguard/bluetooth.conf"
+install -Dm644 packaging/files/bluetooth-bus.conf "$root/usr/lib/kvguard/bluetooth-bus.conf"
 install -Dm755 packaging/files/ups-cut "$root/usr/lib/systemd/system-shutdown/kvguard-ups"
 install -Dm755 packaging/files/update-grub "$root/usr/lib/kvguard/update-grub"
 install -Dm755 packaging/files/initramfs-hook "$root/usr/share/initramfs-tools/hooks/kvguard"
@@ -111,7 +127,7 @@ Maintainer: Kuvryn Guard <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, linuxptp, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, openvpn, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, libstrongswan (>= 6.0.1), libstrongswan (<< 6.0.2~), libssl3t64 (>= 3.5), frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, mdadm, dosfstools, fdisk, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, nut-snmp, smartmontools, kmod, freeradius, modemmanager, hostapd, wpasupplicant, wireless-regdb, polkitd, usb-modeswitch, ieee-data, console-setup, kbd,$signed ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, linuxptp, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, openvpn, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, libstrongswan (>= 6.0.1), libstrongswan (<< 6.0.2~), libssl3t64 (>= 3.5), frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, mdadm, dosfstools, fdisk, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, nut-snmp, smartmontools, kmod, bluez, freeradius, modemmanager, hostapd, wpasupplicant, wireless-regdb, polkitd, usb-modeswitch, ieee-data, console-setup, kbd,$signed ca-certificates
 Recommends: openssh-server
 Replaces: ngfw, ngfw-platform, ngfw-ips, ngfw-antivirus, ngfw-dns-filter, ngfw-ai-gateway, ngfw-backup
 Homepage: https://github.com/azrtydxb/Kuvryn-Guard
@@ -143,12 +159,14 @@ if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	# As a unit, because an update sees mounts of its own, which end with it.
 	systemd-run --quiet --wait --collect --unit=kvguard-volumes /usr/lib/kvguard/kvguard-update volumes || true
 fi
+# A live update can bring BlueZ for the first time. Ours runs under a name of its own.
+if [ "$1" = configure ] && [ -n "$KVGUARD_LIVE" ]; then systemctl disable bluetooth.service || true; fi
 # A live update starts what changed again itself, once everything is there.
 if [ "$1" = configure ] && [ -d /run/systemd/system ] && [ -z "$KVGUARD_LIVE" ]; then
 	systemctl daemon-reload
 	# Ours run under names of their own, only when something uses them.
 	if systemctl is-enabled --quiet kvguardd.service; then
-		for unit in haproxy.service snmpd.service unbound.service tayga.service igmpproxy.service conntrackd.service freeradius.service openvpn.service nut-server.service nut-driver-enumerator.path nut-driver-enumerator.service nut.target smartmontools.service hostapd.service wpa_supplicant.service timemaster.service; do
+		for unit in haproxy.service snmpd.service unbound.service tayga.service igmpproxy.service conntrackd.service freeradius.service openvpn.service nut-server.service nut-driver-enumerator.path nut-driver-enumerator.service nut.target smartmontools.service hostapd.service wpa_supplicant.service timemaster.service bluetooth.service; do
 			systemctl disable --now "$unit" || true
 		done
 		# kvguardd starts this one again when it has a modem to look after.

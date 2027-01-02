@@ -82,16 +82,28 @@ func TestAiGateway(t *testing.T) {
 	}
 }
 
-func TestCompanyAccounts(t *testing.T) {
+func TestAiInPolicies(t *testing.T) {
 	ai := api.PolicyAiGateway
 	c := Config{
 		Zones: []api.Zone{{Name: "lan"}, {Name: "wan"}}, Decryption: &api.Decryption{Enabled: Ptr(true)}, AiGateway: &api.AiGateway{Enabled: Ptr(true)},
-		CompanyAccounts: &api.CompanyAccounts{Google: &[]string{"example.com"}, Microsoft: &[]string{"example.com"}, Slack: &[]string{"T0123ABCD"}, Openai: &[]string{"org-abc"}},
-		Policies:        []api.Policy{{Name: "p", From: "lan", To: "wan", Action: api.PolicyActionAllow, Ai: &ai, CompanyAccounts: Ptr(true)}},
+		Policies: []api.Policy{{Name: "p", From: "lan", To: "wan", Action: api.PolicyActionAllow, Ai: &ai}},
 	}
+	checked(t, c, (*checker).aiPolicies, map[string]func(c *Config, p *api.Policy){
+		"policies.p.ai: Turn on SSL":               func(c *Config, _ *api.Policy) { c.Decryption = nil },
+		"policies.p.ai: Turn on the AI gateway":    func(c *Config, _ *api.Policy) { c.AiGateway = nil },
+		"policies.p.ai: Only a policy that allows": func(_ *Config, p *api.Policy) { p.Action = api.PolicyActionDeny },
+	})
+	if !AiRequest("openrouter.ai", "/api/v1/chat/completions") || AiRequest("openrouter.ai", "/models") || AiRequest("claude.ai", "/v1/") {
+		t.Error("wrong requests go to the gateway")
+	}
+}
+
+// checked expects no problem in c, and one of each change.
+func checked(t *testing.T, c Config, by func(*checker), changes map[string]func(c *Config, p *api.Policy)) {
+	t.Helper()
 	check := func(c Config) string {
 		v := &checker{c: c}
-		v.companyAccounts()
+		by(v)
 		var out []string
 		for _, p := range v.problems {
 			out = append(out, strings.Join(p.Path, ".")+": "+p.Message)
@@ -101,21 +113,11 @@ func TestCompanyAccounts(t *testing.T) {
 	if s := check(c); s != "" {
 		t.Fatal(s)
 	}
-	for want, change := range map[string]func(c *Config, p *api.Policy){
-		"policies.p.ai: Turn on SSL":                     func(c *Config, _ *api.Policy) { c.Decryption = nil },
-		"policies.p.ai: Turn on the AI gateway":          func(c *Config, _ *api.Policy) { c.AiGateway = nil },
-		"policies.p.ai: Only a policy that allows":       func(_ *Config, p *api.Policy) { p.Action = api.PolicyActionDeny },
-		"policies.p.companyAccounts: First enter":        func(c *Config, p *api.Policy) { p.Ai, c.CompanyAccounts = nil, nil },
-		"companyAccounts.claude: \"me\" cannot be right": func(c *Config, _ *api.Policy) { c.CompanyAccounts.Claude = &[]string{"me"} },
-		"companyAccounts.google: \"a,b.com\"":            func(c *Config, _ *api.Policy) { c.CompanyAccounts.Google = &[]string{"a,b.com"} },
-	} {
+	for want, change := range changes {
 		x := Clone(c)
 		change(&x, &x.Policies[0])
 		if s := check(x); !strings.Contains(s, want) {
 			t.Errorf("%q is missing, got %q", want, s)
 		}
-	}
-	if !AiRequest("openrouter.ai", "/api/v1/chat/completions") || AiRequest("openrouter.ai", "/models") || AiRequest("claude.ai", "/v1/") {
-		t.Error("wrong requests go to the gateway")
 	}
 }

@@ -11,9 +11,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/platform"
@@ -136,6 +138,17 @@ func at(all map[string]render.Attachment, port string) map[string]render.Attachm
 	return out
 }
 
+// fit gives both ends of a cable the packet size of the network that it goes to.
+// Otherwise a bridge with jumbo frames would shrink to the size of its new member.
+func fit(ns, inside, link, network string) error {
+	n, err := net.InterfaceByName(network)
+	if err != nil || n.MTU == 1500 || n.MTU < 1280 {
+		return nil //nolint:nilerr // the next step says what is wrong with the network
+	}
+	size := strconv.Itoa(n.MTU)
+	return errors.Join(ip("link", "set", link, "mtu", size), ip("-n", ns, "link", "set", inside, "mtu", size))
+}
+
 func add(version, pod, link string) error {
 	all, err := platform.Places()
 	if err != nil {
@@ -171,6 +184,9 @@ func add(version, pod, link string) error {
 	if err == nil && a.HostPart != "" {
 		// The network comes from the announcements of the firewall.
 		err = ip("-n", ns, "token", "set", a.HostPart, "dev", inside)
+	}
+	if err == nil {
+		err = fit(ns, inside, link, a.Bridge+a.Port)
 	}
 	plug := []string{"link", "set", link, "up"}
 	if a.Bridge != "" {

@@ -112,6 +112,9 @@ Connection and packet marks are shared, so always set them with a mask:
 | `0x00004000` | Packets between two accelerating firewalls |
 | `0x00080000` | Packets of the Tailscale service itself, with rule priorities 5200 to 5299 |
 
+The hash of a packet (`skb->hash`) is the only thing that WireGuard keeps. On packets in tunnels between sites its lowest 16 bits
+hold their DSCP, see `internal/sdwan/class.go`.
+
 SD-WAN changes the chains `steer_...`, `route_moved` and `route_dead` and the routes with protocol
 201 while the firewall runs, without a commit. Do not write to them.
 
@@ -287,14 +290,18 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   browser, which looks different on each system. `Suggest` is for text with suggestions.
 - `ports()` in `objects.ts`: options that are interfaces. Their menus show the zone and whether it is connected. Give
   an option that uses an interface, such as an SD-WAN line, its `port` and `zone`.
+- `addressObjects` in `collections.tsx`: options for every setting that names an address object. They have the subnets and addresses of
+  IPAM too (`ipam.ts`) and can add one. `fixedObjects` in `objects.ts` is for typed addresses that a name can stand for.
 - `known.ts`: the ready-made address objects of `internal/model/addresses.txt`. Look up an object by name with
   `addressNamed`, which also finds those.
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
   into `makers` in `main.tsx`. Options can have a `group`. Menus get a search, except for a few fixed choices.
 - `propose.ts`: the name that a new entry gets from its settings, until somebody types one. `CollectionPage` does this by
-  itself once the list is in `makers` there. An `Editor` of your own says `of`, and another form uses `useNaming`.
-  Add each new list whose entries have a name, and leave out secrets, also those in web addresses.
+  itself once the list is in `makers` there. An `Editor` of your own says `of`, and so does a field of type `items`.
+  Another form uses `useNaming`. Add each new list whose entries have a name to `makers` and `starts`, and leave out
+  secrets, also those in web addresses. `web/test/named.test.mjs` fails for a list or a form without a suggestion. Where
+  something else decides the name, such as an HTTP header, say so in the exceptions there.
 - `net` on a field that takes an address or a network (`networks.ts` lists what it can say). The input then shows the
   part of the address that the network decides, takes only the rest, and offers free and planned addresses and known
   devices. `from` says which networks are possible, such as `ofInterface`. Give it to every new field for an address, with

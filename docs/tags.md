@@ -6,7 +6,7 @@ Tags mark traffic and routes, so that other features can act on them. A tag is o
 
 === "Web interface"
 
-    1. **Policies and objects › Traffic tags**: **Add tag** for each tag.
+    1. **Policies and objects › Traffic tags**: **Add traffic tag** for each tag.
     2. On the same page, **Add tagging rule** sets a tag as traffic arrives.
     3. Then use the tag: policies have the parts **Match tag** and **Set tag**, and speed limits have a field for tags.
 
@@ -32,6 +32,7 @@ Tags mark traffic and routes, so that other features can act on them. A tag is o
 - **Tagging rules** look at a connection as it arrives, before the servers and
   the way out are chosen. The first match sets the tag. They can ask for
   the priority (DSCP) that a phone or switch wrote into the packet.
+- **SD-WAN** chooses lines by tag with [steering rules](sd-wan.md#steer-by-tag-and-traffic-shaper), without a policy.
 - **Policies** match tags, and `set-tag` replaces the tag. That is too late to
   choose servers or the way out, but counts for the sender and speed limits.
 - A tag with `dscp` writes that priority into every packet, which traffic shaping and

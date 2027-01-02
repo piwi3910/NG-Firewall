@@ -55,6 +55,7 @@ export const parts: Record<Part, { label: string; group: keyof typeof groups; to
   changes: { label: "Authentication and audit", group: "firewall" },
   configuration: { label: "Configuration", group: "firewall", to: "/history" },
   monitors: { label: "Monitors", group: "firewall", to: "/monitors" },
+  incidents: { label: "Incidents", group: "firewall", to: "/incidents" },
   watchdog: { label: "Watchdog", group: "firewall", to: "/watchdog" },
   schedules: { label: "Schedules", group: "firewall", to: "/schedules" },
   updates: { label: "Updates", group: "firewall", to: "/updates" },
@@ -87,7 +88,7 @@ const pages: Record<string, Page> = {
     label: "Tenant restrictions",
     // The service refuses private accounts, so the log only has the connections to it.
     ask: (c) => {
-      const used = c.policies.filter((p) => p.companyAccounts).map((p) => p.name);
+      const used = c.policies.filter((p) => p.tenantRestriction).map((p) => p.name);
       return used.length ? connections(c, `policy:${used.join(",")}`) : undefined;
     },
     hint: logs,
@@ -95,9 +96,10 @@ const pages: Record<string, Page> = {
   "/threats": { label: "Threat blocking", ask: () => ({ kind: "threat" }), hint: "Traffic from and to addresses on a list shows here." },
   "/quarantine": { label: "Quarantine", ask: () => askFor("quarantine"), hint: "Each device that goes into quarantine or leaves it shows here." },
   "/blocked": { label: "Automatic blocklist", ask: () => askFor("blocks"), hint: "Repeated failed sign-ins show here, and each sender that is blocked." },
-  "/decoy": { label: "Honeypot", ask: () => askFor("decoy"), hint: "Who connects to a decoy shows here, at most once an hour for each device." },
+  "/decoy": { label: "Honeypot", ask: () => askFor("decoy"), hint: "Each new service that a sender connects to and each new user name or request shows here." },
   "/behaviour": { label: "Behaviour analytics", ask: () => askFor("behaviour"), hint: "What a device does for the first time shows here, once it is known." },
   "/web-filters": { label: "Web filters", ask: () => ({ search: "-webfilter:none" }), hint: "Each blocked website shows here, also when the policy does not log." },
+  "/file-types": { label: "File types", ask: () => ({ search: "-filetype:none" }), hint: "Each file that a policy blocks shows here, also when the policy does not log." },
   "/proxy": { label: "Proxy", ask: () => askFor("proxy"), hint: "What the settings of the proxy refuse shows here." },
 };
 for (const [part, { label, to }] of Object.entries(parts) as [Part, (typeof parts)[Part]][])

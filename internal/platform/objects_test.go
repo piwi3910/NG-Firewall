@@ -17,7 +17,7 @@ func TestContainersStayInTheirPlace(t *testing.T) {
 		{Name: "one", Image: "x:1", Interface: "apps", Address: "192.168.50.10", Volumes: &[]string{"/data"}, Arguments: &[]string{"$(HOME)"}, User: model.Ptr(0), WaitFor: model.Ptr("192.168.50.12:5432")},
 		{Name: "two", Image: "x:1", Interface: "apps", Address: "192.168.50.11", Disabled: model.Ptr(true)}}}
 	hash := func() string {
-		w := workloads(c, nil)
+		w := workloads(c, nil, newDevices().stamp)
 		if len(w) != 1 {
 			t.Fatalf("%d workloads", len(w))
 		}
@@ -27,7 +27,7 @@ func TestContainersStayInTheirPlace(t *testing.T) {
 		return w[0]["spec"].(object)["template"].(object)["metadata"].(object)["annotations"].(object)[hashNote].(string)
 	}
 	first := hash()
-	b, _ := json.Marshal(workloads(c, nil))
+	b, _ := json.Marshal(workloads(c, nil, newDevices().stamp))
 	for _, want := range []string{`"hostUsers":false`, `"automountServiceAccountToken":false`, `"path":"/var/lib/kvguard-volumes/one/data"`, `"$$(HOME)"`, `"runAsUser":0`, `"args":["wait","192.168.50.12","5432"]`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("no %s in %s", want, b)
@@ -45,11 +45,30 @@ func TestContainersStayInTheirPlace(t *testing.T) {
 	}
 }
 
+func TestSharedMemoryFollowsTheLimit(t *testing.T) {
+	x := api.Container{Name: "nvr", Image: "x:1", Interface: "apps", Address: "192.168.50.10", MemoryMb: model.Ptr(4096), Companions: &[]api.ContainerCompanion{{Name: "db", Image: "y:1"}}}
+	pod := func() string {
+		b, _ := json.Marshal(userContainer(model.Config{}, x, newDevices().stamp))
+		return string(b)
+	}
+	if got := pod(); !strings.Contains(got, `"sizeLimit":"2048Mi"`) || strings.Count(got, `"mountPath":"/dev/shm"`) != 2 {
+		t.Errorf("the programs do not share half of the memory: %s", got)
+	}
+	x.Volumes = &[]string{"/dev/shm"}
+	if strings.Contains(pod(), "emptyDir") {
+		t.Error("it covers a directory of the user")
+	}
+	x.Volumes, x.MemoryMb = nil, nil
+	if strings.Contains(pod(), "/dev/shm") {
+		t.Error("without a limit it could take all memory of the firewall")
+	}
+}
+
 func TestCompanionsStartFirst(t *testing.T) {
 	c := model.Config{Interfaces: []api.Interface{{Name: "apps", Type: api.InterfaceTypeBridge, Addresses: &[]string{"192.168.50.1/24"}}}, Containers: &[]api.Container{
 		{Name: "wifi", Image: "x:1", Interface: "apps", Address: "192.168.50.10", Volumes: &[]string{"/data"}, WaitFor: model.Ptr("127.0.0.1:27017"),
 			Companions: &[]api.ContainerCompanion{{Name: "db", Image: "mongo:8", Volumes: &[]string{"/data"}, Arguments: &[]string{"--quiet"}}}}}}
-	b, _ := json.Marshal(workloads(c, nil))
+	b, _ := json.Marshal(workloads(c, nil, newDevices().stamp))
 	var w []struct {
 		Spec struct {
 			Template struct {
@@ -86,7 +105,7 @@ func TestGivesUp(t *testing.T) {
 // The filter shares the network of the firewall, so it must have no rights.
 func TestDnsFilterHasNoRights(t *testing.T) {
 	c := model.Config{DnsFilter: &api.DnsFilter{Enabled: model.Ptr(true)}}
-	b, _ := json.Marshal(workloads(c, func(string) string { return "filter:1" }))
+	b, _ := json.Marshal(workloads(c, func(string) string { return "filter:1" }, nil))
 	s := string(b)
 	for _, want := range []string{`"runAsNonRoot":true`, `"readOnlyRootFilesystem":true`, `"drop":["ALL"]`, `"127.0.0.1:5302"`, `"imagePullPolicy":"Never"`} {
 		if !strings.Contains(s, want) {

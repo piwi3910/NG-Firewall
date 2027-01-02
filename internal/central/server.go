@@ -33,6 +33,8 @@ const (
 	invitationTime = 24 * time.Hour
 	askTime        = 15 * time.Second
 	maxMessage     = 32 << 20
+	// At once, so that a slow line can take it within askTime. The rest follows.
+	maxImages = 2 << 20
 	// Anyone on the internet can start a handshake.
 	maxHandshakes = 64
 )
@@ -59,6 +61,7 @@ type state struct {
 	Issued    time.Time `json:"issued"`        // the newest it saw
 	Candidate string    `json:"candidate,omitempty"`
 	Refused   string    `json:"refused,omitempty"`
+	Images    []string  `json:"images,omitempty"` // that its login page shows and it does not have
 }
 
 type link struct {
@@ -299,6 +302,9 @@ func (s *server) sync(l *link) error {
 	l.state, l.want, l.inSync = st, want, st.Digest == want && (st.IDs == "" || st.IDs == b.ids()) && st.Candidate == ""
 	s.seen[l.name], s.last[l.name] = time.Now(), st
 	s.mu.Unlock()
+	if err := s.sendImages(l, c, st.Images); err != nil {
+		return err
+	}
 	// An unconfirmed commit can still go back, so nobody else gets it yet.
 	if v.ConfirmBy != nil || l.inSync || st.Candidate == want {
 		return nil
@@ -317,6 +323,29 @@ func (s *server) sync(l *link) error {
 		if no.code != http.StatusConflict { // busy with an earlier one
 			slog.Warn("a firewall did not take its shared configurations", "name", l.name, "error", err)
 		}
+		return nil
+	}
+	return err
+}
+
+// sendImages gives a firewall what it misses, if a shared configuration for it has it.
+func (s *server) sendImages(l *link, c model.Config, missing []string) error {
+	if s.m.Images == nil || len(missing) == 0 {
+		return nil
+	}
+	var shared []string
+	for _, x := range model.SharedConfigs(c) {
+		if x.Config != nil && !model.Bool(x.Disabled) && (model.Bool(x.All) || slices.Contains(model.List(x.Firewalls), l.name)) {
+			shared = append(shared, model.GuestImages(*x.Config)...)
+		}
+	}
+	images := s.m.Images.ImagesOf(slices.DeleteFunc(slices.Clone(missing), func(n string) bool { return !slices.Contains(shared, n) }), maxImages)
+	if len(images) == 0 {
+		return nil
+	}
+	err := l.ask(s.ctx, "PUT", "/guest-images", images, nil)
+	if no := (*refusal)(nil); errors.As(err, &no) {
+		slog.Warn("a firewall did not take the images of its login page", "name", l.name, "error", err)
 		return nil
 	}
 	return err

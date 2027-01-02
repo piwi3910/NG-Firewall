@@ -13,14 +13,16 @@ import { useFilter } from "./pages/dnsfilter";
 import { kinds as deviceKinds, KindIcon, mapPage, systems, titleOf, useFound } from "./pages/found";
 import { Result } from "./pages/log";
 import { BackendChart, frontendName, type Measure, measures, serverStates, unused, useBalancers, working } from "./pages/loadbalancer";
-import { learned, routesPage, RoutingTableCard, sourceOf, sources, tableOptions, useRoutes } from "./pages/routes";
+import { learned, routesPage, NeighborsCard, RoutingTableCard, sourceOf, sources, tableOptions, useRoutes } from "./pages/routes";
 import { useSecurityCheck } from "./pages/securitycheck";
 import { Select } from "./picker";
 import type { Option } from "./making";
 import { ports } from "./objects";
 import { openAt } from "./policy";
-import { pageOfTunnel } from "./tunnels";
+import { pageOfTunnel, publishes, serviceOf } from "./tunnels";
 import { PortIcon, portKinds } from "./ports";
+import { moment, origins, State, ThreatHours } from "./pages/threatcenter";
+import { severities, useIncidents } from "./pages/incidents";
 import type { components } from "./schema";
 import { enter, scope } from "./scope";
 import { logPage, word } from "./search";
@@ -472,9 +474,15 @@ function Attacks({ card, range }: CardProps) {
   const rows = (r.data?.lists[0]?.rows ?? []).slice(0, fits(card, 36));
   return (
     <div className="h-full overflow-hidden">
-      <Ranking empty={why(r, r.data && !r.data.enabled ? "Reports are turned off, so nothing is counted." : on ? "No attacks found." : "Intrusion prevention is turned off.")} rows={rows.map((x) => ({ key: x.key, label: x.label ?? x.key, value: x.count, text: `${x.count.toLocaleString()}×`, title: `${x.label ?? x.key}, last ${when(x.last)}`, to: () => void go(reportPage("attacks", range)) }))} />
+      <Ranking empty={why(r, r.data && !r.data.enabled ? "Reporting is disabled." : on ? "No attacks found." : "Intrusion prevention is disabled.")} rows={rows.map((x) => ({ key: x.key, label: x.label ?? x.key, value: x.count, text: `${x.count.toLocaleString()}×`, title: `${x.label ?? x.key}, last ${when(x.last)}`, to: () => void go(reportPage("attacks", range)) }))} />
     </div>
   );
+}
+
+function IncidentList() {
+  const s = useIncidents();
+  const shown = (s.data?.incidents ?? []).filter((i) => i.decision !== "ignore" && (i.state === "open" || Date.now() - Date.parse(i.ended ?? i.last) < 86_400_000));
+  return <Lines empty={why(s, s.data?.enabled ? "No incidents in the last 24 hours." : "Incident detection is disabled. Enable it from the title.")} lines={shown.map((i) => ({ key: i.id, main: i.title, about: i.cause, title: `${i.title}. ${i.cause}`, to: `/incidents?id=${i.id}`, end: <Tag tone={i.state === "open" ? severities[i.severity] : "good"}>{i.state === "open" ? i.severity : "resolved"}</Tag> }))} />;
 }
 
 function Behaviour() {
@@ -486,7 +494,8 @@ function Isolated() {
   const q = useQuery({ queryKey: ["quarantine"], queryFn: () => take(client.GET("/status/quarantine")), refetchInterval: 10_000 });
   const b = useQuery({ queryKey: ["blocked"], queryFn: () => take(client.GET("/status/blocked")), refetchInterval: 10_000 });
   const lines: Line[] = [
-    ...(q.data?.devices ?? []).map((d) => ({ key: d.id, to: "/quarantine", main: d.hostname ?? d.addresses[0] ?? d.id, about: d.text, title: d.text, end: <Tag tone="bad">quarantine</Tag> })),
+    ...(q.data?.waiting ?? []).map((d) => ({ key: `waiting ${d.id}`, to: "/quarantine", main: d.hostname ?? d.addresses[0] ?? d.id, about: d.text, title: d.text, end: <Tag tone="warn">needs approval</Tag> })),
+    ...(q.data?.devices ?? []).map((d) => ({ key: d.id, to: "/quarantine", main: d.hostname ?? d.addresses[0] ?? d.id, about: d.text, title: d.text, end: <Tag tone="bad">{d.action === "restrict" ? "restricted" : "quarantine"}</Tag> })),
     ...(b.data?.senders ?? []).map((s) => ({ key: s.address, to: "/blocked", main: <span className="font-mono text-xs">{s.address}</span>, about: s.text, title: s.text, end: <span>until {new Date(s.until).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span> })),
   ];
   return <Lines empty={why(q, "No device is in quarantine, and nobody is blocked.")} lines={lines} />;
@@ -502,10 +511,15 @@ function Threats() {
         <Legend series={series} />
       </div>
       <div className="min-h-0 flex-1">
-        <TimeChart bars label="Packets stopped by threat blocking" series={series} from={Date.parse(h[0]?.time ?? "") || 0} step={3600_000} format={whole} empty={why(t, t.data?.active ? "Nothing from the lists was stopped." : "Threat blocking is turned off.")} />
+        <TimeChart bars label="Packets stopped by threat blocking" series={series} from={Date.parse(h[0]?.time ?? "") || 0} step={3600_000} format={whole} empty={why(t, t.data?.active ? "Nothing from the lists was stopped." : "Threat blocking is disabled.")} />
       </div>
     </div>
   );
+}
+
+function ThreatFeed({ card }: CardProps) {
+  const t = useQuery({ queryKey: ["threat-events", "card"], queryFn: () => take(client.GET("/status/threat-center/events", { params: { query: { limit: 20 } } })), refetchInterval: 5000 });
+  return <Lines empty={why(t, "No threats were found.")} lines={(t.data ?? []).slice(0, fits(card, 42)).map((x) => ({ key: x.id, main: x.title, about: [origins[x.source].label, x.deviceName ?? x.device, x.remote].filter(Boolean).join(", "), title: x.title, to: `/threat-center?${new URLSearchParams(x.device ? { device: x.device } : x.remote ? { search: x.remote } : {})}`, end: <span className="flex items-center gap-2"><State t={x} /> {moment(x.time)}</span> }))} />;
 }
 
 // ---- network ----
@@ -552,7 +566,7 @@ function InternetLines() {
   const tested = l.data?.tests[0];
   return (
     <Lines
-      empty={why(l, "No internet line is measured.")}
+      empty={why(l, "No WAN interface is measured.")}
       lines={[
         ...(l.data?.lines ?? []).map((x) => ({
           key: x.interface, to: "/internet-lines", main: <span className="font-mono">{x.interface}</span>,
@@ -571,7 +585,7 @@ function Peers() {
   const peers = (v.data ?? []).flatMap((t) => t.peers.map((p) => ({ ...p, interface: t.interface })));
   return (
     <Lines
-      empty={why(v, v.data?.length ? "Nobody is set up for the VPN yet." : "No VPN is set up.")}
+      empty={why(v, v.data?.length ? "No VPN peers yet." : "No VPN is set up.")}
       lines={peers.sort((a, b) => Number(b.connected) - Number(a.connected)).map((p) => ({ key: `${p.interface} ${p.name}`, to: pageOfTunnel(c, p.interface), main: p.user ?? p.name, about: `${p.interface}, ↓ ${bytes(p.rxBytes)} ↑ ${bytes(p.txBytes)}`, end: <Tag tone={p.connected ? "good" : "plain"}>{p.connected ? "connected" : "not connected"}</Tag> }))}
     />
   );
@@ -585,6 +599,9 @@ function RouteRing() {
 }
 
 const learnedFrom = learned.replace("protocol:", "");
+function RouteNeighbors() {
+  return <NeighborsCard empty={why} />;
+}
 function RouteList({ card }: CardProps) {
   return <RoutingTableCard table={card.options?.table} source={card.options?.source} empty={why} />;
 }
@@ -618,7 +635,7 @@ function Subnets({ card }: CardProps) {
 
 function Monitors() {
   const m = useQuery({ queryKey: ["monitors"], queryFn: () => take(client.GET("/status/monitors")), refetchInterval: 10_000 });
-  return <Lines empty={why(m, "Nothing is watched. Add a monitor from the title.")} lines={(m.data ?? []).map((x) => ({ key: x.name, main: x.name, about: x.error ?? (x.milliseconds !== undefined ? `${Math.round(x.milliseconds)} ms` : undefined), to: openAt("/monitors", "monitors", x.name), end: <Tag tone={!x.tested ? "plain" : x.up ? "good" : "bad"}>{!x.tested ? "not tested" : x.up ? "up" : "down"}</Tag> }))} />;
+  return <Lines empty={why(m, "No monitors yet.")} lines={(m.data ?? []).map((x) => ({ key: x.name, main: x.name, about: x.error ?? (x.milliseconds !== undefined ? `${Math.round(x.milliseconds)} ms` : undefined), to: openAt("/monitors", "monitors", x.name), end: <Tag tone={!x.tested ? "plain" : x.up ? "good" : "bad"}>{!x.tested ? "not tested" : x.up ? "up" : "down"}</Tag> }))} />;
 }
 
 const balancerPage = "/load-balancers";
@@ -786,9 +803,9 @@ function Sites() {
     right.push({ key: `site ${s.name}`, icon: Waypoints, label: s.name, about: `site, ${up} of ${tunnels.length} ways up`, up: tunnels.length ? up > 0 : undefined, to: openAt("/sdwan", "sdwan.sites", s.name) });
   }
   for (const t of vpn) {
-    const kind = { wireguard: "WireGuard", ipsec: "IPsec", openvpn: "OpenVPN", tailscale: "Tailscale", cloudflared: "Cloudflare" }[t.type] ?? t.type;
+    const kind = serviceOf(c?.interfaces.find((i) => i.name === t.interface), t.type);
     const on = t.peers.filter((p) => p.connected).length;
-    right.push({ key: `vpn ${t.interface}`, icon: t.type === "cloudflared" ? Cloud : t.peers.some((p) => p.user) ? Smartphone : Cable, label: t.interface, about: `${kind}, ${on} of ${t.peers.length} connected`, up: t.error ? false : t.peers.length ? on > 0 : undefined, to: pageOfTunnel(c, t.interface) });
+    right.push({ key: `vpn ${t.interface}`, icon: publishes(t) ? Cloud : t.peers.some((p) => p.user) ? Smartphone : Cable, label: t.interface, about: `${kind}, ${on} of ${t.peers.length} connected`, up: t.error ? false : t.peers.length ? on > 0 : undefined, to: pageOfTunnel(c, t.interface) });
   }
   const box = Math.min(190, width * 0.3);
   const tall = Math.max(height, Math.max(left.length, right.length) * 50);
@@ -881,13 +898,13 @@ function Names({ range }: CardProps) {
     { label: "Answered", color: colors.plain, values: d?.questions.map((n, i) => Math.max(0, n - (d.blocked[i] ?? 0))) ?? [] },
     { label: "Blocked", color: colors.stopped, values: d?.blocked ?? [] },
   ];
-  return <TimeChart label="DNS queries" bars series={series} from={Date.parse(d?.from ?? "") || 0} step={(d?.stepSeconds ?? 60) * 1000} format={whole} empty={on ? why(a, "Nobody asked in this time.") : filterOff} />;
+  return <TimeChart label="DNS queries" bars series={series} from={Date.parse(d?.from ?? "") || 0} step={(d?.stepSeconds ?? 60) * 1000} format={whole} empty={on ? why(a, "No queries in this period.") : filterOff} />;
 }
 function BlockedNames({ card, range }: CardProps) {
   const go = useNavigate();
   const on = Boolean(useFilter().data?.screens);
   const a = useDnsActivity(dnsRange(range), on);
-  return <Ranking rows={(a.data?.blockedNames ?? []).slice(0, fits(card, 38)).map((c) => ({ key: c.key, label: c.key, value: c.count, text: c.count.toLocaleString(), to: () => void go(`/dns-activity?${new URLSearchParams({ name: c.key })}`) }))} empty={on ? why(a, "Nothing was blocked in this time.") : filterOff} />;
+  return <Ranking rows={(a.data?.blockedNames ?? []).slice(0, fits(card, 38)).map((c) => ({ key: c.key, label: c.key, value: c.count, text: c.count.toLocaleString(), to: () => void go(`/dns-activity?${new URLSearchParams({ name: c.key })}`) }))} empty={on ? why(a, "No blocked queries in this period.") : filterOff} />;
 }
 function AiCost({ card, range }: CardProps) {
   const on = Boolean(useGateway().data?.working);
@@ -900,7 +917,7 @@ function AiCost({ card, range }: CardProps) {
         {dollars(d.total.dollars)} <span className="truncate text-xs font-normal text-soft">{many(d.total.inputTokens + d.total.outputTokens)} tokens in {many(d.total.requests)} requests</span>
       </p>
       <div className="min-h-0 flex-1 overflow-hidden">
-        <Ranking rows={[...d.people].sort((a, b) => b.dollars - a.dollars || b.requests - a.requests).slice(0, Math.max(1, fits(card, 38) - 1)).map((p) => ({ key: p.key, label: p.key || "Unknown", value: p.dollars, text: dollars(p.dollars) }))} empty="Nobody used it in this time." />
+        <Ranking rows={[...d.people].sort((a, b) => b.dollars - a.dollars || b.requests - a.requests).slice(0, Math.max(1, fits(card, 38) - 1)).map((p) => ({ key: p.key, label: p.key || "Unknown", value: p.dollars, text: dollars(p.dollars) }))} empty="No use in this period." />
       </div>
     </div>
   );
@@ -937,6 +954,8 @@ export const kinds: Record<string, Kind> = {
   policies: { title: "Policy hit count", about: "Which match most, and how many never do", group: "Security", width: 4, height: 3, to: "/policies", Body: PolicyUse },
   attacks: { title: "Attacks", about: "What intrusion prevention found", group: "Security", width: 4, height: 3, ranged: true, to: (_, r) => reportPage("attacks", r), Body: Attacks },
   threats: { title: "Threat blocking", about: "Stopped traffic with known bad addresses, by hour", group: "Security", width: 4, height: 3, to: "/threats", Body: Threats },
+  "threat-feed": { title: "Live threats", about: "The newest threats of all protections", group: "Security", width: 6, height: 3, to: "/threat-center", Body: ThreatFeed },
+  "threat-hours": { title: "Threats by hour", about: "What all protections blocked and detected in the last day", group: "Security", width: 6, height: 2, to: "/threat-center", Body: () => <ThreatHours empty="No threats were found." /> },
   isolated: { title: "Quarantine and blocklist", about: "Devices cut off, and senders that have to wait", group: "Security", width: 4, height: 3, to: "/quarantine", Body: Isolated },
   behaviour: { title: "Behaviour analytics", about: "Devices that do what they never did", group: "Security", width: 4, height: 3, to: "/behaviour", Body: Behaviour },
 
@@ -958,8 +977,10 @@ export const kinds: Record<string, Kind> = {
     ],
     Body: RouteList,
   },
+  "routing-neighbors": { title: "Routing neighbors", about: "BGP, OSPF, IS-IS, RIP and BFD sessions, and whether they are up", group: "Network", width: 4, height: 3, to: "/routing", Body: RouteNeighbors },
   routes: { title: "Routes", about: "Where they come from", group: "Network", width: 4, height: 3, to: "/routes", Body: RouteRing },
   subnets: { title: "Addresses in use", about: "How full each network is", group: "Network", width: 4, height: 3, to: "/address-plan", Body: Subnets },
+  incidents: { title: "Incidents", about: "What goes wrong, with its probable cause", group: "Firewall", width: 6, height: 3, to: "/incidents", Body: IncidentList },
   monitors: { title: "Monitors", about: "What you watch, and whether it answers", group: "Network", width: 4, height: 3, to: "/monitors", Body: Monitors },
 
   balancer: {

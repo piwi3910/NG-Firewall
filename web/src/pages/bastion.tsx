@@ -8,7 +8,7 @@ import type { Field } from "../form";
 import { castAt, Player } from "../player";
 import { timeRanges } from "../policy";
 import { bytes, Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { descriptionField, nameColumn, nameField, names } from "./collections";
+import { addressObjects, descriptionField, nameColumn, nameField, names } from "./collections";
 import { fixedObjects, people } from "../objects";
 import { live as onFirewall } from "../scope";
 import { Select } from "../picker";
@@ -18,13 +18,13 @@ import { texts } from "../texts/bastion";
 
 const settings: Field[] = [
   { key: "from", label: "Allowed source zones", help: texts.from, type: "list", only: true, options: names("zones") },
-  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), help: texts.sources },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: addressObjects, help: texts.sources },
   { key: "port", label: "Port", help: texts.port, type: "number", placeholder: "2222" },
   { key: "idleMinutes", label: "Idle timeout (minutes)", help: texts.idleMinutes, type: "number", placeholder: "never" },
   { key: "recordingDays", label: "Recording retention (days)", help: texts.recordingDays, type: "number", placeholder: "90" },
 ];
 
-const serverFields: Field[] = [
+export const serverFields: Field[] = [
   nameField,
   { ...descriptionField, help: texts.name },
   { key: "address", label: "Address", net: {}, options: fixedObjects, help: texts.address },
@@ -34,10 +34,12 @@ const serverFields: Field[] = [
   { key: "password", label: "Remote password", type: "password", help: texts.password },
   { key: "hostKey", label: "Host key", placeholder: "ssh-ed25519 AAAA…", help: texts.hostKey },
   { key: "during", label: "Time ranges", type: "list", only: true, any: "Always", options: timeRanges, help: texts.during },
+  { key: "followPolicies", label: "Enforce policies", type: "check", help: texts.followPolicies },
   { key: "certificate", label: "SSH certificate authentication", type: "check", show: (i) => !i.password, help: texts.certificate },
   { key: "approval", label: "Require session approval", type: "check", show: (i) => !i.tunnel, help: texts.approval },
   { key: "record", label: "Session recording", type: "check", show: (i) => !i.tunnel, help: texts.record },
   { key: "portal", label: "Publish on the SSL VPN portal", type: "check", help: texts.portal },
+  { key: "portalFiles", label: "Allow file transfer on the SSL VPN portal", type: "check", show: (i) => !!i.portal, help: texts.portalFiles },
   { key: "tunnel", label: "Allow ProxyJump (ssh -J)", type: "check", show: (i) => !i.record && !i.approval, help: texts.tunnel },
   { key: "disabled", label: "Disabled", help: texts.disabled, type: "check" },
 ];
@@ -95,7 +97,7 @@ function Requests({ list }: { list: Request[] }) {
 }
 
 function Live() {
-  const [watching, setWatching] = useState<{ id: string; title: string }>();
+  const [watching, setWatching] = useState<{ id: string; title: string; joins: boolean }>();
   const s = useQuery({ queryKey: ["bastion"], queryFn: () => take(client.GET("/status/bastion")), refetchInterval: 5000, enabled: onFirewall });
   const end = useAction((id: string) => take(client.DELETE("/status/bastion/sessions/{id}", { params: { path: { id } } })));
   const forget = useAction((name: string) => take(client.DELETE("/status/bastion/host-keys/{name}", { params: { path: { name } } })));
@@ -151,7 +153,7 @@ function Live() {
               </Cell>
               <Cell className="w-0 py-1">
                 <div className="flex justify-end gap-2">
-                  {x.recorded && <Button onClick={() => setWatching({ id: x.id, title: `${x.user} on ${x.server}` })}>Watch</Button>}
+                  {x.recorded && <Button onClick={() => setWatching({ id: x.id, title: `${x.user} on ${x.server}`, joins: x.kind === "shell" })}>Watch</Button>}
                   <Button look="danger" disabled={end.isPending} onClick={() => end.mutate(x.id)}>
                     Disconnect
                   </Button>
@@ -251,7 +253,7 @@ export function Bastion() {
           { head: "Address", cell: (i) => <span className="font-mono">{`${i.address}${i.port ? ` port ${i.port}` : ""}`}</span> },
           { head: "Users", cell: (i) => <Words of={i.users} any="nobody" /> },
           { head: "Remote username", cell: (i) => <>{String(i.login ?? "same username")} {i.password ? <Tag>password</Tag> : i.certificate ? <Tag>certificate</Tag> : <Tag>key</Tag>}</> },
-          { head: "", cell: (i) => <div className="flex flex-wrap gap-1">{i.record ? <Tag>recorded</Tag> : null}{i.tunnel ? <Tag>ssh -J</Tag> : null}{i.approval ? <Tag>approval</Tag> : null}{i.portal ? <Tag>SSL VPN</Tag> : null}</div> },
+          { head: "", cell: (i) => <div className="flex flex-wrap gap-1">{i.record ? <Tag>recorded</Tag> : null}{i.tunnel ? <Tag>ssh -J</Tag> : null}{i.approval ? <Tag>approval</Tag> : null}{i.followPolicies ? <Tag>policies</Tag> : null}{i.portal ? <Tag>SSL VPN</Tag> : null}</div> },
         ]}
         fields={serverFields}
       />

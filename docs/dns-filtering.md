@@ -87,12 +87,13 @@ A list only knows what somebody saw before. So the firewall also looks at how de
   minutes that do not exist.
 
 You get an alert, unless you turn this off. The firewall can also stop the domain of a tunnel for everybody. To cut the
-device off as well, add the reason `dns` to [quarantine](quarantine.md):
+device off as well, add a [quarantine rule](quarantine.md#rules) with the trigger `dns`:
 
 === "Web interface"
 
     **Protection › DNS filtering**, part **DGA and DNS tunneling detection**: choose what happens, then **Save to draft** and commit. The devices that were
     found are listed below it. **Detection exceptions** is for a program that you know.
+    It takes domains and [domain lists](domain-lists.md), and so does **Never block**.
 
     ![Suspicious questions](images/gui/dns-filtering/dns-filtering~dga-and-dns-tunneling-detection.png)
 
@@ -112,8 +113,9 @@ device off as well, add the reason `dns` to [quarantine](quarantine.md):
 - A tunnel that sends very little, less than about six names a minute, is not found. Neither are random domains made of real words.
 - Domains of well-known makers whose programs ask for many names, such as virus scanners, are left out. Somebody who controls names
   there could use them.
-- If another DNS server inside asks for your devices, the firewall sees only that server. Add it to
-  the exceptions of quarantine, or it would be the one that is cut off.
+- If another DNS server inside asks for your devices, the firewall sees only that server. Add a
+  [quarantine override](quarantine.md#overrides) for it, or it would be the one that is cut off. One that the firewall itself asks is
+  [protected](quarantine.md#protected-infrastructure) already.
 
 ### New domains
 
@@ -134,7 +136,7 @@ own names on the page **DNS servers** are easier, and they also work while the f
 
 === "Web interface"
 
-    1. **Network › DNS › DNS zones**: press **Add zone**. Enter the domain and the address of this firewall.
+    1. **Network › DNS › DNS zones**: press **Add DNS zone**. Enter the domain and the address of this firewall.
     2. **Records** next to the zone opens its records.
     3. To sign the zone, turn on **DNSSEC signing**. After the commit, **DS record** shows what your registrar needs.
 
@@ -222,7 +224,7 @@ fw> dns-zone house.example renew-key
   firewall only for your own names,
   devices and domains with other servers. Then the DNS servers of your network, their encryption and the protection against
   outside names with inside addresses no longer count for your devices. The filter has a switch of its own for the last, under
-  **Resolver settings**. On the command line:
+  **Resolver settings**. Tracing of queries is under [Telemetry](telemetry.md#traces-of-dns-queries). On the command line:
 
     ```
     fw# set dns-filter upstream quad9 protocol dot address 9.9.9.9:853 tls-name dns.quad9.net

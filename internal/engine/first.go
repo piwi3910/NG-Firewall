@@ -51,6 +51,9 @@ func FirstConfig(ports []string) model.Config {
 	cables := slices.DeleteFunc(slices.Clone(ports), wifi.IsCard)
 	for i, p := range cables {
 		port := api.Interface{Name: p, Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeNone}
+		// A full queue drops packets instead of stopping the whole link, which keeps
+		// the delay short.
+		port.FlowControl = model.Ptr(api.InterfaceFlowControlOff)
 		switch {
 		case i == 0:
 			port.Mode = api.InterfaceModeDhcp
@@ -80,6 +83,7 @@ func FirstConfig(ports []string) model.Config {
 	c.Standards = &[]api.Standard{{Name: "internet", To: "outside", Sender: &api.PolicySender{Use: model.Ptr(api.PolicySenderUseOutgoing)}}}
 	c.Reporting = &api.Reporting{Enabled: model.Ptr(true)}
 	c.Behaviour = &api.Behaviour{Enabled: model.Ptr(true)}
+	c.Incidents = &api.Incidents{Enabled: model.Ptr(true)}
 	c.Users = []api.User{{Name: model.AdminUser, Role: model.Ptr(api.RoleAdmin)}}
 	model.Modernize(&c)
 	return c

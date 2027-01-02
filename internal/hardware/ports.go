@@ -17,6 +17,8 @@ var vendors = map[string]string{"0x8086": "Intel", "0x10ec": "Realtek", "0x14e4"
 // ports looks at the network cards. Interfaces that only exist in Linux are left out.
 func (m *Monitor) ports(last, now *counters) []api.HardwarePort {
 	out := []api.HardwarePort{}
+	most, _ := m.largest()
+	droppers, _ := m.droppers()
 	for _, dir := range m.glob("sys/class/net/*") {
 		device := dir + "/device"
 		if !exists(device) {
@@ -34,6 +36,12 @@ func (m *Monitor) ports(last, now *counters) []api.HardwarePort {
 			Received: count("rx_packets"), Sent: count("tx_packets"), Damaged: count("rx_errors", "tx_errors"), Missed: count("rx_missed_errors"),
 			Dropped: count("rx_dropped", "tx_dropped"), LinkLosses: integer(dir + "/carrier_down_count"),
 		}
+		if n := integer(dir + "/mtu"); n > 0 {
+			p.Mtu = some(int(n))
+		}
+		if n := most[name]; n > 0 {
+			p.MtuMax = some(n)
+		}
 		if p.Up {
 			if n := integer(dir + "/speed"); n > 0 {
 				p.Megabits = some(int(n))
@@ -50,7 +58,9 @@ func (m *Monitor) ports(last, now *counters) []api.HardwarePort {
 		}
 		if m.root == "" {
 			p.Firmware = firmware(name)
+			p.FlowControl = flow(name)
 		}
+		p.Offloads = new(m.offloads(name, p.Queues, droppers))
 		m.describe(&p, dir)
 		if s := text(device + "/current_link_width"); s != "" && s != "0" {
 			short := func(speed string) string { return strings.TrimSuffix(text(device+"/"+speed), " PCIe") }

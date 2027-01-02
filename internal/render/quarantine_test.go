@@ -87,3 +87,49 @@ func TestBlockedSenders(t *testing.T) {
 		t.Error("there are rules while it is off")
 	}
 }
+
+// A restricted device reaches the internet and DNS and NTP of the firewall, and
+// nothing inside.
+func TestRestricted(t *testing.T) {
+	c := model.Config{
+		Interfaces: []api.Interface{{Name: "lan0", Type: "ethernet", Mode: "static", Addresses: &[]string{"192.0.2.1/24"}}, {Name: "wan0", Type: "ethernet", Mode: "dhcp"}},
+		Zones:      []api.Zone{{Name: "staff", Interfaces: []string{"lan0"}}, {Name: "internet", Interfaces: []string{"wan0"}}},
+		SourceNat:  []api.SourceNat{{Name: "out", To: "internet"}},
+		Quarantine: &api.Quarantine{Enabled: model.Ptr(true), Zones: &[]string{"staff"}, Notice: model.Ptr(true), Rules: &[]api.QuarantineRule{}},
+	}
+	r := Render(c, objects.Contents{})
+	a := netip.MustParseAddr("192.0.2.9")
+	*r.Quarantine = []Isolated{{MAC: "02:00:00:00:00:01", Addrs: []netip.Addr{a}, Until: time.Now().Add(time.Hour), Internet: true}}
+	rules := r.Ruleset([]string{"lan0", "wan0"})
+	part := func(name string) string {
+		_, rest, _ := strings.Cut(rules, "  chain "+name+" {")
+		body, _, _ := strings.Cut(rest, "\n  }")
+		return body
+	}
+	for chain, want := range map[string][]string{
+		"restricted_forward": {"wan0", "return", "drop"},
+		"restricted_input":   {"53", "123", "drop"},
+	} {
+		for _, w := range want {
+			if !strings.Contains(part(chain), w) {
+				t.Errorf("no %q in %s:%s", w, chain, part(chain))
+			}
+		}
+		if body := strings.TrimSpace(part(chain)); !strings.HasSuffix(body, "drop") {
+			t.Errorf("%s does not end with a drop: %s", chain, body)
+		}
+	}
+	if !strings.Contains(part("quarantine_notice"), "28068") {
+		t.Errorf("no page for isolated devices\n%s", rules)
+	}
+}
+
+func TestDecoyServices(t *testing.T) {
+	c := model.Config{
+		Interfaces: []api.Interface{{Name: "lan0", Type: "ethernet", Mode: "static", Addresses: &[]string{"192.0.2.1/24"}}},
+		Decoy:      &api.Decoy{Enabled: model.Ptr(true), Addresses: &[]string{"192.0.2.250"}, Services: &[]api.DecoyServices{api.DecoyServicesSsh, api.DecoyServicesRdp}},
+	}
+	if rules := Render(c, objects.Contents{}).Ruleset(nil); !strings.Contains(rules, "ip daddr { 192.0.2.250 } tcp dport { 22, 3389 } redirect") {
+		t.Errorf("not only the chosen services\n%s", rules)
+	}
+}

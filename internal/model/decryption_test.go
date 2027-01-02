@@ -24,7 +24,7 @@ func TestDecryptionChecks(t *testing.T) {
 		}, "in a VRF cannot be decrypted"},
 		"wildcard": {func(c *model.Config, _ *api.Policy) { c.Decryption.ExceptHosts = &[]string{"*.example.com"} }, "not a host name"},
 		"address":  {func(c *model.Config, _ *api.Policy) { c.Decryption.ExceptAddresses = &[]string{"nobody"} }, "nobody"},
-		"port":     {func(c *model.Config, _ *api.Policy) { c.Decryption.Ports = &[]string{"https"} }, "not a port"},
+		"port":     {func(c *model.Config, _ *api.Policy) { c.Decryption.Ports = &[]string{"no-such"} }, "not a port"},
 		"check needs no ips": {func(_ *model.Config, p *api.Policy) {
 			p.Ips, p.Decrypt, p.Tls = nil, nil, model.Ptr(api.PolicyTlsCheck)
 		}, ""},

@@ -34,6 +34,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/cluster"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/controllers"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ddns"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decoy"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/diag"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/discover"
@@ -43,6 +44,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/forward"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/guests"
 	hw "github.com/azrtydxb/Kuvryn-Guard/internal/hardware"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/incident"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/inuse"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ips"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/kube"
@@ -121,7 +123,8 @@ type Server struct {
 	// Radius knows who joined the network through the RADIUS server.
 	Radius *radius.Manager
 	// Traffic is the log of decisions and alerts.
-	Traffic *traffic.Log
+	Traffic      *traffic.Log
+	threatCenter threatCenter
 	// Reports counts all traffic for reports.
 	Reports *Reports
 	// Cut ends open connections and returns them, and Refuse keeps them from
@@ -136,6 +139,8 @@ type Server struct {
 	Usage *review.Usage
 	// Past remembers measurements for graphs.
 	Past *Past
+	// Incidents puts together what goes wrong.
+	Incidents *incident.Manager
 	// Kube knows the services in Kubernetes clusters.
 	Kube *kube.Manager
 	// Hardware watches the machine itself.
@@ -189,6 +194,8 @@ type Server struct {
 	Portal *portal.Broker
 	// Quarantine cuts off devices that attack others.
 	Quarantine *quarantine.Manager
+	// Honeypot remembers who connected to the decoys.
+	Honeypot *decoy.Manager
 	// Power restarts or stops the machine. Nil where that is not ours to do.
 	Power func(verb string) error
 	// OnSetup runs when a setup code may be needed or no longer needed.
@@ -453,6 +460,7 @@ func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api
 	if err := s.assign(ctx, &r.Body.Config); err != nil {
 		return nil, err
 	}
+	s.startQuarantine(ctx, &r.Body.Config)
 	erase := r.Body.DeleteData
 	if erase != nil {
 		// An app can have more than one container.
@@ -608,24 +616,30 @@ func (s *Server) object(name string, err error) (api.ObjectStatus, error) {
 }
 
 // Serve answers on the local socket and on the TLS listener until ctx ends.
-func (s *Server) Serve(ctx context.Context, socket, tls net.Listener) error {
-	serve := func(l net.Listener, local bool) (*http.Server, <-chan error) {
+// redirect, if any, gets what comes in on port 443.
+func (s *Server) Serve(ctx context.Context, socket, tls, redirect net.Listener) error {
+	serve := func(l net.Listener, handler http.Handler) (*http.Server, <-chan error) {
 		h := &http.Server{
-			Handler:           s.Handler(local),
+			Handler:           handler,
 			ReadHeaderTimeout: 10 * time.Second,
 			ReadTimeout:       60 * time.Second,
 			IdleTimeout:       2 * time.Minute,
 			ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelDebug),
 		}
-		if !local {
+		if l != socket {
 			h.ConnContext = withArrival
 		}
 		done := make(chan error, 1)
 		go func() { done <- h.Serve(l) }()
 		return h, done
 	}
-	a, aDone := serve(socket, true)
-	b, bDone := serve(tls, false)
+	a, aDone := serve(socket, s.Handler(true))
+	outside := s.Handler(false)
+	b, bDone := serve(tls, outside)
+	if redirect != nil {
+		r, _ := serve(redirect, toWeb(func() int { return model.WebPort(s.engine.View()) }, outside))
+		defer r.Close()
+	}
 	go func() {
 		t := time.NewTicker(30 * time.Second)
 		defer t.Stop()

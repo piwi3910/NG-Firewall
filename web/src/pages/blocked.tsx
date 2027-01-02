@@ -8,7 +8,7 @@ import { outsideZones } from "../objects";
 import type { components } from "../schema";
 import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, when } from "../ui";
-import { names } from "./collections";
+import { addressObjects, names } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/blocked";
 
@@ -26,7 +26,7 @@ const settings: Field[] = [
     help: texts.reasons,
   },
   { key: "minutes", label: "Block duration (minutes)", help: texts.minutes, type: "number", placeholder: "60" },
-  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: names("addresses"), help: texts.exceptions },
+  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: addressObjects, help: texts.exceptions },
 ];
 
 const fields: Field[] = [
@@ -73,7 +73,7 @@ function Live({ config }: { config: Config }) {
       {error && <Notice tone="bad">{error.message}</Notice>}
       {s.data && (s.data.enabled || s.data.senders.length > 0) && (
         <Panel title="Blocked sources" className="mb-4">
-          <Table sorts head={["Source address", "Reason", "Since", "Expires", ""]} empty="No sender is blocked.">
+          <Table sorts head={["Source address", "Reason", "Since", "Expires", ""]} empty="No blocked sources.">
             {s.data.senders.map((x) => (
               <tr key={`${x.address} ${x.policy ?? ""}`}>
                 <Cell className="font-mono">{x.address}</Cell>

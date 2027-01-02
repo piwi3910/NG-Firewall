@@ -130,7 +130,7 @@ def t_install():
     sh(f"docker exec {K3S} sed -i 's|newName:.*|newName: docker.io/library/{name}|; s|newTag:.*|newTag: {tag}|' /tmp/deploy/kustomization.yaml")
     kubectl("apply -f /tmp/deploy/namespace.yaml")
     sh(f"openssl x509 -in {state}/state/web.pem | docker exec -i {K3S} sh -c 'cat >/tmp/ca.crt'")
-    kubectl(f"-n kvguard-operator create secret generic firewall --from-literal=url=https://{fw_ip} --from-literal=token={token} "
+    kubectl(f"-n kvguard-operator create secret generic firewall --from-literal=url=https://{fw_ip}:4443 --from-literal=token={token} "
             "--from-literal=cluster=home --from-literal=server-name=kvguard --from-file=ca.crt=/tmp/ca.crt")
     kubectl("apply -k /tmp/deploy")
     kubectl("apply -f /tmp/deploy/certificates.yaml")
@@ -246,6 +246,14 @@ def visit(host, path="/", ca="shop.example.com"):
     return sh(f"curl -s -m 5 --noproxy {host} -w ' %{{http_code}}' --cacert {state}/{ca}.crt --resolve {host}:8443:{fw_ip} https://{host}:8443{path}", check=False)
 
 
+def visits(code, what):
+    """waits for an answer, because the status tells about servers just before the file for the proxy has them"""
+    def says():
+        proxy()
+        return visit("shop.example.com").endswith(f" {code}")
+    wait(says, what, 15)
+
+
 def cluster():
     return next(k for k in api("GET", "/status/kubernetes") if k["name"] == "home")
 
@@ -281,9 +289,9 @@ def t_website():
     ingress("shop", "shop.example.com")
     ingress("bank", "bank.example.net")
     wait(lambda: (route("shop") or {}).get("accepted") and not route("shop").get("message"), "the route to be accepted")
-    proxy()
+    visits(200, "the website")
     answer = visit("shop.example.com")
-    assert answer.startswith("site-") and answer.endswith(" 200"), answer
+    assert answer.startswith("site-"), answer
     assert visit("else.example.com", ca="own.example.com").endswith(" 503"), "a name that the cluster does not have"
     assert not route("bank")["accepted"], "a name that the firewall does not allow"
     events = lambda: kubectl("-n shop get events --field-selector involvedObject.name=bank -o jsonpath='{.items[*].message}'")
@@ -296,20 +304,17 @@ def t_follows():
     ready = lambda: max(p["ready"] for s in cluster()["services"] if s["name"] == "site" for p in s["ports"])
     kubectl("-n shop scale deployment site --replicas=0")
     wait(lambda: ready() == 0, "the pods to go", 30)
-    def says(code):
-        proxy()
-        return visit("shop.example.com").endswith(f" {code}")
-    wait(lambda: says(503), "the website without servers", 15)
+    visits(503, "the website without servers")
     kubectl("-n shop scale deployment site --replicas=1")
     wait(lambda: ready() == 1, "a new pod", 30)
-    wait(lambda: says(200), "the website with the new pod", 15)
+    visits(200, "the website with the new pod")
     assert len(api("GET", "/config/history")) == commits, "it needed a commit"
 
 
 def t_token():
     "the token of the operator cannot change the configuration"
     t = kubectl("-n kvguard-operator get secret firewall -o jsonpath='{.data.token}' | base64 -d")
-    code = lambda m, p: sh(f"curl -sk -o /dev/null -w '%{{http_code}}' -X {m} -H 'Authorization: Bearer {t}' https://{fw_ip}/api/v1{p}")
+    code = lambda m, p: sh(f"curl -sk -o /dev/null -w '%{{http_code}}' -X {m} -H 'Authorization: Bearer {t}' https://{fw_ip}:4443/api/v1{p}")
     assert code("GET", "/objects") == "200"
     assert code("GET", "/config/running") == "403" and code("DELETE", "/config/draft") == "403"
 

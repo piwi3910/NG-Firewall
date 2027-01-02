@@ -134,13 +134,19 @@ var operational = []command{
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
+		leaf("tenant-restrictions", "Cloud services that only accept accounts of your tenants, and where that does not work"),
 		{word: "decryption-certificate", help: "The certificate that devices have to trust, or its file", next: []command{
 			leaf("pem", "As text, for Linux and Firefox"),
 			leaf("mobileconfig", "As a profile, for iPhone and iPad"),
 		}},
 		leaf("web-categories", "Categories of websites that web filters can block"),
 		leaf("blocked", "Senders on the internet that are blocked for a while"),
-		leaf("quarantine", "Devices that are cut off, and why"),
+		{word: "quarantine", help: "Devices in quarantine and waiting for approval, and the rules", next: []command{
+			{word: "history", help: "Earlier quarantines, of all devices or one", args: quarantined},
+			leaf("preview", "Which devices the rules in the draft would have caught in the last 7 days"),
+		}},
+		{word: "honeypot", help: "Who connected to the honeypot, or what one of them tried", args: honeypotSenders},
+		{word: "incidents", help: "What goes wrong, with its probable cause, or one incident with its signals", args: incidentArgs},
 		{word: "behaviour", help: "Devices that behave in another way than usual", next: []command{
 			leaf("devices", "What is usual for each device"),
 		}},
@@ -151,13 +157,21 @@ var operational = []command{
 			leaf("policies", "Only policies that are not used, too wide or not needed"),
 		}, args: findingNames(func(api.SecurityFinding) bool { return true })},
 		leaf("threats", "What threat blocking stopped, and devices to check"),
-		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
+		{word: "threat-center", help: "Threats that all protections found in the last day", args: func(*CLI, []string) []Option {
+			return []Option{{"follow", "Show new threats as they come"}, {"<text>", "Only threats with these words, such as a device, country or signature"}}
+		}},
+		{word: "threat-lookup", help: "Which lists have an address, network, domain, URL or file", args: func(*CLI, []string) []Option {
+			return []Option{{"<value>", "IP address, network, domain, URL, or fingerprint such as SHA-1"}}
+		}},
+		leaf("threat-sources", "Signatures and lists in use, with their number and age"),
+		leaf("threat-feeds", "Ready-made lists of dangerous addresses, and sources of signatures"),
 		{word: "hardware", help: "Health of the machine itself, or one part of it", next: []command{
 			leaf("processor", "Load, clock and temperature of the processor, and the busiest programs"),
 			leaf("memory", "Memory, its modules and errors"),
 			leaf("sensors", "Temperatures, fans, power and voltages"),
 			leaf("drives", "The drives, and whether everything is mirrored"),
 			leaf("ports", "Network cards, their packets and errors, and modules in them"),
+			leaf("acceleration", "Offloads and other help for speed: what is there and what is in use"),
 			{word: "history", help: "Measurements of the hardware over time", next: historyRanges},
 		}},
 		leaf("capabilities", "What the hardware can do, and settings that lack it"),
@@ -171,11 +185,15 @@ var operational = []command{
 		{word: "services", help: "Services that every firewall knows, besides your own", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only services with this in their name, use, category or ports"}}
 		}},
+		{word: "file-types", help: "File types that every firewall knows, besides your own", args: func(*CLI, []string) []Option {
+			return []Option{{"<text>", "Only file types with this in their name, use or extensions"}}
+		}},
 		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}
 		}},
 		leaf("containers", "Your containers"),
 		leaf("virtual-machines", "Your virtual machines"),
+		leaf("host-devices", "USB and Bluetooth devices for containers and virtual machines"),
 		{word: "removal", help: "What goes along when a container or virtual machine is deleted from the draft", args: func(c *CLI, ws []string) []Option {
 			if len(ws) > 0 {
 				return nil
@@ -212,6 +230,7 @@ var operational = []command{
 		leaf("visitors", "Who signed in to reach published servers"),
 		leaf("guests", "Guest devices that are signed in"),
 		leaf("vouchers", "Codes for guests"),
+		leaf("portal-images", "Images that the login page for guests can show"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
 			return append([]Option{{"<number>", "How many entries, 30 if left out"}}, searchOptions[:2]...)
 		}},
@@ -353,20 +372,48 @@ var operational = []command{
 		{word: "add", help: "Make vouchers", args: settingOptions(voucherSettings)},
 		{word: "delete", help: "Take a voucher back, and end its devices", args: voucherCodes},
 	}},
+	{word: "portal-image", help: "Images for the login page for guests", next: []command{
+		{word: "add", help: "Upload a PNG, JPEG or WebP image of up to 1 MB", args: func(_ *CLI, ws []string) []Option {
+			return [][]Option{{{"<file>", "File on this computer"}}, nil}[min(len(ws), 1)]
+		}},
+		{word: "save", help: "Copy an image to a file", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 1 {
+				return []Option{{"<file>", "New file"}}
+			}
+			return portalImageNames(c, ws)
+		}},
+		{word: "delete", help: "Delete an image that no page shows", args: portalImageNames},
+	}},
+	{word: "incident", help: "Let the assistant look at an incident, or say whether it is real", next: []command{
+		{word: "analyze", help: "The assistant looks for the root cause and can propose a fix", args: incidentIDs},
+		{word: "real", help: "It was worth knowing", args: incidentIDs},
+		{word: "false-alarm", help: "It was none. The same raises no alert for 30 days", args: incidentIDs},
+	}},
 	{word: "behaviour", help: "Say what is normal for a device", next: []command{
 		{word: "normal", help: "Something unusual counts as usual from now on", args: unusual},
 		{word: "relearn", help: "Forget what is usual for a device, and learn it anew", args: habitual},
 	}},
-	{word: "quarantine", help: "Cut a device off, or let it back", next: []command{
-		{word: "add", help: "Cut a device off now", args: quarantineArgs},
-		{word: "release", help: "Let a device back", args: quarantined},
+	{word: "quarantine", help: "Put a device in quarantine, or release it", next: []command{
+		{word: "add", help: "Put a device in quarantine now", args: quarantineArgs},
+		{word: "change", help: "Extend the quarantine of a device, or change its action", args: quarantineChanges},
+		{word: "release", help: "End the quarantine of a device", args: quarantined},
+		{word: "approve", help: "Do what a rule that needs approval asks for", args: waiting},
+		{word: "decline", help: "Turn down what a rule asks for, for 24 hours", args: waiting},
+	}},
+	{word: "honeypot", help: "Who connected to the honeypot", next: []command{
+		{word: "forget", help: "Remove a sender from the list and from the address objects of the type honeypot", args: honeypotSenders},
 	}},
 	{word: "load-balancer", help: "Take a server out of a load balancer, or put it back", next: []command{
 		{word: "on", help: "The server gets traffic again", args: balancedServers},
 		{word: "drain", help: "The server keeps its visitors and gets no new ones", args: balancedServers},
 		{word: "off", help: "The server gets nothing any more", args: balancedServers},
 	}},
-	{word: "block", help: "Block a sender on the internet for a while, at once", args: quarantineArgs},
+	{word: "block", help: "Block a sender on the internet for a while, at once", args: blockArgs},
+	{word: "threat", help: "Always allow or block what a threat is about, at once", next: []command{
+		{word: "allow", help: "Make an exception", args: threatArgs},
+		{word: "block", help: "Always stop it", args: threatArgs},
+		{word: "refresh", help: "Download an address list now", args: threatFeedArgs},
+	}},
 	{word: "unblock", help: "Let a blocked sender back", args: blockedSenders},
 	{word: "central", help: "Manage firewalls from one place", next: []command{
 		{word: "invite", help: "On the server: make a code with which a firewall joins", args: func(*CLI, []string) []Option {
@@ -597,6 +644,18 @@ func addressOptions(n *schema.Node, own []Option) []Option {
 	return out
 }
 
+// fileTypeOptions lists the file types that every firewall has, but for those that
+// the configuration has itself.
+func fileTypeOptions(own []Option) []Option {
+	var out []Option
+	for _, t := range model.KnownFileTypes() {
+		if !slices.ContainsFunc(own, func(o Option) bool { return o.Word == t.Name }) {
+			out = append(out, Option{t.Name, *t.Description})
+		}
+	}
+	return out
+}
+
 func (c *CLI) refOptions(n *schema.Node) []Option {
 	var out []Option
 	for _, r := range n.Refs {
@@ -608,6 +667,9 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 			for _, s := range services.All {
 				out = append(out, Option{s.Code, s.Name})
 			}
+			continue
+		case "builtinHostDevices":
+			out = append(out, c.hostDeviceOptions()...)
 			continue
 		case "builtinDnsProviders":
 			for _, p := range dnsproviders.All() {
@@ -625,6 +687,9 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 			out = append(out, own...)
 			if r == "services" {
 				out = append(out, serviceOptions(own)...)
+			}
+			if r == "fileTypes" {
+				out = append(out, fileTypeOptions(own)...)
 			}
 			// The address plan is left out where only dynamic objects fit.
 			if r == "addresses" && slices.Contains(n.Refs, "subnets") {
@@ -730,27 +795,49 @@ func (c *CLI) pathOptions(ws []string) []Option {
 	return childOptions(n)
 }
 
+// ordered lists the settings in n where the order of entries counts, or that
+// have such a list inside.
+func ordered(n *schema.Node) []*schema.Node {
+	return slices.DeleteFunc(n.Shown(), func(x *schema.Node) bool { return !x.Ordered && len(ordered(x)) == 0 })
+}
+
 func (c *CLI) moveOptions(ws []string) []Option {
-	if len(ws) == 0 {
-		var out []Option
-		for _, x := range schema.Root.Shown() {
-			if x.Ordered {
+	n, at := schema.Root, c.tree()
+	for {
+		if len(ws) == 0 {
+			var out []Option
+			for _, x := range ordered(n) {
 				out = append(out, Option{x.Name, x.Description})
 			}
+			return out
 		}
-		return out
+		x, err := conf.Child(n, ws[0])
+		if err != nil {
+			return nil
+		}
+		ws = ws[1:]
+		var in conf.Tree
+		switch x.Kind {
+		case schema.Object:
+			in, _ = at[x.JSON].(conf.Tree)
+		case schema.Collection:
+			if len(ws) == 0 {
+				return c.entryNames(x, at)
+			}
+			if x.Ordered && len(ws) == 1 {
+				return []Option{{"before", ""}, {"after", ""}}
+			}
+			if x.Ordered && len(ws) == 2 && (ws[1] == "before" || ws[1] == "after") {
+				return c.entryNames(x, at)
+			}
+			in, _ = conf.Entry(x, at, ws[0])
+			ws = ws[1:]
+		}
+		if in == nil {
+			return nil
+		}
+		n, at = x, in
 	}
-	x, err := conf.Child(schema.Root, ws[0])
-	if err != nil {
-		return nil
-	}
-	switch len(ws) {
-	case 1, 3:
-		return c.entryNames(x, c.tree())
-	case 2:
-		return []Option{{"before", ""}, {"after", ""}}
-	}
-	return nil
 }
 
 // complete extends the word at the end of line. It returns the new line and

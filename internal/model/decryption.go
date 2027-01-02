@@ -42,7 +42,7 @@ func Tls(p api.Policy) api.PolicyTls {
 // point in opening them when nothing looks inside.
 func PolicyTls(c Config, p api.Policy) api.PolicyTls {
 	t := Tls(p)
-	if c.Decryption == nil || !Bool(c.Decryption.Enabled) || Bool(p.Disabled) || t != api.PolicyTlsCheck && PolicyIps(c, p) == "" && (t != api.PolicyTlsOpen || PolicyScan(c, p) == "") {
+	if c.Decryption == nil || !Bool(c.Decryption.Enabled) || Bool(p.Disabled) || t != api.PolicyTlsCheck && PolicyIps(c, p) == "" && (t != api.PolicyTlsOpen || !PolicyReads(c, p)) {
 		return ""
 	}
 	return t
@@ -56,15 +56,15 @@ func PolicyDecrypts(c Config, p api.Policy) bool {
 
 // PolicyIntercepts reports whether the proxy answers in place of servers
 // elsewhere, to open or check connections of p, or some of them, or to
-// scan what they bring.
+// read the files that they bring.
 func PolicyIntercepts(c Config, p api.Policy) bool {
 	t := PolicyTls(c, p)
-	return t == api.PolicyTlsOpen || t == api.PolicyTlsCheck || PolicyScan(c, p) != "" || PolicyRewrites(c, p)
+	return t == api.PolicyTlsOpen || t == api.PolicyTlsCheck || PolicyReads(c, p) || PolicyRewrites(c, p)
 }
 
 // Decrypts reports whether any policy needs the proxy.
 func Decrypts(c Config) bool {
-	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return PolicyDecrypts(c, p) || PolicyScan(c, p) != "" })
+	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return PolicyDecrypts(c, p) || PolicyReads(c, p) || OnlyProxied(c, p) })
 }
 
 // maxDecryptLabels is how many labels the kernel has for a connection.
@@ -73,7 +73,7 @@ const maxDecryptLabels = 128
 // DecryptWalk returns the policies that decide which connections between two
 // zones the proxy intercepts, in order. byApp says that the app matters for that. Then
 // the proxy has to decide, which sees the first data of a connection. It also
-// has to know the policy when that changes requests.
+// has to know the policy when that changes requests or blocks types of files.
 func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 	last, again := 0, false // again: what no app matches goes on to later policies
 	for _, p := range c.Policies {
@@ -81,14 +81,16 @@ func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 			continue
 		}
 		ps = append(ps, p)
-		if PolicyIntercepts(c, p) {
+		if PolicyIntercepts(c, p) || OnlyProxied(c, p) {
 			last, again = len(ps), again || len(List(p.Apps)) > 0
 		}
 	}
 	if !again {
 		ps = ps[:last]
 	}
-	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return AsksFirst(p) || PolicyRewrites(c, p) })
+	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool {
+		return AsksFirst(p) || PolicyRewrites(c, p) || len(PolicyFiles(c, p)) > 0 || OnlyProxied(c, p)
+	})
 }
 
 // DecryptServersWalk returns the policies that decide which connections between
@@ -173,8 +175,8 @@ func (v *checker) decryption() {
 			v.add(where, "Move this policy before %s, which names apps", before)
 		case t == api.PolicyTlsOwnServers && p.From == p.To:
 			v.add(where, "Your servers must be in another zone than those who connect")
-		case t == api.PolicyTlsOpen && p.Ips == nil && p.Antivirus == nil:
-			v.add(where, "Also choose detect or block for intrusion prevention (ips) or malware scanning (antivirus), because nothing else reads what is decrypted")
+		case t == api.PolicyTlsOpen && p.Ips == nil && p.Antivirus == nil && len(List(p.BlockFileTypes)) == 0:
+			v.add(where, "Also choose detect or block for intrusion prevention (ips) or malware scanning (antivirus), or file types to block, because nothing else reads what is decrypted")
 		case t == api.PolicyTlsOwnServers && p.Ips == nil:
 			v.add(where, "Also choose detect or block for intrusion prevention, because nothing else reads what is decrypted")
 		}
@@ -185,6 +187,8 @@ func (v *checker) decryption() {
 	}
 	if n := len(DecryptLabels(v.c)); n > maxDecryptLabels {
 		v.add(at("decryption"), "%d policies take part in choosing by app what to decrypt. At most %d can", n, maxDecryptLabels)
+	} else if m := len(ExtraLabels(v.c)); n+m > maxDecryptLabels {
+		v.add(at("decryption"), "%d policies and %d services with a bypass in tenant restrictions are too many together. At most %d can take part", n, m, maxDecryptLabels)
 	}
 	if d.OnFailure != nil && *d.OnFailure != "" && !d.OnFailure.Valid() {
 		v.add(at("decryption", "onFailure"), "Choose allow or deny")
@@ -223,6 +227,9 @@ func (v *checker) zonesInVrf() map[string]bool {
 func (v *checker) portRanges(list, where []string) (ports [][2]int) {
 	for _, p := range list {
 		from, to, err := PortRange(p)
+		if nameRE.MatchString(p) {
+			_, err = tcpPorts(v.c, p) // the others are ports by now
+		}
 		if err != nil {
 			v.add(where, "%v", err)
 			continue

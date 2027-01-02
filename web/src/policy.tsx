@@ -7,9 +7,10 @@ import { type Field, flatten, Input, type Item, unflatten, same, useNaming } fro
 import { type About, Help } from "./help";
 import { Making, making } from "./making";
 import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
-import { descriptionField, nameField, names, priorities, tagOptions } from "./pages/collections";
+import { addressObjects, descriptionField, nameField, names, priorities, tagOptions } from "./pages/collections";
+import { fileTypes } from "./known";
 import { appChoices, useApps } from "./pages/apps";
-import { sdwanHubs, sdwanLines, sdwanQualities } from "./pages/sdwan";
+import { bandwidths, prefer, sdwanHubs, sdwanLines, sdwanQualities } from "./pages/sdwan";
 import { serviceOptions } from "./services";
 import { Button, Check, Choice, Dialog, IconButton, Notice } from "./ui";
 import { texts } from "./texts/policy";
@@ -22,13 +23,7 @@ const filled = (v: unknown): boolean => (Array.isArray(v) ? v.length > 0 : v !==
 const has = (i: Item, key: string) => Object.entries(i).some(([k, v]) => (k === key || k.startsWith(`${key}.`)) && filled(v));
 const list = (v: unknown) => (v as string[] | undefined) ?? [];
 
-export const prefer = {
-  order: "priority order",
-  latency: "lowest latency",
-  jitter: "lowest jitter",
-  loss: "lowest packet loss",
-  share: "weighted load balancing",
-};
+export { bandwidths, prefer };
 const steered = (i: Item) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] && (list(i["wayOut.lines"]).length > 0 || !!i["wayOut.site"]);
 
 export const pools = making((c) => (c.serverPools ?? []).map((p) => ({ value: p.name })), "serverPools");
@@ -36,9 +31,8 @@ export const reverseProxies = making((c) => (c.reverseProxies ?? []).map((p) => 
 export const profiles = making((c) => (c.webFirewall?.profiles ?? []).map((p) => ({ value: p.name })), "webFirewall.profiles");
 export const timeRanges = making((c) => (c.timeRanges ?? []).map((t) => ({ value: t.name })), "timeRanges");
 export const webFilters = making((c) => (c.webFilters ?? []).map((f) => ({ value: f.name })), "webFilters");
+export const tenantRestrictions = making((c) => (c.tenantRestrictions ?? []).map((t) => ({ value: t.name })), "tenantRestrictions");
 export const ruleSets = making((c) => (c.ruleSets ?? []).map((t) => ({ value: t.name })), "ruleSets");
-
-export const bandwidths = making((c) => (c.bandwidths ?? []).map((b) => ({ value: b.name })), "bandwidths");
 
 export const senderFields: Field[] = [
   {
@@ -61,7 +55,7 @@ export const wayOutFields: Field[] = [
   { key: "wayOut.interface", label: "Outgoing interface", help: texts.wayOutInterface, type: "choice", none: "None", options: names("interfaces"), show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !steered(i) },
   { key: "wayOut.gateway", label: "Next hop", help: texts.wayOutGateway, net: {}, options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i["wayOut.normal"] && !i["wayOut.interface"] && !steered(i) },
   { key: "wayOut.site", label: "SD-WAN hub", help: texts.wayOutSite, type: "choice", none: "None (direct)", options: sdwanHubs, show: (i) => steered(i) },
-  { key: "wayOut.prefer", label: "Link selection strategy", help: texts.wayOutPrefer, type: "choice", none: prefer.order, options: () => Object.entries(prefer).filter(([value]) => value !== "order").map(([value, label]) => ({ value, label })), show: steered },
+  { key: "wayOut.prefer", label: "Link selection strategy", help: texts.wayOutPrefer, type: "choice", none: prefer.order, options: () => (["latency", "jitter", "loss", "share"] as const).map((value) => ({ value, label: prefer[value] })), show: steered },
   { key: "wayOut.quality", label: "SLA profile", help: texts.wayOutQuality, type: "choice", none: "No SLA", options: sdwanQualities, show: steered },
   { key: "wayOut.strict", label: "Drop if path is down (no fallback)", type: "check", show: (i) => !i["wayOut.normal"] && has(i, "wayOut"), help: texts.wayOutStrict },
 ];
@@ -271,6 +265,14 @@ const parts: Part[] = [
     links: (i) => [i.webFilter ? { label: `Open ${String(i.webFilter)}`, to: openAt("/web-filters", "webFilters", i.webFilter) } : { label: "Open web filters", to: "/web-filters" }],
   },
   {
+    key: "blockFileTypes",
+    title: "File blocking",
+    about: texts.fileBlocking,
+    fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
+    fields: [{ key: "blockFileTypes", label: "Blocked file types", help: texts.blockFileTypes, type: "list", only: true, any: "None", options: fileTypes }],
+    links: () => [{ label: "Open file types", to: "/file-types" }, { label: "Open SSL inspection", to: "/decryption" }],
+  },
+  {
     key: "tls",
     title: "SSL inspection",
     about: texts.sslInspection,
@@ -311,13 +313,12 @@ const parts: Part[] = [
     links: () => [{ label: "Open AI gateway", to: "/ai" }],
   },
   {
-    key: "companyAccounts",
+    key: "tenantRestriction",
     title: "Tenant restrictions",
     about: texts.tenantRestrictions,
     fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
-    start: { companyAccounts: true },
-    fields: [{ key: "companyAccounts", label: "Enforce tenant restrictions", help: texts.companyAccounts, type: "check" }],
-    links: () => [{ label: "Open tenant restrictions", to: "/company-accounts" }],
+    fields: [{ key: "tenantRestriction", label: "Tenant restriction", help: texts.tenantRestriction, type: "choice", none: "None", options: tenantRestrictions }],
+    links: (i) => [i.tenantRestriction ? { label: `Open ${String(i.tenantRestriction)}`, to: openAt("/company-accounts", "tenantRestrictions", i.tenantRestriction) } : { label: "Open tenant restrictions", to: "/company-accounts" }],
   },
   {
     key: "bandwidth",
@@ -425,7 +426,7 @@ const without = (i: Item, drop: (key: string) => boolean) => Object.fromEntries(
 /** What an action has no use for. A refused connection goes nowhere, and a rule set has its own policies. */
 function fitting(i: Item): Item {
   if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
-  const no = refuses(i) ? ["sendTo.address", "sendTo.pool", "reverseProxy", "webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "companyAccounts", "bandwidth", "wayOut", "sender", "guard", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "companyAccounts", "setTag", "addSourceTo"] : [];
+  const no = refuses(i) ? ["sendTo.address", "sendTo.pool", "reverseProxy", "webFirewall", "signIn", "ips", "antivirus", "webFilter", "blockFileTypes", "tls", "ai", "tenantRestriction", "bandwidth", "wayOut", "sender", "guard", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "antivirus", "webFilter", "blockFileTypes", "tls", "ai", "tenantRestriction", "setTag", "addSourceTo"] : [];
   const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
   // Only for a pool does the firewall answer itself.
   const forwarded = !pooled(i) && !!i["sendTo.address"];
@@ -449,9 +450,9 @@ export function place(c: Config, item: Item, old?: string, next?: { to: string; 
 /** A policy as the configuration keeps it. */
 const tidy = (i: Item): Item => ({ from: "", to: "", ...unflatten(Object.fromEntries(Object.entries(fitting(i)).filter(([k, v]) => filled(v) || k === "from" || k === "to")), every) });
 
-const sourcesField: Field = { key: "sources", label: "Sources", help: texts.sources, type: "list", only: true, options: names("addresses"), any: "Any address" };
+const sourcesField: Field = { key: "sources", label: "Sources", help: texts.sources, type: "list", only: true, options: addressObjects, any: "Any address" };
 const usersField = (i: Item): Field => ({ key: "users", label: "Users and groups", help: texts.users, type: "list", only: true, options: people, any: signsIn(i) ? "Any authenticated user" : "Any user" });
-const destinationsField = (served: boolean): Field => ({ key: "destinations", label: served ? "Original destination address" : "Destinations", help: texts.destinations, type: "list", only: true, options: names("addresses"), any: served ? "Any address of the firewall" : "Any address" });
+const destinationsField = (served: boolean): Field => ({ key: "destinations", label: served ? "Original destination address" : "Destinations", help: texts.destinations, type: "list", only: true, options: addressObjects, any: served ? "Any address of the firewall" : "Any address" });
 const servicesField = (served: boolean): Field => ({ key: "services", label: "Services", help: texts.services, type: "list", only: true, options: serviceOptions, any: served ? "Choose a service" : "Any service" });
 const appsField = (apps: Parameters<typeof appChoices>[0]): Field => ({ key: "apps", label: "Apps", help: texts.apps, type: "list", only: true, options: making((c) => appChoices(apps, c), "apps"), any: "Any app" });
 const takesUsers = (i: Item) => !serves(i) || signsIn(i) || has(i, "users");
@@ -730,7 +731,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
 export type Spot = "sources" | "destinations" | "services" | "action" | "checks";
 const spots: Record<Spot, string> = { sources: "Source", destinations: "Destination", services: "Service or app", action: "Action", checks: "Security profiles and log" };
 /** What the list changes itself. The other parts need more explanation than fits there. */
-const quick: [part: string, label: string, none?: string][] = [["ips", "Intrusion prevention"], ["antivirus", "Malware scanning", "Disabled"], ["webFilter", "Web filter"], ["tls", "SSL inspection", "Do not decrypt"], ["bandwidth", "Traffic shaping"], ["during", "Schedule"]];
+const quick: [part: string, label: string, none?: string][] = [["ips", "Intrusion prevention"], ["antivirus", "Malware scanning", "Disabled"], ["webFilter", "Web filter"], ["blockFileTypes", "File blocking"], ["tls", "SSL inspection", "Do not decrypt"], ["bandwidth", "Traffic shaping"], ["during", "Schedule"]];
 
 /** Changes one cell of the list, next to that cell, and not the rest of the policy. */
 export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose }: {

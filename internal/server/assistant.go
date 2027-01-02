@@ -25,6 +25,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"usage":            {About: "Devices, apps and destinations with the most traffic in the last 24 hours", Log: true, Read: source(s.GetUsage, api.GetUsageRequestObject{Params: api.GetUsageParams{Range: model.Ptr(api.HistoryRangeDay)}})},
 		"policies":         {About: "How many connections each policy decided since the last commit and in total, and when it last did", Read: source(s.GetPolicyStatus, api.GetPolicyStatusRequestObject{})},
 		"security":         {About: "Security check of the running configuration: score, what is not safe, and advice on policies", Read: source(s.GetSecurityCheck, api.GetSecurityCheckRequestObject{})},
+		"incidents":        {About: "Incidents: deviations, events and messages that belong together, with the probable cause and the commit before them", Log: true, Read: source(s.GetIncidents, api.GetIncidentsRequestObject{})},
 		"monitors":         {About: "Results of the monitors", Read: source(s.GetMonitorStatus, api.GetMonitorStatusRequestObject{})},
 		"workload-backups": {About: "Backups of containers and virtual machines: what is stored where, when they run next and why one failed", Read: source(s.GetWorkloadBackups, api.GetWorkloadBackupsRequestObject{})},
 		"watchdog":         {About: "Watchdog: what its rules see, what they restarted, and whether a hang is noticed", Read: source(s.GetWatchdogStatus, api.GetWatchdogStatusRequestObject{})},
@@ -45,10 +46,12 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"sdwan":            {About: "SD-WAN: quality of each internet line, which line traffic uses, and connections to other sites", Read: source(s.GetSdwanStatus, api.GetSdwanStatusRequestObject{})},
 		"capabilities":     {About: "What the hardware of this firewall can do and what not, with the reason, and settings that have no effect because hardware is missing", Read: source(s.GetCapabilities, api.GetCapabilitiesRequestObject{})},
 		"hardware":         {About: "The machine: processor, memory, temperatures, fans, health of the drives, network cards, programs, and what needs attention", Read: source(s.GetHardware, api.GetHardwareRequestObject{})},
+		"offloads":         {About: "What makes this firewall faster, such as the fast path, offloads of the network cards and encryption in the processor: which is there, which is in use, and why another is not", Read: source(s.GetHardwareAcceleration, api.GetHardwareAccelerationRequestObject{})},
 		"drives":           {About: "Drives of the firewall, whether they are mirrored, and which one failed", Read: source(s.GetDrives, api.GetDrivesRequestObject{})},
 		"updates":          {About: "Installed versions, newer ones, and how the last update ended", Read: source(s.GetUpdates, api.GetUpdatesRequestObject{})},
 		"modules":          {About: "Optional features, whether they run and what they use", Read: source(s.GetModules, api.GetModulesRequestObject{})},
 		"containers":       {About: "Containers of the administrator", Read: source(s.GetContainers, api.GetContainersRequestObject{})},
+		"host-devices":     {About: "USB and Bluetooth devices that containers and virtual machines could use, which are connected and who has them", Read: source(s.GetHostDevices, api.GetHostDevicesRequestObject{})},
 		"virtual-machines": {About: "Virtual machines on the firewall, whether they run and what they use", Read: source(s.GetVirtualMachines, api.GetVirtualMachinesRequestObject{})},
 		"app-catalog":      {About: "Ready-made apps that can run as containers on the firewall", Read: source(s.describeApps, api.GetContainerAppsRequestObject{})},
 		"ips":              {About: "Engines and signatures of intrusion prevention", Read: source(s.GetIpsStatus, api.GetIpsStatusRequestObject{})},
@@ -57,6 +60,9 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"proxy":            {About: "The proxy that devices can be set to use for web, SOCKS and FTP: whether it runs, and who uses it", Log: true, Read: source(s.GetProxyStatus, api.GetProxyStatusRequestObject{})},
 		"decryption":       {About: "What is decrypted, and which sites refused it", Log: true, Read: source(s.GetDecryptionStatus, api.GetDecryptionStatusRequestObject{})},
 		"threats":          {About: "Threat blocking: lists, what they stopped, and devices inside that tried to reach a listed address", Log: true, Read: source(s.GetThreatStatus, api.GetThreatStatusRequestObject{})},
+		"threat-center":    {About: "All threats of the last day from every protection: totals, by source, device, country and name", Log: true, Read: source(s.GetThreatSummary, api.GetThreatSummaryRequestObject{})},
+		"threat-events":    {About: "The newest threats from every protection, and whether each was stopped", Log: true, Read: source(s.GetThreatEvents, api.GetThreatEventsRequestObject{})},
+		"threat-sources":   {About: "Signatures and lists of dangerous addresses and domains in use, with their number and age", Read: source(s.GetThreatSources, api.GetThreatSourcesRequestObject{})},
 		"ai-gateway":       {About: "AI gateway: whether it works and has its settings", Read: source(s.GetAiGatewayStatus, api.GetAiGatewayStatusRequestObject{})},
 		"ai-classes":       {About: "How well the AI gateway tells kinds of questions apart", Read: source(s.GetAiPromptClasses, api.GetAiPromptClassesRequestObject{})},
 		"ai-usage":         {About: "What the AI gateway was used for in the last day: cost, tokens, people, models and budgets", Log: true, Read: source(s.GetAiUsage, api.GetAiUsageRequestObject{})},
@@ -75,6 +81,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"guests":           {About: "Guest devices that are signed in", Read: s.guestsWithoutVouchers},
 		"blocked":          {About: "Senders on the internet that are blocked for a while, and why", Log: true, Read: source(s.GetBlocked, api.GetBlockedRequestObject{})},
 		"quarantine":       {About: "Devices that are cut off because they attacked others, and why", Log: true, Read: source(s.GetQuarantine, api.GetQuarantineRequestObject{})},
+		"honeypot":         {About: "Who connected to the honeypot, to which services and what they tried", Log: true, Read: source(s.GetHoneypot, api.GetHoneypotRequestObject{})},
 		"behaviour":        {About: "Devices that did something unusual for them, and what is usual for each device", Log: true, Read: source(s.GetBehaviour, api.GetBehaviourRequestObject{})},
 		"lldp":             {About: "Switches and devices that say who they are on the ports with LLDP", Read: source(s.GetLinkNeighbors, api.GetLinkNeighborsRequestObject{})},
 		"spanning-tree":    {About: "Spanning tree of the bridges: the root bridge, and which ports forward or keep a loop open", Read: source(s.GetSpanningTree, api.GetSpanningTreeRequestObject{})},
@@ -84,6 +91,8 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"events":           {About: "Recent events that can raise an alert", Log: true, Read: source(s.GetAlerts, api.GetAlertsRequestObject{})},
 		"history":          {About: "Committed versions of the configuration", Read: source(s.GetHistory, api.GetHistoryRequestObject{})},
 		"audit":            {About: "Who did what on the firewall, the newest 100", Log: true, Read: source(s.GetAudit, api.GetAuditRequestObject{})},
+
+		"tenant-restrictions": {About: "Cloud services that only accept accounts of some tenants, and why one is not restricted", Read: source(s.GetTenantRestrictionStatus, api.GetTenantRestrictionStatusRequestObject{})},
 	}
 }
 

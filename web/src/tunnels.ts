@@ -8,6 +8,18 @@ export type Side = "servers" | "clients";
 
 export const isVpn = (i: Interface) => i.type === "wireguard" || i.type === "ipsec" || i.type === "openvpn";
 
+/** Interfaces with a program behind them that publishes services elsewhere. It asks this firewall for names. */
+export const publishes = (i: { type?: unknown }) => ["cloudflared", "pangolin", "ngrok"].includes(String(i.type));
+/** Memberships in a network whose controller gives out the addresses. */
+export const isMember = (i: { type?: unknown }) => ["tailscale", "zerotier"].includes(String(i.type));
+export const isJoined = (i: { type?: unknown }) => publishes(i) || isMember(i);
+
+/** What people call the service behind a tunnel. */
+export function serviceOf(i: Interface | undefined, type: string): string {
+  if (type === "tailscale" && i?.tailscale?.serverUrl) return "Headscale";
+  return { wireguard: "WireGuard", ipsec: "IPsec", openvpn: "OpenVPN", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel", zerotier: "ZeroTier", pangolin: "Pangolin", ngrok: "ngrok" }[type] ?? type;
+}
+
 /** The page a VPN is on, by who starts the connection. Nothing for other interfaces. */
 export function sideOf(i: Interface): Side | undefined {
   if (i.type === "wireguard") return i.wireguard?.listenPort ? "servers" : "clients";
@@ -32,8 +44,7 @@ export function moveToZone(c: Config, name: string, zone: unknown, before = name
   }
   if (!target) return;
   const z = c.zones.find((x) => x.name === target);
-  // The program of a Cloudflare Tunnel asks this firewall for names.
-  const dns = c.interfaces.some((i) => i.name === name && i.type === "cloudflared");
+  const dns = c.interfaces.some((i) => i.name === name && publishes(i));
   if (!z) c.zones.push({ name: target, interfaces: [name], ...(dns ? { access: ["dns" as const] } : {}) });
   else if (!z.interfaces.includes(name)) z.interfaces.push(name);
 }

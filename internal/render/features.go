@@ -14,12 +14,13 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	ownDNS,
 	nat64,
 	igmpProxy,
-	vpn, openvpn, vrfs, evpn, frr,
+	vpn, tunnels, openvpn, vrfs, evpn, frr,
 	ips,
 	dnsFilter,
 	identify,
 	antivirus,
 	platform,
+	bluetooth,
 	cluster,
 	spanningTree,
 	ups,
@@ -49,6 +50,7 @@ var dstnatRules = []func(c model.Config) []string{
 	dns64Redirect,
 	dnsFilterRedirect,
 	timeRedirect,
+	webRedirect,
 }
 
 // objectUsers list the address objects that these rules refer to.

@@ -18,6 +18,8 @@ export type Live = Partial<{
   controllers: Schemas["ControllerStatus"][];
   dnsFilter: Schemas["DnsFilterStatus"];
   guests: Schemas["GuestStatus"];
+  honeypot: Schemas["HoneypotStatus"];
+  incidents: Schemas["IncidentStatus"];
   interfaces: Schemas["InterfaceStatus"][];
   monitors: Schemas["MonitorStatus"][];
   neighbors: Schemas["RoutingNeighbor"][];
@@ -99,7 +101,7 @@ function tunnels(c: Config, live: Live, side: "servers" | "clients", sideOf: Sid
 const count = (name: string, n: number, to?: string): Part => ({ name, to, value: n || undefined, off: n === 0 });
 const few = (names: string[], any: string) => (names.length === 0 ? any : names.length > 2 ? `${names.length} zones` : names.join(", "));
 
-const reasons = { attack: ["Intrusion prevention", "/ips"], threat: ["Threat blocking", "/threats"], decoy: ["Honeypot", "/decoy"], dns: ["DNS filtering", "/dns-filtering"], behaviour: ["Behaviour analytics", "/behaviour"], flood: ["DoS protection", "/policies"] } as const;
+const reasons = { attack: ["IPS", "/ips"], malware: ["Malware", "/antivirus"], threat: ["Threat feeds", "/threats"], decoy: ["Honeypot", "/decoy"], dns: ["DNS", "/dns-filtering"], behaviour: ["Behaviour", "/behaviour"], flood: ["DoS", "/policies"] } as const;
 
 /**
  * How the features work together, each for the pages it is about. A diagram says with technical terms what comes
@@ -129,13 +131,14 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
   },
   {
     title: "What policies match and apply",
-    pages: ["/addresses", "/services", "/apps", "/time-ranges", "/web-filters"],
+    pages: ["/addresses", "/address-plan", "/services", "/apps", "/time-ranges", "/web-filters", "/company-accounts", "/file-types", "/domain-lists"],
     draw: (c) => [
       {
         icon: Tags, name: "Match",
         parts: [
           { name: "Zones", to: "/zones", value: c.zones.length },
           count("Address objects", c.addresses.length, "/addresses"),
+          count("IPAM", (c.subnets?.length ?? 0) + (c.allocations?.length ?? 0), "/address-plan"),
           count("Services", c.services.length, "/services"),
           count("Applications", using(c, (p) => p.apps?.length), "/apps"),
           count("Time ranges", c.timeRanges?.length ?? 0, "/time-ranges"),
@@ -148,6 +151,9 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         icon: ShieldCheck, name: "Security and QoS",
         parts: [
           count("Web filters", using(c, (p) => p.webFilter), "/web-filters"),
+          count("File blocking", using(c, (p) => p.blockFileTypes?.length), "/file-types"),
+          count("Domain lists", c.domainLists?.length ?? 0, "/domain-lists"),
+          count("Tenants", using(c, (p) => p.tenantRestriction), "/company-accounts"),
           count("Intrusion prevention", using(c, (p) => p.ips && p.ips !== "off"), "/ips"),
           count("SSL inspection", using(c, (p) => p.tls), "/decryption"),
           count("Traffic shaping", using(c, (p) => p.bandwidth), "/shaping"),
@@ -325,31 +331,75 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
     },
   },
   {
+    title: "From signatures and feeds to the live feed",
+    pages: ["/threat-center", "/threat-sources"],
+    draw(c) {
+      const sources = on(c.ips?.sources).length || 1; // none means the standard one
+      const t = c.threatBlocking;
+      return [
+        { icon: Cloud, name: "Signatures and feeds", to: "/threat-sources", parts: [{ name: "Signature sources", to: "/ips", value: sources, off: !c.ips?.enabled }, count("Blocklists", t?.lists?.length ?? 0, "/threats")] },
+        then("Download"),
+        {
+          icon: ShieldCheck, name: "Protections",
+          parts: [
+            { name: "Threat blocking", to: "/threats", off: !t?.enabled },
+            { name: "Intrusion prevention", to: "/ips", off: !c.ips?.enabled },
+            { name: "DNS filtering", to: "/dns-filtering", off: !c.dnsFilter?.enabled },
+            { name: "Honeypot", to: "/decoy", off: !c.decoy?.enabled },
+          ],
+        },
+        then("Verdict"),
+        { icon: Radar, name: "Live feed", to: "/threat-center" },
+      ];
+    },
+  },
+  {
     title: "Where threat blocking acts",
     pages: ["/threats"],
     draw: (c) => [
       { icon: Globe, name: "Ingress", value: few(c.threatBlocking?.zones ?? [], "No zone") },
       then("Packets"),
-      { icon: ShieldBan, name: "Threat blocking", to: "/threats", ...service(c.threatBlocking?.enabled, undefined), parts: [count("Feeds", c.threatBlocking?.lists?.length ?? 0, "/addresses"), { name: "XDP early drop", off: c.threatBlocking?.earlyDrop === "off" }] },
+      { icon: ShieldBan, name: "Threat blocking", to: "/threats", ...service(c.threatBlocking?.enabled, undefined), parts: [count("Feeds", c.threatBlocking?.lists?.length ?? 0, "/addresses"), { name: "XDP early drop", to: "/interfaces", off: on(c.interfaces).filter((i) => i.type === "ethernet").every((i) => i.xdp === "off") }] },
       then("Not listed"),
       { icon: Shield, name: "Policies", to: "/policies", value: on(c.policies).length },
     ],
   },
   {
     title: "From detection to quarantine",
-    pages: ["/quarantine", "/decoy", "/behaviour"],
+    pages: ["/quarantine", "/behaviour"],
     needs: ["quarantine"],
     draw(c, live) {
       const q = c.quarantine;
-      const asked: string[] = q?.reasons?.length ? q.reasons : ["attack"];
+      const rules = on(q?.rules);
+      const asked = rules.flatMap((r): string[] => r.triggers);
+      const cuts = q?.enabled && !q.monitor;
       const counts = (k: keyof typeof reasons) => Boolean(q?.enabled) && (k === "behaviour" ? ["country", "volume", "scan"].some((r) => asked.includes(r)) : asked.includes(k));
       const now = live.quarantine?.devices.length;
       return [
         { icon: Radar, name: "Triggers", parts: (Object.keys(reasons) as (keyof typeof reasons)[]).map((k) => ({ name: reasons[k][0], to: reasons[k][1], off: !counts(k) })) },
         then("Detected"),
-        { icon: OctagonX, name: "Quarantine", to: "/quarantine", ...(q?.enabled && now ? { value: `${now} isolated`, tone: "warn" } : service(q?.enabled, undefined)), parts: [{ name: "Duration", value: `${q?.minutes || 60} min` }] },
-        then("Isolate"),
-        { icon: Ban, name: "Enforcement", parts: [{ name: "Firewall", off: !q?.enabled }, { name: "Switches and access points", to: "/switches", off: !(q?.enabled && q.atSwitch) }] },
+        { icon: OctagonX, name: "Quarantine rules", to: "/quarantine", ...(q?.enabled && now ? { value: `${now} in quarantine`, tone: "warn" } : service(q?.enabled, undefined)), parts: [count("Rules", rules.length), count("Overrides", on(q?.overrides).length)] },
+        then(q?.monitor ? "Monitor only" : "Action"),
+        { icon: Ban, name: "Enforcement", parts: [{ name: "Alert", to: "/notifications", off: !q?.enabled }, { name: "Firewall", off: !cuts }, { name: "Switches and access points", to: "/switches", off: !(cuts && (q.atSwitch || rules.some((r) => r.action === "disconnect"))) }] },
+      ];
+    },
+  },
+  {
+    title: "From honeypot to policy",
+    pages: ["/decoy"],
+    needs: ["honeypot"],
+    draw(c, live) {
+      const d = c.decoy;
+      const objects = c.addresses.filter((a) => a.type === "honeypot").map((a) => a.name);
+      const used = using(c, (p) => [...(p.sources ?? []), ...(p.destinations ?? [])].some((n) => objects.includes(n)));
+      return [
+        { icon: Radar, name: "Senders", value: live.honeypot ? live.honeypot.senders.length : undefined, tone: live.honeypot?.senders.length ? "warn" : undefined },
+        then("TCP connection"),
+        { icon: Server, name: "Honeypot", to: "/decoy", ...service(d?.enabled, live.honeypot?.answers), parts: [count("Decoys", d?.addresses?.length ?? 0), { name: "Services", value: d?.services?.length || 11 }] },
+        then("Hit"),
+        { icon: OctagonX, name: "Response", parts: [{ name: "Alert", to: "/notifications", off: !d?.enabled }, { name: "Quarantine", to: "/quarantine", off: !(c.quarantine?.enabled && c.quarantine.reasons?.includes("decoy")) }, count("Address objects", objects.length, "/addresses")] },
+        then("Source match"),
+        { icon: Shield, name: "Policies", to: "/policies", value: used, off: used === 0 },
       ];
     },
   },
@@ -407,8 +457,10 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
       const isUp = (x: { measure: Schemas["SdwanMeasure"] }) => x.measure.state !== "down";
       return [
         { icon: Shield, name: "Policies", to: "/policies", parts: [count("Policy routing", using(c, (p) => p.wayOut?.lines?.length || p.wayOut?.site))] },
+        then("No match"),
+        { icon: Split, name: "Steering rules", value: on(s?.steering).length, parts: [count("Traffic tags", new Set(on(s?.steering).flatMap((r) => r.tags ?? [])).size, "/tags"), count("Traffic shapers", new Set(on(s?.steering).flatMap((r) => r.bandwidths ?? [])).size, "/shaping")] },
         then("Match"),
-        { icon: Gauge, name: "Link quality", value: s?.qualities?.length ?? 0, parts: [{ name: "Latency" }, { name: "Jitter" }, { name: "Loss" }] },
+        { icon: Gauge, name: "SLA profiles", value: s?.qualities?.length ?? 0, parts: [{ name: "Latency" }, { name: "Jitter" }, { name: "Loss" }] },
         then("Select"),
         {
           icon: Workflow, name: "WAN links", to: "/sdwan", ...working(live.sdwan?.lines.filter(isUp).length, live.sdwan?.lines.length ?? lines.length),
@@ -470,7 +522,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         then("Session"),
         { icon: PanelsTopLeft, name: "Portal", to: "/ssl-vpn", ...service(c.portal?.enabled, live.portal?.enabled ? live.portal.running : undefined) },
         then("Proxied"),
-        { icon: Server, name: "Internal apps", parts: [count("Websites", apps.filter((a) => a.kind !== "vnc").length), count("VNC", apps.filter((a) => a.kind === "vnc").length), count("SSH", on(c.sshServers).filter((s) => s.portal).length, "/bastion")] },
+        { icon: Server, name: "Internal apps", parts: [count("Websites", apps.filter((a) => (a.kind ?? "website") === "website").length), count("Screens", apps.filter((a) => a.kind === "vnc" || a.kind === "rdp").length), count("SSH", on(c.sshServers).filter((s) => s.portal).length)] },
       ];
     },
   },
@@ -521,6 +573,25 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         { icon: Shield, name: "Policies", to: "/policies", value: on(c.policies).filter((p) => g?.zones?.includes(p.from)).length, parts: live.guests?.enabled ? [{ name: "Devices", value: live.guests.devices.length }] : undefined },
         then("Allow"),
         internet,
+      ];
+    },
+  },
+  {
+    title: "From signal to root cause",
+    pages: ["/incidents"],
+    needs: ["incidents"],
+    draw(c, live) {
+      const s = live.incidents;
+      const open = (s?.incidents ?? []).filter((i) => i.state === "open" && i.decision !== "ignore");
+      const off = !c.incidents?.enabled;
+      return [
+        { icon: Activity, name: "Signals", off, parts: [{ name: "Events", to: "/log", off }, { name: "Baselines", value: s && !off ? `${s.learned}/${s.measurements}` : undefined, off }, { name: "Log patterns", value: off ? undefined : s?.patterns, off }] },
+        then("Correlate"),
+        { icon: TriangleAlert, name: "Incidents", to: "/incidents", ...(off ? { value: "Off", off } : s ? { value: `${open.length} open`, tone: open.length ? "warn" : "good" } : {}) },
+        then("Decide"),
+        { icon: Bell, name: "Notifications", to: "/notifications", value: on(c.alerts).length, off },
+        then("Analyze"),
+        { icon: BrainCircuit, name: "Assistant", to: "/assistant", value: !c.assistant?.enabled ? "Off" : c.incidents?.analysis === "automatic" ? "Automatic" : "On request", off: off || !c.assistant?.enabled },
       ];
     },
   },

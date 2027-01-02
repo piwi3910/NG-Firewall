@@ -44,6 +44,7 @@ func config() model.Config {
 }
 
 func start(t *testing.T, dir string, c model.Config) *world {
+	model.Modernize(&c)
 	w := &world{Manager: New(dir)}
 	w.Nft = func(_ context.Context, s string) error { w.nft = s; return nil }
 	w.Cut = func(_ context.Context, match func(netip.Addr) bool) error {
@@ -143,20 +144,20 @@ func TestAttack(t *testing.T) {
 	}
 
 	// Somebody lets it go, and then it is left alone for a while.
-	if err := w.Release(t.Context(), first.String()); err != nil {
+	if err := w.Release(t.Context(), first.String(), "ann"); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(w.nft, macA) || !strings.HasSuffix(w.kinds(), "quarantine-over") {
 		t.Errorf("not released: %s\n%s", w.kinds(), w.nft)
 	}
-	if err := w.Release(t.Context(), macA); !errors.Is(err, ErrNotFound) {
+	if err := w.Release(t.Context(), macA, "ann"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("released twice: %v", err)
 	}
 	w.see(t, api.EventKindIps, first, api.IpsSeverityCritical, api.EventActionBlock)
 	if n := len(w.Status().Devices); n != 0 {
 		t.Error("back at once after a release")
 	}
-	d, err := w.Add(t.Context(), strings.ToUpper(macA), model.Ptr(5), "", "ann")
+	d, err := w.Add(t.Context(), strings.ToUpper(macA), model.Ptr(5), "", "", "ann")
 	if err != nil || model.Str(d.By) != "ann" || time.Until(d.Until) > 5*time.Minute {
 		t.Errorf("by hand: %+v %v", d, err)
 	}
@@ -183,20 +184,21 @@ func TestWhoStaysOut(t *testing.T) {
 	if len(w.events) != 0 {
 		t.Error("an attack from outside that was stopped is no news")
 	}
-	for a, want := range map[string]string{"192.0.2.11": "exception", "192.0.2.254": "router", "192.0.2.1": "itself", "nobody": "neither"} {
+	for a, want := range map[string]string{"192.0.2.11": "override", "192.0.2.254": "router", "192.0.2.1": "itself", "nobody": "neither"} {
 		var no Refusal
-		if _, err := w.Add(t.Context(), a, nil, "", "ann"); !errors.As(err, &no) || !strings.Contains(err.Error(), want) {
+		if _, err := w.Add(t.Context(), a, nil, "", "", "ann"); !errors.As(err, &no) || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", a, err)
 		}
 	}
 	// Behind another router only the IP address is known.
 	c.Quarantine.Reasons = &[]api.QuarantineReasons{"threat"}
+	model.Modernize(&c)
 	w.Running(c)
 	w.see(t, api.EventKindThreat, far, "", api.EventActionDeny)
 	if s := w.Status().Devices; len(s) != 1 || s[0].Id != far.String() || s[0].Mac != nil {
 		t.Errorf("%+v", s)
 	}
-	if got := w.Which(c, "", outside, far); got != far {
+	if got, _ := w.Which(c, "", outside, far); got != far {
 		t.Errorf("the policy test finds %v", got)
 	}
 }
@@ -222,7 +224,7 @@ func TestMembersAgree(t *testing.T) {
 	if a.Digest() != b.Digest() || len(b.Status().Devices) != 1 {
 		t.Error("the other member does not know it")
 	}
-	if err := b.Release(t.Context(), macA); err != nil {
+	if err := b.Release(t.Context(), macA, "ann"); err != nil {
 		t.Fatal(err)
 	}
 	a.Import(b.Export())
@@ -341,7 +343,9 @@ func TestOverALimit(t *testing.T) {
 	}
 	// A neighbour on the line to the internet looks like a device inside.
 	c.SourceNat = []api.SourceNat{{Name: "internet", To: "servers"}}
-	if !fromInternet(c, "lan1") || fromInternet(c, "lan0") {
+	model.Modernize(&c)
+	w.Running(c)
+	if !w.isUplink("lan1") || w.isUplink("lan0") {
 		t.Error("the way to the internet is not known")
 	}
 	over("calm", api.EventLimitScan, first.String())

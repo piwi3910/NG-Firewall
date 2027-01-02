@@ -20,12 +20,38 @@ import (
 func Modernize(c *Config) {
 	Normalize(c)
 	convertAssistant(c)
+	convertEarlyDrop(c)
+	convertTenants(c)
 	convert(c)
+	convertQuarantine(c)
 	for _, s := range SharedConfigs(*c) {
 		if s.Config != nil {
 			Modernize(s.Config)
 		}
 	}
+}
+
+// convertEarlyDrop moves the switch for XDP from threat blocking to the physical ports.
+func convertEarlyDrop(c *Config) {
+	if c.ThreatBlocking == nil || c.ThreatBlocking.EarlyDrop == nil {
+		return
+	}
+	off := *c.ThreatBlocking.EarlyDrop == api.ThreatBlockingEarlyDropOff
+	port := func(i api.Interface) bool { return i.Type == api.InterfaceTypeEthernet }
+	if off && !slices.ContainsFunc(c.Interfaces, port) {
+		return // such as a shared configuration, which still turns it off everywhere
+	}
+	if off {
+		c.Interfaces = slices.Clone(c.Interfaces)
+		for n, i := range c.Interfaces {
+			if port(i) && i.Xdp == nil {
+				c.Interfaces[n].Xdp = Ptr(api.InterfaceXdpOff)
+			}
+		}
+	}
+	t := *c.ThreatBlocking
+	t.EarlyDrop = nil
+	c.ThreatBlocking = &t
 }
 
 // Legacy reports whether c has parts that Modernize replaces.

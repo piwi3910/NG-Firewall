@@ -28,6 +28,26 @@ type session struct {
 	once  sync.Once
 	tell  io.Writer // where the user reads messages, if anywhere
 	close func()
+
+	typed  io.Writer       // takes what an administrator types, if they can join
+	note   func(string)    // writes to the recording who joined
+	joined map[string]bool // who did, for the one goroutine that passes it on
+}
+
+// join passes on what an administrator types. The user reads who it is.
+func (x *session) join(by, text string) {
+	if x.typed == nil {
+		return
+	}
+	if !x.joined[by] {
+		if x.joined == nil {
+			x.joined = map[string]bool{}
+		}
+		x.joined[by] = true
+		x.note(by + " joins")
+		fmt.Fprintf(x.tell, "\r\n[%s, an administrator of the firewall, joins and can type here]\r\n", by)
+	}
+	_, _ = io.WriteString(x.typed, text)
 }
 
 func (x *session) touch() { x.used.Store(time.Now().UnixNano()) }
@@ -384,6 +404,9 @@ func (v *visit) serve(ch ssh.Channel, requests <-chan *ssh.Request, o *opening, 
 	if kind == api.SshSessionKindFiles {
 		files := newTransfers(x.Session)
 		in, out = files.fromUser, files.fromServer
+	}
+	if rec != nil && o.screen {
+		x.Screen, x.typed, x.note = true, tap{up, x, in}, rec.note
 	}
 	defer v.s.begin(x)()
 

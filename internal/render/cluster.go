@@ -160,8 +160,12 @@ func ClusterPlanFile(c model.Config, contents objects.Contents) File {
 			}
 			p.Routes = append(p.Routes, x)
 		}
-		if i.Type == api.InterfaceTypeTailscale {
-			for _, d := range tailscaleNetworks {
+		if model.Joined(i.Type) {
+			given := tailscaleNetworks
+			if i.Type == api.InterfaceTypeZerotier {
+				given = model.List(model.Zerotier(i).Networks)
+			}
+			for _, d := range given {
 				p.Routes = append(p.Routes, ClusterRoute{Destination: d, Interface: i.Name, Across: true})
 			}
 		}

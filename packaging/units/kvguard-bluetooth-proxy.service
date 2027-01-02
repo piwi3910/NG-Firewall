@@ -1,0 +1,39 @@
+[Unit]
+Description=Way of containers to the Bluetooth of Kuvryn Guard
+Documentation=https://github.com/azrtydxb/Kuvryn-Guard
+Requires=kvguard-bluetooth-bus.service
+After=kvguard-bluetooth-bus.service
+PartOf=kvguard-bluetooth.service
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/kvguard/kvguard-bluetooth /run/kvguard-bluetooth/system_bus_socket /run/kvguard-bluetooth-bus/socket
+User=kvguard-bluetooth
+RuntimeDirectory=kvguard-bluetooth
+# Containers have this directory. They would keep the one of before.
+RuntimeDirectoryPreserve=yes
+Restart=always
+RestartSec=2
+CapabilityBoundingSet=
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=64M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectHostname=yes
+ProtectClock=yes
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

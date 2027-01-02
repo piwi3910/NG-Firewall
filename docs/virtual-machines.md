@@ -84,7 +84,7 @@ runs on a whole system.
   installing it you agree to Ubiquiti's terms. **UniFi Network**, also in the catalogue, is the older one and needs less
   memory. To move, make a backup there and restore it in the new one.
 - **Home Assistant OS** has the add-ons that the smaller app **Home Assistant** lacks. It asks for no user here: open
-  port 8123 after some minutes and make one. USB sticks in the firewall do not reach it.
+  port 8123 after some minutes and make one. It can have [USB sticks of the firewall](host-devices.md#virtual-machines).
 
 ## What the firewall needs
 
@@ -189,6 +189,7 @@ you made yourself. What serves something else as well stays. Nothing is gone bef
   a [destination](vm-backup.md) stay, and can restore it.
 - Downloaded images that no container or machine uses any more, and KubeVirt after the last machine, are deleted once the commit is
   confirmed. An earlier version downloads them again.
+- The log says what was deleted and how much space that freed, under **Containers** or with `show log system`.
 - In a [cluster](cluster.md), the other member deletes its own copy when it gets the configuration.
 - A certificate that you made for an app stays, because others can use it.
 
@@ -234,4 +235,4 @@ In the web interface these are in the same form, rarely used ones under **More s
   [configuration](configuration.md) only hold their settings.
 - In a [cluster](cluster.md), the other member starts the machine with disks of its own.
 - Settings that UEFI keeps, and the keys of the security chip, are gone after a restart.
-- Cards and USB devices of the firewall can't be given to a machine.
+- A machine can have [USB devices of the firewall](host-devices.md#virtual-machines), but not its PCI cards.

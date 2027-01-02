@@ -18,6 +18,7 @@
 | `show log follow` | Traffic and logs › Log | Decisions of policies, attacks, threats |
 | `show log service` | Traffic and logs › Log, All services | [What DHCP, VPN and every other service did](#what-the-services-did) |
 | `show alerts` | Alerts and automation › Notifications, and the card **Alerts** of a dashboard | Recent events |
+| `show incidents` | Alerts and automation › Incidents | [What goes wrong, with its probable cause](incidents.md) |
 | `show time` | System › Time | Whether the clock is right, and who asks for it |
 | `show audit` | Traffic and logs › Audit log | [Who signed in and changed what](#who-changed-what) |
 
@@ -147,7 +148,7 @@ On the command line, `show log ips` or a search such as `show log part:quarantin
 | Page | Search |
 | --- | --- |
 | Intrusion prevention, Malware scanning, Threat blocking, Web firewall | `kind:ips`, `kind:malware`, `kind:threat`, `kind:web` |
-| SSL inspection, Apps, Web filters | `-decryption:none`, `-app:none`, `-webfilter:none` |
+| SSL inspection, Apps, Web filters, File types | `-decryption:none`, `-app:none`, `-webfilter:none`, `-filetype:none` |
 | Quarantine, Automatic blocklist | `part:quarantine`, `part:blocks` |
 | Behaviour analytics, Honeypot | `part:behaviour`, `part:decoy` |
 | Any other service | `show log service part:dhcp`, with its name after `part:` |
@@ -286,7 +287,7 @@ Ask which policy decides about a connection, without sending anything, or record
 
 === "Web interface"
 
-    **Alerts and automation › Diagnostics**:
+    **Traffic and logs › Diagnostics**:
 
     - **Policy lookup** Enter the addresses, the protocol and the port, and click **Check**. It names the policy
       and each step on the way there. It can also try the draft before you commit.

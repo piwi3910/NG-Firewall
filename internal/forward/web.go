@@ -206,7 +206,7 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request, c client) {
 		page(w, http.StatusBadRequest, "Not a server", errors.New("the request needs the name and the port of a server"))
 		return
 	}
-	if err := p.filterHost(c, host); err != nil {
+	if err := p.filterHost(c, host, ""); err != nil {
 		page(w, http.StatusForbidden, "Blocked", err)
 		return
 	}
@@ -221,20 +221,24 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request, c client) {
 		return
 	}
 	_ = x.SetDeadline(time.Time{})
-	if _, err := io.WriteString(x, "HTTP/1.1 200 Connection established\r\n\r\n"); err != nil || !passBuffered(to, b.Reader) {
+	look := p.watch(c, host, port)
+	if _, err := io.WriteString(x, "HTTP/1.1 200 Connection established\r\n\r\n"); err != nil || !passBuffered(to, b.Reader, look) {
 		_, _ = x.Close(), to.Close()
 		return
 	}
-	join(x, to)
+	join(look.both(x, to))
 }
 
 // passBuffered sends on what the client said before it got an answer.
-func passBuffered(to io.Writer, b *bufio.Reader) bool {
+func passBuffered(to io.Writer, b *bufio.Reader, w *watch) bool {
 	n := b.Buffered()
 	if n == 0 {
 		return true
 	}
 	early, err := b.Peek(n)
+	if err == nil && w != nil {
+		err = w.see(true, early)
+	}
 	if err == nil {
 		_, err = to.Write(early)
 	}
@@ -246,19 +250,23 @@ func (p *Proxy) fetch(w http.ResponseWriter, r *http.Request, c client) {
 		page(w, http.StatusForbidden, "Blocked", err)
 		return
 	}
+	what := r.URL.Scheme + "://" + r.URL.Host + r.URL.Path
 	(&httputil.ReverseProxy{
 		Transport: p.ways.of(c),
 		Rewrite: func(x *httputil.ProxyRequest) {
 			// The address counts, whatever else the client says.
 			x.Out.Host = x.In.URL.Host
+			if len(p.settings.Load().FileTypes) > 0 {
+				readable(x.Out.Header)
+			}
 		},
 		FlushInterval: -1,
 		ErrorLog:      slog.NewLogLogger(slog.DiscardHandler, slog.LevelError),
 		ModifyResponse: func(a *http.Response) error {
 			if end := blockedDownload(p.settings.Load().Files, a.Header); end != "" {
-				return p.refuse(c, r.URL.Scheme+"://"+r.URL.Host+r.URL.Path, whyFile(end))
+				return p.refuse(c, what, whyFile(end))
 			}
-			return nil
+			return p.checkFile(c, what, a)
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
 			var no refusedError

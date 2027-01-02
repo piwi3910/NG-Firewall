@@ -86,7 +86,7 @@ jobs:
         run: REAL_LISTS=yes go test -count=1 -v -run RealLists ./internal/websites
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
-      - run: shellcheck operator/*.sh packaging/build-*.sh packaging/files/bridge-stp packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd packaging/modules/platform/former-paths test/security/*.sh iso/*.sh test/iso/*.sh
+      - run: shellcheck operator/*.sh packaging/build-*.sh packaging/files/bridge-stp packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/zerotier-networks packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd packaging/modules/platform/former-paths test/security/*.sh iso/*.sh test/iso/*.sh
       - run: shellcheck -x iso/board/build.sh
       - uses: actions/upload-artifact@v7
         with:
@@ -119,6 +119,13 @@ jobs:
           CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
           CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
           CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
+          CGO_ENABLED=0 go build -C pangolin -o ../build/newt github.com/fosrl/newt
+          CGO_ENABLED=0 go build -C pangolin -o ../build/pangolin-standin ./standin
+          CGO_ENABLED=0 go build -C ngrok -o ../build/kvguard-ngrok .
+          CGO_ENABLED=0 go build -C ngrok -o ../build/ngrok-standin ./standin
+          packaging/build-zerotier.sh build/zerotier-one
+          CONTROLLER=yes packaging/build-zerotier.sh build/zerotier-controller
+          CGO_ENABLED=0 go build -C test/headscale -o ../../build/ github.com/juanfont/headscale/cmd/headscale
           CGO_ENABLED=0 go build -o build/fakemodem ./test/e2e/fakemodem
       - run: |
           sudo chmod 666 /dev/kvm

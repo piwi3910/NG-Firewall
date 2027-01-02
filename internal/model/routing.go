@@ -376,7 +376,7 @@ func (v *checker) vrfs() {
 			if ifaces[i].Type == api.InterfaceTypeMobile {
 				v.add(p("interfaces"), "%s is a mobile connection, which works only in the main routing table", i)
 			}
-			if t := ifaces[i].Type; t == api.InterfaceTypeTailscale || t == api.InterfaceTypeCloudflared {
+			if t := ifaces[i].Type; Joined(t) || Publisher(t) {
 				v.add(p("interfaces"), "%s works only in the main routing table", i)
 			}
 		}
@@ -489,6 +489,9 @@ func (v *checker) policyRoutes() {
 	vrfOf := VrfOf(v.c)
 	paths := 0
 	for _, r := range rs {
+		if SteeringOf(r) != "" {
+			continue // checked with the rule of SD-WAN and the policy that it comes from
+		}
 		p := func(f string) []string { return at("policyRoutes", r.Name, f) }
 		ref(v, zones, "zone", r.From, p("from"))
 		refs(v, addrs, "address object", List(r.Sources), p("sources"))
@@ -532,7 +535,7 @@ func (v *checker) policyRoutes() {
 			if ok && CarriesEthernet(i.Type) && !FindsRouter(i) {
 				v.add(p("interface"), "%s does not know its next router. Set the gateway instead", iface)
 			}
-			if ok && (i.Type == api.InterfaceTypeTailscale || i.Type == api.InterfaceTypeCloudflared) {
+			if ok && (Joined(i.Type) || Publisher(i.Type)) {
 				v.add(p("interface"), "%s cannot take traffic for other networks", iface)
 			}
 			if ok && vrfOf[iface] != vrf {

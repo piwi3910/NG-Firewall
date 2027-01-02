@@ -16,6 +16,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/diag"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/history"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/incident"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/traffic"
 )
 
@@ -57,20 +58,6 @@ func (p *Past) Save() {
 	}
 }
 
-// The names of measurements in the history. Those of interfaces have the name
-// of the interface after them.
-const (
-	pastReceive     = "receive "
-	pastSend        = "send "
-	pastProcessor   = "processor"
-	pastMemory      = "memory"
-	pastConnections = "connections"
-	pastTemperature = "temperature"
-	pastAllowed     = "allowed"
-	pastBlocked     = "blocked"
-	pastAlerts      = "alerts"
-)
-
 // gauge turns counters into speeds.
 type gauge struct {
 	at   time.Time
@@ -103,7 +90,11 @@ func (s *Server) Measure(ctx context.Context) {
 	saved := time.Now()
 	for {
 		now := time.Now()
-		s.Past.Add(now, s.measure(now, &g))
+		values := s.measure(now, &g)
+		s.Past.Add(now, values)
+		if s.Incidents != nil {
+			s.Incidents.Measured(now, values)
+		}
 		if now.Sub(saved) > saveEvery {
 			s.Past.Save()
 			saved = now
@@ -118,13 +109,13 @@ func (s *Server) Measure(ctx context.Context) {
 
 func (s *Server) measure(now time.Time, g *gauge) map[string]float64 {
 	counters := map[string]float64{
-		pastAllowed: float64(s.Past.allowed.Load()), pastBlocked: float64(s.Past.blocked.Load()), pastAlerts: float64(s.Past.alerts.Load()),
+		history.Allowed: float64(s.Past.allowed.Load()), history.Blocked: float64(s.Past.blocked.Load()), history.Alerts: float64(s.Past.alerts.Load()),
 	}
 	for _, i := range s.engine.View().Interfaces {
 		dir := filepath.Join("/sys/class/net", i.Name, "statistics")
 		if w := readWord(dir + "/rx_bytes"); w != "" {
 			n, _ := strconv.ParseFloat(w, 64)
-			counters[pastReceive+i.Name], counters[pastSend+i.Name] = n*8, float64(readInt(dir+"/tx_bytes"))*8
+			counters[history.Receive+i.Name], counters[history.Send+i.Name] = n*8, float64(readInt(dir+"/tx_bytes"))*8
 		}
 	}
 	own := map[string]float64{}
@@ -132,28 +123,58 @@ func (s *Server) measure(now time.Time, g *gauge) map[string]float64 {
 	busy, total := processor()
 	counters["busy"], counters["total"] = busy, total
 	out := g.speeds(now, counters)
-	for _, k := range []string{pastAllowed, pastBlocked, pastAlerts} {
+	for _, k := range []string{history.Allowed, history.Blocked, history.Alerts} {
 		if v, ok := out[k]; ok {
 			out[k] = v * 60
 		}
 	}
 	if out["total"] > 0 {
-		out[pastProcessor] = 100 * out["busy"] / out["total"]
+		out[history.Processor] = 100 * out["busy"] / out["total"]
 	}
 	delete(out, "busy")
 	delete(out, "total")
 	if all, used := memory(); all > 0 {
-		out[pastMemory] = 100 * float64(used) / float64(all)
+		out[history.Memory] = 100 * float64(used) / float64(all)
 	}
 	if w := readWord("/proc/sys/net/netfilter/nf_conntrack_count"); w != "" {
-		out[pastConnections], _ = strconv.ParseFloat(w, 64)
+		out[history.Connections], _ = strconv.ParseFloat(w, 64)
 	}
 	if v, ok := warmth("/sys/class/hwmon"); ok {
-		out[pastTemperature] = v
+		out[history.Temperature] = v
 	}
 	maps.Copy(out, own)
 	maps.Copy(out, s.Hardware.Values())
+	s.measureWays(out)
 	return out
+}
+
+// measureWays adds the delay and loss of everything that is measured over a line.
+func (s *Server) measureWays(out map[string]float64) {
+	put := func(what, name string, delay, loss *float64) {
+		if delay != nil {
+			out[history.Delay+incident.On(what, name)] = *delay
+		}
+		if loss != nil {
+			out[history.Loss+incident.On(what, name)] = *loss
+		}
+	}
+	if s.Lines != nil {
+		for name, l := range s.Lines.Lately() {
+			put("interface", name, l.Milliseconds, &l.LossPercent)
+		}
+	}
+	if s.Sdwan != nil {
+		for _, l := range s.Sdwan.Status().Lines {
+			put("sdwan-line", l.Name, l.Measure.LatencyMs, l.Measure.LossPercent)
+		}
+	}
+	if s.Monitors != nil {
+		for _, m := range s.Monitors.Status() {
+			if m.Up && m.Tested {
+				put("monitor", m.Name, m.Milliseconds, nil)
+			}
+		}
+	}
 }
 
 // processor returns how long all cores together worked, and the time that passed.
@@ -239,13 +260,13 @@ func (s *Server) GetMeasurements(_ context.Context, r api.GetMeasurementsRequest
 	}
 	out := api.GetMeasurements200JSONResponse{
 		From: g.From, StepSeconds: int(g.Step.Seconds()), Interfaces: []api.InterfaceMeasurements{},
-		Machine:   api.MachineMeasurements{Processor: of(pastProcessor), Memory: of(pastMemory), Connections: of(pastConnections), Temperature: of(pastTemperature)},
+		Machine:   api.MachineMeasurements{Processor: of(history.Processor), Memory: of(history.Memory), Connections: of(history.Connections), Temperature: of(history.Temperature)},
 		Published: []api.PublishedMeasurements{},
-		Log:       api.LogMeasurements{Allowed: of(pastAllowed), Blocked: of(pastBlocked), Alerts: of(pastAlerts)},
+		Log:       api.LogMeasurements{Allowed: of(history.Allowed), Blocked: of(history.Blocked), Alerts: of(history.Alerts)},
 	}
 	for _, k := range slices.Sorted(maps.Keys(g.Values)) {
-		if name, ok := strings.CutPrefix(k, pastReceive); ok {
-			out.Interfaces = append(out.Interfaces, api.InterfaceMeasurements{Name: name, Receive: of(k), Send: of(pastSend + name)})
+		if name, ok := strings.CutPrefix(k, history.Receive); ok {
+			out.Interfaces = append(out.Interfaces, api.InterfaceMeasurements{Name: name, Receive: of(k), Send: of(history.Send + name)})
 		}
 		if name, ok := strings.CutPrefix(k, pastRequests); ok {
 			out.Published = append(out.Published, api.PublishedMeasurements{Name: name, Requests: of(k), Errors: of(pastErrors + name), Response: of(pastResponse + name), Up: of(pastServers + name)})

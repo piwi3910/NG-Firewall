@@ -21,6 +21,7 @@ const kinds: Option[] = Object.entries({
   sdwan: "an internet line or site goes down or comes back",
   line: "an internet line does not work or is slow",
   mobile: "the mobile connection takes over",
+  incident: "the firewall detected an incident, or one is over",
   monitor: "a monitor goes down or comes back",
   watchdog: "the watchdog repaired something, gave up or restarts the firewall",
   "sign-in": "repeated failed sign-ins",
@@ -28,7 +29,7 @@ const kinds: Option[] = Object.entries({
   malware: "a device downloads a file with malware",
   attack: "a device sends an attack, one from outside got through, or something touches a decoy",
   behaviour: "a device does something unusual for it, such as a new country or a scan",
-  quarantine: "a device is cut off or released",
+  quarantine: "a device goes into quarantine or leaves it, or a quarantine rule alerts or waits for approval",
   commit: "a new configuration runs",
   fault: "a configuration could not be applied",
   backup: "a copy of the configuration could not be stored",
@@ -264,10 +265,10 @@ export function Notifications() {
       <CollectionPage
         minor={channels === 0}
         name="notificationRules"
-        noun="rule"
+        noun="notification rule"
         title="Notifications"
         about={texts.notifications}
-        empty={channels ? "No rules. Channels still get the events chosen in them." : "Add a channel below first. It says where messages go."}
+        empty={channels ? "No notification rules. Channels still send the events selected in them." : "No notification rules. Add a notification channel first."}
         fresh={() => ({ name: "", to: channels === 1 ? [draft.data!.config.alerts![0]!.name] : [] })}
         prefill={log === null ? undefined : { log }}
         onPrefilled={() => setQuery((q) => (q.delete("log"), q), { replace: true })}
@@ -283,10 +284,10 @@ export function Notifications() {
       <CollectionPage
         part
         name="alerts"
-        noun="channel"
+        noun="notification channel"
         title="Channels"
         about={texts.channels}
-        empty="No channels yet."
+        empty="No notification channels yet."
         fresh={() => ({ name: "", type: "email", security: "starttls" })}
         columns={[
           nameColumn,

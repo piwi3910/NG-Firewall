@@ -67,7 +67,7 @@ SSH recordings.
 
 Everything else follows the work:
 
-- **VPN, Tailscale and Cloudflare Tunnels** run on the member that serves their
+- **VPN, Tailscale, ZeroTier, Cloudflare Tunnel, Pangolin and ngrok** run on the member that serves their
   interface and connect again after a failover, which can take half a minute.
   Give a tunnel to the member that has the internet address it uses.
 - **Routing protocols** run on the first member, or on the one that replaces it.
@@ -81,7 +81,7 @@ Everything else follows the work:
   member that does the work goes online with its own. With a mobile connection,
   one member does all the work.
 - **DNS filtering** runs on both members, each with its own log of questions.
-- **VRFs and Tailscale** belong to the first member while both work.
+- **VRFs, Tailscale and ZeroTier** belong to the first member while both work.
 - **Your own containers** run on the member that serves their network. The other
   one starts them at a failover, which can take a few minutes, and has its own
   copy of their data: what a container saved on one is not on the other.

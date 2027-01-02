@@ -46,6 +46,8 @@ var checks = []check{
 	{"weak-snmp", protection, low, "SNMP is encrypted", (*reviewer).snmp},
 	{"open-routing", protection, medium, "Routers on the internet have to prove who they are", (*reviewer).bgp},
 
+	{"host-device", protection, low, "Containers and virtual machines have no direct access to hardware", (*reviewer).hostDevices},
+
 	{"no-updates", upkeep, high, "The firewall looks for updates, and has all that fix security problems", (*reviewer).updates},
 	{"no-alerts", upkeep, medium, "Somebody gets a message when something is wrong", (*reviewer).alerts},
 	{"no-backup", upkeep, medium, "The configuration is copied to another place", (*reviewer).backups},
@@ -64,7 +66,7 @@ type reach struct {
 // itself. Policies come first, then what the zone may use.
 func (r *reviewer) reaches(zone string, protocol api.ServiceProtocol, port int, service api.ZoneAccess) (reach, bool) {
 	for _, p := range r.policies {
-		if p.From != zone || p.To != model.Firewall || !model.PortsOf(r.c, model.List(p.Services)).Has(protocol, port) {
+		if p.From != zone || p.To != model.Firewall || !model.DecidesAbout(r.c, p, protocol, port) {
 			continue
 		}
 		some := r.narrowed(p)
@@ -204,7 +206,7 @@ func (r *reviewer) twoFactor() bool {
 			path: []string{"signIn", "requireTwoFactor"}, fix: "Ask everyone for a second factor",
 			do: func(c *model.Config) { c.SignIn.RequireTwoFactor = model.Ptr(true) }}
 		for _, z := range r.internet {
-			if _, open := r.reaches(z, api.ServiceProtocolTcp, 443, api.ZoneAccessHttps); open {
+			if _, open := r.reaches(z, api.ServiceProtocolTcp, model.WebPort(r.c), api.ZoneAccessHttps); open {
 				f.importance = high
 			}
 		}
@@ -532,7 +534,7 @@ func (r *reviewer) threats() bool {
 func (r *reviewer) attackers() bool {
 	asks := false // whether the internet gets to something that asks for a password
 	for _, z := range r.internet {
-		_, web := r.reaches(z, api.ServiceProtocolTcp, 443, api.ZoneAccessHttps)
+		_, web := r.reaches(z, api.ServiceProtocolTcp, model.WebPort(r.c), api.ZoneAccessHttps)
 		_, ssh := r.reaches(z, api.ServiceProtocolTcp, 22, api.ZoneAccessSsh)
 		b := r.c.Bastion
 		asks = asks || web || ssh || b != nil && model.Bool(b.Enabled) && slices.Contains(model.List(b.From), z)
@@ -583,6 +585,27 @@ func snmp(c model.Config) *api.Snmp {
 		return nil
 	}
 	return c.Telemetry.Snmp
+}
+
+// hostDevices names everybody who has a device of the firewall. Each is a way around part
+// of what separates them from it.
+func (r *reviewer) hostDevices() bool {
+	users := model.DeviceUsers(r.c)
+	for _, d := range model.HostDevices(r.c) {
+		for _, u := range users[d.Name] {
+			if u.Off {
+				continue
+			}
+			name, _, _ := strings.Cut(u.Name, "/")
+			list := "containers"
+			if u.Machine {
+				list = "virtualMachines"
+			}
+			r.add(found{of: safe(d.Name) + "." + safe(u.Name), importance: low, title: u.Name + " has direct access to the device " + d.Name,
+				text: "A fault in the driver of the device could let it out of its isolation. Accept this if you trust the software and it needs the device.", path: []string{list, name, "hostDevices"}})
+		}
+	}
+	return len(model.Containers(r.c)) > 0 || len(model.Machines(r.c)) > 0
 }
 
 func (r *reviewer) snmp() bool {

@@ -20,13 +20,14 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/console"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 const (
 	// With this prefix, browsers only take the cookie from this very host.
-	cookieName = "__Host-ngfw"
+	cookieName = render.WebCookie
 	flowCookie = "ngfw_signin"
 	rootUser   = "root"
 )
@@ -101,10 +102,11 @@ var needs = map[string]model.Rights{
 	"BeginTwoFactor": 0, "EnableTwoFactor": 0, "DisableTwoFactor": 0,
 	"SetUserPassword": model.Manage, "ResetTwoFactor": model.Manage, "GetAudit": model.Manage,
 	"GetAssistant": model.Manage, "GetAssistantModels": model.Manage, "AskAssistant": model.Manage, "CheckWithAssistant": model.Manage, "GetConversation": model.Manage,
-	"ContinueConversation": model.Manage, "DeleteConversation": model.Manage, "ApplyProposal": model.Manage,
+	"AnalyzeIncident": model.Manage, "ContinueConversation": model.Manage, "DeleteConversation": model.Manage, "ApplyProposal": model.Manage,
 	"GetMetrics":     model.Metrics,
 	"InviteFirewall": model.Manage, "JoinCentral": model.Manage, "LeaveCentral": model.Manage,
 	"CreateCluster": model.Manage, "InviteMember": model.Manage, "JoinCluster": model.Manage, "LeaveCluster": model.Manage, "RemoveMember": model.Manage,
+	"UploadPortalImage": model.Configure, "DeletePortalImage": model.Configure, "PreviewPortalPage": model.Read,
 	// Devices run these files when they start.
 	"UploadBootFile": model.Manage, "DeleteBootFile": model.Manage,
 	"UploadUpdate": model.Manage, "InstallUpdate": model.Manage, "StartSystem": model.Manage, "MirrorDrive": model.Manage, "RemoveDrive": model.Manage,
@@ -118,7 +120,7 @@ var needs = map[string]model.Rights{
 	"GetVisitors":              0, "EndVisitor": model.Manage,
 	"CapturePackets": model.Manage, "TestRadiusServer": model.Manage, "TestPolicy": model.Read, "FindFreeAddress": model.Read,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects, "ReplaceKubernetesCluster": model.Objects,
-	"ForgetSshHostKey": model.Manage, "DecideSshRequest": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
+	"ForgetSshHostKey": model.Manage, "DecideSshRequest": model.Manage, "TypeInSshSession": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
 }
 
 // Operations that a user without the required second factor can still use.
@@ -230,7 +232,7 @@ func (s *Server) guard(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc
 		if err == nil {
 			out, err = f(ctx, w, r, request)
 		}
-		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording" || op == "OpenTerminal" || op == "OpenVirtualMachineScreen") && op != "TestPolicy" && op != "FindFreeAddress" && op != "SetDesk" && op != "SetChangelogSeen" && (op != "ReplaceKubernetesCluster" || err != nil || c.detail != "") && c.Name != "" {
+		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording" || op == "OpenTerminal" || op == "OpenVirtualMachineScreen") && op != "TestPolicy" && op != "FindFreeAddress" && op != "SetDesk" && op != "SetChangelogSeen" && (op != "ReplaceKubernetesCluster" && op != "TypeInSshSession" || err != nil || c.detail != "") && c.Name != "" {
 			action := schema.Summary(op)
 			if op == "FinishSignIn" || op == "FinishSamlSignIn" {
 				action = "Sign in" // as in refusal

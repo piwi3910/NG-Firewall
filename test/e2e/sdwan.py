@@ -226,7 +226,7 @@ def t_sites():
     assert seen_as("hq-in", "10.2.0.10", 80) == "10.1.0.10"
     assert seen_as("west-in", "10.3.0.10", 80) == "10.2.0.10", "through the hub"
     assert west.uses("south") == ["fiber (sdw1-1-1) through hq"], west.uses("south")
-    assert not reaches("west-in", "10.1.0.1", 443), "the firewall itself is not open to other sites"
+    assert not reaches("west-in", "10.1.0.1", 4443), "the firewall itself is not open to other sites"
     # The hub cannot pretend to be a machine inside the site.
     sh("ip addr add 10.2.0.99/32 dev lo", "hq")
     assert sh("ping -c 1 -W 1 -I 10.2.0.99 10.2.0.10", "hq", check=False).returncode != 0
@@ -294,6 +294,44 @@ def t_quality():
     call.stop(); other.stop()
     sh("tc qdisc del dev west-fiber root", NET)
     wait(lambda: calls() == "198.18.3.2", "calls to return", 40)
+
+
+@explained
+def t_steering():
+    "steering rules send tagged traffic and traffic with a bandwidth over their lines, and tunnels carry the priority outside"
+    west = fw["west"]
+    before = west.api("GET", "/config/draft")["config"]
+    def f(c):
+        steer(c)  # a policy of an earlier test that chooses a way out comes before these rules
+        c["services"].append({"name": "web", "protocol": "tcp", "ports": ["80"]})
+        c["tags"] = [{"name": "voice", "number": 7, "dscp": "ef"}]
+        c["tagging"] = [{"name": "calls", "from": "inside", "services": ["calls"], "tag": "voice"}]
+        c["bandwidths"] = [{"name": "copies", "priority": "low"}]
+        c["policies"][:0] = [{"name": f"copies-{z}", "from": "inside", "to": z, "action": "continue", "services": ["web"], "bandwidth": "copies"} for z in ("outside", "sites")]
+        c["sdwan"]["steering"] = [{"name": "calls", "tags": ["voice"], "lines": ["lte"]}]
+    west.commit(f)
+    line = lambda port: seen_as("west-in", "198.51.100.7", port)
+    wait(lambda: line(5060) == "198.18.4.2", "tagged traffic to take the line", 20)
+    assert line(80) == "198.18.3.2", "other traffic must stay"
+    outside = lambda dscp: int(sh(f"nft list counter inet classes {dscp}", NET).stdout.split("packets ")[1].split()[0])
+    rules = "".join(f'iifname "west-lte" udp sport 51900-51979 ip dscp {d} counter name {d}; ' for d in ("ef", "cs1"))
+    sh("nft 'table inet classes { counter ef { }; counter cs1 { }; chain f { type filter hook prerouting priority 0; " + rules + "}; }'", NET)
+    try:
+        west.commit(lambda c: c["sdwan"]["steering"].append({"name": "copies", "bandwidths": ["copies"], "lines": ["lte"]}))
+        wait(lambda: line(80) == "198.18.4.2", "traffic with the bandwidth to take the line", 20)
+        for dscp, port in (("ef", 5060), ("cs1", 80)):
+            wait(lambda: reaches("west-in", "10.1.0.10", port) and outside(dscp) > 0, f"{dscp} outside the tunnel", 20)
+        choices = {(c.get("policyRoute"), c.get("steering")) for c in west.status()["choices"]}
+        assert {(None, "calls"), ("copies-outside", "copies"), ("copies-sites", "copies")} <= choices, choices
+        west.commit(lambda c: c["sdwan"].update(hideDscp=True))
+        time.sleep(4)
+        seen = outside("ef"), outside("cs1")
+        assert reaches("west-in", "10.1.0.10", 5060) and reaches("west-in", "10.1.0.10", 80)
+        assert (outside("ef"), outside("cs1")) == seen, "the priority is still outside"
+    finally:
+        sh("nft delete table inet classes", NET)
+        west.commit(lambda c: (c.clear(), c.update(before)))
+    wait(lambda: line(5060) == "198.18.3.2", "the first line again", 20)
 
 
 @explained
@@ -387,7 +425,7 @@ def t_mobile_line():
     west.commit(g)
     wait(lambda: line() == "100.64.9.2", "the takeover", 60)
     assert line("198.51.100.8") == "198.18.3.2", "strict traffic left over the mobile connection"
-    assert reaches("west-in", "10.2.0.1", 443), "the firewall itself is out of reach"
+    assert reaches("west-in", "10.2.0.1", 4443), "the firewall itself is out of reach"
     west.commit(lambda c: (c.clear(), c.update(before)))
     wait(lambda: line() == "198.18.3.2", "the main line", 30)
     wait(lambda: all(t["measure"]["state"] == "up" for t in west.status()["tunnels"]), "the tunnels again", 60)
@@ -581,4 +619,4 @@ def stop():
         subprocess.run(["ip", "netns", "del", n], capture_output=True)
 
 
-tests = (t_sites, t_acceleration, t_acceleration_speed, t_acceleration_moves, t_line_down, t_quality, t_share, t_mobile_line, t_through_hub)
+tests = (t_sites, t_acceleration, t_acceleration_speed, t_acceleration_moves, t_line_down, t_quality, t_steering, t_share, t_mobile_line, t_through_hub)

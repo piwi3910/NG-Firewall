@@ -24,6 +24,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/behaviour"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/central"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decoy"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
@@ -63,8 +64,12 @@ type hello struct {
 	Objects map[string]time.Time `json:"objects"` // when they changed
 	// Guests tells whether both know the same guests.
 	Guests string `json:"guests,omitempty"`
+	// GuestImages are the images that the page for guests shows and this member has. An older version has no list.
+	GuestImages *[]string `json:"guestImages,omitempty"`
 	// Quarantine is the same for the devices in quarantine.
 	Quarantine string `json:"quarantine,omitempty"`
+	// Honeypot is the same for who connected to the honeypot.
+	Honeypot string `json:"honeypot,omitempty"`
 	// Usage is the same for when policies were last used.
 	Usage string `json:"usage,omitempty"`
 	// Behaviour is the same for what devices usually do.
@@ -165,9 +170,21 @@ func (m *Manager) handler() http.Handler {
 		}
 		return struct{}{}, nil
 	})
+	handle(mux, "PUT /guest-images", func(_ context.Context, in map[string][]byte) (struct{}, error) {
+		if m.Guests == nil {
+			return struct{}{}, nil
+		}
+		return struct{}{}, m.Guests.ImportImages(in)
+	})
 	handle(mux, "PUT /quarantine", func(_ context.Context, in quarantine.State) (struct{}, error) {
 		if m.Quarantine != nil {
 			m.Quarantine.Import(in)
+		}
+		return struct{}{}, nil
+	})
+	handle(mux, "PUT /honeypot", func(_ context.Context, in decoy.State) (struct{}, error) {
+		if m.Honeypot != nil {
+			m.Honeypot.Import(in)
 		}
 		return struct{}{}, nil
 	})
@@ -261,9 +278,13 @@ func (m *Manager) hello(s stamp) hello {
 	}
 	if m.Guests != nil {
 		h.Guests = m.Guests.Digest()
+		h.GuestImages = new(filled(m.Guests.ImageNames()))
 	}
 	if m.Quarantine != nil {
 		h.Quarantine = m.Quarantine.Digest()
+	}
+	if m.Honeypot != nil {
+		h.Honeypot = m.Honeypot.Digest()
 	}
 	if m.Usage != nil {
 		h.Usage = m.Usage.Digest()
@@ -282,19 +303,21 @@ func (m *Manager) hello(s stamp) hello {
 
 // ---- files that the leading member gives to the other ----
 
-// Files with which the SSH bastion, Tailscale and decryption stay the same to
-// others, whichever member they run on.
+// Files with which the SSH bastion, Tailscale, ZeroTier and decryption stay the
+// same to others, whichever member they run on.
 const (
 	DecryptFile = "decryption/" + decrypt.AuthorityFile
 	// KubernetesFile has what the operators in Kubernetes clusters told.
 	KubernetesFile = "kubernetes.json"
 	BastionFile    = "bastion.json"
 	TailscaleFile  = "tailscale/tailscaled.state"
+	ZerotierSecret = "zerotier/identity.secret"
+	ZerotierPublic = "zerotier/identity.public"
 )
 
 // kept are the names of files in our directory that are shared.
 func kept() []string {
-	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", "radius-server.pem", "openvpn-server.pem", BastionFile, TailscaleFile, DecryptFile, KubernetesFile, "decryption/" + decrypt.MadeFile}, central.Files...)
+	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", "radius-server.pem", "openvpn-server.pem", BastionFile, TailscaleFile, ZerotierSecret, ZerotierPublic, DecryptFile, KubernetesFile, "decryption/" + decrypt.MadeFile}, central.Files...)
 }
 
 func (m *Manager) files() map[string][]byte {
@@ -485,10 +508,29 @@ func (m *Manager) talk(ctx context.Context) {
 			slog.Warn("the other member did not take the guests", "error", err)
 		}
 	}
+	if m.Guests != nil && h.GuestImages != nil {
+		// Somebody can have uploaded them on either member, and they never change under their name.
+		missing := map[string][]byte{}
+		for _, n := range m.Guests.ImageNames() {
+			if b, _, err := m.Guests.Image(n); err == nil && !slices.Contains(*h.GuestImages, n) && len(missing) < 10 {
+				missing[n] = b
+			}
+		}
+		if len(missing) > 0 {
+			if err := m.ask(ctx, other, "PUT", "/guest-images", missing, nil); err != nil {
+				slog.Warn("the other member did not take the images for guests", "error", err)
+			}
+		}
+	}
 	// A member with an older version does not say what it knows.
 	if m.Quarantine != nil && h.Quarantine != "" && h.Quarantine != m.Quarantine.Digest() {
 		if err := m.ask(ctx, other, "PUT", "/quarantine", m.Quarantine.Export(), nil); err != nil {
 			slog.Warn("the other member did not take the devices in quarantine", "error", err)
+		}
+	}
+	if m.Honeypot != nil && h.Honeypot != "" && h.Honeypot != m.Honeypot.Digest() {
+		if err := m.ask(ctx, other, "PUT", "/honeypot", m.Honeypot.Export(), nil); err != nil {
+			slog.Warn("the other member did not take who connected to the honeypot", "error", err)
 		}
 	}
 	if m.Usage != nil && h.Usage != "" && h.Usage != m.Usage.Digest() {
@@ -701,6 +743,7 @@ func (m *Manager) Join(ctx context.Context, user, text string) error {
 		return err
 	}
 	model.Modernize(&in.Config)
+	model.KeepWebPort(&in.Config)
 	m.applying.Lock()
 	defer m.applying.Unlock()
 	_, err = m.engine.Take(ctx, user, "Joined the cluster", 0, func(c *model.Config) error {

@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"maps"
 	"net"
@@ -61,17 +60,19 @@ type live struct {
 	updated time.Time
 	next    time.Time
 	err     string
+	batches []batch              // what each download added, oldest first
 	removed map[string]time.Time // when entries were taken out by hand
 }
 
 // saved is the form kept on disk, so contents survive a restart.
 type saved struct {
-	Source  string     `json:"source"`
-	Ranges  []string   `json:"ranges,omitempty"`
-	MACs    []string   `json:"macs,omitempty"`
-	By      string     `json:"by,omitempty"`
-	Dynamic []dynEntry `json:"dynamic,omitempty"`
-	Updated time.Time  `json:"updated"`
+	Source  string       `json:"source"`
+	Ranges  []string     `json:"ranges,omitempty"`
+	MACs    []string     `json:"macs,omitempty"`
+	By      string       `json:"by,omitempty"`
+	Dynamic []dynEntry   `json:"dynamic,omitempty"`
+	Updated time.Time    `json:"updated"`
+	Batches []savedBatch `json:"batches,omitempty"`
 }
 
 // Manager holds and refreshes the contents.
@@ -83,7 +84,9 @@ type Manager struct {
 	// Users finds the addresses that users and groups have now.
 	Users func(c model.Config, names []string) []ipset.Range
 	// Found lists the devices that were recognised on the network.
-	Found     func() []Found
+	Found func() []Found
+	// Trapped lists the senders that connected to the honeypot in the last time.
+	Trapped   func(ctx context.Context, long time.Duration) []netip.Addr
 	countries sync.Mutex // the file with the addresses of countries
 	addresses func(name string) ([]netip.Prefix, error)
 	run       runner
@@ -93,6 +96,7 @@ type Manager struct {
 	objects map[string]*live
 	wake    chan struct{}
 	changes int
+	looked  time.Time // when overrides were last checked for their end
 }
 
 // network looks names up like the devices do. The firewall itself can use other
@@ -130,6 +134,15 @@ func New(path string, onChange func()) *Manager {
 				l.ranges = append(l.ranges, r)
 			}
 		}
+		for _, b := range s.Batches {
+			x := batch{At: b.At}
+			for _, v := range b.Ranges {
+				if r, err := ipset.Parse(v); err == nil {
+					x.Ranges = append(x.Ranges, r)
+				}
+			}
+			l.batches = append(l.batches, x)
+		}
 		m.objects[name] = l
 	}
 	return m
@@ -141,7 +154,10 @@ func source(c model.Config, a api.Address) string {
 		return "dns " + strings.Join(model.List(a.Values), " ")
 	case api.AddressTypeFeed:
 		if f, ok := ready(a); ok {
-			return "catalog " + f.Name
+			return strings.TrimSpace("catalog " + f.Name + " " + model.Str(a.Url))
+		}
+		if a.Format != nil && *a.Format != "" && *a.Format != api.AddressFormatList {
+			return "feed " + string(*a.Format) + " " + model.Str(a.Url)
 		}
 		return "feed " + model.Str(a.Url)
 	case api.AddressTypeDynamic:
@@ -174,7 +190,7 @@ func every(a api.Address) time.Duration {
 	}
 	f, catalog := ready(a)
 	if catalog {
-		t = f.Every()
+		t = f.Usual()
 	}
 	if r := model.Int(a.RefreshMinutes); r > 0 {
 		t = time.Duration(r) * time.Minute
@@ -226,6 +242,8 @@ func (m *Manager) Define(c model.Config) {
 		}
 		if _, catalog := ready(a); !catalog && a.Type != api.AddressTypeCountry {
 			l.next = time.Time{}
+		} else if l.err != "" && model.Str(a.Key) != "" {
+			l.next = time.Time{} // perhaps the key is right now
 		} else if !l.updated.IsZero() {
 			// A commit or a restart is no reason to download again.
 			l.next = l.updated.Add(every(a))
@@ -235,6 +253,18 @@ func (m *Manager) Define(c model.Config) {
 	m.objects = keep
 	m.changes++
 	m.save()
+	m.mu.Unlock()
+	m.poke()
+}
+
+// Again fills the objects of a type now, instead of at the next time.
+func (m *Manager) Again(t api.AddressType) {
+	m.mu.Lock()
+	for _, a := range m.c.Addresses {
+		if l := m.objects[a.Name]; l != nil && a.Type == t {
+			l.next = time.Time{}
+		}
+	}
 	m.mu.Unlock()
 	m.poke()
 }
@@ -280,6 +310,9 @@ func (m *Manager) resolve(c model.Config) Contents {
 		var rs, hardware []ipset.Range
 		switch a.Type {
 		case api.AddressTypeStatic:
+			if model.Hidden(name) {
+				rs = model.OverrideRanges(c, name, time.Now())
+			}
 			for _, v := range model.List(a.Values) {
 				if r, err := ipset.Parse(v); err == nil {
 					rs = append(rs, r)
@@ -478,7 +511,7 @@ func (m *Manager) Status(name string) []api.ObjectStatus {
 	contents := m.resolve(m.c)
 	out := []api.ObjectStatus{}
 	for _, a := range m.c.Addresses {
-		if name != "" && a.Name != name {
+		if name != "" && a.Name != name || model.Hidden(a.Name) {
 			continue
 		}
 		rs := contents[a.Name]
@@ -511,6 +544,13 @@ func (m *Manager) save() {
 		for _, r := range l.ranges {
 			s.Ranges = append(s.Ranges, r.String())
 		}
+		for _, b := range l.batches {
+			x := savedBatch{At: b.At}
+			for _, r := range b.Ranges {
+				x.Ranges = append(x.Ranges, r.String())
+			}
+			s.Batches = append(s.Batches, x)
+		}
 		all[name] = s
 	}
 	if err := store.WriteJSON(m.path, all); err != nil {
@@ -540,6 +580,11 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 	changed := false
 	var due []api.Address
 	m.mu.Lock()
+	threats, _ := model.Threats(m.c)
+	for _, o := range model.List(threats.Overrides) {
+		changed = changed || o.Until != nil && o.Until.After(m.looked) && !o.Until.After(now)
+	}
+	m.looked = now
 	c := m.c
 	for _, a := range m.c.Addresses {
 		l := m.objects[a.Name]
@@ -582,6 +627,9 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 				}
 				return
 			}
+			if a.Type == api.AddressTypeFeed {
+				l.gained(rs, time.Now())
+			}
 			l.err, l.updated, l.next = "", time.Now(), time.Now().Add(every(a))
 			if !slices.Equal(l.ranges, rs) || !slices.Equal(l.macs, macs) {
 				l.ranges, l.macs = rs, macs
@@ -610,6 +658,12 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 			}
 		}
 	}
+	now = time.Now()
+	for _, o := range model.List(threats.Overrides) {
+		if o.Until != nil && o.Until.After(now) {
+			earlier(*o.Until)
+		}
+	}
 	if changed {
 		m.changes++
 		m.save()
@@ -635,6 +689,14 @@ func (m *Manager) fetch(ctx context.Context, c model.Config, a api.Address, macs
 		return m.tagged(ctx, c, a)
 	case api.AddressTypeCountry:
 		return m.within(ctx, a)
+	case api.AddressTypeHoneypot:
+		var rs []ipset.Range
+		if m.Trapped != nil {
+			for _, x := range m.Trapped(ctx, model.HitTime(a)) {
+				rs = append(rs, ipset.Range{From: x, To: x})
+			}
+		}
+		return ipset.Merge(rs), nil
 	}
 	if a.Type == api.AddressTypeDns {
 		var rs []ipset.Range
@@ -650,33 +712,10 @@ func (m *Manager) fetch(ctx context.Context, c model.Config, a api.Address, macs
 		}
 		return ipset.Merge(rs), nil
 	}
-	f, catalog := ready(a)
-	if !catalog {
-		return m.download(ctx, model.Str(a.Url), feeds.Read)
+	f, _ := ready(a)
+	format := api.AddressFormatList
+	if f.Name == "" && a.Format != nil && *a.Format != "" {
+		format = *a.Format
 	}
-	var rs []ipset.Range
-	for _, u := range f.URLs {
-		part, err := m.download(ctx, u, f.Read)
-		if err != nil {
-			return nil, err
-		}
-		rs = append(rs, part...)
-	}
-	return ipset.Merge(rs), nil
-}
-
-func (m *Manager) download(ctx context.Context, url string, read func(io.Reader) ([]ipset.Range, error)) ([]ipset.Range, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := m.client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("download failed: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download failed: %s", resp.Status)
-	}
-	return read(resp.Body)
+	return feeds.Download(ctx, m.client, f, format, feeds.Access{URL: model.Str(a.Url), Username: model.Str(a.Username), Key: model.Str(a.Key), Header: model.Str(a.KeyHeader)})
 }

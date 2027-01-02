@@ -17,6 +17,22 @@ const maxSeries = 500
 // format changes when a file of an earlier version cannot be read.
 const format = 1
 
+// The names of measurements. Those that end with a space have a name after
+// them: of an interface, or for delay and loss what was measured, as kind:name.
+const (
+	Receive     = "receive "
+	Send        = "send "
+	Delay       = "delay "
+	Loss        = "loss "
+	Processor   = "processor"
+	Memory      = "memory"
+	Connections = "connections"
+	Temperature = "temperature"
+	Allowed     = "allowed"
+	Blocked     = "blocked"
+	Alerts      = "alerts"
+)
+
 type span struct {
 	step  int64 // seconds between two points
 	slots int64
