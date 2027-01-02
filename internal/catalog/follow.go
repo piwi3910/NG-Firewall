@@ -163,6 +163,17 @@ func clean(c *model.Config, before model.Config, name string) {
 	} else {
 		c.Dns.Hosts = &hosts
 	}
+	l := slices.Clone(model.Containers(*c))
+	for i, x := range l {
+		if left := slices.DeleteFunc(slices.Clone(model.List(x.Hosts)), func(h api.ContainerHost) bool { return slices.Contains(own, h.Address) }); len(left) == 0 {
+			l[i].Hosts = nil
+		} else {
+			l[i].Hosts = &left
+		}
+	}
+	if len(l) > 0 {
+		c.Containers = &l
+	}
 	try := func(change func(*model.Config)) { attempt(c, change) }
 	if fronted {
 		try(func(n *model.Config) { takeAddress(n, name+frontSuffix) })
@@ -183,10 +194,15 @@ func clean(c *model.Config, before model.Config, name string) {
 			n.Services = slices.DeleteFunc(slices.Clone(n.Services), func(x api.Service) bool { return x.Name == name+protocol })
 		})
 	}
+	dropEmpty(c)
+}
+
+// dropEmpty takes away the networks that the firewall made for apps and that have none left.
+func dropEmpty(c *model.Config) {
 	for _, i := range c.Interfaces {
 		if i.Type == api.InterfaceTypeBridge && model.Str(i.Description) == appsDescription && len(model.List(i.Members)) == 0 &&
 			!slices.ContainsFunc(places(*c), func(x place) bool { return x.iface == i.Name }) {
-			try(func(n *model.Config) { dropNetwork(n, i.Name) })
+			attempt(c, func(n *model.Config) { dropNetwork(n, i.Name) })
 		}
 	}
 }

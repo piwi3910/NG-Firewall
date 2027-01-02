@@ -153,8 +153,8 @@ function Details({ doc, of: o, token }: { doc: Doc; of: Operation; token?: strin
   const why =
     o.elsewhere === "socket" ? "This opens a WebSocket, which needs a program of its own."
     : o.elsewhere === "redirect" ? "This belongs to signing in through another service."
-    : token !== undefined && !token && !o.open ? "Enter the API token above."
-    : token !== undefined && o.sessionOnly ? "This does not work with an API token."
+    : token !== undefined && !token && !o.open ? "Enter the API key above."
+    : token !== undefined && o.sessionOnly ? "This does not work with an API key."
     : token === undefined && o.roles && !o.roles.includes(role ?? "") ? `Your role${role ? `, ${role},` : ""} does not allow this.`
     : missing.length ? `Fill in ${missing.join(", ")}.`
     : wrong ? `The body is not valid JSON. ${wrong}`
@@ -199,7 +199,7 @@ function Details({ doc, of: o, token }: { doc: Doc; of: Operation; token?: strin
       <Words>{o.description}</Words>
       <p className="flex flex-wrap items-center gap-1.5 text-sm text-soft">
         {o.open ? "Works without signing in" : o.roles ? <>Roles {o.roles.map((r) => <Tag key={r}>{r}</Tag>)}</> : "For everyone who signed in"}
-        {o.sessionOnly && <Tag tone="warn">Not with an API token</Tag>}
+        {o.sessionOnly && <Tag tone="warn">Not with an API key</Tag>}
         <span className="ml-auto font-mono text-xs">{o.id}</span>
       </p>
 
@@ -397,7 +397,7 @@ export function ApiDocs() {
   return (
     <>
       <PageHead title="API" about={`Base URL ${window.location.origin}${base}`}>
-        {scope.kind === "own" && <Link to="/account" className="az-btn az-btn--secondary"><KeyRound size={15} aria-hidden /> API tokens</Link>}
+        {scope.kind === "own" && <Link to="/api-keys" className="az-btn az-btn--secondary"><KeyRound size={15} aria-hidden /> API keys</Link>}
         <a href={`${base}/openapi.json`} download="kuvryn-guard-openapi.json" className="az-btn az-btn--secondary"><Download size={15} aria-hidden /> OpenAPI file</a>
       </PageHead>
       {description.error && <Notice tone="bad">{description.error.message}</Notice>}
@@ -409,8 +409,8 @@ export function ApiDocs() {
             {view === "operations" && (
               <div className="ml-auto flex flex-wrap items-center gap-2 text-sm max-md:ml-0">
                 <span className="text-soft">Send with</span>
-                <Choice label="Send with" value={by} options={[{ value: "session", label: "Your session" }, { value: "token", label: "API token" }]} onChange={setBy} />
-                {by === "token" && <input aria-label="API token" data-private type="password" autoComplete="off" className="field max-w-56 py-1.5!" placeholder="API token" value={token} onChange={(e) => setToken(e.target.value.trim())} />}
+                <Choice label="Send with" value={by} options={[{ value: "session", label: "Your session" }, { value: "token", label: "API key" }]} onChange={setBy} />
+                {by === "token" && <input aria-label="API key" data-private type="password" autoComplete="off" className="field max-w-56 py-1.5!" placeholder="API key" value={token} onChange={(e) => setToken(e.target.value.trim())} />}
               </div>
             )}
           </div>

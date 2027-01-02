@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/passwd"
 )
 
@@ -30,19 +31,21 @@ func ObjectName(s string) bool { return nameRE.MatchString(s) }
 type Rights int
 
 const (
-	Read    Rights = 1 << iota // look at everything
-	Operate                    // change and commit the configuration
-	Objects                    // change dynamic objects
-	Manage                     // change users and sign-in, and read the audit record
-	Metrics                    // read the measurements
+	Read      Rights = 1 << iota // look at everything
+	Operate                      // change and commit the configuration
+	Objects                      // change dynamic objects
+	Manage                       // change users and sign-in, and read the audit record
+	Metrics                      // read the measurements
+	Propose                      // ask for a change that somebody else commits
+	Configure                    // change and commit the configuration, and nothing else that Operate allows
 )
 
 var roles = []struct {
 	role   api.Role
 	rights Rights
 }{ // highest first
-	{api.RoleAdmin, Read | Operate | Objects | Manage | Metrics},
-	{api.RoleOperator, Read | Operate | Objects | Metrics},
+	{api.RoleAdmin, Read | Operate | Objects | Manage | Metrics | Propose | Configure},
+	{api.RoleOperator, Read | Operate | Objects | Metrics | Propose | Configure},
 	{api.RoleViewer, Read | Metrics},
 	{api.RoleUpdater, Objects},
 	{api.RoleMetrics, Metrics},
@@ -245,8 +248,23 @@ func (v *checker) access() {
 				v.add(tp("name"), "Give each token its own name, of letters, digits, dots and dashes")
 			}
 			seen[t.Name] = true
-			if len(Str(t.Hash)) != 64 {
-				v.add(tp("hash"), "Make tokens with the token command or on the account page")
+			// What signed in with OAuth has no secret of its own.
+			if len(Str(t.Hash)) != 64 && (Str(t.Client) == "" || Str(t.Hash) != "") {
+				v.add(tp("hash"), "Make API keys with the token command or on the page API keys")
+			}
+			for _, s := range List(t.Sections) {
+				if !slices.ContainsFunc(Sections(), func(x Section) bool { return x.Name == s }) {
+					v.add(tp("sections"), "%q is not a part of the configuration that an API key can be limited to", s)
+				}
+			}
+			for _, s := range List(t.Sources) {
+				if _, err := ipset.Parse(s); err != nil {
+					v.add(tp("sources"), "%q is not an address, a network or an address object", s)
+				}
+			}
+			v.end(t.PreviousUntil, tp("previousUntil"))
+			if n := t.RequestsPerMinute; n != nil && (*n < 1 || *n > 100000) {
+				v.add(tp("requestsPerMinute"), "Allow 1 to 100000 requests in a minute")
 			}
 			v.role(t.Role, tp("role"))
 			if _, err := time.Parse(time.RFC3339, Str(t.Expires)); err != nil && Str(t.Expires) != "" {
