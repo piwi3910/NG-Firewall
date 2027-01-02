@@ -104,7 +104,7 @@ export function LiveTraffic() {
   );
   return (
     <>
-      <PageHead title="Live traffic" about={`Who uses the line now, and what is connected.${withDevices ? " Choose a device to see its connections." : ""}`}>
+      <PageHead title="Live traffic" about={withDevices ? "Choose a device to see its connections." : undefined}>
         <span className="mr-2 flex items-center gap-2 text-sm text-soft">
           Inside the firewall{list.data?.own !== undefined && ` (${list.data.own.toLocaleString()})`}
           <Switch on={own} label="Show connections of the firewall with itself" onClick={() => setParams({ ...(search && { search }), ...(params.get("sort") && { sort }), ...(!own && { own: "yes" }) }, { replace: true })} />
@@ -384,7 +384,7 @@ export function Troubleshoot() {
   const { manage } = useRights();
   return (
   <>
-    <PageHead title="Troubleshoot" about="Find out why something does not work." />
+    <PageHead title="Troubleshoot" />
     <div className="grid items-start gap-5 xl:grid-cols-2">
       <WhichPolicy />
       {manage && <Capture />}

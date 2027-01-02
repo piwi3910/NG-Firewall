@@ -10,7 +10,7 @@ import type { Item } from "../form";
 import { certificates } from "../objects";
 import { openAt, place, PolicyDialog, pools, sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
-import { Button, bytes, Cell, Choice, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { Button, bytes, Cell, Choice, IconButton, Notice, Panel, Table, Tag } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
 import { clusters } from "./kubernetesclusters";
 import { reads } from "./webfirewall";
@@ -44,12 +44,10 @@ const fresh: Item = { name: "", from: "", to: "", action: "allow", services: ["h
 /** What a policy names instead of saying how the firewall answers for a website. */
 const Shared = () => (
   <CollectionPage
-    part
     name="reverseProxies"
     noun="reverse proxy"
-    title="Reverse proxies"
-    about="How the firewall answers for a website, once for several policies, such as one for visitors from the internet and one for devices inside."
-    empty="No reverse proxies. A policy can also have these settings for itself."
+    title="Reverse proxy"
+    empty="No reverse proxies yet."
     fresh={() => ({ name: "", mode: "https", redirectHttp: true })}
     columns={[
       nameColumn,
@@ -237,20 +235,23 @@ export function ReverseProxy() {
   const error = edit.error ?? rename.error ?? published.error ?? inspected.error;
   return (
     <>
-      <PageHead title="Reverse proxy" about="Answers for websites behind this firewall. Policies send visitors to it, and can add the web firewall (WAF).">
-        {operate && (
-          <Button look="main" onClick={() => setOpen({ item: fresh, isNew: true })}>
-            <Plus size={16} /> Add website
-          </Button>
-        )}
-      </PageHead>
+      <Shared />
       {error && (
-        <div className="mb-4">
+        <div className="mt-4">
           <Notice tone="bad">{error.message}</Notice>
         </div>
       )}
-      <Shared />
-      <Panel title="Websites" className="mt-6">
+      <Panel
+        title="Websites"
+        className="mt-6"
+        actions={
+          operate && (
+            <Button onClick={() => setOpen({ item: fresh, isNew: true })}>
+              <Plus size={16} /> Add website
+            </Button>
+          )
+        }
+      >
         {sites.length ? (
           <Table head={["Website", "Open to", "Servers", "Certificate", "Web firewall", ...(onFirewall ? ["Requests"] : []), ""]} empty="">
             {sites.map(row)}
