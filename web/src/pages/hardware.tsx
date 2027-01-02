@@ -92,7 +92,7 @@ function useHardwareHistory(range: Range): Past & { old: boolean; error: Error |
 function Which({ label, value, names, options = names.map((n) => ({ value: n })), onChange }: { label: string; value?: string; names: string[]; options?: Option[]; onChange: (v: string) => void }) {
   if (names.length < 2) return null;
   return (
-    <Select label={label} className="w-auto! max-w-64 py-1! text-xs!" value={value ?? ""} onChange={onChange} options={options} />
+    <Select label={label} className="w-auto! max-w-64 compact text-xs!" value={value ?? ""} onChange={onChange} options={options} />
   );
 }
 

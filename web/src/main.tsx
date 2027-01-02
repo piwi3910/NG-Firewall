@@ -343,11 +343,11 @@ function Shell({ user }: { user: string }) {
               <Trail trail={trail} label={labelOf} />
               <SearchButton onOpen={openFind} />
               {manage && (
-                <Button className="py-2!" aria-label="Assistant" aria-expanded={asking} onClick={() => setAsking(!asking)}>
+                <Button aria-label="Assistant" aria-expanded={asking} onClick={() => setAsking(!asking)}>
                   <Sparkles size={15} aria-hidden /> <span className="max-md:hidden">Assistant</span>
                 </Button>
               )}
-              <Button className="py-2!" aria-label="Terminal" aria-expanded={typing} onClick={() => setTyping(!typing)}>
+              <Button aria-label="Terminal" aria-expanded={typing} onClick={() => setTyping(!typing)}>
                 <SquareTerminal size={15} aria-hidden /> <span className="max-md:hidden">Terminal</span>
               </Button>
             </div>

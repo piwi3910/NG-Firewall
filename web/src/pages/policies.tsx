@@ -730,9 +730,11 @@ export function Policies() {
             { value: "order", label: "In order" },
           ]}
         />
-        <Select label="From zone" className="w-auto!" value={zones.from} onChange={(from) => setZones({ ...zones, from })} options={[{ value: "", label: "From any zone" }, ...config.zones.map((z) => ({ value: z.name, label: `From ${z.name}` }))]} />
-        <Select label="To zone" className="w-auto!" value={zones.to} onChange={(to) => setZones({ ...zones, to })} options={[{ value: "", label: "To any zone" }, ...config.zones.map((z) => ({ value: z.name, label: `To ${z.name}` })), { value: "firewall", label: "To this firewall" }]} />
-        <input aria-label="Search policies" type="search" className="field min-w-48 flex-1" placeholder="Name, address, server, check" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="flex min-w-0 flex-1 basis-[min(35rem,100%)] flex-wrap gap-3">
+          <Select label="From zone" className="w-auto!" value={zones.from} onChange={(from) => setZones({ ...zones, from })} options={[{ value: "", label: "From any zone" }, ...config.zones.map((z) => ({ value: z.name, label: `From ${z.name}` }))]} />
+          <Select label="To zone" className="w-auto!" value={zones.to} onChange={(to) => setZones({ ...zones, to })} options={[{ value: "", label: "To any zone" }, ...config.zones.map((z) => ({ value: z.name, label: `To ${z.name}` })), { value: "firewall", label: "To this firewall" }]} />
+          <input aria-label="Search policies" type="search" className="field min-w-48 flex-1" placeholder="Name, address, server, check" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
       </div>
       <Panel>
         <Table filtered head={["Name", "Source", "Destination", "Service or app", "Action", "Then", ...(onFirewall ? ["Matches"] : []), ""]} empty={narrowed ? (kind === "addresses" && !words.length && !zones.from && !zones.to ? "No policy translates addresses by itself. What holds for whole zones and networks is below." : "Nothing matches.") : "No zones yet. Add them on the page Zones, and each pair shows here."}>
@@ -760,11 +762,11 @@ export function Policies() {
             const buttons = operate && (
               <span className="ml-auto flex shrink-0 items-center">
                 {real && g.to !== "firewall" && (
-                  <Button look="quiet" className="py-1!" aria-label={`Standard from ${g.from} to ${g.to}`} onClick={() => openStandard(g.from, g.to)}>
+                  <Button look="quiet" className="compact" aria-label={`Standard from ${g.from} to ${g.to}`} onClick={() => openStandard(g.from, g.to)}>
                     Standard
                   </Button>
                 )}
-                <Button look="quiet" className="py-1!" aria-label={`Add policy: ${pair}`} onClick={() => add({ from: g.from, to: g.to })}>
+                <Button look="quiet" className="compact" aria-label={`Add policy: ${pair}`} onClick={() => add({ from: g.from, to: g.to })}>
                   <Plus size={16} /> Add
                 </Button>
               </span>
@@ -827,16 +829,16 @@ export function Policies() {
             <span className="mr-2 font-medium text-ink">{chosen.length === 1 ? chosen[0]!.name : `${chosen.length} policies`}</span>
             {chosen.length === 1 && (
               <>
-                <Button look="quiet" className="py-1!" onClick={() => setOpen({ item: chosen[0] as unknown as Item, isNew: false })}><Pencil size={14} /> Edit</Button>
-                <Button look="quiet" className="py-1!" onClick={() => insert(chosen[0]!, false)}><ArrowUpToLine size={14} /> Add above</Button>
-                <Button look="quiet" className="py-1!" onClick={() => insert(chosen[0]!, true)}><ArrowDownToLine size={14} /> Add below</Button>
-                <Button look="quiet" className="py-1!" onClick={() => copy(chosen[0]!.name)}><Copy size={14} /> Duplicate</Button>
-                {onFirewall && <Button look="quiet" className="py-1!" onClick={() => void go(logPage(word("policy", chosen[0]!.name)))}><List size={14} /> Show in the log</Button>}
+                <Button look="quiet" className="compact" onClick={() => setOpen({ item: chosen[0] as unknown as Item, isNew: false })}><Pencil size={14} /> Edit</Button>
+                <Button look="quiet" className="compact" onClick={() => insert(chosen[0]!, false)}><ArrowUpToLine size={14} /> Add above</Button>
+                <Button look="quiet" className="compact" onClick={() => insert(chosen[0]!, true)}><ArrowDownToLine size={14} /> Add below</Button>
+                <Button look="quiet" className="compact" onClick={() => copy(chosen[0]!.name)}><Copy size={14} /> Duplicate</Button>
+                {onFirewall && <Button look="quiet" className="compact" onClick={() => void go(logPage(word("policy", chosen[0]!.name)))}><List size={14} /> Show in the log</Button>}
               </>
             )}
-            {chosen.some((p) => p.disabled) && <Button look="quiet" className="py-1!" onClick={() => turn(picked, true)}><Power size={14} /> Turn on</Button>}
-            {chosen.some((p) => !p.disabled) && <Button look="quiet" className="py-1!" onClick={() => turn(picked, false)}><Power size={14} /> Turn off</Button>}
-            <Button look="quiet" className="py-1!" onClick={() => (chosen.length === 1 ? setLeaving(chosen[0]!.name) : setDropping(true))}><Trash2 size={14} /> Delete</Button>
+            {chosen.some((p) => p.disabled) && <Button look="quiet" className="compact" onClick={() => turn(picked, true)}><Power size={14} /> Turn on</Button>}
+            {chosen.some((p) => !p.disabled) && <Button look="quiet" className="compact" onClick={() => turn(picked, false)}><Power size={14} /> Turn off</Button>}
+            <Button look="quiet" className="compact" onClick={() => (chosen.length === 1 ? setLeaving(chosen[0]!.name) : setDropping(true))}><Trash2 size={14} /> Delete</Button>
             <span className="ml-auto text-xs text-soft max-lg:hidden">Click with Ctrl, ⌘ or Shift to choose more</span>
             <IconButton label="Choose none" onClick={() => setPicked([])}><X size={16} /></IconButton>
           </div>
