@@ -65,7 +65,7 @@ pools, policies and DNS names, which you see in the draft and can change like al
 
     **Apps and modules › Containers**: choose **Import Kubernetes file**, paste the file, and say who may use what it offers.
 
-    ![A Kubernetes file](images/gui/containers/containers!use-a-kubernetes-file.png)
+    ![A Kubernetes file](images/gui/containers/containers!import-kubernetes-file.png)
 
 === "Command line"
 

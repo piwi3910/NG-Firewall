@@ -107,7 +107,7 @@ On the page **History**, choose **Download backup** and give it a password of at
 characters. It protects the passwords and keys in the file, and with it the file works on any
 firewall, also after a new installation. Without a password, only this firewall can read them.
 
-![Download a backup](images/gui/configuration/history!download-a-backup.png)
+![Download a backup](images/gui/configuration/history!download-backup.png)
 
 From the command line, `backup <file>` does the same with `kvguard -connect` on your own computer.
 
