@@ -1,9 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"net"
 	"net/netip"
 	"slices"
@@ -36,7 +39,12 @@ func (s *Server) UseGuests(m *guests.Manager) {
 }
 
 func guestError(err error) error {
+	var refused guests.Refused
 	switch {
+	case errors.As(err, &refused):
+		return fail(422, "%s", refused.Error())
+	case errors.Is(err, fs.ErrNotExist):
+		return fail(404, "There is no such image")
 	case errors.Is(err, guests.ErrNotFound):
 		return fail(404, "%s", sentence(err.Error()))
 	case errors.Is(err, guests.ErrFull):
@@ -107,4 +115,60 @@ func (s *Server) CreateVouchers(ctx context.Context, r api.CreateVouchersRequest
 func (s *Server) DeleteVoucher(ctx context.Context, r api.DeleteVoucherRequestObject) (api.DeleteVoucherResponseObject, error) {
 	from(ctx).detail = "ending in " + r.Code[max(0, len(r.Code)-5):]
 	return api.DeleteVoucher204Response{}, guestError(s.Guests.Delete(r.Code))
+}
+
+// imageInUse reports whether the page shows an image now, or with the draft.
+func (s *Server) imageInUse(name string) bool {
+	return slices.Contains(model.GuestImages(s.engine.View()), name) || slices.Contains(model.GuestImages(s.engine.DraftConfig()), name)
+}
+
+func (s *Server) GetPortalImages(context.Context, api.GetPortalImagesRequestObject) (api.GetPortalImagesResponseObject, error) {
+	l, err := s.Guests.Images()
+	out := make([]api.PortalImage, len(l))
+	for i, x := range l {
+		out[i] = api.PortalImage{Name: x.Name, Size: x.Size, Used: s.imageInUse(x.Name)}
+	}
+	return api.GetPortalImages200JSONResponse(out), err
+}
+
+func (s *Server) UploadPortalImage(ctx context.Context, r api.UploadPortalImageRequestObject) (api.UploadPortalImageResponseObject, error) {
+	b, err := io.ReadAll(io.LimitReader(r.Body, guests.MaxImage+1))
+	if err != nil {
+		return nil, err
+	}
+	x, err := s.Guests.AddImage(r.Params.Name, b)
+	from(ctx).detail = x.Name
+	return api.UploadPortalImage200JSONResponse{Name: x.Name, Size: x.Size, Used: s.imageInUse(x.Name)}, guestError(err)
+}
+
+func (s *Server) GetPortalImage(_ context.Context, r api.GetPortalImageRequestObject) (api.GetPortalImageResponseObject, error) {
+	b, kind, err := s.Guests.Image(r.Name)
+	if err != nil {
+		return nil, guestError(err)
+	}
+	n, body := int64(len(b)), bytes.NewReader(b)
+	switch kind {
+	case "image/png":
+		return api.GetPortalImage200ImagepngResponse{Body: body, ContentLength: n}, nil
+	case "image/jpeg":
+		return api.GetPortalImage200ImagejpegResponse{Body: body, ContentLength: n}, nil
+	}
+	return api.GetPortalImage200ImagewebpResponse{Body: body, ContentLength: n}, nil
+}
+
+func (s *Server) DeletePortalImage(ctx context.Context, r api.DeletePortalImageRequestObject) (api.DeletePortalImageResponseObject, error) {
+	from(ctx).detail = r.Name
+	if s.imageInUse(r.Name) {
+		return nil, fail(409, "The login page or its draft shows %s. Take it off the page first, and commit that", r.Name)
+	}
+	return api.DeletePortalImage204Response{}, guestError(s.Guests.DeleteImage(r.Name))
+}
+
+func (s *Server) PreviewPortalPage(_ context.Context, r api.PreviewPortalPageRequestObject) (api.PreviewPortalPageResponseObject, error) {
+	view := api.PortalPreviewRequestViewLogin
+	if r.Body.View != nil {
+		view = *r.Body.View
+	}
+	html, err := s.Guests.Preview(model.Config{GuestAccess: &r.Body.Settings}, view, model.Bool(r.Body.Editing))
+	return api.PreviewPortalPage200JSONResponse{Html: html}, err
 }

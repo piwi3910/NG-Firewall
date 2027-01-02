@@ -106,6 +106,7 @@ var needs = map[string]model.Rights{
 	"GetMetrics":     model.Metrics,
 	"InviteFirewall": model.Manage, "JoinCentral": model.Manage, "LeaveCentral": model.Manage,
 	"CreateCluster": model.Manage, "InviteMember": model.Manage, "JoinCluster": model.Manage, "LeaveCluster": model.Manage, "RemoveMember": model.Manage,
+	"UploadPortalImage": model.Configure, "DeletePortalImage": model.Configure, "PreviewPortalPage": model.Read,
 	// Devices run these files when they start.
 	"UploadBootFile": model.Manage, "DeleteBootFile": model.Manage,
 	"UploadUpdate": model.Manage, "InstallUpdate": model.Manage, "StartSystem": model.Manage, "MirrorDrive": model.Manage, "RemoveDrive": model.Manage,

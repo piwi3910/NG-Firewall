@@ -4051,6 +4051,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/captive-portal/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Images that the login page of the captive portal can show */
+        get: operations["getPortalImages"];
+        put?: never;
+        /**
+         * Upload an image for the login page of the captive portal
+         * @description A PNG, JPEG or WebP file of up to 1 MB. The answer has the name to use in `image` and `backgroundImage` of
+         *     `guestAccess.page`. It contains a hash of the file, so an image never changes under its name, and an earlier version of
+         *     the configuration shows what it showed then
+         */
+        post: operations["uploadPortalImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captive-portal/images/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an image of the captive portal */
+        get: operations["getPortalImage"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an image of the captive portal
+         * @description Refused while the running configuration or the draft uses it. Earlier versions of the configuration show the page without it
+         */
+        delete: operations["deletePortalImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captive-portal/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The login page of the captive portal with other settings
+         * @description Makes the page as guests would see it, and changes nothing. Values that are not valid are left out
+         */
+        post: operations["previewPortalPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/guests": {
         parameters: {
             query?: never;
@@ -13935,6 +13999,7 @@ export interface components {
             terms?: string[];
             /** @description Web address that is offered after signing in, such as https://example.com */
             destination?: string;
+            page?: components["schemas"]["GuestPage"];
             /**
              * @description Certificate for the page, which then has the first name in it as its address. Needed for the
              *     method user. Devices also find the page faster
@@ -13944,6 +14009,115 @@ export interface components {
             allow?: string[];
             /** @description Devices that never have to sign in, such as a printer */
             devices?: string[];
+        };
+        /**
+         * @description Look of the login page. Everything starts as the template has it. Without any of this, guests see the
+         *     template kuvryn-guard
+         */
+        GuestPage: {
+            /**
+             * @description Design that the page starts from. Empty means kuvryn-guard
+             * @enum {string}
+             */
+            template?: "kuvryn-guard" | "minimal" | "hospitality" | "event";
+            /** @description Background color, such as #0b1220 */
+            background?: string;
+            /** @description Second color, for a gradient from top to bottom. The same as background means no gradient */
+            backgroundEnd?: string;
+            /** @description Name of an uploaded image that fills the background */
+            backgroundImage?: string;
+            /** @description Color of the card with the contents */
+            cardColor?: string;
+            /** @description Opacity of the card in percent. 0 shows the contents without a card */
+            cardOpacity?: number;
+            /** @description Maximum width of the card in pixels. On a phone it fills the screen */
+            cardWidth?: number;
+            /** @description Color of text. Empty chooses a light or a dark one that fits the card */
+            textColor?: string;
+            /** @description Color of buttons. Their text is black or white by itself */
+            buttonColor?: string;
+            /** @description Radius of the corners in pixels */
+            corners?: number;
+            /**
+             * @description Typeface. Phones and laptops use their own font of this kind
+             * @enum {string}
+             */
+            font?: "sans" | "serif" | "rounded" | "mono";
+            /**
+             * @description Components of the page, from top to bottom. Empty means those of the template. What a chosen method needs for
+             *     signing in is always on the page, at the end if it is not listed
+             */
+            blocks?: components["schemas"]["GuestBlock"][];
+        };
+        GuestBlock: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /**
+             * @description What it is. Voucher, user and accept are the forms of the methods voucher, user and terms. Terms is the box with
+             *     the terms of use
+             * @default text
+             * @enum {string}
+             */
+            type: "image" | "heading" | "text" | "terms" | "voucher" | "user" | "accept" | "link" | "divider" | "space";
+            /**
+             * @description Its text. Each entry is a paragraph. Empty means the title for a heading, and the welcome text for a text. For a
+             *     form, the label of its first input
+             */
+            text?: string[];
+            /** @description Label of the password in the form of the method user. Empty means Password */
+            passwordLabel?: string;
+            /** @description Text on the button of a form or link */
+            button?: string;
+            /** @description Name of an uploaded image. Empty means the logo of Kuvryn Guard */
+            image?: string;
+            /** @description Where a link goes. Before signing in */
+            url?: string;
+            /** @description Width in twelfths of the card: 3, 4, 6, 8, 9 or 12. 6 is half. Empty means 12. On a phone everything has the full width */
+            width?: number;
+            /**
+             * @description Horizontal alignment. Empty means center for an image and left for the rest
+             * @enum {string}
+             */
+            align?: "left" | "center" | "right";
+            /**
+             * @description Size of the text. Empty means medium
+             * @enum {string}
+             */
+            size?: "small" | "medium" | "large";
+            /** @description Height of an image or a space in pixels. Empty means 96 for an image and 24 for a space */
+            height?: number;
+            /** @description Color of the text or of the button. Empty means that of the page */
+            color?: string;
+            /**
+             * @description Show it only before or only after signing in. Empty means both. Forms are always shown before
+             * @enum {string}
+             */
+            shown?: "before" | "after";
+        };
+        PortalImage: {
+            /** @description Name to use in the configuration, such as hotel-1f0c9a3e.webp */
+            name: string;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            size: number;
+            /** @description The running configuration or the draft uses it */
+            used: boolean;
+        };
+        PortalPreviewRequest: {
+            settings: components["schemas"]["GuestAccess"];
+            /**
+             * @description What the guest sees: the page before signing in, after it, or after a wrong code or password. Empty means login
+             * @enum {string}
+             */
+            view?: "login" | "connected" | "error";
+            /** @description Show a placeholder for components that have no contents yet */
+            editing?: boolean;
+        };
+        PortalPreview: {
+            /** @description The page. Addresses of images begin with /image/ */
+            html: string;
         };
         GuestStatus: {
             enabled: boolean;
@@ -20398,6 +20572,128 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPortalImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Images */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalImage"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadPortalImage: {
+        parameters: {
+            query: {
+                /** @description Name of the file, such as hotel.png. The name of the image begins with it */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The stored image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalImage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPortalImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the image */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deletePortalImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the image */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewPortalPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalPreview"];
+                };
             };
             default: components["responses"]["Error"];
         };
