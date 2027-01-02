@@ -94,7 +94,7 @@ export function LiveTraffic() {
   );
   return (
     <>
-      <PageHead title="Live traffic" about="Who uses the line now, and what is connected. Choose a device to see its connections.">
+      <PageHead title="Live traffic" about="Choose a device to see its connections.">
         <Button onClick={() => setLive(!live)}>
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
         </Button>
@@ -363,7 +363,7 @@ export function Troubleshoot() {
   const { manage } = useRights();
   return (
   <>
-    <PageHead title="Troubleshoot" about="Find out why something does not work." />
+    <PageHead title="Troubleshoot" />
     <div className="grid items-start gap-5 xl:grid-cols-2">
       <WhichPolicy />
       {manage && <Capture />}

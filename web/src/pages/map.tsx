@@ -460,7 +460,7 @@ export function NetworkMap() {
   const networksOf = (names: string[]) => names.map((i) => networks.find((n) => n.interface === i)).flatMap((n) => (n ? [about(n)] : [])).join(", ");
   return (
     <>
-      <PageHead title="Network map" about="What is on your network, how it is connected and where its traffic goes now. Choose a device to follow its traffic.">
+      <PageHead title="Network map" about="Choose a device to follow its traffic.">
         <input aria-label="Search the map" type="search" className="field w-64" placeholder="Name, maker or address" value={search} onChange={(e) => setSearch(e.target.value)} />
       </PageHead>
       <div className="mb-3 space-y-2 empty:hidden">

@@ -116,7 +116,6 @@ export function WorkloadBackup() {
       name="workloadBackup.schedules"
       noun="schedule"
       title="Schedules"
-      about="What is backed up, where to, and when. Containers and machines go on running meanwhile."
       empty="No schedules yet. Add a destination first."
       fresh={() => ({ name: "", destination: draft.data?.config.workloadBackup?.destinations?.length === 1 ? draft.data.config.workloadBackup.destinations[0]!.name : "", time: "02:30" })}
       columns={[
@@ -156,7 +155,7 @@ export function WorkloadBackup() {
       name="workloadBackup.destinations"
       noun="destination"
       title="Destinations"
-      about="Places outside this firewall. Give each firewall a folder of its own."
+      about="Give each firewall a folder of its own."
       empty="No destinations yet. Velero starts with the first one, and uses nothing until then."
       fresh={() => ({ name: "", type: "smb" })}
       columns={[
@@ -206,7 +205,7 @@ export function WorkloadBackup() {
   const error = status.error ?? start.error ?? remove.error ?? forget.error;
   return (
     <>
-      <PageHead title="VM and pod backup" about="Backs up your virtual machines, containers and pods with their data, using Velero, and brings them back. The configuration of the firewall itself has its own page, Backups." />
+      <PageHead title="VM and pod backup" about="Virtual machines, containers and pods with their data, using Velero." />
       <div className="mb-6 space-y-2 empty:hidden">
         {error && <Notice tone="bad">{error.message}</Notice>}
         {said && <Notice tone="good">{said}</Notice>}
@@ -225,7 +224,7 @@ export function WorkloadBackup() {
         />
       ) : (
         <div className="mb-6">
-          <Notice tone="info">To begin: save a password, add a destination such as a NAS, and add a schedule. Then commit. The first backup holds everything, later ones only send what changed.</Notice>
+          <Notice tone="info">To begin: save a password, add a destination and a schedule, and commit.</Notice>
         </div>
       )}
       {run && (

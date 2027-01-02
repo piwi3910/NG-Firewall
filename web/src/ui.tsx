@@ -93,10 +93,16 @@ export function PageHead({ title, about, children }: { title: string; about?: st
   );
 }
 
-export function Panel({ title, children, className = "", part }: { title?: string; children: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
+export function Panel({ title, hush, actions, children, className = "", part }: { title?: string; /** The title says nothing new to the eye, so only screen readers get it. */ hush?: boolean; /** Buttons beside the title. */ actions?: ReactNode; children: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
   return (
     <section data-part={part} className={`az-card overflow-hidden ${className}`}>
-      {title && <h2 className="border-b border-line px-4 py-2.5 font-semibold">{title}</h2>}
+      {title && !actions && <h2 className={hush ? "sr-only" : "border-b border-line px-4 py-2.5 font-semibold"}>{title}</h2>}
+      {title && actions && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2">
+          <h2 className="font-semibold">{title}</h2>
+          {actions}
+        </div>
+      )}
       {children}
     </section>
   );

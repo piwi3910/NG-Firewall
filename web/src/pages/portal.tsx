@@ -99,7 +99,7 @@ export function SslVpn() {
   const sites = config.policies.filter((p) => p.signIn?.portal);
   return (
     <>
-      <PageHead title="SSL VPN" about="A portal of its own for your users. They sign in there with a browser and open inside websites, terminals and screens, without a VPN program and without this web interface." />
+      <PageHead title="SSL VPN" about="Users open inside websites, terminals and screens in a browser, without a VPN program." />
       <div className="mb-10 space-y-5">
         <Feature
           title="SSL VPN portal"
@@ -123,7 +123,6 @@ export function SslVpn() {
         minor
         noun="app"
         title="Apps"
-        about="What users can open from the portal."
         empty="No apps yet."
         fresh={() => ({ name: "", address: "" })}
         columns={[
