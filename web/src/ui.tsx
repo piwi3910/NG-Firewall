@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Check as CheckIcon, CircleCheck, CircleX, Copy, Info, Sparkles, TriangleAlert, X } from "lucide-react";
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, Children, Fragment, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Asking } from "./asking";
+import { DiagramSwitch, PageDiagram } from "./diagram";
 import { type About, Help, plain } from "./help";
 import { SettingsAndLog } from "./logs";
 
@@ -81,6 +82,7 @@ export function Notice({ tone, children }: { tone: keyof typeof notices; childre
 
 export function PageHead({ title, about, children }: { title: string; about?: About; children?: ReactNode }) {
   return (
+    <>
     <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="min-w-0 flex-1 basis-80">
         <span className="flex items-center gap-2">
@@ -90,9 +92,12 @@ export function PageHead({ title, about, children }: { title: string; about?: Ab
       </div>
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {children}
+        <DiagramSwitch />
         <SettingsAndLog />
       </div>
     </header>
+    <PageDiagram />
+    </>
   );
 }
 
