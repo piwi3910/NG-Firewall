@@ -40,8 +40,6 @@ jobs:
           sudo env "PATH=$PATH" test/machines/prepare.sh
       - if: matrix.what == 'backup'
         run: sudo test/machines/backup.sh
-      - if: matrix.what == 'devices'
-        run: sudo env "PATH=$PATH" test/machines/bluetooth.sh
       - name: A virtual machine
         run: |
           ls -l /dev/kvm || true
@@ -49,11 +47,14 @@ jobs:
             systems) export SYSTEMS=ubuntu,debian,fedora,almalinux,rocky test=RealSystems ;;
             *-os) export SYSTEMS=${{ matrix.what }} test=RealSystems ;;
             backup) export test=RealBackup KVGUARD_PLACE='{"name":"nas","type":"smb","server":"127.0.0.1","share":"b","username":"nas","password":"only for this test"}' ;;
-            devices) export test=RealDevices; sudo apt-get install -qy "linux-modules-extra-$(uname -r)" ;;
+            devices) export test=RealDevices; sudo test/machines/modules.sh vhci_hcd cdc_acm ;;
             *) export test=RealMachine ;;
           esac
           sudo env "SYSTEMS=$SYSTEMS" "KVGUARD_PLACE=$KVGUARD_PLACE" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
             build/platform.test -test.v -test.run "$test" -test.timeout 40m
+      - name: Bluetooth
+        if: matrix.what == 'devices' && !cancelled()
+        run: sudo env "PATH=$PATH" test/machines/bluetooth.sh
       - name: What Kubernetes says
         if: failure() || cancelled()
         run: |

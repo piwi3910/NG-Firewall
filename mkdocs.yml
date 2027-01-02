@@ -123,6 +123,7 @@ nav:
       - AI gateway: ai-gateway.md
       - Containers and apps: containers.md
       - Virtual machines: virtual-machines.md
+      - Device passthrough: host-devices.md
       - VM and pod backup: vm-backup.md
       - Kubernetes clusters: kubernetes.md
   - Reference:

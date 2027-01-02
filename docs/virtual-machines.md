@@ -84,7 +84,7 @@ runs on a whole system.
   installing it you agree to Ubiquiti's terms. **UniFi Network**, also in the catalogue, is the older one and needs less
   memory. To move, make a backup there and restore it in the new one.
 - **Home Assistant OS** has the add-ons that the smaller app **Home Assistant** lacks. It asks for no user here: open
-  port 8123 after some minutes and make one. USB sticks in the firewall do not reach it.
+  port 8123 after some minutes and make one. It can have [USB sticks of the firewall](host-devices.md#virtual-machines).
 
 ## What the firewall needs
 

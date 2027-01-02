@@ -163,6 +163,15 @@ export const status = {
     { name: "debian", address: "192.168.60.2", hardwareAddress: "52:54:0a:31:7c:02", state: "running", screen: true, memoryBytes: 2.2e9, cpuPercent: 3.4, diskBytes: 1.9e9 },
     { name: "desk", address: "192.168.60.3", hardwareAddress: "52:54:0a:31:7c:03", state: "starting", message: "Fetching the installer: 41 %", screen: false },
   ],
+  "/status/host-devices": () => {
+    const all = { connected: true, shared: false, forContainers: true, forVirtualMachines: true, usedBy: [], files: [] };
+    return [
+      { ...all, name: "zigbee", device: "usb:10c4:ea60:0001", title: "Silicon Labs CP2102N USB to UART Bridge", kind: "serial", serial: "0001", port: "1-2", usedBy: ["home"], files: ["/dev/bus/usb/001/003", "/dev/ttyUSB0"] },
+      { ...all, device: "bluetooth:0a12:0001", title: "Cambridge Silicon Radio Bluetooth Dongle", kind: "bluetooth", port: "1-3", shared: true },
+      { ...all, device: "usb:18d1:9302", title: "Google Coral USB Accelerator", kind: "accelerator", port: "2-1" },
+      { ...all, device: "usb:051d:0002:AS2043", title: "American Power Conversion Back-UPS", kind: "input", port: "1-4", forContainers: false, forVirtualMachines: false, message: "It is the UPS of the firewall" },
+    ];
+  },
   "/status/workload-backups": () => {
     const all = [
       { name: "debian", type: "virtual-machine", stored: true, exists: true, bytes: 21.5e9 },

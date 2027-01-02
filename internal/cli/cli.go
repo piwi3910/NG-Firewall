@@ -723,6 +723,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showContainers(ctx)
 	case "virtual-machines":
 		return c.showMachines(ctx)
+	case "host-devices":
+		return c.showHostDevices(ctx)
 	case "container-data":
 		return c.showContainerData(ctx)
 	case "app-catalog":

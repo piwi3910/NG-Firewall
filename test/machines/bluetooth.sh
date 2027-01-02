@@ -3,7 +3,9 @@
 # program, and asks as a container does. For a machine that is thrown away afterwards.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-apt-get install -qy bluez bluez-test-tools "linux-modules-extra-$(uname -r)" >/dev/null
+test/machines/modules.sh bluetooth btusb hci_vhci
+apt-get update -q >/dev/null
+apt-get install -qy bluez bluez-test-tools >/dev/null
 systemctl disable --now bluetooth.service
 modprobe -r btusb bluetooth 2>/dev/null || true
 CGO_ENABLED=0 go build -o /usr/lib/kvguard/kvguard-bluetooth ./cmd/kvguard-bluetooth
@@ -17,7 +19,7 @@ systemctl start kvguard-bluetooth.service
 modprobe hci_vhci
 btvirt -l2 >/dev/null &
 radio=$!
-# As root of a container: another user here, who says that it is root.
+# As a program in a container.
 ask() {
 	docker run --rm -v /run/kvguard-bluetooth:/run/dbus:ro -e DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket \
 		--security-opt no-new-privileges --cap-drop ALL bluetooth-client "$@"
