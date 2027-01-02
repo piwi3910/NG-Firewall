@@ -6094,6 +6094,7 @@ components:
         use: { type: string, enum: [web, vpn-authority, vpn, radius, inspection] }
         name: { type: string, description: The main name in it }
         expires: { type: string, format: date-time }
+        chain: { type: string, description: 'For the web interface: the certificate itself in PEM, for programs that have to trust it' }
     CertificateFile:
       type: object
       required: [file]

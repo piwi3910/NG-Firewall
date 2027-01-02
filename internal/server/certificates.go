@@ -64,7 +64,12 @@ func (s *Server) GetMadeCertificates(context.Context, api.GetMadeCertificatesReq
 		if p, _ := pem.Decode(b); p != nil {
 			if x, err := x509.ParseCertificate(p.Bytes); err == nil {
 				name := x.Subject.CommonName
-				out = append(out, api.MadeCertificate{Use: use, Name: name, Expires: x.NotAfter})
+				made := api.MadeCertificate{Use: use, Name: name, Expires: x.NotAfter}
+				if use == "web" {
+					// Only this block: the file can have the key too.
+					made.Chain = model.Ptr(string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: p.Bytes})))
+				}
+				out = append(out, made)
 			}
 		}
 	}

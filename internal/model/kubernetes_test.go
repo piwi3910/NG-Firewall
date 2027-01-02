@@ -179,3 +179,15 @@ func TestPoolFollowsContainer(t *testing.T) {
 		}
 	}
 }
+
+func TestClusterCertificatesCoverTheNames(t *testing.T) {
+	c := withHome()
+	(*c.Certificates)[0].Domains = []string{"else.example.net"}
+	for _, own := range []bool{false, true} {
+		(*c.ReverseProxies)[0].ClusterCertificates = &own
+		found := slices.ContainsFunc(Validate(c), func(p api.Problem) bool { return strings.Contains(p.Message, "is not in the certificate") && p.Path[1] == (*c.ReverseProxies)[0].Name })
+		if found == own {
+			t.Errorf("with certificates of the cluster %v, a name missing in the certificate is a problem: %v", own, found)
+		}
+	}
+}

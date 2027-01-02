@@ -545,7 +545,7 @@ func (v *checker) published() {
 				v.add(p("hostNames"), "%q is not a host name", h)
 			} else if slices.ContainsFunc(hosts[:i], func(o string) bool { return strings.EqualFold(o, h) }) {
 				v.add(p("hostNames"), "%q is listed twice", h)
-			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !slices.ContainsFunc(CertificateNames(x), func(d string) bool { return covers(d, h) }) {
+			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !v.clusterNames(s) && !slices.ContainsFunc(CertificateNames(x), func(d string) bool { return covers(d, h) }) {
 				v.add(p("hostNames"), "%q is not in the certificate %s", h, x.Name)
 			}
 		}

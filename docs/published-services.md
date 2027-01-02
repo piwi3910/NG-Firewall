@@ -92,6 +92,10 @@ settings of its own below `send-to`.
 A server that fails its check gets no visitors until it works again. `sticky` keeps a visitor on one
 server with a cookie, `balance source` does it by address.
 
+Instead of a list, the servers can be the pods of a [Kubernetes service](kubernetes.md#services-behind-a-load-balancer) or a
+[container on the firewall](kubernetes.md#containers-on-the-firewall), and Ingresses of a cluster can
+[become websites](kubernetes.md#ingresses-as-websites).
+
 ## Limits
 
 - No HTTP/3 to visitors. Browsers use HTTP/2.

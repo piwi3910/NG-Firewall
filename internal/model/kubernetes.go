@@ -575,3 +575,13 @@ func visitorsAt(c Config, policies []api.Policy) []string {
 	}
 	return out
 }
+
+// clusterNames reports whether the host names of s are for a cluster to use, with
+// certificates of its own. The one of the firewall is then only for names without.
+// It need not have them all, and must not stop what a cluster asks for later.
+func (v *checker) clusterNames(s api.PublishedService) bool {
+	return slices.ContainsFunc(List(v.c.ReverseProxies), func(r api.ReverseProxy) bool {
+		return (Made(r.Name) || Str(r.Cluster) != "" && Bool(r.ClusterCertificates)) &&
+			Str(r.Certificate) == Str(s.Certificate) && slices.Equal(List(r.HostNames), List(s.HostNames))
+	})
+}

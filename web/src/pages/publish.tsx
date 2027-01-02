@@ -3,8 +3,10 @@ import { Link } from "react-router";
 import { type Config, client, take } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import type { Field, Item } from "../form";
+import { making } from "../making";
 import { bytes, Tag } from "../ui";
 import { names } from "./collections";
+import { clusters, useClusters } from "./kubernetesclusters";
 import { openAt, sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 
@@ -28,7 +30,26 @@ const usersOf = (c: Config, pool: unknown) => [
   ...(c.ruleSets ?? []).flatMap((s) => s.policies.filter((p) => p.sendTo?.pool === pool).map((p) => ({ name: `${s.name}: ${p.name}`, to: openAt("/rule-sets", "ruleSets", s.name) }))),
 ];
 
+/** Where the servers come from, next to the list here. */
+const own = "firewall";
+/** The form asks for a place and then for what is there, and the settings have one object for both. */
+const followed = {
+  in: (i: Item): Item => {
+    const k = i.kubernetes as { cluster?: string; namespace?: string; service?: string; container?: string; port?: string; reach?: string } | undefined;
+    if (!k) return i;
+    return { ...i, source: k.container ? own : k.cluster, container: k.container, service: k.service && `${k.namespace || "default"}/${k.service}`, port: k.port, reach: k.reach };
+  },
+  out: ({ source, container, service, port, reach, ...i }: Item): Item => {
+    if (!source) return { ...i, kubernetes: undefined };
+    const [name, namespace] = String(service ?? "").split("/").reverse();
+    const from = source === own ? { container } : { cluster: source, namespace: namespace || undefined, service: name, reach: reach || undefined };
+    return { ...i, servers: [], kubernetes: { ...from, port: port ? String(port) : undefined } };
+  },
+};
+
 export function ServerPools() {
+  const around = useClusters();
+  const servicesOf = (i: Item) => around.data?.find((k) => k.name === i.source)?.services ?? [];
   const live = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, enabled: onFirewall, retry: false });
   return (
     <CollectionPage
@@ -38,6 +59,7 @@ export function ServerPools() {
       about="Each shares the work among servers inside, also called a server pool, and checks which of them work. A policy or the reverse proxy sends traffic to it."
       empty="No load balancers yet. Add one here, or while you add a policy."
       fresh={() => ({ name: "", servers: [{ name: "server1", address: "", port: 80 }] })}
+      convert={followed}
       columns={[
         nameColumn,
         {
@@ -59,6 +81,8 @@ export function ServerPools() {
                   {now.length > 6 && <li className="text-soft">and {now.length - 6} more</li>}
                 </ul>
               );
+            const k = i.kubernetes as { cluster?: string; namespace?: string; service?: string; container?: string } | undefined;
+            if (k) return k.container ? k.container : <>{k.namespace || "default"}/{k.service} in <Link to={openAt("/kubernetes-clusters", "kubernetesClusters", k.cluster)}>{k.cluster}</Link></>;
             return <Words of={((i.servers as Item[] | undefined) ?? []).map((s) => `${s.address}:${s.port}`)} any="none" />;
           },
         },
@@ -97,9 +121,57 @@ export function ServerPools() {
         nameField,
         descriptionField,
         {
+          key: "source",
+          label: "Servers from",
+          type: "choice",
+          none: "A list here",
+          options: making((c) => [{ value: own, label: "A container or VM on this firewall" }, ...clusters(c).map((k) => ({ ...k, label: `Kubernetes cluster ${k.value}` }))], "kubernetesClusters"),
+          show: () => onFirewall,
+          then: () => ({ container: undefined, service: undefined, port: undefined, reach: undefined }),
+        },
+        {
+          key: "container",
+          label: "Container or VM",
+          type: "choice",
+          options: (c) => [...(c.containers ?? []), ...(c.virtualMachines ?? [])].map((x) => ({ value: x.name })),
+          show: (i) => i.source === own,
+          path: ["kubernetes", "container"],
+        },
+        {
+          key: "service",
+          label: "Service",
+          placeholder: "shop/web",
+          options: (_, i) => servicesOf(i).map((s) => ({ value: `${s.namespace}/${s.name}` })),
+          show: (i) => !!i.source && i.source !== own,
+          path: ["kubernetes", "service"],
+          help: "Namespace and name. Its pods are followed while they change",
+        },
+        {
+          key: "port",
+          label: "Port",
+          placeholder: "80",
+          options: (_, i) => (servicesOf(i).find((s) => `${s.namespace}/${s.name}` === i.service)?.ports ?? []).map((p) => ({ value: String(p.port), label: p.name })),
+          show: (i) => !!i.source,
+          path: ["kubernetes", "port"],
+        },
+        {
+          key: "reach",
+          label: "Way to the service",
+          type: "choice",
+          none: "Automatic",
+          options: () => [
+            { value: "node-port", label: "Port of the nodes (NodePort)" },
+            { value: "load-balancer", label: "Address of the service (LoadBalancer)" },
+            { value: "pod", label: "Straight to the pods, needs a route" },
+          ],
+          show: (i) => !!i.source && i.source !== own,
+          path: ["kubernetes", "reach"],
+        },
+        {
           key: "servers",
           label: "Servers",
           type: "items",
+          show: (i) => !i.source,
           fields: [
             { key: "name", label: "Name" },
             { key: "address", label: "Address", options: names("addresses") },

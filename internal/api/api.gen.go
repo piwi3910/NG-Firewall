@@ -12623,6 +12623,8 @@ type MachineMeasurements struct {
 
 // MadeCertificate A certificate that the firewall made for a service, because none was chosen
 type MadeCertificate struct {
+	// Chain For the web interface: the certificate itself in PEM, for programs that have to trust it
+	Chain   *string   `json:"chain,omitempty"`
 	Expires time.Time `json:"expires"`
 
 	// Name The main name in it

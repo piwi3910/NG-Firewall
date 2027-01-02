@@ -35,6 +35,7 @@ var operational = []command{
 		leaf("interfaces", "Network ports with addresses and traffic"),
 		leaf("policies", "New connections per policy since the last commit and in total, and the last one"),
 		leaf("monitors", "Results of the monitors"),
+		leaf("kubernetes", "Kubernetes clusters, their services and the websites they ask for"),
 		leaf("switched", "What monitors, schedules and the watchdog turned on or off"),
 		leaf("watchdog", "What the watchdog sees and what it restarted"),
 		leaf("acceleration", "Accelerated connections to other sites, and what compression saves"),

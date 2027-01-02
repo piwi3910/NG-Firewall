@@ -12,6 +12,7 @@ import { openAt, place, PolicyDialog, pools, sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 import { Button, bytes, Cell, Choice, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
+import { clusters } from "./kubernetesclusters";
 import { reads } from "./webfirewall";
 
 type Policy = Config["policies"][number];
@@ -53,14 +54,16 @@ const Shared = () => (
     columns={[
       nameColumn,
       { head: "Names", cell: (i) => <Words of={(i.hostNames as string[] | undefined) ?? []} any="any name" /> },
-      { head: "Servers", cell: (i) => (i.pool ? <Link to={openAt("/server-pools", "serverPools", i.pool)}>{String(i.pool)}</Link> : "—") },
+      { head: "Servers", cell: (i) => (i.pool ? <Link to={openAt("/server-pools", "serverPools", i.pool)}>{String(i.pool)}</Link> : i.cluster ? <Link to={openAt("/kubernetes-clusters", "kubernetesClusters", i.cluster)}>{`Ingresses of ${String(i.cluster)}`}</Link> : "—") },
       { head: "Certificate", cell: (i) => (i.certificate ? <Link to={openAt("/certificates", "certificates", i.certificate)}>{String(i.certificate)}</Link> : "none") },
       { head: "Used by", cell: (i, c) => <Words of={sitesOf(c).filter((s) => s.p.sendTo?.reverseProxy === i.name).map((s) => (s.set ? `${s.set}: ${s.p.name}` : s.p.name))} any="no policy" /> },
     ]}
     fields={[
       nameField,
       descriptionField,
-      { key: "pool", label: "Servers (load balancer)", type: "choice", options: pools },
+      { key: "pool", label: "Servers (load balancer)", type: "choice", options: pools, show: (i) => !i.cluster },
+      { key: "cluster", label: "Or a Kubernetes cluster", type: "choice", none: "None", options: clusters, show: (i) => onFirewall && !i.pool, help: "Its Ingresses and HTTPRoutes add names and paths, only within the host names here" },
+      { key: "clusterCertificates", label: "Use the certificates of the cluster", type: "check", show: (i) => !!i.cluster && i.mode !== "http" },
       {
         key: "mode",
         label: "Visitors use",
@@ -104,6 +107,7 @@ export function ReverseProxy() {
   const row = (site: Site) => {
     const { p, set } = site;
     const to = sentTo(config, p)!;
+    const cluster = config.reverseProxies?.find((r) => r.name === to.reverseProxy)?.cluster;
     const mode = modeOf(config, p);
     const mine = runs(config, site);
     const now = (published.data ?? []).filter(mine);
@@ -148,7 +152,7 @@ export function ReverseProxy() {
         </Cell>
         <Cell>{p.from || (set ? "where the set is applied" : "—")}</Cell>
         <Cell>
-          {to.pool ? <Link to={openAt("/server-pools", "serverPools", to.pool)}>{to.pool}</Link> : "—"}
+          {to.pool ? <Link to={openAt("/server-pools", "serverPools", to.pool)}>{to.pool}</Link> : cluster ? <Link to={openAt("/kubernetes-clusters", "kubernetesClusters", cluster)}>Ingresses of {cluster}</Link> : "—"}
           {servers.length > 0 && (
             <p className="mt-1">
               <Tag tone={up === servers.length ? "good" : up ? "warn" : "bad"}>{up} of {servers.length} working</Tag>
