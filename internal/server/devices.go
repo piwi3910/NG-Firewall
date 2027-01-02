@@ -241,7 +241,7 @@ func (s *Server) GetDeviceFlows(ctx context.Context, r api.GetDeviceFlowsRequest
 			}
 		}
 	}
-	in := inside(c)
+	in := searched(c)
 	streams := s.network.devices.Streams(in, func(a netip.Addr) bool { return mine[a] })
 	return api.GetDeviceFlows200JSONResponse(deviceFlows(streams, mine, names, func(x diag.Stream) (string, string, string, string) {
 		return s.Traffic.Owner(traffic.Conn{Protocol: x.Protocol, Source: x.Source.String(), Dest: x.Dest.String(), SrcPort: x.SrcPort, DstPort: x.DstPort})
