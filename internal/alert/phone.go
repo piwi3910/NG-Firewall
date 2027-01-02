@@ -45,7 +45,7 @@ const (
 
 // Kinds of events, with everything that starts with them.
 var (
-	seriousKinds = []string{"fault", "power", "attack", "quarantine", "cluster", "line-down", "storage-down", "storage-drive-failed", "threat", "malware", "watchdog-gave-up", "watchdog-restart"}
+	seriousKinds = []string{"fault", "power", "attack", "quarantine", "cluster", "line-down", "load-balancer-down", "storage-down", "storage-drive-failed", "threat", "malware", "watchdog-gave-up", "watchdog-restart"}
 	quietKinds   = []string{"commit", "update", "certificate-received", "line-slow"}
 )
 
