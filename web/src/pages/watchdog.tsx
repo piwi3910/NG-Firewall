@@ -10,6 +10,7 @@ import { live as onFirewall } from "../scope";
 import { Notice, PageHead, Panel, Tag, when } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 import { type Part, Section } from "./system";
+import { texts } from "../texts/watchdog";
 
 const on = (...t: string[]) => (i: Item) => t.includes(String(i.check));
 const does = (...t: string[]) => (i: Item) => t.includes(String(i.action));
@@ -61,26 +62,26 @@ function repairOf(i: Item): string {
 const fields: Field[] = [
   nameField,
   descriptionField,
-  { key: "check", label: "Health check", at: "If this fails", type: "choice", options: () => checks },
-  { key: "target", label: "Target", at: "If this fails", options: fixedObjects, show: on("ping", "tcp", "http", "dns"), help: "Host name or address. For a web address, start with https://" },
-  { key: "monitor", label: "Monitor", at: "If this fails", type: "choice", options: monitors, show: on("monitor") },
-  { key: "container", label: "Container", at: "If this fails", type: "choice", options: containers, show: on("container") },
-  { key: "module", label: "Module", at: "If this fails", type: "choice", options: moduleOptions, show: on("module") },
-  { key: "port", label: "Port", at: "If this fails", type: "number", show: on("tcp", "container"), help: "For a container, leave it empty to only see whether it runs" },
-  { key: "path", label: "Path", at: "If this fails", placeholder: "/", show: (i) => i.check === "container" && !!i.port, help: "Asks for this page, with or without encryption. That also finds a program that hangs but still takes connections" },
-  { key: "failures", label: "Failure threshold", at: "If this fails", type: "number", placeholder: "3" },
-  { key: "intervalSeconds", label: "Interval (seconds)", at: "If this fails", type: "number", placeholder: "10" },
-  { key: "action", label: "Recovery action", at: "Then do this", type: "choice", options: () => repairs },
-  { key: "restartInterface", label: "Interface", at: "Then do this", type: "choice", options: names("interfaces"), show: does("restart-interface"), help: "An interface that dials, such as PPPoE, dials again. VLANs on the interface are interrupted too" },
-  { key: "restartContainer", label: "Container", at: "Then do this", type: "choice", none: "The monitored one", options: containers, show: does("restart-container") },
-  { key: "restartModule", label: "Module", at: "Then do this", type: "choice", none: "The monitored one", options: moduleOptions, show: does("restart-module") },
-  { key: "run", label: "Actions", at: "Then do this", type: "list", only: true, options: actions, show: does("run-actions") },
-  { key: "afterwards", label: "Actions on recovery", at: "Then do this", type: "list", only: true, options: actions, help: "After a repair, such as turning the backup off again" },
-  { key: "attempts", label: "Maximum attempts", at: "If that does not help", type: "number", placeholder: "3", show: (i) => i.action !== "restart-firewall" },
-  { key: "waitSeconds", label: "Grace period (seconds)", at: "If that does not help", type: "number", placeholder: "60", show: (i) => i.action !== "restart-firewall", help: "Doubles with each attempt" },
-  { key: "atLast", label: "Escalation", at: "If that does not help", type: "choice", none: "Stop and alert", options: () => [{ value: "restart-firewall", label: "Reboot the firewall" }], show: (i) => i.action !== "restart-firewall" },
-  { key: "during", label: "Recovery schedule", at: "Then do this", type: "list", only: true, options: timeRanges, any: "Always", help: "Such as a maintenance window. It still looks at other times, and waits with the repair" },
-  { key: "interface", label: "Source interface", type: "choice", none: "Routing table", options: names("interfaces"), show: on("ping", "tcp", "http"), more: true },
+  { key: "check", label: "Health check", help: texts.check, at: "If this fails", type: "choice", options: () => checks },
+  { key: "target", label: "Target", at: "If this fails", options: fixedObjects, show: on("ping", "tcp", "http", "dns"), help: texts.target },
+  { key: "monitor", label: "Monitor", help: texts.monitor, at: "If this fails", type: "choice", options: monitors, show: on("monitor") },
+  { key: "container", label: "Container", help: texts.container, at: "If this fails", type: "choice", options: containers, show: on("container") },
+  { key: "module", label: "Module", help: texts.module, at: "If this fails", type: "choice", options: moduleOptions, show: on("module") },
+  { key: "port", label: "Port", at: "If this fails", type: "number", show: on("tcp", "container"), help: texts.port },
+  { key: "path", label: "Path", at: "If this fails", placeholder: "/", show: (i) => i.check === "container" && !!i.port, help: texts.path },
+  { key: "failures", label: "Failure threshold", help: texts.failures, at: "If this fails", type: "number", placeholder: "3" },
+  { key: "intervalSeconds", label: "Interval (seconds)", help: texts.intervalSeconds, at: "If this fails", type: "number", placeholder: "10" },
+  { key: "action", label: "Recovery action", help: texts.action, at: "Then do this", type: "choice", options: () => repairs },
+  { key: "restartInterface", label: "Interface", at: "Then do this", type: "choice", options: names("interfaces"), show: does("restart-interface"), help: texts.restartInterface },
+  { key: "restartContainer", label: "Container", help: texts.restartContainer, at: "Then do this", type: "choice", none: "The monitored one", options: containers, show: does("restart-container") },
+  { key: "restartModule", label: "Module", help: texts.restartModule, at: "Then do this", type: "choice", none: "The monitored one", options: moduleOptions, show: does("restart-module") },
+  { key: "run", label: "Actions", help: texts.run, at: "Then do this", type: "list", only: true, options: actions, show: does("run-actions") },
+  { key: "afterwards", label: "Actions on recovery", at: "Then do this", type: "list", only: true, options: actions, help: texts.afterwards },
+  { key: "attempts", label: "Maximum attempts", help: texts.attempts, at: "If that does not help", type: "number", placeholder: "3", show: (i) => i.action !== "restart-firewall" },
+  { key: "waitSeconds", label: "Grace period (seconds)", at: "If that does not help", type: "number", placeholder: "60", show: (i) => i.action !== "restart-firewall", help: texts.waitSeconds },
+  { key: "atLast", label: "Escalation", help: texts.atLast, at: "If that does not help", type: "choice", none: "Stop and alert", options: () => [{ value: "restart-firewall", label: "Reboot the firewall" }], show: (i) => i.action !== "restart-firewall" },
+  { key: "during", label: "Recovery schedule", at: "Then do this", type: "list", only: true, options: timeRanges, any: "Always", help: texts.during },
+  { key: "interface", label: "Source interface", help: texts.interface, type: "choice", none: "Routing table", options: names("interfaces"), show: on("ping", "tcp", "http"), more: true },
   disabledField,
 ];
 
@@ -99,7 +100,7 @@ function Rules() {
       name="watchdog.rules"
       noun="rule"
       title="Rules"
-      about="Attempts are limited, so nothing restarts forever."
+      about={texts.rules}
       empty="No rules yet. An example: when 9.9.9.9 does not answer, take the internet interface down and up."
       fresh={() => ({ name: "", check: "ping", action: "restart-interface" })}
       columns={[
@@ -144,9 +145,9 @@ const hang: Part = {
   key: "watchdog",
   title: "System watchdog",
   fields: [
-    { key: "restartOnHang", label: "Hardware watchdog timer", type: "check", help: "A watchdog in the hardware, or in Linux if there is none, restarts the machine when Linux, its disk or its services stop answering" },
-    { key: "hangSeconds", label: "Timeout (seconds)", type: "number", placeholder: "60", show: (i) => !!i.restartOnHang },
-    { key: "restartsPerDay", label: "Maximum reboots per 24 hours", type: "number", placeholder: "2", help: "Counts for all rules below together" },
+    { key: "restartOnHang", label: "Hardware watchdog timer", type: "check", help: texts.restartOnHang },
+    { key: "hangSeconds", label: "Timeout (seconds)", help: texts.hangSeconds, type: "number", placeholder: "60", show: (i) => !!i.restartOnHang },
+    { key: "restartsPerDay", label: "Maximum reboots per 24 hours", type: "number", placeholder: "2", help: texts.restartsPerDay },
   ],
 };
 
@@ -184,7 +185,7 @@ export function Watchdog() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="Watchdog" about="Restarts what stopped working: an interface, a container, a module or the whole firewall." />
+      <PageHead title="Watchdog" about={texts.watchdog} />
       <div className="space-y-4">
         <Section part={hang} config={data.config} look="plain" />
         {onFirewall && (

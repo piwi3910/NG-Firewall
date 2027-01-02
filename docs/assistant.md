@@ -91,3 +91,16 @@ Before, it worked only with the Claude API. Those settings keep working: a key o
 Anthropic without an address gets `https://api.anthropic.com/v1`, the
 OpenAI-compatible address of that service. If you had entered an address of your own,
 enter the OpenAI-compatible one of that gateway.
+
+## Conversations
+
+```
+fw> show assistant
+fw> show assistant 1
+fw> assistant reply "And from the guest network?"
+fw> assistant delete 1
+fw> assistant models
+```
+
+`show assistant` lists the conversations, 1 is the newest. `assistant models` asks the service in the draft for its
+models, which also shows whether its address and key work.

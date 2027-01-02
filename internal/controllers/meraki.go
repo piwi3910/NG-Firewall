@@ -69,6 +69,7 @@ type merakiPort struct {
 	Type    string `json:"type"`
 	VLAN    int    `json:"vlan"`
 	Allowed string `json:"allowedVlans"`
+	Enabled *bool  `json:"enabled"`
 	up      bool
 	uplink  bool
 }
@@ -236,7 +237,7 @@ func (m *meraki) Facts(ctx context.Context) (Facts, error) {
 	var used []int
 	var lists []string
 	for _, d := range devices {
-		e := Equipment{MAC: mac(d.MAC), Name: or(d.Name, d.MAC), Model: d.Model, Address: d.Address, Version: d.Firmware, Up: up[d.Serial], Kind: api.ControllerEquipmentKindOther}
+		e := Equipment{id: d.Serial, CanRestart: true, MAC: mac(d.MAC), Name: or(d.Name, d.MAC), Model: d.Model, Address: d.Address, Version: d.Firmware, Up: up[d.Serial], Kind: api.ControllerEquipmentKindOther}
 		switch d.Kind {
 		case "switch":
 			e.Kind = api.ControllerEquipmentKindSwitch
@@ -245,7 +246,7 @@ func (m *meraki) Facts(ctx context.Context) (Facts, error) {
 				return f, err
 			}
 			for _, p := range ports {
-				x := Port{ID: p.ID, Name: p.Name, Up: p.up, Uplink: p.uplink || p.Type != "access"}
+				x := Port{ID: p.ID, Name: p.Name, Up: p.up, Uplink: p.uplink || p.Type != "access", Leads: p.uplink, CanSwitch: true, Enabled: p.Enabled == nil || *p.Enabled}
 				if p.VLAN > 1 {
 					x.VLAN = p.VLAN
 				}
@@ -259,6 +260,11 @@ func (m *meraki) Facts(ctx context.Context) (Facts, error) {
 			e.Kind = api.ControllerEquipmentKindAccessPoint
 		case "appliance":
 			e.Kind = api.ControllerEquipmentKindGateway
+			more, err := m.appliance(ctx, e.MAC)
+			if err != nil {
+				return f, err
+			}
+			f.Interfaces = append(f.Interfaces, more...)
 		}
 		f.Equipment = append(f.Equipment, e)
 	}
@@ -478,4 +484,43 @@ func (m *meraki) Block(ctx context.Context, a string, on bool) error {
 	}
 	// This works for devices that it has not seen yet, too.
 	return m.do(ctx, http.MethodPost, m.at("/clients/provision"), map[string]any{"clients": []any{map[string]any{"mac": a}}, "devicePolicy": policy}, nil)
+}
+
+// appliance lists the ports of the gateway, of which a network has one.
+func (m *meraki) appliance(ctx context.Context, own string) ([]Interface, error) {
+	var in []struct {
+		Number  int  `json:"number"`
+		Enabled bool `json:"enabled"`
+	}
+	// A gateway that only passes traffic on has no such ports.
+	if err := m.do(ctx, http.MethodGet, m.at("/appliance/ports"), nil, &in); err != nil && !refused(err, 400, 403, 404) {
+		return nil, err
+	}
+	var out []Interface
+	for _, p := range in {
+		n := strconv.Itoa(p.Number)
+		if !slices.ContainsFunc(out, func(i Interface) bool { return i.ID == own+"/"+n }) {
+			out = append(out, Interface{ID: own + "/" + n, Name: "Port " + n, Kind: api.ControllerInterfaceKindPort, Equipment: own, Enabled: p.Enabled})
+		}
+	}
+	return out, nil
+}
+
+func (m *meraki) Switch(ctx context.Context, f Facts, i Interface, on bool) error {
+	change := map[string]any{"enabled": on}
+	if i.Wifi != "" {
+		return m.do(ctx, http.MethodPut, m.at("/wireless/ssids/"+url.PathEscape(i.Wifi)), change, nil)
+	}
+	e, _, err := f.at(i.Equipment, i.Port)
+	if i.Port == "" {
+		_, n, _ := strings.Cut(i.ID, "/")
+		return m.do(ctx, http.MethodPut, m.at("/appliance/ports/"+url.PathEscape(n)), change, nil)
+	} else if err != nil {
+		return err
+	}
+	return m.do(ctx, http.MethodPut, "/devices/"+url.PathEscape(e.id)+"/switch/ports/"+url.PathEscape(i.Port), change, nil)
+}
+
+func (m *meraki) Restart(ctx context.Context, e Equipment) error {
+	return m.do(ctx, http.MethodPost, "/devices/"+url.PathEscape(e.id)+"/reboot", nil, nil)
 }

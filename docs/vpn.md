@@ -452,3 +452,34 @@ do it too, such as another Kuvryn Guard. Otherwise the tunnel works as before.
   if it reaches the other side over a safe path. Phones and other devices that you add
   here get one with their settings. For another firewall, set `preshared-key` of the peer
   on both sides. SD-WAN and Tailscale have none.
+
+## More settings of tunnels
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `wireguard client-dns` | DNS servers for new clients. IPsec and OpenVPN servers have `client-dns` too |
+| `wireguard peer keepalive-seconds` | Send a packet this often to keep the path through NAT open. 25 is usual |
+| `ipsec local-id` | Name this firewall gives itself. Empty means its address |
+| `ipsec remote-id` | Name the other firewall gives itself. Empty means its address |
+| `ipsec local-network` | Networks on this side. Empty means all, for a tunnel that follows routes |
+| `tailscale auth-key` | Key from the Tailscale admin page. Without one, an administrator signs in at the address that the status shows |
+| `tailscale server-url` | Address of a coordination server of your own, such as Headscale. Empty means Tailscale |
+| `tailscale accept-routes` | Use the networks that other devices offer |
+| `tailscale exit-node` | Offer other devices to use the internet through this firewall |
+
+
+### OpenVPN client settings from the file
+
+The `.ovpn` file sets these, and **More settings** in the dialog of the tunnel can change them:
+
+| Setting | Meaning |
+| --- | --- |
+| `key-protection` | `tls-auth`, `tls-crypt` or `tls-crypt-v2`, as in the file of the server. It protects the TLS control channel |
+| `shared-key` | The static key for it, as text |
+| `key-direction` | With `tls-auth`: 0 or 1, usually 1 for a client. Empty uses the whole key on both sides |
+| `cipher` | Data ciphers to offer. Empty means AES-GCM and ChaCha20-Poly1305 |
+| `digest` | HMAC digest for `tls-auth` and CBC ciphers, `sha1` unless set |
+| `framing` | The server has `comp-lzo` or `compress`. Packets get the extra byte, but are never compressed |
+| `any-certificate` | Accept a certificate that is not marked as one of a server. Only for old servers |

@@ -5,6 +5,7 @@ import { CollectionPage, Words } from "../collection";
 import { scope } from "../scope";
 import { Button, Cell, Notice, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
+import { texts } from "../texts/webfilters";
 
 const onFirewall = scope.kind !== "shared";
 type Filter = NonNullable<Config["webFilters"]>[number];
@@ -106,7 +107,7 @@ export function WebFilters() {
       name="webFilters"
       noun="web filter"
       title="Web filters"
-      about="Choose a filter in a policy that allows traffic."
+      about={texts.webFilters}
       empty="No web filters yet. Policies that allow traffic allow every website."
       fresh={() => ({ name: "" })}
       columns={[
@@ -118,25 +119,25 @@ export function WebFilters() {
       fields={[
         nameField,
         descriptionField,
-        { key: "onlyAllowed", label: "Allowlist mode: block all other websites", type: "check" },
+        { key: "onlyAllowed", label: "Allowlist mode: block all other websites", help: texts.onlyAllowed, type: "check" },
         {
           key: "categories",
-          label: "Blocked categories",
+          label: "Blocked categories", help: texts.categories,
           type: "list",
           only: true,
           any: "None",
           options: () => (known.data?.categories ?? []).map((c) => ({ value: c.name, label: c.title })),
           show: (i) => !i.onlyAllowed,
         },
-        { key: "block", label: "Custom blocklist", type: "list", placeholder: "example.com", help: "Names below them count too", show: (i) => !i.onlyAllowed },
-        { key: "allow", label: "Allowlist", type: "list", placeholder: "school.example.com", help: "Names below them count too. A website often needs others for its pictures or sign-in. The log shows what was blocked" },
+        { key: "block", label: "Custom blocklist", type: "list", placeholder: "example.com", help: texts.block, show: (i) => !i.onlyAllowed },
+        { key: "allow", label: "Allowlist", type: "list", placeholder: "school.example.com", help: texts.allow },
         {
           key: "unnamed",
           label: "Connections without SNI or Host",
           type: "choice",
           none: "Allow",
           options: () => [{ value: "block", label: "Block" }],
-          help: "Such as games, calls and VPNs",
+          help: texts.unnamed,
         },
       ]}
     >

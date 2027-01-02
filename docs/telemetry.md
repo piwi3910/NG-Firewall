@@ -43,3 +43,14 @@ until you set it:
 
 A destination that is away never slows the firewall down. Entries wait in memory,
 up to a limit, and `show telemetry` counts what was lost.
+
+## More settings
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `open-telemetry authorization` | Value of the Authorization header, such as Bearer and a key |
+| `open-telemetry no-metrics` | Do not send measurements, only logs |
+| `snmp location` | Where this firewall is, for the SNMP system group |
+| `snmp contact` | Who looks after it |

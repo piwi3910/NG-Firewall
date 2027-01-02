@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 func TestStartsInARow(t *testing.T) {
@@ -36,6 +37,33 @@ func TestStartsInARow(t *testing.T) {
 	now = now.Add(2 * time.Hour)
 	if u := boot("f"); !u.IsZero() {
 		t.Error("old starts still count")
+	}
+}
+
+// An update copies the running system, with the watchdog at work.
+func TestStartOfACopy(t *testing.T) {
+	root := t.TempDir()
+	if err := Rest(root); err != nil {
+		t.Fatal("without a watchdog:", err)
+	}
+	file := filepath.Join(root, "var/lib/kvguard-watchdog", pastFile)
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := start{Time: time.Now().Add(-48 * time.Hour).UTC().Round(0), Reason: "The disk did not answer"}
+	if err := store.WriteJSON(file, past{Boot: "a", Watching: true, Starts: []start{old}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Rest(root); err != nil {
+		t.Fatal(err)
+	}
+	var p past
+	if err := store.ReadJSON(file, &p); err != nil {
+		t.Fatal(err)
+	}
+	p.begin("b", time.Now())
+	if len(p.Starts) != 1 || p.Starts[0] != old {
+		t.Errorf("the planned start counts as a hang: %+v", p.Starts)
 	}
 }
 

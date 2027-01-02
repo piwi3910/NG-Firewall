@@ -31,6 +31,10 @@ func (v *checker) monitoring() {
 	for _, a := range v.c.Addresses {
 		addrs[a.Name] = a
 	}
+	linked := map[string]api.Controller{}
+	for _, x := range List(v.c.Controllers) {
+		linked[x.Name] = x
+	}
 	monitors := keys(v, "monitors", List(v.c.Monitors), func(m api.Monitor) string { return m.Name }, nameRE, nameRule)
 	actions := keys(v, "actions", List(v.c.Actions), func(a api.Action) string { return a.Name }, nameRE, nameRule)
 	keys(v, "schedules", List(v.c.Schedules), func(s api.Schedule) string { return s.Name }, nameRE, nameRule)
@@ -63,6 +67,25 @@ func (v *checker) monitoring() {
 			}
 			if _, err := ipset.Parse(Str(a.Address)); err != nil {
 				v.add(p("address"), "%q is not a host, network or range", Str(a.Address))
+			}
+		case api.ActionTypeDeviceInterfaceOn, api.ActionTypeDeviceInterfaceOff, api.ActionTypeDeviceReboot:
+			x, ok := linked[Str(a.Controller)]
+			reboot := a.Type == api.ActionTypeDeviceReboot
+			switch {
+			case !ok:
+				v.add(p("controller"), "Choose the controller or device")
+			case reboot && !CanReboot(x.Type):
+				v.add(p("controller"), "The firewall cannot restart %q, because its API does not offer that", x.Name)
+			case !reboot && !CanSwitch(x.Type):
+				v.add(p("controller"), "The firewall cannot turn interfaces of %q on or off", x.Name)
+			}
+			if !reboot && Str(a.DeviceInterface) == "" {
+				v.add(p("deviceInterface"), "Choose the interface")
+			}
+			for f, s := range map[string]string{"deviceInterface": Str(a.DeviceInterface), "device": Str(a.Device)} {
+				if len(s) > 200 {
+					v.add(p(f), "This is not the name or ID of something there")
+				}
 			}
 		case api.ActionTypeTurnOn, api.ActionTypeTurnOff: // see turns, which needs what is off as well
 		default:

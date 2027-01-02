@@ -916,6 +916,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/kubernetes/{cluster}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tell what runs in a Kubernetes cluster
+         * @description For the operator in the cluster. It sends everything at once, when something changes and every
+         *     minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+         */
+        put: operations["replaceKubernetesCluster"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/kubernetes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kubernetes clusters, their services and the routes they ask for */
+        get: operations["getKubernetesClusters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/leases": {
         parameters: {
             query?: never;
@@ -1134,6 +1172,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/authorities/{name}/client-certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a certificate for a device, signed by an own authority
+         * @description For websites that ask visitors for a certificate. The firewall does not keep it, nor its key.
+         */
+        post: operations["makeClientCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/devices": {
         parameters: {
             query?: never;
@@ -1241,6 +1299,44 @@ export interface paths {
         put?: never;
         /** Put the devices of a Wi-Fi network into a VLAN */
         post: operations["setWifiNetwork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/interface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn an interface of a linked device on or off
+         * @description Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+         *     equipment cannot be turned off
+         */
+        post: operations["switchControllerInterface"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/reboot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restart a linked device */
+        post: operations["rebootControllerDevice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4298,7 +4394,7 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP take no change of VLANs
              * @default unifi
              * @enum {string}
              */
@@ -4336,7 +4432,7 @@ export interface components {
             type: string;
             /** @enum {string} */
             state: "starting" | "connected" | "fault" | "off";
-            /** @description This firewall only reads from it and changes nothing there */
+            /** @description This firewall cannot change VLANs there */
             readOnly: boolean;
             /** @description Why it does not work */
             error?: string;
@@ -4352,6 +4448,38 @@ export interface components {
             equipment: components["schemas"]["ControllerEquipment"][];
             networks: components["schemas"]["ControllerNetwork"][];
             wifi: components["schemas"]["ControllerWifi"][];
+            /** @description What can be turned on and off there */
+            interfaces: components["schemas"]["ControllerInterface"][];
+        };
+        ControllerInterface: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "port" | "wifi" | "mobile" | "vpn" | "network" | "other";
+            /** @description Hardware address of the device it belongs to. Empty for a Wi-Fi network of several access points */
+            equipment?: string;
+            /** @description The port in the list of ports of that device */
+            port?: string;
+            /** @description The entry in the list of Wi-Fi networks */
+            wifi?: string;
+            enabled: boolean;
+            /** @description Whether it has a connection. Missing if the device does not tell */
+            up?: boolean;
+            /** @description Why it cannot be turned off here */
+            locked?: string;
+            /** @description What turned it on or off, such as watchdog line */
+            switchedBy?: string;
+            /** @description An action still has to turn it on or off */
+            waiting?: boolean;
+        };
+        ControllerInterfaceChange: {
+            /** @description Its ID */
+            interface: string;
+            enabled: boolean;
+        };
+        ControllerReboot: {
+            /** @description Hardware address or name of the device. It can be left out if there is only one */
+            device?: string;
         };
         ControllerEquipment: {
             mac: string;
@@ -4366,6 +4494,8 @@ export interface components {
             above?: string;
             /** @description Port there */
             abovePort?: string;
+            /** @description This firewall can restart it */
+            canReboot: boolean;
             ports: components["schemas"]["ControllerPort"][];
         };
         ControllerPort: {
@@ -4387,6 +4517,8 @@ export interface components {
             name: string;
             /** @description Zero is the network without a number */
             vlan: number;
+            /** @description The VLAN cannot be changed here */
+            fixed?: boolean;
             enabled: boolean;
         };
         ControllerScan: {
@@ -4667,6 +4799,107 @@ export interface components {
             txBytes: number;
             /** @description Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer */
             problem?: string;
+        };
+        KubernetesContents: {
+            /** @description Version of the operator */
+            operator?: string;
+            services: components["schemas"]["KubernetesService"][];
+            /** @description What Ingresses and HTTPRoutes ask for, one entry for each host name and path */
+            routes?: components["schemas"]["KubernetesRoute"][];
+            certificates?: components["schemas"]["KubernetesCertificate"][];
+        };
+        KubernetesService: {
+            namespace: string;
+            name: string;
+            /** @description What the load balancer of the cluster gave the service */
+            addresses?: string[];
+            ports: components["schemas"]["KubernetesPort"][];
+        };
+        KubernetesPort: {
+            name?: string;
+            port: number;
+            nodePort?: number;
+            /** @description Pods that are ready */
+            endpoints?: components["schemas"]["KubernetesEndpoint"][];
+        };
+        KubernetesEndpoint: {
+            address: string;
+            port: number;
+            /** @description Address of the node where it runs */
+            node?: string;
+        };
+        KubernetesRoute: {
+            /** @description Ingress or HTTPRoute */
+            kind: string;
+            namespace: string;
+            name: string;
+            /** @description Such as shop.example.com or *.example.com. Empty asks for every name */
+            host?: string;
+            path: string;
+            /** @description Only this path, not what is below it */
+            exact?: boolean;
+            /** @description In the same namespace */
+            service: string;
+            port?: string;
+            /** @description The service itself wants HTTPS */
+            serverTls?: boolean;
+            /** @description One of the certificates, such as shop/shop-tls */
+            certificate?: string;
+        };
+        KubernetesCertificate: {
+            /** @description Namespace and name of the secret, such as shop/shop-tls */
+            name: string;
+            chain: string;
+            /** Format: password */
+            key: string;
+        };
+        KubernetesAnswer: {
+            routes: components["schemas"]["KubernetesRouteStatus"][];
+        };
+        KubernetesRouteStatus: {
+            kind: string;
+            namespace: string;
+            name: string;
+            host?: string;
+            path: string;
+            service: string;
+            accepted: boolean;
+            /** @description Why it is not accepted, or what is missing */
+            message?: string;
+            /** @description The reverse proxy that answers */
+            reverseProxy?: string;
+            /** @description Where visitors find it, if the firewall answers on fixed addresses */
+            addresses?: string[];
+        };
+        KubernetesStatus: {
+            /** @description A cluster, or firewall for the containers and virtual machines on it */
+            name: string;
+            /** @description The operator was heard in the last three minutes */
+            connected: boolean;
+            /**
+             * Format: date-time
+             * @description When the operator was heard last
+             */
+            updated?: string;
+            /** @description Version of the operator */
+            operator?: string;
+            /** @description Addresses that are not in the zone of the cluster, and so are not used */
+            leftOut?: number;
+            services: components["schemas"]["KubernetesServiceStatus"][];
+            routes: components["schemas"]["KubernetesRouteStatus"][];
+        };
+        KubernetesServiceStatus: {
+            namespace?: string;
+            name: string;
+            ports: components["schemas"]["KubernetesPortStatus"][];
+        };
+        KubernetesPortStatus: {
+            name?: string;
+            port: number;
+            /** @description Pods that are ready */
+            ready: number;
+            /** @description The ways the firewall can take, the usual one first */
+            reach?: string[];
         };
         ObjectStatus: {
             name: string;
@@ -6743,6 +6976,24 @@ export interface components {
             name: string;
             /** Format: date-time */
             expires: string;
+            /** @description For the web interface: the certificate itself in PEM, for programs that have to trust it */
+            chain?: string;
+            /** @description For the web interface: a host name in it, which such programs have to expect */
+            host?: string;
+        };
+        ClientCertificateRequest: {
+            /** @description Name of the device or the person, such as laptop-anna */
+            name: string;
+            /**
+             * Format: password
+             * @description Asked for when the file is installed
+             */
+            password: string;
+            /**
+             * @description How long it is valid
+             * @default 397
+             */
+            days: number;
         };
         CertificateFile: {
             /**
@@ -7168,6 +7419,8 @@ export interface components {
             serverPools?: components["schemas"]["ServerPool"][];
             /** @description How the firewall answers for websites inside, such as the host names and the certificate. Several policies can send visitors through the same one */
             reverseProxies?: components["schemas"]["ReverseProxy"][];
+            /** @description Kubernetes clusters whose services the load balancer and the reverse proxy can use. The operator in the cluster tells the firewall what runs there */
+            kubernetesClusters?: components["schemas"]["KubernetesCluster"][];
             /** @description Translate whole networks one to one, in both directions */
             networkTranslations?: components["schemas"]["NetworkTranslation"][];
             /** @description Replace the sender's address, such as to share one internet address */
@@ -8897,7 +9150,7 @@ export interface components {
              * @enum {string}
              */
             mode?: "https" | "http" | "tls" | "tls-passthrough" | "tcp";
-            /** @description Certificate to show */
+            /** @description Certificate to show, for https and tls. Empty with the mode https chooses by host name among all certificates */
             certificate?: string;
             /** @description Names it answers to, such as www.example.com or *.example.com. Empty means any */
             hostNames?: string[];
@@ -9039,6 +9292,8 @@ export interface components {
             description?: string;
             /** @description Inside servers that share the work */
             servers: components["schemas"]["PublishedServer"][];
+            /** @description Instead of servers: what runs behind a Kubernetes service, followed while it changes */
+            kubernetes?: components["schemas"]["KubernetesBackend"];
             /**
              * @description Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
              * @enum {string}
@@ -9056,6 +9311,40 @@ export interface components {
             /** @description Time between health checks. Empty means 5 */
             healthSeconds?: number;
         };
+        KubernetesBackend: {
+            /** @description Cluster where the service runs */
+            cluster?: string;
+            /** @description Namespace of the service. Empty means default */
+            namespace?: string;
+            /** @description Name of the service in the cluster */
+            service?: string;
+            /** @description Instead of a cluster and a service: a container or virtual machine on this firewall. It is followed when its address changes */
+            container?: string;
+            /** @description Port of the service, by number or name. It can be empty if the service has only one. A container needs the number */
+            port?: string;
+            /**
+             * @description How the firewall gets there. Node-port goes to the nodes where the pods run, pod straight to
+             *     the pods if the firewall has a route to them, and load-balancer to the address that the cluster
+             *     gave the service. Empty means node-port if the service has one, then load-balancer, then pod
+             * @enum {string}
+             */
+            reach?: "node-port" | "load-balancer" | "pod";
+        };
+        KubernetesCluster: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Use nothing of this cluster and refuse what its operator sends */
+            disabled?: boolean;
+            /**
+             * @description Zone where the nodes are. Addresses of other zones and of the firewall itself are left out, whatever the cluster says
+             * @default
+             */
+            zone: string;
+            /** @description Only the operator with a token of this user may fill this cluster. Empty means every user with the role updater */
+            user?: string;
+        };
         ReverseProxy: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -9066,19 +9355,163 @@ export interface components {
              * @default
              */
             pool: string;
+            /** @description Instead of a pool: answer for the Ingresses and HTTPRoutes of this Kubernetes cluster. They add names and paths by themselves, only within the host names here, and never a name that something else on the firewall answers to */
+            cluster?: string;
+            /** @description Show the certificates that the Ingresses and Gateways of the cluster name, such as those of cert-manager. Other names get the certificate here */
+            clusterCertificates?: boolean;
             /**
-             * @description What visitors use. Empty means https
+             * @description What visitors use. https removes the encryption here (TLS offload), http has none, and
+             *     tls-passthrough chooses by the host name of the connection (SNI) and leaves the encryption to
+             *     the servers. https and tls-passthrough can share a port. Empty means https
              * @enum {string}
              */
-            mode?: "https" | "http";
-            /** @description Certificate to show */
+            mode?: "https" | "http" | "tls-passthrough";
+            /** @description Certificate to show, for https. Empty chooses by host name among all certificates */
             certificate?: string;
+            /** @description More certificates, for other host names or with another kind of key. The name that the visitor asks for (SNI) decides */
+            certificates?: string[];
             /** @description Names it answers to, such as www.example.com or *.example.com. Empty means any */
             hostNames?: string[];
             /** @description Only requests below this path, such as /shop */
             path?: string;
             /** @description Also listen on port 80 and send visitors to https */
             redirectHttp?: boolean;
+            /** @description Also offer HTTP/3 (QUIC), on the same port with UDP. Counts for all websites on that port */
+            http3?: boolean;
+            tls?: components["schemas"]["ProxyTls"];
+            /** @description What to do with some of the requests, by path, method, header and more. The first route that fits counts, and without one the request goes to the pool above */
+            routes?: components["schemas"]["ProxyRoute"][];
+            /** @description Host name that the servers see. Empty keeps the one of the visitor */
+            hostHeader?: string;
+            /** @description Headers to set or remove before a request goes to the servers */
+            requestHeaders?: components["schemas"]["ProxyHeader"][];
+            /** @description Headers to set or remove before an answer goes to the visitor */
+            responseHeaders?: components["schemas"]["ProxyHeader"][];
+            /** @description Add X-Content-Type-Options, X-Frame-Options and Referrer-Policy to answers that lack them */
+            securityHeaders?: boolean;
+            /** @description Compress text in answers with gzip */
+            compression?: boolean;
+            /** @description Memory to keep answers in that the servers allow to keep. Empty means no cache */
+            cacheMegabytes?: number;
+            /** @description How long to keep an answer at most. Empty means 60 */
+            cacheSeconds?: number;
+            limits?: components["schemas"]["ProxyLimits"];
+            visitorAddress?: components["schemas"]["ProxyVisitorAddress"];
+            /** @description Names and passwords that browsers ask for (basic authentication). For users of the firewall, use sign-in in the policy */
+            accounts?: components["schemas"]["ProxyAccount"][];
+        };
+        /** @description Encryption between visitors and the firewall, for https */
+        ProxyTls: {
+            /**
+             * @description Oldest version of TLS. Empty means 1.2
+             * @enum {string}
+             */
+            minimum?: "1.2" | "1.3";
+            /**
+             * @description Whether visitors show a certificate of their own (mutual TLS). Empty does not ask for one
+             * @enum {string}
+             */
+            clientCertificates?: "optional" | "required";
+            /** @description Own authorities of this firewall that sign the certificates of visitors */
+            clientAuthorities?: string[];
+            /** @description Certificates of other authorities that sign those of visitors, as PEM text */
+            clientAuthorityCertificates?: string;
+            /** @description Tell browsers to only use https for this many days (HSTS). Empty says nothing */
+            hstsDays?: number;
+            /** @description HSTS also counts for all names below */
+            hstsSubdomains?: boolean;
+            /** @description Allow browsers to have this name on their built-in HSTS list. Needs 365 days and the names below */
+            hstsPreload?: boolean;
+        };
+        ProxyRoute: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this route */
+            disabled?: boolean;
+            /** @description Only for these host names. Empty means all of the reverse proxy */
+            hostNames?: string[];
+            /**
+             * @description How to compare the path. prefix means it and everything below, regex is a regular expression. Empty means prefix
+             * @enum {string}
+             */
+            match?: "prefix" | "exact" | "regex";
+            /** @description Path to compare with, such as /api. Empty means all */
+            path?: string;
+            /** @description Only requests with these methods, such as POST. Empty means all */
+            methods?: string[];
+            /** @description Only requests with all of these headers */
+            headers?: components["schemas"]["ProxyMatch"][];
+            /** @description Only requests with all of these parameters after the question mark */
+            query?: components["schemas"]["ProxyMatch"][];
+            /** @description Only visitors from these address objects. Empty means any */
+            sources?: string[];
+            /** @description Only this share of the requests that fit, such as to try a new version. Empty means all */
+            percent?: number;
+            /**
+             * @description What to do. proxy sends the request to servers, redirect sends the visitor to another address, and respond answers it here. Empty means proxy
+             * @enum {string}
+             */
+            action?: "proxy" | "redirect" | "respond";
+            /** @description Proxy - servers for these requests. Empty means those of the reverse proxy */
+            pool?: string;
+            /** @description Proxy - path to put in place of the one above, such as / to leave it out. With regex, \1 is the first group */
+            rewrite?: string;
+            /** @description Proxy - host name that the servers see. Empty means that of the reverse proxy */
+            hostHeader?: string;
+            /** @description Redirect - address to send the visitor to. {host}, {path} and {query} stand for those of the request, and {uri} for path and query */
+            location?: string;
+            /** @description Redirect - 301, 302, 303, 307 or 308, empty means 302. Respond - status of the answer, empty means 200 */
+            status?: number;
+            /** @description Respond - what the answer says */
+            text?: string;
+            /** @description Respond - kind of text, such as text/html. Empty means text/plain */
+            contentType?: string;
+            limits?: components["schemas"]["ProxyLimits"];
+        };
+        ProxyMatch: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Name, such as X-Version */
+            name: string;
+            /** @description Value it must have, where * stands for anything. Empty means that it is there */
+            value?: string;
+        };
+        ProxyHeader: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Name of the header, such as X-Tenant */
+            name: string;
+            /** @description What to set it to, in place of what was there. {client}, {host}, {path}, {uri}, {scheme} and {certificate} stand for what the request has, the last for the name in the certificate of the visitor. Empty removes the header */
+            value?: string;
+        };
+        /** @description How much a visitor may ask for. More requests get the status 429 */
+        ProxyLimits: {
+            /** @description Requests of one address. Visitors on the internet count by their /64 network with IPv6 */
+            requests?: number;
+            /** @description Time in which they may ask for that many. Empty means 10 */
+            seconds?: number;
+            /** @description Largest upload. Requests that do not say how much they send are refused then */
+            bodyKilobytes?: number;
+        };
+        /** @description Where the address of the visitor is when another proxy, such as Cloudflare, is in front of this firewall. Logs, limits, the web firewall and the servers then see that one */
+        ProxyVisitorAddress: {
+            /**
+             * @description Header with the address, or the PROXY protocol in front of the connection. That one counts for all websites on the same port
+             * @enum {string}
+             */
+            from?: "x-forwarded-for" | "x-real-ip" | "cf-connecting-ip" | "true-client-ip" | "proxy-protocol";
+            /** @description Address objects of the proxies to believe. Nobody else can claim another address */
+            trusted?: string[];
+        };
+        ProxyAccount: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /**
+             * Format: password
+             * @description Password. Reads return ********
+             * @default
+             */
+            password: string;
         };
         NetworkTranslation: {
             uuid?: components["schemas"]["Uuid"];
@@ -9691,11 +10124,12 @@ export interface components {
             description?: string;
             /**
              * @description What to do. Turn-on and turn-off change whether an entry of the configuration is used, such as an interface or a
-             *     policy. That is a commit of its own, which leaves your draft alone
+             *     policy. That is a commit of its own, which leaves your draft alone. Those that start with device work on
+             *     equipment linked under controller, without a commit
              * @default alert
              * @enum {string}
              */
-            type: "alert" | "webhook" | "reconnect" | "add-address" | "remove-address" | "turn-on" | "turn-off";
+            type: "alert" | "webhook" | "reconnect" | "add-address" | "remove-address" | "turn-on" | "turn-off" | "device-interface-on" | "device-interface-off" | "device-reboot";
             /** @description Extra text for alert and webhook */
             text?: string;
             /**
@@ -9716,6 +10150,12 @@ export interface components {
             kind?: "interface" | "policy" | "standard" | "network-translation" | "tagging-rule" | "route" | "dhcp-server" | "dhcp-relay" | "dns-host" | "sdwan-line" | "sdwan-site" | "shaping" | "dynamic-dns" | "container" | "virtual-machine" | "monitor" | "schedule" | "watchdog-rule" | "radius-client" | "network-account" | "ssh-server" | "dns-list" | "ai-model" | "ai-rule";
             /** @description For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface */
             item?: string;
+            /** @description For device-interface-on, device-interface-off and device-reboot: the controller or device */
+            controller?: string;
+            /** @description For device-interface-on and device-interface-off: the interface there, by its ID or name from show controllers */
+            deviceInterface?: string;
+            /** @description For device-reboot: hardware address or name of the device. Empty if the controller has only one */
+            device?: string;
         };
         Switched: {
             /** @description Place of the entry in the configuration */
@@ -12342,6 +12782,10 @@ export interface components {
             mode: "https" | "http" | "tls" | "tls-passthrough" | "tcp";
             /** @description Certificate to show */
             certificate?: string;
+            /** @description Set by policies */
+            certificates?: string[];
+            /** @description Set by policies */
+            reverseProxy?: string;
             /** @description Names it answers to, such as www.example.com or *.example.com. Empty means any */
             hostNames?: string[];
             /** @description Only requests below this path, such as /shop, for https and http */
@@ -13956,6 +14400,55 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    replaceKubernetesCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the cluster in the configuration */
+                cluster: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KubernetesContents"];
+            };
+        };
+        responses: {
+            /** @description What the firewall made of it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesAnswer"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getKubernetesClusters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The clusters in the configuration, and the firewall itself */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getLeases: {
         parameters: {
             query?: never;
@@ -14230,6 +14723,34 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    makeClientCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The own authority that signs */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientCertificateRequest"];
+            };
+        };
+        responses: {
+            /** @description The certificate and its key, as a .p12 file with the password */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-pkcs12": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getDevices: {
         parameters: {
             query?: never;
@@ -14367,6 +14888,58 @@ export interface operations {
         };
         responses: {
             /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    switchControllerInterface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The controller or switch */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllerInterfaceChange"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rebootControllerDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The controller or switch */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllerReboot"];
+            };
+        };
+        responses: {
+            /** @description The device restarts */
             204: {
                 headers: {
                     [name: string]: unknown;

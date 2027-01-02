@@ -1,11 +1,13 @@
 import { useId, useState } from "react";
 import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
-import { type Field, flatten, Input, type Item, unflatten, same } from "../form";
+import { type Field, flatten, Input, type Item, PartOf, unflatten, same } from "../form";
+import type { About } from "../help";
 import { Lines, wholeLine } from "../lines";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
+import { texts } from "../texts/system";
 
-export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "companyAccounts" | "watchdog" | "workloadBackup"; title: string; about?: string; fields: Field[] };
+export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "companyAccounts" | "watchdog" | "workloadBackup"; title: string; about?: About; fields: Field[] };
 
 // The one of this browser comes first.
 const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -70,14 +72,14 @@ const sections: Part[] = [
     key: "system",
     title: "Firewall",
     fields: [
-      { key: "hostname", label: "Hostname" },
+      { key: "hostname", label: "Hostname", help: texts.hostname },
       {
         key: "timezone",
         label: "Time zone",
         type: "choice",
         none: "UTC",
         options: () => zones,
-        help: "Schedules and the times in the log follow it",
+        help: texts.timezone,
       },
       {
         key: "keyboard",
@@ -85,7 +87,7 @@ const sections: Part[] = [
         type: "choice",
         none: "Installer default",
         options: () => Object.entries(keyboards).map(([value, label]) => ({ value, label })),
-        help: "For a keyboard connected to the firewall itself",
+        help: texts.keyboard,
       },
       {
         key: "certificate",
@@ -93,7 +95,7 @@ const sections: Part[] = [
         type: "choice",
         none: "Self-signed",
         options: certificates,
-        help: "Browsers warn about a certificate that the firewall made itself. Add your own on the page Certificates",
+        help: texts.certificate,
       },
     ],
   },
@@ -138,6 +140,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
         }}
       >
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
+        <PartOf value={part.key}>
         <Lines fields={shown}>
           {(f) => (
             <div key={f.key} data-field={f.key} className={wholeLine(f) ? "col-span-full" : "min-w-0"}>
@@ -152,6 +155,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
             </div>
           )}
         </Lines>
+        </PartOf>
       </form>
     </Panel>
   );
@@ -165,7 +169,7 @@ function Power() {
   return (
     <Panel
       title="Power"
-      about="Shut the firewall down before you unplug it. Changes that are not committed stay in the draft."
+      about={texts.power}
       actions={
         <>
           <Button onClick={() => setAsking("shut-down")}>Shut down</Button>

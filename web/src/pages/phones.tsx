@@ -7,6 +7,7 @@ import { type Config, type Problem, client, take, useAction, useDraft, useRights
 import { users } from "../objects";
 import { type Field, Input, type Item, useNaming } from "../form";
 import { Button, CopyButton, Dialog, Notice, Panel, when } from "../ui";
+import { texts } from "../texts/phones";
 
 type Schemas = components["schemas"];
 
@@ -15,8 +16,8 @@ const usePhones = () => useQuery({ queryKey: ["phones"], queryFn: () => take(cli
 const guest = (i: Item) => i.who === "guest";
 
 const fields = (zone: string): Field[] => [
-  { key: "name", label: "Name", placeholder: "anna-phone", help: "Letters, digits, dashes and underscores" },
-  { key: "who", label: "Ownership", type: "choice", options: () => [{ value: "own", label: "Managed user" }, { value: "guest", label: "Guest" }] },
+  { key: "name", label: "Name", placeholder: "anna-phone", help: texts.name },
+  { key: "who", label: "Ownership", help: texts.who, type: "choice", options: () => [{ value: "own", label: "Managed user" }, { value: "guest", label: "Guest" }] },
   {
     key: "days",
     label: "Validity",
@@ -28,12 +29,12 @@ const fields = (zone: string): Field[] => [
       { value: "30", label: "30 days" },
       { value: "90", label: "90 days" },
     ],
-    help: "You can change the end later",
+    help: texts.days,
     show: guest,
   },
   {
     key: "reach",
-    label: "Access",
+    label: "Access", help: texts.reach,
     type: "choice",
     options: () => [
       { value: "internet", label: "Internet only" },
@@ -41,8 +42,8 @@ const fields = (zone: string): Field[] => [
     ],
     show: guest,
   },
-  { key: "user", label: "User", type: "choice", none: "None", options: users, help: "Policies can name this user. A disabled user loses access", show: (i) => !guest(i) },
-  { key: "address", label: "Public endpoint (hostname or IP)", placeholder: "home.example.com", help: "The device connects to it from outside" },
+  { key: "user", label: "User", type: "choice", none: "None", options: users, help: texts.user, show: (i) => !guest(i) },
+  { key: "address", label: "Public endpoint (hostname or IP)", placeholder: "home.example.com", help: texts.address },
 ];
 
 /** Shows the settings of a new device. They exist nowhere else. */
@@ -135,7 +136,7 @@ export function PhonePanel() {
   return (
     <Panel
       title="Mobile clients"
-      about="Scan a code to connect from anywhere. Adding one works at once, without a commit."
+      about={texts.mobileClients}
       actions={
         <Button disabled={!phones.data || !draft.data} onClick={() => setOpen(true)}>
           <Plus size={16} /> Add client

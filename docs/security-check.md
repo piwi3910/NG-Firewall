@@ -40,7 +40,7 @@ firewall, not the devices behind it.
 | --- | --- |
 | Who gets in | The web interface and SSH open to the internet, other services of the firewall open to the internet, a second factor for administrators and on the SSL VPN portal, tokens without an end, sign-ins that last too long, Google accounts of anybody, the certificate of the web interface |
 | What passes | Policies that let the whole internet in, remote desktop, file shares and databases open to the internet, published websites without encryption, programs that send passwords without encryption, zones that reach each other without limits |
-| Protection | Intrusion prevention, the web application firewall, threat blocking, blocks after failed sign-ins, DNS filtering, encrypted DNS, SNMP without encryption, BGP without passwords |
+| Protection | Intrusion prevention, the web application firewall, threat blocking, blocks after failed sign-ins, DNS filtering, encrypted DNS, [weak encryption](encryption.md) and connections without any, SNMP without encryption, BGP without passwords |
 | Upkeep | Updates, notifications, copies of the configuration, what is logged |
 
 A zone counts as the internet when a default route leads there, or when its interface has a public address or
@@ -88,6 +88,12 @@ matches, and stays when you only rename it. The members of a [cluster](cluster.m
 - It counts from the first version that has this page, so nothing is unused in the first 30 days.
 
 ## New problems in a draft
+
+`show security-check draft` tells what the draft would change about the findings:
+
+```
+fw> show security-check draft
+```
 
 Before a commit, the firewall compares the draft with what runs now. The dialog **Review and commit** lists what
 the draft makes less safe, and so do `commit` and `commit check`. It is a warning. You can commit anyway.

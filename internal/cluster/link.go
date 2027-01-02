@@ -285,7 +285,9 @@ func (m *Manager) hello(s stamp) hello {
 // Files with which the SSH bastion, Tailscale, ZeroTier and decryption stay the
 // same to others, whichever member they run on.
 const (
-	DecryptFile    = "decryption/" + decrypt.AuthorityFile
+	DecryptFile = "decryption/" + decrypt.AuthorityFile
+	// KubernetesFile has what the operators in Kubernetes clusters told.
+	KubernetesFile = "kubernetes.json"
 	BastionFile    = "bastion.json"
 	TailscaleFile  = "tailscale/tailscaled.state"
 	ZerotierSecret = "zerotier/identity.secret"
@@ -294,7 +296,7 @@ const (
 
 // kept are the names of files in our directory that are shared.
 func kept() []string {
-	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", "radius-server.pem", "openvpn-server.pem", BastionFile, TailscaleFile, ZerotierSecret, ZerotierPublic, DecryptFile, "decryption/" + decrypt.MadeFile}, central.Files...)
+	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", "radius-server.pem", "openvpn-server.pem", BastionFile, TailscaleFile, ZerotierSecret, ZerotierPublic, DecryptFile, KubernetesFile, "decryption/" + decrypt.MadeFile}, central.Files...)
 }
 
 func (m *Manager) files() map[string][]byte {

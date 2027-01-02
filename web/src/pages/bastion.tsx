@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { base, client, take, useAction, useDraft } from "../api";
@@ -10,29 +9,30 @@ import { descriptionField, nameColumn, nameField, names } from "./collections";
 import { fixedObjects, people } from "../objects";
 import { live as onFirewall } from "../scope";
 import { Section } from "./system";
+import { texts } from "../texts/bastion";
 
 
 const settings: Field[] = [
-  { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones") },
-  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), help: "Address objects. Empty means any address in those zones" },
-  { key: "port", label: "Port", type: "number", placeholder: "2222" },
-  { key: "idleMinutes", label: "Idle timeout (minutes)", type: "number", placeholder: "never" },
-  { key: "recordingDays", label: "Recording retention (days)", type: "number", placeholder: "90" },
+  { key: "from", label: "Allowed source zones", help: texts.from, type: "list", only: true, options: names("zones") },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), help: texts.sources },
+  { key: "port", label: "Port", help: texts.port, type: "number", placeholder: "2222" },
+  { key: "idleMinutes", label: "Idle timeout (minutes)", help: texts.idleMinutes, type: "number", placeholder: "never" },
+  { key: "recordingDays", label: "Recording retention (days)", help: texts.recordingDays, type: "number", placeholder: "90" },
 ];
 
 const serverFields: Field[] = [
   nameField,
-  { ...descriptionField, help: "Users see this when they choose a server" },
-  { key: "address", label: "Address", net: {}, options: fixedObjects, help: "Host name or IP address" },
-  { key: "port", label: "Port", type: "number", placeholder: "22" },
-  { key: "users", label: "Allowed users", type: "list", only: true, options: people, help: "Users and groups. Empty means nobody" },
-  { key: "login", label: "Remote username", placeholder: "the name of the user" },
-  { key: "password", label: "Remote password", type: "password", help: "Users never see it. Leave it empty if the server knows the key of the bastion, which is safer" },
-  { key: "hostKey", label: "Host key", placeholder: "ssh-ed25519 AAAA…", help: "Empty means the one it shows at the first connection. The bastion refuses any other key after that" },
-  { key: "record", label: "Session recording", type: "check", show: (i) => !i.tunnel, help: "Tell the people who use it. Copied files are not recorded" },
-  { key: "portal", label: "Publish on the SSL VPN portal", type: "check", help: "As a terminal in the browser. This works while the bastion is off, too" },
-  { key: "tunnel", label: "Allow ProxyJump (ssh -J)", type: "check", show: (i) => !i.record, help: "They then need their own account on the server, and the firewall cannot see what happens there" },
-  { key: "disabled", label: "Disabled", type: "check" },
+  { ...descriptionField, help: texts.name },
+  { key: "address", label: "Address", net: {}, options: fixedObjects, help: texts.address },
+  { key: "port", label: "Port", help: texts.port2, type: "number", placeholder: "22" },
+  { key: "users", label: "Allowed users", type: "list", only: true, options: people, help: texts.users },
+  { key: "login", label: "Remote username", help: texts.login, placeholder: "the name of the user" },
+  { key: "password", label: "Remote password", type: "password", help: texts.password },
+  { key: "hostKey", label: "Host key", placeholder: "ssh-ed25519 AAAA…", help: texts.hostKey },
+  { key: "record", label: "Session recording", type: "check", show: (i) => !i.tunnel, help: texts.record },
+  { key: "portal", label: "Publish on the SSL VPN portal", type: "check", help: texts.portal },
+  { key: "tunnel", label: "Allow ProxyJump (ssh -J)", type: "check", show: (i) => !i.record, help: texts.tunnel },
+  { key: "disabled", label: "Disabled", help: texts.disabled, type: "check" },
 ];
 
 const kinds = { shell: "shell", command: "command", files: "file transfer", tunnel: "ProxyJump" };
@@ -114,8 +114,7 @@ function Recordings() {
   const list = useQuery({ queryKey: ["recordings"], queryFn: () => take(client.GET("/status/bastion/recordings")), refetchInterval: 30000, enabled: onFirewall });
   if (!list.data?.length) return list.error ? <Notice tone="bad">{list.error.message}</Notice> : null;
   return (
-    <Panel title="Session recordings">
-      <p className="px-4 py-4 text-sm text-soft">Play a downloaded file with asciinema. Opening one is noted in the audit record.</p>
+    <Panel title="Session recordings" about={{ doc: "ssh-bastion", text: "Terminal sessions in the asciicast format. Play a downloaded file with asciinema. Every download is recorded in the audit log." }}>
       <Table sorts head={["User", "Server", "Command", "Started", "Duration", "Size", ""]} empty="">
         {list.data.map((r) => (
           <tr key={r.id}>
@@ -143,21 +142,18 @@ export function Bastion() {
   const { config } = draft.data;
   return (
     <>
-      <PageHead title="SSH bastion" about="A jump host to servers inside. People never see the password or key of a server." />
+      <PageHead title="SSH bastion" about={texts.sshBastion} />
       <div className="mb-4 space-y-4">
         <Feature
           title="SSH bastion"
           part="bastion"
           value={config.bastion?.enabled ? "on" : "off"}
           modes={[
-            { value: "off", label: "Off", about: "Nobody can connect, and nothing runs." },
-            { value: "on", label: "On", about: `People connect with SSH to port ${config.bastion?.port ?? 2222} of this firewall and go on to the servers below.` },
+            { value: "off", label: "Off", about: texts.off },
+            { value: "on", label: "On", about: texts.on },
           ]}
           onChange={(c, v) => turn(c, "bastion", v === "on")}
         >
-          <p className="text-sm text-soft">
-            Then choose the zones that may connect, add servers and say who may use them. People sign in with their <Link to="/users">user</Link> of this firewall.
-          </p>
         </Feature>
         {onFirewall && <Live />}
         <Section config={config} part={{ key: "bastion", title: "Settings", fields: settings }} />

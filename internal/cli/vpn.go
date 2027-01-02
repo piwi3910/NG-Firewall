@@ -168,3 +168,49 @@ func (c *CLI) text(r *http.Response, err error) error {
 	_, err = io.Copy(c.Out, r.Body)
 	return err
 }
+
+func clientCertificateArgs(c *CLI, ws []string) []Option {
+	switch len(ws) {
+	case 0:
+		return c.names("authorities")
+	case 1:
+		return []Option{{"<device>", "Name of the device or the person, such as laptop-anna"}}
+	case 2:
+		return []Option{{"<file>", "File to write, such as laptop-anna.p12"}}
+	}
+	return nil
+}
+
+// clientCertificate writes a file that a device installs to visit websites that ask
+// for a certificate.
+func (c *CLI) clientCertificate(ctx context.Context, ws []string) error {
+	if err := c.files(); err != nil {
+		return err
+	}
+	if len(ws) != 3 {
+		return errors.New("use: client-certificate <authority> <device> <file>")
+	}
+	p, err := c.ReadPassword("Password for the file, 8 characters or more: ")
+	if err != nil {
+		return err
+	}
+	r, err := c.Client.MakeClientCertificate(ctx, ws[0], api.ClientCertificateRequest{Name: ws[1], Password: p})
+	if err != nil || r.StatusCode >= 300 {
+		return read(r, err, nil)
+	}
+	defer r.Body.Close()
+	b, err := io.ReadAll(r.Body)
+	if err != nil {
+		return err
+	}
+	f, err := c.openFile(ws[2], os.O_CREATE|os.O_EXCL|os.O_WRONLY)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	fmt.Fprintln(c.Out, "Saved. Install it on the device with the password. The firewall keeps no copy")
+	return nil
+}

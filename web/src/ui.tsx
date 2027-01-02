@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Check as CheckIcon, CircleCheck, CircleX, Copy, Info, Sparkles, TriangleAlert, X } from "lucide-react";
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, Children, Fragment, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Asking } from "./asking";
+import { DiagramSwitch, PageDiagram } from "./diagram";
 import { type About, Help, plain } from "./help";
 import { SettingsAndLog } from "./logs";
 
@@ -81,6 +82,7 @@ export function Notice({ tone, children }: { tone: keyof typeof notices; childre
 
 export function PageHead({ title, about, children }: { title: string; about?: About; children?: ReactNode }) {
   return (
+    <>
     <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="min-w-0 flex-1 basis-80">
         <span className="flex items-center gap-2">
@@ -90,9 +92,12 @@ export function PageHead({ title, about, children }: { title: string; about?: Ab
       </div>
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {children}
+        <DiagramSwitch />
         <SettingsAndLog />
       </div>
     </header>
+    <PageDiagram />
+    </>
   );
 }
 
@@ -250,7 +255,7 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
 export const Cell = ({ children, className = "" }: { children?: ReactNode; className?: string; sort?: string | number }) => <td className={`align-middle first:text-ink ${className}`}>{children}</td>;
 
 /** wide is for forms with many inputs. */
-export function Dialog({ title, onClose, children, side = false, wide = false }: { title: string; onClose: () => void; children: ReactNode; side?: boolean; wide?: boolean }) {
+export function Dialog({ title, about, onClose, children, side = false, wide = false }: { title: string; /** What it does, behind a question mark at the title. */ about?: About; onClose: () => void; children: ReactNode; side?: boolean; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const ask = useContext(Asking);
   useEffect(() => {
@@ -273,7 +278,10 @@ export function Dialog({ title, onClose, children, side = false, wide = false }:
       className={`p-0 ${side ? "az-drawer right-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-[min(36rem,100vw)]" : `az-modal m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px))]" : "max-w-[min(570px,calc(100vw-24px))]"}`} not-open:hidden`}
     >
       <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 border-b border-line bg-raised px-6 py-3">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          {about && <Help title={title} about={about} />}
+        </div>
         <div className="flex shrink-0 gap-1">
           {ask && (
             <IconButton label="Ask the assistant" onClick={ask}>

@@ -177,6 +177,8 @@ installs and restarts in the night to Sunday:
 
 `show updates` and the page Updates tell the next times.
 
+`check-day` limits the search to some days of the week. Empty means every day.
+
 ## Updates without a restart
 
 An update goes into the running system when it changes nothing but our own programs. The kernel goes on

@@ -86,6 +86,14 @@ short ones are missing. An app that is not known shows as its protocol and port,
 | `part:dhcp`, `level:error` | What a service did, and how serious it is |
 | `kind:malware`, `url:http://example.com/*` | Files with malware, and where they came from |
 
+Only some kinds of entries, or what they have in common:
+
+```
+fw> show log policy
+fw> show log system
+fw> show log summary action:blocked
+```
+
 ### What the services did
 
 === "Web interface"
@@ -238,8 +246,11 @@ A monitor tests something again and again. It can switch routes and run actions:
 Types are `ping`, `tcp`, `http`, `dns` and `ups`. An action sends an alert, calls a web address,
 reconnects a line, adds an address to or removes it from a dynamic object, which policies can use, or
 [turns something on or off](turning-off.md#by-time-or-when-something-fails), such as a backup policy.
+It can also [turn an interface of a linked device on or off, or reboot that device](switches.md#when-something-fails-or-by-time).
 To repair something when it stops working, with limits, use the [watchdog](watchdog.md). Several
 internet lines are better served by [SD-WAN](sd-wan.md).
+
+`on-up` runs actions when the monitor works again, as `on-down` does when it fails.
 
 ## Schedules
 
@@ -285,3 +296,13 @@ Ask which policy decides about a connection, without sending anything, or record
     ```
 
 While a recording runs on a VLAN, bridge, bond or PPPoE interface, traffic does not take the fast path.
+
+## Measurements over time
+
+The graphs of the [dashboards](dashboards.md) in numbers, with the lowest, average and highest value:
+
+```
+fw> show measurements
+fw> show measurements week
+fw> show hardware history day
+```

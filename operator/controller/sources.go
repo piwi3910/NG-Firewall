@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -265,6 +266,8 @@ func Trim(in any) (any, error) {
 		}, nil
 	case *corev1.Node:
 		return &corev1.Node{TypeMeta: o.TypeMeta, ObjectMeta: slim(o.ObjectMeta), Status: corev1.NodeStatus{Addresses: o.Status.Addresses}}, nil
+	case metav1.Object:
+		o.SetManagedFields(nil)
 	}
 	return in, nil
 }
@@ -282,4 +285,10 @@ func leftOut(names []string) string {
 		names, more = names[:5], fmt.Sprintf(" and %d more", n)
 	}
 	return ". Left out, because they have only a host name: " + strings.Join(names, ", ") + more + ". Use an address object of the type dns for those"
+}
+
+type labelSet = labels.Set
+
+func fromMap(m map[string]any, into any) error {
+	return runtime.DefaultUnstructuredConverter.FromUnstructured(m, into)
 }

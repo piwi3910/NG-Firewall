@@ -343,6 +343,31 @@ func (s *Server) SetWifiNetwork(ctx context.Context, r api.SetWifiNetworkRequest
 	return api.SetWifiNetwork204Response{}, nil
 }
 
+func (s *Server) SwitchControllerInterface(ctx context.Context, r api.SwitchControllerInterfaceRequestObject) (api.SwitchControllerInterfaceResponseObject, error) {
+	x, w, err := s.linked(r.Name)
+	if err != nil {
+		return nil, err
+	}
+	from(ctx).detail = fmt.Sprintf("%s: interface %s %s", r.Name, r.Body.Interface, map[bool]string{true: "on", false: "off"}[r.Body.Enabled])
+	if err := s.Controllers.Switch(ctx, x, w, r.Body.Interface, r.Body.Enabled); err != nil {
+		return nil, badGateway(err)
+	}
+	return api.SwitchControllerInterface204Response{}, nil
+}
+
+func (s *Server) RebootControllerDevice(ctx context.Context, r api.RebootControllerDeviceRequestObject) (api.RebootControllerDeviceResponseObject, error) {
+	x, w, err := s.linked(r.Name)
+	if err != nil {
+		return nil, err
+	}
+	device := model.Str(r.Body.Device)
+	from(ctx).detail = strings.TrimSpace(fmt.Sprintf("%s: restart %s", r.Name, device))
+	if err := s.Controllers.Restart(ctx, x, w, device); err != nil {
+		return nil, badGateway(err)
+	}
+	return api.RebootControllerDevice204Response{}, nil
+}
+
 // placed adds where devices are connected, and devices that only a controller
 // knows, because they never use the firewall.
 // at tells on which interface an address is, and in which zone.

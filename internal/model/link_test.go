@@ -188,11 +188,11 @@ func TestSettingsSayWhatTheyName(t *testing.T) {
 }
 
 // namesNothing are settings that are called like a list but do not name its entries.
-var namesNothing = map[string]bool{"addresses": true, "address": true, "certificate": true, "device": true, "app": true}
+var namesNothing = map[string]bool{"addresses": true, "address": true, "certificate": true, "device": true, "app": true, "service": true}
 
 func TestFindingsFollow(t *testing.T) {
 	to := func(n *schema.Node, name string) string {
-		if name == "web" && n.Refs[0] == "policies" || name == "out-side" && n.Refs[0] == "zones" {
+		if name == "web" && n.Refs[0] == "policies" || name == "out-side" && n.Refs[0] == "zones" || name == "web" && n.Refs[0] == "backups" {
 			return "new"
 		}
 		return name
@@ -207,6 +207,7 @@ func TestFindingsFollow(t *testing.T) {
 		"unused-objects/web":                  "unused-objects/web",
 		"endless-token/web-x":                 "endless-token/web-x",
 		"two-factor":                          "two-factor",
+		"weak-encryption/backups.type.web":    "weak-encryption/backups.type.new",
 	} {
 		if got := findingOf(v, to); got != want {
 			t.Errorf("%s is %s, want %s", v, got, want)

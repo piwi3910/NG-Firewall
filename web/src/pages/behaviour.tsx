@@ -7,6 +7,7 @@ import { live as onFirewall, scope } from "../scope";
 import { Button, bytes, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
 import { Section } from "./system";
+import { texts } from "../texts/behaviour";
 
 const settings: Field[] = [
   {
@@ -19,10 +20,10 @@ const settings: Field[] = [
       { value: "volume", label: "volume: anomalous upload volume (exfiltration)" },
       { value: "scan", label: "scan: host sweep or port scan" },
     ],
-    help: "Empty means all of them",
+    help: texts.checks,
   },
-  { key: "learnDays", label: "Learning period (days)", type: "number", placeholder: "7", help: "Days on which it was in use. Reports from before count too" },
-  { key: "exceptions", label: "Exceptions", type: "list", only: true, options: names("addresses"), help: "Address objects, such as a computer that searches the network for you" },
+  { key: "learnDays", label: "Learning period (days)", type: "number", placeholder: "7", help: texts.learnDays },
+  { key: "exceptions", label: "Exceptions", type: "list", only: true, options: names("addresses"), help: texts.exceptions },
 ];
 
 const kinds = { country: "New country", volume: "Upload volume", scan: "Host or port scan" };
@@ -121,14 +122,14 @@ export function Behaviour() {
   const reacts = config.quarantine?.enabled ? (config.quarantine.reasons ?? []).filter((r) => r in kinds) : [];
   return (
     <>
-      <PageHead title="Behaviour analytics" about="Anomaly detection: learns what each device usually does, and reports what differs." />
+      <PageHead title="Behaviour analytics" about={texts.behaviourAnalytics} />
       <Feature
         title="Anomaly detection"
         part="behaviour"
         value={on ? "on" : "off"}
         modes={[
-          { value: "off", label: "Off", about: "Nothing is learned about your devices." },
-          { value: "on", label: "On", about: "Raises an alert when a device is in a new country, sends far more than usual, or scans others. It blocks nothing by itself." },
+          { value: "off", label: "Off", about: texts.off },
+          { value: "on", label: "On", about: texts.on },
         ]}
         onChange={(c, v) => turn(c, "behaviour", v === "on")}
       >

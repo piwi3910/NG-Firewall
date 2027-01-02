@@ -7,11 +7,14 @@ import { client, type Config, take, useDraft, useEdit, useRights } from "../api"
 import { CollectionPage } from "../collection";
 import { Editor, type Field, type Item } from "../form";
 import { live } from "../scope";
-import { Button, Cell, Dialog, Notice, Panel, Table, Tag } from "../ui";
+import { Button, Cell, Dialog, Notice, Panel, Switch, Table, Tag } from "../ui";
 import { descriptionField, disabledField, nameField } from "./collections";
+import { Help } from "../help";
+import { texts } from "../texts/switches";
 
 type Status = components["schemas"]["ControllerStatus"];
 type Equipment = components["schemas"]["ControllerEquipment"];
+type Interface = components["schemas"]["ControllerInterface"];
 type Scan = components["schemas"]["ControllerScan"];
 type Finding = components["schemas"]["ControllerFinding"];
 type Result = components["schemas"]["ControllerResult"];
@@ -21,29 +24,29 @@ const states: Record<Status["state"], ["good" | "bad" | "plain", string]> = { co
 const is = (...types: string[]) => (i: Item) => types.includes(String(i.type));
 
 const fields: Field[] = [
-  { key: "type", label: "Vendor", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik, OpenWrt, SONiC and SNMP, add each device by itself. Aruba, RUCKUS and SNMP are only read" },
+  { key: "type", label: "Vendor", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: texts.type },
   nameField,
-  { key: "address", label: "Address", net: {}, placeholder: "192.168.1.5", show: is("unifi", "omada", "mikrotik", "openwrt", "sonic", "snmp"), help: "Of its web interface. Add a port if it is not the usual one, such as 192.168.1.5:8443" },
-  { key: "address", label: "Address", placeholder: "The usual one", show: is("meraki", "nebula"), more: true, help: "Of the API, for regions with their own, such as api.meraki.cn" },
-  { key: "address", label: "Address", placeholder: "de1.api.central.arubanetworks.com", show: is("aruba"), help: "Of the API in your region" },
-  { key: "address", label: "Address", placeholder: "api.eu.ruckus.cloud", show: is("ruckus"), help: "Of the API in your region. api.ruckus.cloud is North America" },
-  { key: "key", label: "API key", type: "password", show: is("unifi"), help: "Made by an administrator of the site. On a current UniFi console it is all that the firewall needs" },
-  { key: "username", label: "Username", show: is("unifi"), help: "Only without an API key, or if the check asks for it. A local account that may change settings, without a second factor" },
-  { key: "username", label: "Username", show: is("mikrotik", "openwrt", "sonic"), help: "A local account that may change settings, without a second factor" },
-  { key: "password", label: "Password", type: "password", show: is("unifi", "mikrotik", "openwrt", "sonic") },
-  { key: "username", label: "Username", show: is("snmp"), help: "Of SNMP version 3, with SHA and AES. Reading is enough" },
-  { key: "password", label: "Password", type: "password", show: is("snmp"), help: "The same for signing in and for encryption" },
-  { key: "key", label: "Community", type: "password", show: is("snmp"), help: "Instead of a user, for switches that only have version 2c. It crosses the network unencrypted" },
-  { key: "key", label: "API key or client secret", type: "password", show: is("omada") },
-  { key: "key", label: "API key", type: "password", show: is("meraki", "nebula") },
-  { key: "clientId", label: "Client ID", show: is("omada"), help: "Only with a client secret. Empty with an API key" },
-  { key: "clientId", label: "Client ID", show: is("aruba", "ruckus") },
-  { key: "key", label: "Client secret", type: "password", show: is("aruba", "ruckus") },
-  { key: "site", label: "Tenant ID", show: is("ruckus") },
-  { key: "site", label: "Network", placeholder: "The first", show: is("meraki") },
-  { key: "site", label: "Site", placeholder: "The first", show: is("unifi", "omada", "nebula", "aruba"), more: true },
-  { key: "certificate", label: "Certificate fingerprint (SHA-256)", placeholder: "Only a valid certificate", more: true, help: "The check fills it in when you accept the certificate" },
-  { key: "skip", label: "Ignored differences", type: "list", more: true, help: "Those you left out in the check" },
+  { key: "address", label: "Address", net: {}, placeholder: "192.168.1.5", show: is("unifi", "omada", "mikrotik", "openwrt", "sonic", "snmp"), help: texts.address },
+  { key: "address", label: "Address", placeholder: "The usual one", show: is("meraki", "nebula"), more: true, help: texts.address2 },
+  { key: "address", label: "Address", placeholder: "de1.api.central.arubanetworks.com", show: is("aruba"), help: texts.address3 },
+  { key: "address", label: "Address", placeholder: "api.eu.ruckus.cloud", show: is("ruckus"), help: texts.address4 },
+  { key: "key", label: "API key", type: "password", show: is("unifi"), help: texts.key },
+  { key: "username", label: "Username", show: is("unifi"), help: texts.username },
+  { key: "username", label: "Username", show: is("mikrotik", "openwrt", "sonic"), help: texts.username2 },
+  { key: "password", label: "Password", help: texts.password, type: "password", show: is("unifi", "mikrotik", "openwrt", "sonic") },
+  { key: "username", label: "Username", show: is("snmp"), help: texts.username3 },
+  { key: "password", label: "Password", type: "password", show: is("snmp"), help: texts.password2 },
+  { key: "key", label: "Community", type: "password", show: is("snmp"), help: texts.key2 },
+  { key: "key", label: "API key or client secret", help: texts.key3, type: "password", show: is("omada") },
+  { key: "key", label: "API key", help: texts.key4, type: "password", show: is("meraki", "nebula") },
+  { key: "clientId", label: "Client ID", show: is("omada"), help: texts.clientId },
+  { key: "clientId", label: "Client ID", help: texts.clientId2, show: is("aruba", "ruckus") },
+  { key: "key", label: "Client secret", help: texts.key5, type: "password", show: is("aruba", "ruckus") },
+  { key: "site", label: "Tenant ID", help: texts.site, show: is("ruckus") },
+  { key: "site", label: "Network", help: texts.site2, placeholder: "The first", show: is("meraki") },
+  { key: "site", label: "Site", help: texts.site3, placeholder: "The first", show: is("unifi", "omada", "nebula", "aruba"), more: true },
+  { key: "certificate", label: "Certificate fingerprint (SHA-256)", placeholder: "Only a valid certificate", more: true, help: texts.certificate },
+  { key: "skip", label: "Ignored differences", type: "list", more: true, help: texts.skip },
   { ...descriptionField, more: true },
   disabledField,
 ];
@@ -125,8 +128,8 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
     </li>
   );
   const sides = [
-    { side: "controller", title: `On ${name}`, about: "These work at once." },
-    { side: "firewall", title: "On this firewall", about: "These go into the draft. Commit them afterwards." },
+    { side: "controller", title: `On ${name}`, about: texts.onName },
+    { side: "firewall", title: "On this firewall", about: texts.onThisFirewall },
   ];
   const failed = results?.filter((r) => !r.done) ?? [];
   return (
@@ -166,8 +169,7 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
           return (
             list.length > 0 && (
               <section key={side} aria-label={title}>
-                <h3 className="font-semibold">{title}</h3>
-                {list.some((f) => f.change) && <p className="text-xs text-soft">{about}</p>}
+                <div className="flex items-center gap-1.5"><h3 className="font-semibold">{title}</h3><Help title={title} about={about} /></div>
                 <ul>{list.map(row)}</ul>
               </section>
             )
@@ -221,7 +223,7 @@ function Vlan({ of, vlan, label, save }: { of: Status; vlan: number; label: stri
   const cache = useQueryClient();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const networks = [{ name: "No number", vlan: 0 }, ...of.networks.filter((n) => n.vlan > 0).sort((a, b) => a.vlan - b.vlan)];
+  const networks = [{ name: "Untagged", vlan: 0 }, ...of.networks.filter((n) => n.vlan > 0).sort((a, b) => a.vlan - b.vlan)];
   if (!networks.some((n) => n.vlan === vlan)) networks.push({ name: "", vlan });
   return (
     <>
@@ -248,17 +250,70 @@ function Vlan({ of, vlan, label, save }: { of: Status; vlan: number; label: stri
   );
 }
 
+/** Turns an interface of a linked device on or off, at once. */
+function OnOff({ of, i, name }: { of: Status; i: Interface; name: string }) {
+  const cache = useQueryClient();
+  const { operate } = useRights();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const turn = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await take(client.POST("/controllers/{name}/interface", { params: { path: { name: of.name } }, body: { interface: i.id, enabled: !i.enabled } }));
+      await cache.refetchQueries({ queryKey: ["controllers"] });
+    } catch (x) {
+      setError((x as Error).message);
+    }
+    setBusy(false);
+  };
+  const locked = i.enabled && i.locked;
+  return (
+    <div className="flex items-start gap-2.5">
+      <span className="flex h-6 shrink-0 items-center">
+        <Switch on={i.enabled} label={`${name} enabled`} title={locked || (i.enabled ? "Enabled. Click to disable" : "Disabled. Click to enable")} disabled={busy || !operate || Boolean(locked)} onClick={() => void turn()} />
+      </span>
+      <div className="min-w-0 pt-0.5">
+        <span className={`font-medium ${i.enabled ? "" : "opacity-50"}`}>{name}</span>
+        {i.switchedBy && (
+          <span className="block text-xs text-soft">
+            {i.waiting ? "change pending" : i.enabled ? "enabled" : "disabled"} by {i.switchedBy}
+          </span>
+        )}
+        {error && <p className="max-w-md text-xs text-bad">{error}</p>}
+      </div>
+    </div>
+  );
+}
+
+const portName = (p: Equipment["ports"][number]) => (p.name && p.name !== p.id ? `${p.id} · ${p.name}` : p.id);
+
+/** What an equipment has apart from the Wi-Fi networks, which have a list of their own. */
+const interfacesOf = (s: Status, e: Equipment) => s.interfaces.filter((i) => i.equipment === e.mac && !i.wifi);
+
 const nameOfVlan = (s: Status, vlan?: number) => (vlan ? `${vlan} ${s.networks.find((n) => n.vlan === vlan)?.name ?? ""}` : "Untagged");
 
-function Ports({ status, equipment, onClose }: { status: Status; equipment: Equipment; onClose: () => void }) {
+const interfaceKinds: Record<Interface["kind"], string> = { port: "Port", wifi: "Wi-Fi", mobile: "Mobile", vpn: "VPN", network: "Interface", other: "Other" };
+
+function Interfaces({ status, equipment, onClose }: { status: Status; equipment: Equipment; onClose: () => void }) {
   const { operate } = useRights();
+  const all = interfacesOf(status, equipment);
+  const own = all.filter((i) => !i.port);
   return (
-    <Dialog title={`Ports of ${equipment.name}`} onClose={onClose} wide>
-      <p className="mb-3 text-sm text-soft">The VLAN of devices that do not use VLAN numbers themselves, such as computers and printers. {status.readOnly ? "This switch is only read, so change them there." : "A change works at once."}</p>
-      <Table head={["Port", "State", "VLAN"]} empty="It does not tell its ports.">
+    <Dialog title={`Interfaces of ${equipment.name}`} about={texts.interfaces} onClose={onClose} wide>
+      <Table head={["Interface", "Type", "State", "VLAN"]} empty="No interfaces reported.">
+        {own.map((i) => (
+          <tr key={i.id}>
+            <Cell><OnOff of={status} i={i} name={i.name} /></Cell>
+            <Cell>{interfaceKinds[i.kind]}</Cell>
+            <Cell>{i.up === undefined ? "—" : i.up ? <Tag tone="good">link up</Tag> : <Tag>link down</Tag>}</Cell>
+            <Cell>—</Cell>
+          </tr>
+        ))}
         {equipment.ports.map((p) => (
-          <tr key={p.id}>
-            <Cell>{p.name && p.name !== p.id ? `${p.id} · ${p.name}` : p.id}</Cell>
+          <tr key={`port ${p.id}`}>
+            <Cell>{((i) => (i ? <OnOff of={status} i={i} name={portName(p)} /> : portName(p)))(all.find((i) => i.port === p.id))}</Cell>
+            <Cell>{interfaceKinds.port}</Cell>
             <Cell>{p.up ? <Tag tone="good">link up</Tag> : <Tag>link down</Tag>}</Cell>
             <Cell>
               {p.uplink ? (
@@ -278,12 +333,42 @@ function Ports({ status, equipment, onClose }: { status: Status; equipment: Equi
 
 const equipmentKinds: Record<Equipment["kind"], string> = { switch: "Switch", "access-point": "Access point", gateway: "Gateway", other: "Other" };
 
+/** Restarts a linked device, after asking. */
+function Reboot({ controller, device, onClose }: { controller: string; device: Equipment; onClose: () => void }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await take(client.POST("/controllers/{name}/reboot", { params: { path: { name: controller } }, body: { device: device.mac } }));
+      onClose();
+    } catch (x) {
+      setError((x as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <Dialog title={`Reboot ${device.name}?`} onClose={onClose}>
+      {error && <Notice tone="bad">{error}</Notice>}
+      <p>Everything connected to it has no network until it is back.</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button look="danger" disabled={busy} onClick={() => void go()}>
+          Reboot
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
 /** Switches and access points, through the controllers that manage them. */
 export function Switches() {
   const status = useControllers();
   const { operate } = useRights();
   const [checking, setChecking] = useState("");
   const [ports, setPorts] = useState<{ controller: string; mac: string }>();
+  const [reboot, setReboot] = useState<{ controller: string; device: Equipment }>();
   const all = status.data ?? [];
   const of = (i: Item) => all.find((s) => s.name === i.name);
   const opened = all.find((s) => s.name === ports?.controller);
@@ -295,7 +380,7 @@ export function Switches() {
         name="controllers"
         noun="controller"
         title="Network integrations"
-        about="Switches and access points of other makers, such as UniFi and MikroTik."
+        about={texts.networkIntegrations}
         empty="No controller yet. Add UniFi Network, TP-Link Omada, or a device with RouterOS, OpenWrt, SONiC or SNMP, or a service such as Meraki."
         fresh={() => ({ name: "", type: "unifi", address: "" })}
         adder={(x) => <Add {...x} />}
@@ -345,7 +430,12 @@ export function Switches() {
                       <Cell>{above ? `${above.name}${e.abovePort ? `, port ${e.abovePort}` : ""}` : "—"}</Cell>
                       <Cell className="font-mono text-xs">{e.address ?? "—"}</Cell>
                       <Cell>{e.version ?? "—"}</Cell>
-                      <Cell>{e.ports.length > 0 && <Button aria-label={`Ports of ${e.name}`} onClick={() => setPorts({ controller: s.name, mac: e.mac })}>Ports</Button>}</Cell>
+                      <Cell>
+                        <div className="flex justify-end gap-2">
+                          {(e.ports.length > 0 || interfacesOf(s, e).length > 0) && <Button aria-label={`Interfaces of ${e.name}`} onClick={() => setPorts({ controller: s.name, mac: e.mac })}>Interfaces</Button>}
+                          {operate && e.canReboot && <Button aria-label={`Reboot ${e.name}`} onClick={() => setReboot({ controller: s.name, device: e })}>Reboot</Button>}
+                        </div>
+                      </Cell>
                     </tr>
                   );
                 }),
@@ -361,10 +451,10 @@ export function Switches() {
                   {s.wifi.map((w) => (
                     <tr key={w.id}>
                       <Cell>
-                        <span className="font-medium">{w.name}</span> {!w.enabled && <Tag>off</Tag>}
+                        {((i) => (i ? <OnOff of={s} i={i} name={w.name} /> : <span className="font-medium">{w.name}</span>))(s.interfaces.find((i) => i.wifi === w.id))}
                       </Cell>
                       <Cell>{s.name}</Cell>
-                      <Cell>{operate ? <Vlan of={s} vlan={w.vlan} label={`VLAN of ${w.name}`} save={(vlan) => take(client.POST("/controllers/{name}/wifi", { params: { path: { name: s.name } }, body: { wifi: w.id, vlan } }))} /> : nameOfVlan(s, w.vlan)}</Cell>
+                      <Cell>{w.fixed ? "—" : operate ? <Vlan of={s} vlan={w.vlan} label={`VLAN of ${w.name}`} save={(vlan) => take(client.POST("/controllers/{name}/wifi", { params: { path: { name: s.name } }, body: { wifi: w.id, vlan } }))} /> : nameOfVlan(s, w.vlan)}</Cell>
                     </tr>
                   ))}
                 </Fragment>
@@ -374,7 +464,8 @@ export function Switches() {
         )}
       </CollectionPage>
       {checking && <Check name={checking} onClose={() => setChecking("")} />}
-      {opened && device && <Ports status={opened} equipment={device} onClose={() => setPorts(undefined)} />}
+      {opened && device && <Interfaces status={opened} equipment={device} onClose={() => setPorts(undefined)} />}
+      {reboot && <Reboot {...reboot} onClose={() => setReboot(undefined)} />}
     </>
   );
 }
