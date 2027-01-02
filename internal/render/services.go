@@ -259,6 +259,9 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		} else {
 			p("LinkLocalAddressing=ipv6")
 		}
+		if model.OpenvpnClientOf(i) {
+			p("KeepConfiguration=yes") // ngfwd gives it the address that the server assigned
+		}
 		if !clustered {
 			for _, a := range model.List(i.Addresses) {
 				p("Address=%s", a)

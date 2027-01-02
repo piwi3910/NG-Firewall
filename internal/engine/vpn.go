@@ -125,7 +125,7 @@ func (e *Engine) VPNCertificate() ([]byte, error) {
 }
 
 // AddVPNClient adds a client to a VPN interface in the draft. The answer has
-// the only copy of the private key of a WireGuard client.
+// the only copy of the private key of a WireGuard or OpenVPN client.
 func (e *Engine) AddVPNClient(name string, req api.VpnClientRequest) (api.VpnClient, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -142,6 +142,8 @@ func (e *Engine) AddVPNClient(name string, req api.VpnClientRequest) (api.VpnCli
 		out, err = addWireguardClient(c, i, req)
 	case i.Type == api.InterfaceTypeIpsec && model.ForUsers(*i):
 		out, err = addIPsecClient(i, req)
+	case model.OpenvpnServes(*i):
+		out, err = e.addOpenvpnClient(c, i, req)
 	default:
 		err = ErrNoVPN
 	}
@@ -177,24 +179,9 @@ func addWireguardClient(c model.Config, i *api.Interface, req api.VpnClientReque
 	if w.ListenPort == nil || model.Str(w.PublicAddress) == "" {
 		return api.VpnClient{}, vpnError("Clients need to know where to connect. Set the listen port and the public address of %s first", i.Name)
 	}
-	var addrs, own []string
-	filled := model.Effective(c)
-	at, _ := model.FindInterface(filled, i.Name)
-	vrf := model.VrfOf(c)[i.Name]
-	for _, a := range model.List(at.Addresses) {
-		p, err := netip.ParsePrefix(a)
-		if err != nil {
-			continue
-		}
-		free, ok := freeAddress(p, peers, model.PlanTaken(filled, vrf, p))
-		if !ok {
-			return api.VpnClient{}, vpnError("The network %s has no free address left", p.Masked())
-		}
-		addrs = append(addrs, netip.PrefixFrom(free, free.BitLen()).String())
-		own = append(own, p.Addr().String())
-	}
-	if len(addrs) == 0 {
-		return api.VpnClient{}, vpnError("Give %s an address first, such as 10.8.0.1/24. Clients get theirs from the same network", i.Name)
+	addrs, own, err := newAddresses(c, *i, usedBy(*i))
+	if err != nil {
+		return api.VpnClient{}, err
 	}
 	private, shared := model.NewWireguardKey(), model.NewWireguardKey() // a shared key is any 32 random bytes
 	peers = append(peers, api.WireguardPeer{Name: req.Name, User: req.User, Expires: req.Expires, PublicKey: model.WireguardPublic(private), PresharedKey: &shared, Networks: &addrs})
@@ -232,15 +219,53 @@ func addWireguardClient(c model.Config, i *api.Interface, req api.VpnClientReque
 	return api.VpnClient{Name: req.Name, Address: model.Ptr(strings.Join(addrs, ", ")), Config: model.Ptr(b.String())}, nil
 }
 
-// freeAddress finds the lowest address in the network of own that no peer has
-// and that the address plan does not keep.
-func freeAddress(own netip.Prefix, peers []api.WireguardPeer, planned []ipset.Range) (netip.Addr, bool) {
-	var taken []netip.Prefix
-	for _, p := range peers {
-		for _, n := range model.List(p.Networks) {
-			if x, err := netip.ParsePrefix(n); err == nil && x.Bits() > 0 && x != own.Masked() {
-				taken = append(taken, x)
+// usedBy lists what the peers and clients of i have already.
+func usedBy(i api.Interface) []string {
+	var out []string
+	for _, p := range model.Peers(i) {
+		out = append(out, model.List(p.Networks)...)
+	}
+	for _, cl := range model.OpenvpnClients(i) {
+		for _, a := range model.List(cl.Addresses) {
+			if x, err := netip.ParseAddr(a); err == nil {
+				out = append(out, netip.PrefixFrom(x, x.BitLen()).String())
 			}
+		}
+	}
+	return out
+}
+
+// newAddresses gives a new client one free address of each network of the tunnel i.
+// own are those of the firewall there.
+func newAddresses(c model.Config, i api.Interface, used []string) (addrs, own []string, err error) {
+	filled := model.Effective(c)
+	at, _ := model.FindInterface(filled, i.Name)
+	vrf := model.VrfOf(c)[i.Name]
+	for _, a := range model.List(at.Addresses) {
+		p, err := netip.ParsePrefix(a)
+		if err != nil {
+			continue
+		}
+		free, ok := freeAddress(p, used, model.PlanTaken(filled, vrf, p))
+		if !ok {
+			return nil, nil, vpnError("The network %s has no free address left", p.Masked())
+		}
+		addrs = append(addrs, netip.PrefixFrom(free, free.BitLen()).String())
+		own = append(own, p.Addr().String())
+	}
+	if len(addrs) == 0 {
+		return nil, nil, vpnError("Give %s an address first, such as 10.8.0.1/24. Clients get theirs from the same network", i.Name)
+	}
+	return addrs, own, nil
+}
+
+// freeAddress finds the lowest address in the network of own that is not in used
+// and that the address plan does not keep.
+func freeAddress(own netip.Prefix, used []string, planned []ipset.Range) (netip.Addr, bool) {
+	var taken []netip.Prefix
+	for _, n := range used {
+		if x, err := netip.ParsePrefix(n); err == nil && x.Bits() > 0 && x != own.Masked() {
+			taken = append(taken, x)
 		}
 	}
 	a := own.Masked().Addr()

@@ -1442,11 +1442,12 @@ def main():
                 "remoteAddress": "198.51.100.7", "presharedKey": "install-test-secret", "remoteNetworks": ["10.30.0.0/16"]}},
             {"name": "users0", "type": "ipsec", "mode": "none", "ipsec": {
                 "role": "users", "serverName": "vpn.example.com", "addressPool": "10.9.0.0/24", "clients": [{"name": "anna"}]}},
+            {"name": "ovpn0", "type": "openvpn", "mode": "static", "addresses": ["10.10.0.1/24"], "openvpn": {"publicAddress": "vpn.example.com"}},
             # Neither gets out: nothing answers there, and the zone has no policy.
             {"name": "ts0", "type": "tailscale", "mode": "none", "tailscale": {"serverUrl": "http://192.168.1.2:9"}},
             {"name": "cf0", "type": "cloudflared", "mode": "static", "addresses": ["10.255.77.1/30"], "cloudflared": {"token": base64.b64encode(json.dumps(
                 {"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()}}]
-        draft["config"]["zones"].append({"name": "vpn", "interfaces": ["vpn0", "site0", "users0", "ts0", "cf0"], "access": ["dns"]})
+        draft["config"]["zones"].append({"name": "vpn", "interfaces": ["vpn0", "site0", "users0", "ovpn0", "ts0", "cf0"], "access": ["dns"]})
         # Plain tunnels, a VRF, a policy route and routing protocols.
         far = {"remote": "192.168.1.2", "local": "192.168.1.1"}
         draft["config"]["interfaces"] += [
@@ -1473,6 +1474,7 @@ def main():
             for cmd in ("wg show vpn0 allowed-ips | grep 10.20.0.0/16", "systemctl is-active ngfw-ipsec",
                         "swanctl --list-conns | grep -E '^(site0|users0):' | wc -l | grep -x 2", "swanctl --list-certs | grep vpn.example.com", "swanctl --list-algs | grep ML_KEM_768",
                         "networkctl list vpn0 site0 users0 --no-legend --no-pager | grep -vc unmanaged | grep -x 3",
+                        "systemctl is-active ngfw-openvpn@ovpn0 && ip addr show ovpn0 | grep 10.10.0.1/24", "ps -o user= -C openvpn | grep -vx root",
                         "systemctl is-active ngfw-tailscale && ip link show ts0", "systemctl restart systemd-networkd; sleep 3; ip rule | grep 'lookup 52'",
                         "ip netns exec ngfw-cloudflared ping -c 1 -W 2 10.255.77.1 || ping -c 1 -W 2 10.255.77.2", "journalctl -b -u ngfw-cloudflared | grep 'Starting tunnel'",
                         "ip -d link show site1 | grep 'gre remote 192.168.1.2'", "ip -d link show vx0 | grep 'master lab'", "ip link show l2tp0",
@@ -1487,6 +1489,8 @@ def main():
             # At its start FRRouting complains a lot. That has to end.
             code, out = con.run("sleep 8; test $(journalctl -b -u frr --since -5s -q | wc -l) -lt 10")
             assert code == 0, "FRRouting fills the log: " + con.run("journalctl -b -u frr --since -5s --no-pager | tail -30")[1]
+            server = next(x for x in api("GET", "/status/vpn", token=token) if x["interface"] == "ovpn0")
+            assert not server.get("error"), f"OpenVPN does not answer: {server}"
             st = api("GET", "/status", token=token)
             assert not st.get("fault"), st
 

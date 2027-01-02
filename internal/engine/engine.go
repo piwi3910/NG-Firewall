@@ -260,6 +260,7 @@ func (e *Engine) render(c model.Config) render.Rendered {
 	contents, here := e.resolve(c), e.place(c)
 	r := render.Render(e.routed(here), contents)
 	e.addVPNCertificate(here, &r)
+	e.addOpenvpnCertificate(here, &r)
 	e.addRadiusCertificate(here, &r)
 	e.addTimeCertificate(here, &r)
 	if model.Clustered(c) {

@@ -132,7 +132,7 @@ func (v *checker) addressing(i api.Interface) {
 	}
 	switch {
 	case CarriesEthernet(i.Type):
-	case i.Type == api.InterfaceTypeMobile || i.Type == api.InterfaceTypeTailscale || i.Type == api.InterfaceTypeCloudflared || ByCarrier(i.Type):
+	case i.Type == api.InterfaceTypeMobile || i.Type == api.InterfaceTypeTailscale || i.Type == api.InterfaceTypeCloudflared || OpenvpnClientOf(i) || ByCarrier(i.Type):
 		v.add(p("ipv6Mode"), "This type of interface decides about IPv6 itself. Leave this empty")
 	case i.Type == api.InterfaceTypePppoe:
 		if m == api.InterfaceIpv6ModePrefix {

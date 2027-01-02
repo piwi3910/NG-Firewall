@@ -75,7 +75,7 @@ where it stands. Every feature is there in all three.
 
 - **VPN and sites**
 
-    WireGuard with a QR code, IPsec, Tailscale, Cloudflare Tunnel, and SD-WAN over several lines.
+    WireGuard with a QR code, OpenVPN, IPsec, Tailscale, Cloudflare Tunnel, and SD-WAN over several lines.
     [VPN](vpn.md), [SD-WAN](sd-wan.md)
 
 - **Routing**

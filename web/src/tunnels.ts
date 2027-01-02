@@ -6,11 +6,12 @@ type Interface = components["schemas"]["Interface"];
 /** Servers wait for others to connect, clients connect out. */
 export type Side = "servers" | "clients";
 
-export const isVpn = (i: Interface) => i.type === "wireguard" || i.type === "ipsec";
+export const isVpn = (i: Interface) => i.type === "wireguard" || i.type === "ipsec" || i.type === "openvpn";
 
 /** The page a VPN is on, by who starts the connection. Nothing for other interfaces. */
 export function sideOf(i: Interface): Side | undefined {
   if (i.type === "wireguard") return i.wireguard?.listenPort ? "servers" : "clients";
+  if (i.type === "openvpn") return i.openvpn?.role === "client" ? "clients" : "servers";
   if (i.type === "ipsec") return i.ipsec?.role !== "users" && i.ipsec?.remoteAddress ? "clients" : "servers";
   return undefined;
 }

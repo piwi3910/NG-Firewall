@@ -68,6 +68,14 @@ func Own(c model.Config, live Live) []api.AddressUse {
 				}
 			}
 		}
+		for _, cl := range model.OpenvpnClients(i) {
+			for _, n := range slices.Concat(model.List(cl.Addresses), model.List(cl.Networks)) {
+				add(n, api.AddressUseKindVpn, cl.Name, "", vrf)
+			}
+		}
+		for _, n := range model.List(model.Openvpn(i).RemoteNetworks) {
+			add(n, api.AddressUseKindRoute, i.Name, "", vrf)
+		}
 		s := model.Ipsec(i)
 		add(model.Str(s.AddressPool), api.AddressUseKindNetwork, i.Name, "", vrf)
 		add(model.Str(s.AddressPoolIpv6), api.AddressUseKindNetwork, i.Name, "", vrf)

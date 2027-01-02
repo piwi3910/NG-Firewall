@@ -41,7 +41,7 @@ versions all follow the API specification, so they cannot drift apart.
 ## What runs where
 
 - **On Debian itself:** the kernel with nftables and its flow table, systemd-networkd, FRRouting,
-  strongSwan, WireGuard, dnsmasq, HAProxy and our own programs.
+  strongSwan, WireGuard, OpenVPN, dnsmasq, HAProxy and our own programs.
 - **In containers**, only when used: intrusion prevention, malware scanning, DNS filtering, the AI gateway, your own
   programs and virtual machines. See [Modules](modules.md).
 
