@@ -90,12 +90,15 @@ port = 4443  # where the last answer came from
 def web_port():
     """4443, or 443 in versions before 2027, which some updates start from or go back to."""
     global port
-    try:
-        socket.create_connection(("192.168.1.1", port), 3).close()
-    except OSError:
-        # Waiting here each time would miss the moment before a restart.
-        port = 443 if port == 4443 else 4443
-    return port
+    for p in (port, 443 if port == 4443 else 4443):
+        try:
+            socket.create_connection(("192.168.1.1", p), 3).close()
+        except OSError:
+            continue
+        port = p
+        return p
+    # A longer wait could last over a restart. The next system does not know the session.
+    raise OSError("the web interface does not answer")
 
 
 def api(method, path, body=None, token=None):
