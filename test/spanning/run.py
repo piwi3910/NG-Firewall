@@ -311,7 +311,7 @@ def t_kernel():
     assert storm() < 50, "the loop was not closed at once"
     wait(one_way, "STP of the kernel", 20)
     assert storm() < 50
-    os.chmod(HELPER, 0o755)
+    os.chmod(HELPER, 0o700)
 
 
 def t_older():
