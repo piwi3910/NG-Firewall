@@ -256,7 +256,7 @@ Interfaces have the names of the machine they were made on. On other hardware, c
 
 ## From another program
 
-The API is described in [API](reference/api.md). Make a token for the program:
+The API is described in [API](api.md). Make a token for the program:
 
 === "Web interface"
 
