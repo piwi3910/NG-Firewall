@@ -287,7 +287,7 @@ Ask which policy decides about a connection, without sending anything, or record
 
 === "Web interface"
 
-    **Alerts and automation › Diagnostics**:
+    **Traffic and logs › Diagnostics**:
 
     - **Policy lookup** Enter the addresses, the protocol and the port, and click **Check**. It names the policy
       and each step on the way there. It can also try the draft before you commit.

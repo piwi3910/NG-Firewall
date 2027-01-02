@@ -7,7 +7,7 @@ import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
 import { texts } from "../texts/system";
 
-export type Part = { key: "api" | "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "incidents" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "companyAccounts" | "watchdog" | "workloadBackup"; title: string; about?: About; fields: Field[] };
+export type Part = { key: "api" | "signIn" | "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "incidents" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "companyAccounts" | "watchdog" | "workloadBackup"; title: string; about?: About; fields: Field[] };
 
 // The one of this browser comes first.
 const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -206,7 +206,15 @@ function Power() {
   );
 }
 
+/** Only administrators see the settings of the sign-in, which this one belongs to. */
+const address: Part = {
+  key: "signIn",
+  title: "Web interface",
+  fields: [{ key: "url", label: "External URL", placeholder: "https://fw.example.com", help: texts.url }],
+};
+
 export function System() {
+  const { manage } = useRights();
   const { data, error } = useDraft();
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
@@ -216,6 +224,7 @@ export function System() {
         {sections.map((s) => (
           <Section key={s.key} part={s} config={data.config} />
         ))}
+        {manage && <Section part={address} config={data.config} look="plain" />}
         <Power />
       </div>
     </>

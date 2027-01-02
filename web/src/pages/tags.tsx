@@ -49,10 +49,10 @@ export function TrafficTags() {
       />
       <CollectionPage
         name="tags"
-        noun="tag"
+        noun="traffic tag"
         title="Tags"
         about={texts.tags}
-        empty="No tags yet."
+        empty="No traffic tags yet."
         fresh={() => ({ name: "", number: free(used) })}
         columns={[
           nameColumn,
