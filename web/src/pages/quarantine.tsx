@@ -10,9 +10,10 @@ import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, when } from "../ui";
 import { names } from "./collections";
 import { Section } from "./system";
+import { texts } from "../texts/quarantine";
 
 const settings: Field[] = [
-  { key: "zones", label: "Monitored zones", type: "list", only: true, options: names("zones"), help: "Such as the networks of people and their devices. Leave out the zone where the internet comes in" },
+  { key: "zones", label: "Monitored zones", type: "list", only: true, options: names("zones"), help: texts.zones },
   {
     key: "reasons",
     label: "Triggers",
@@ -28,13 +29,13 @@ const settings: Field[] = [
       { value: "scan", label: "scan: host sweep or port scan" },
       { value: "flood", label: "flood: DoS protection limit exceeded" },
     ],
-    help: "Empty means attack. One address on a list can also be a false alarm",
+    help: texts.reasons,
   },
-  { key: "severity", label: "Minimum IPS severity", type: "choice", none: "major", options: choices("critical", "minor") },
-  { key: "minutes", label: "Quarantine duration (minutes)", type: "number", placeholder: "60" },
-  { key: "atSwitch", label: "Enforce on switches and access points", type: "check", help: "Then it reaches nobody on its own network either, nor this web interface or what it may still reach. Works with what is connected under Network integrations" },
-  { key: "exceptions", label: "Exempt devices", type: "list", only: true, options: names("addresses"), help: "Address objects, such as servers you cannot miss" },
-  { key: "allow", label: "Allowed destinations", type: "list", only: true, options: names("addresses"), help: "Address objects, such as an update server. A policy must allow it too" },
+  { key: "severity", label: "Minimum IPS severity", help: texts.severity, type: "choice", none: "major", options: choices("critical", "minor") },
+  { key: "minutes", label: "Quarantine duration (minutes)", help: texts.minutes, type: "number", placeholder: "60" },
+  { key: "atSwitch", label: "Enforce on switches and access points", type: "check", help: texts.atSwitch },
+  { key: "exceptions", label: "Exempt devices", type: "list", only: true, options: names("addresses"), help: texts.exceptions },
+  { key: "allow", label: "Allowed destinations", type: "list", only: true, options: names("addresses"), help: texts.allow },
 ];
 
 /** The zones with networks inside, which are those that go out through NAT. */
@@ -44,9 +45,9 @@ function inside(c: Config) {
 }
 
 const fields: Field[] = [
-  { key: "address", label: "Device address", net: {}, placeholder: "192.168.1.20", help: "Its IP address or hardware address" },
-  { key: "minutes", label: "Duration (minutes)", type: "number", help: "Empty means the time in the settings" },
-  { key: "text", label: "Reason" },
+  { key: "address", label: "Device address", net: {}, placeholder: "192.168.1.20", help: texts.address },
+  { key: "minutes", label: "Duration (minutes)", type: "number", help: texts.minutes2 },
+  { key: "text", label: "Reason", help: texts.text },
 ];
 
 function Add({ config, onClose }: { config: Config; onClose: () => void }) {
@@ -62,7 +63,6 @@ function Add({ config, onClose }: { config: Config; onClose: () => void }) {
         }}
       >
         {add.error && <Notice tone="bad">{add.error.message}</Notice>}
-        <p className="text-sm text-soft">This works at once, without a commit. Its open connections end.</p>
         {fields.map((f) => (
           <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem({ ...item, [f.key]: v })} />
         ))}
@@ -140,14 +140,14 @@ export function Quarantine() {
   const on = config.quarantine?.enabled;
   return (
     <>
-      <PageHead title="Quarantine" about="Cuts a device off for a while when it attacks others." />
+      <PageHead title="Quarantine" about={texts.quarantine} />
       <Feature
         title="Automatic quarantine"
         part="quarantine"
         value={on ? "on" : "off"}
         modes={[
-          { value: "off", label: "Off", about: "Attacks from a device raise an alert, and nothing more." },
-          { value: "on", label: "On", about: "The device keeps its address, but reaches nothing through the firewall, and nobody reaches it." },
+          { value: "off", label: "Off", about: texts.off },
+          { value: "on", label: "On", about: texts.on },
         ]}
         onChange={(c, v) => {
           turn(c, "quarantine", v === "on");
@@ -155,7 +155,6 @@ export function Quarantine() {
         }}
       >
         {!config.ips?.enabled && <Notice tone="info">Intrusion prevention is off, so a device only goes into quarantine by hand or because of a list.</Notice>}
-        <p className="text-sm text-soft">The firewall does not see traffic within one network. Use zones of their own for devices you trust less.</p>
       </Feature>
       {scope.kind !== "shared" && <Live config={config} />}
       <Section part={{ key: "quarantine", title: "Settings", fields: settings }} config={config} />

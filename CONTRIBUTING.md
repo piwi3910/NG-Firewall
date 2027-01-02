@@ -4,6 +4,13 @@ One configuration drives everything. A feature is a section of that
 configuration, the files made from it, and a page to edit it. Work through these
 places in order, and give the feature its own file wherever a list says so.
 
+A feature is complete when it is in the API, the web interface, the command line and the
+documentation. `make test` compares them (`internal/cli/everywhere_test.go`) and fails for
+each operation, setting, choice, command or page that is missing in one of them. What does not
+belong everywhere goes into `not-needed` in `internal/cli/testdata/everywhere.yaml`, with the reason.
+`missing` there has what was left out before this check existed. It only gets shorter. The check
+finds names, it does not know whether a page makes sense, so look at it yourself.
+
 ## 1. Configuration: `api/openapi.yaml`
 
 Add a schema and an optional property to `Config`. Existing configurations must
@@ -249,6 +256,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   an example value. `{ text, doc }` links to the part of the documentation about it, such as `doc: "vpn#tunnels"`. Without `doc` the link
   goes to the `doc` of the page in `main.tsx`, which every page has. `web/test/help.test.mjs` fails when a page or heading does
   not exist. Only what somebody has to know at that moment stays visible: states, errors, and what a button is about to break.
+  The texts of a page stand together in `web/src/texts/PAGE.ts`, and the page uses them as `texts.NAME`. Name options in them
+  exactly as their labels do, and change both together.
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
   to.

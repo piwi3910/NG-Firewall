@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { type About, Help } from "./help";
 import { Tag } from "./ui";
 
 export type Range = "hour" | "day" | "week" | "month";
@@ -48,11 +49,13 @@ export function Tile({ label, value, about, share, children, to }: { label: stri
   );
 }
 
-export function Part({ title, children, more, className = "" }: { title: string; children: ReactNode; more?: ReactNode; className?: string }) {
+export function Part({ title, about, children, more, className = "" }: { title: string; /** Behind a question mark at the title. */ about?: About; children: ReactNode; more?: ReactNode; className?: string }) {
   return (
     <section className={`az-card flex min-w-0 flex-col ${className}`}>
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+          {title} {about && <Help title={title} about={about} />}
+        </h2>
         {more}
       </header>
       <div className="min-h-0 flex-1">{children}</div>
