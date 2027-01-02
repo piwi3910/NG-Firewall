@@ -58,7 +58,7 @@ func (s *Server) passOn(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch {
 	case !c.signedIn:
-		err = fail(http.StatusUnauthorized, "Sign in first")
+		err = c.refusal()
 	case c.NeedsTwoFactor:
 		err = fail(http.StatusForbidden, "Set up your second factor first")
 	case c.Rights == 0:
@@ -92,7 +92,12 @@ func (s *Server) passOn(w http.ResponseWriter, r *http.Request) {
 				p.Out.Header.Del(nextHeader(h)) // from the browser, so worth nothing
 			}
 			p.Out.Header.Set(userHeader, c.Name)
-			p.Out.Header.Set(rightsHeader, strconv.Itoa(int(c.Rights)))
+			rights := c.Rights
+			if c.limited() {
+				// The limits do not go along, so the other firewall must not let it change anything.
+				rights &^= model.Configure | model.Propose
+			}
+			p.Out.Header.Set(rightsHeader, strconv.Itoa(int(rights)))
 			p.Out.Header.Set(tokenHeader, c.Token)
 		},
 		ModifyResponse: func(a *http.Response) error {
@@ -136,6 +141,9 @@ func (s *Server) CentralHandler() http.Handler {
 		// The brackets keep this apart from users of this firewall.
 		c.Name = get(userHeader) + " (central)"
 		c.Token = get(tokenHeader)
+		if model.Rights(n)&model.Operate != 0 {
+			n |= int(model.Propose | model.Configure) // from a server that does not know these
+		}
 		c.Rights = model.Rights(n) & s.Central.Rights()
 		r = r.WithContext(context.WithValue(r.Context(), callerKey{}, c))
 		c.request = r
