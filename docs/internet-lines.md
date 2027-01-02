@@ -25,7 +25,7 @@ complain.
 ## Speed
 
 - A test takes about 20 seconds and fills the line meanwhile. On a line of 1 Gbit/s it moves about 1 GB. On a
-  mobile connection that you pay by volume, set **Test the speed** to **Only when somebody asks**.
+  mobile connection that you pay by volume, set **Test schedule** to **Manual only**.
 - It runs once a day in the night by itself, every 6 hours, every hour or never, as you choose. A
   [time range](time-ranges.md) limits that to times of your choice.
 - The other side is Cloudflare, which sees the public address of the line as with any website. For a server of
@@ -43,7 +43,7 @@ complain.
 
 Many lines get slow to answer while they are full, and calls and games suffer. Each test shows the delay of the
 idle line and of the full one. When it rises by more than 30 ms, the page offers to hold the line at
-95 percent of the measured speed. That is the part **Short delays on a full line** of the same page, see
+95 percent of the measured speed. That is the part **Bufferbloat control (SQM)** of the same page, see
 [Calls and games on a busy line](home-network.md#calls-and-games-on-a-busy-line).
 
 ## Outages

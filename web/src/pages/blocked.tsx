@@ -12,33 +12,33 @@ import { names } from "./collections";
 import { Section } from "./system";
 
 const settings: Field[] = [
-  { key: "zones", label: "Zones where the internet comes in", type: "list", only: true, options: names("zones"), help: "Senders in other zones are never blocked here" },
+  { key: "zones", label: "External zones", type: "list", only: true, options: names("zones"), help: "Senders in other zones are never blocked here" },
   {
     key: "reasons",
-    label: "What blocks a sender",
+    label: "Triggers",
     type: "list",
     only: true,
     options: () => [
-      { value: "sign-in", label: "sign-in: repeated failed sign-ins to the firewall" },
-      { value: "attack", label: "attack: intrusion prevention finds a major or critical one" },
+      { value: "sign-in", label: "sign-in: repeated failed admin logins (brute force)" },
+      { value: "attack", label: "attack: IPS event of severity major or critical" },
     ],
     help: "Empty means sign-in",
   },
-  { key: "minutes", label: "Minutes after the last time", type: "number", placeholder: "60" },
-  { key: "exceptions", label: "Never blocked", type: "list", only: true, options: names("addresses"), help: "Address objects, such as your office" },
+  { key: "minutes", label: "Block duration (minutes)", type: "number", placeholder: "60" },
+  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: names("addresses"), help: "Address objects, such as your office" },
 ];
 
 const fields: Field[] = [
-  { key: "address", label: "Address of the sender", placeholder: "203.0.113.5" },
+  { key: "address", label: "Source address", placeholder: "203.0.113.5" },
   { key: "minutes", label: "Minutes", type: "number", help: "Empty means the time in the settings" },
-  { key: "text", label: "Why" },
+  { key: "text", label: "Reason" },
 ];
 
 function Add({ config, onClose }: { config: Config; onClose: () => void }) {
   const [item, setItem] = useState<Item>({});
   const add = useAction((body: components["schemas"]["QuarantineRequest"]) => take(client.POST("/status/blocked", { body })));
   return (
-    <Dialog title="Block a sender" onClose={onClose}>
+    <Dialog title="Block source address" onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -72,15 +72,15 @@ function Live({ config }: { config: Config }) {
     <>
       {error && <Notice tone="bad">{error.message}</Notice>}
       {s.data && (s.data.enabled || s.data.senders.length > 0) && (
-        <Panel title="Blocked now" className="mb-4">
-          <Table sorts head={["Sender", "Why", "Since", "Until", ""]} empty="No sender is blocked.">
+        <Panel title="Blocked sources" className="mb-4">
+          <Table sorts head={["Source address", "Reason", "Since", "Expires", ""]} empty="No sender is blocked.">
             {s.data.senders.map((x) => (
               <tr key={`${x.address} ${x.policy ?? ""}`}>
                 <Cell className="font-mono">{x.address}</Cell>
                 <Cell>
                   <p className="max-w-md">{x.text}</p>
                   {x.by && <p className="text-xs text-soft">by {x.by}</p>}
-                  {x.policy && <p className="text-xs text-soft">Only new connections from its zone</p>}
+                  {x.policy && <p className="text-xs text-soft">New connections only</p>}
                 </Cell>
                 <Cell sort={x.since} className="whitespace-nowrap">{when(x.since)}</Cell>
                 <Cell sort={x.until} className="whitespace-nowrap">{when(x.until)}</Cell>
@@ -97,7 +97,7 @@ function Live({ config }: { config: Config }) {
           {operate && s.data.enabled && (
             <div className="border-t border-line px-4 py-3">
               <Button onClick={() => setAdding(true)}>
-                <Plus className="size-4" /> Block sender
+                <Plus className="size-4" /> Block source
               </Button>
             </div>
           )}
@@ -114,9 +114,9 @@ export function Blocked() {
   const { config } = draft.data;
   return (
     <>
-      <PageHead title="Automatic blocks" about="Blocks who keeps guessing passwords or attacking, like fail2ban." />
+      <PageHead title="Automatic blocklist" about="Blocks who keeps guessing passwords or attacking, like fail2ban." />
       <Feature
-        title="Block senders that try to get in"
+        title="Block attacking sources"
         part="blockAttackers"
         value={config.blockAttackers?.enabled ? "on" : "off"}
         modes={[

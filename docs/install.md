@@ -122,7 +122,7 @@ The command line is there too: `ssh admin@192.168.1.1`, or sign in as `admin` at
 1. Turn on a second factor: **Your account**, the name at the bottom of the menu, has it. Scan the QR code
    with an authenticator app and type the code it shows.
 
-    ![Second factor](images/gui/install/account~second-factor.png)
+    ![Second factor](images/gui/install/account~multi-factor-authentication-mfa.png)
 
 2. Set up [your internet line, VLANs and the rest](home-network.md).
 3. Set the time zone under **System › System**, which schedules use.

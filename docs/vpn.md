@@ -16,15 +16,15 @@ Users who only need a few websites, terminals or screens can do without a VPN pr
 
 ## Phones and laptops
 
-**Add phone** on the page VPN servers shows a QR code for the WireGuard app, and so does
+**Add client** on the page VPN servers shows a QR code for the WireGuard app, and so does
 the command line. The device can connect at once, without a commit. A draft that
 somebody works on stays as it is.
 
 === "Web interface"
 
-    **Remote access › VPN servers**: **Add phone**, then scan the QR code with the WireGuard app.
+    **Remote access › VPN servers**: **Add client**, then scan the QR code with the WireGuard app.
 
-    ![Add a phone](images/gui/vpn/vpn!add-phone.png)
+    ![Add a phone](images/gui/vpn/vpn!add-client.png)
 
 === "Command line"
 
@@ -62,7 +62,7 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 
     1. **Remote access › VPN servers**: **Add tunnel** with its zone.
     2. **Policies and objects › Policies**: allow what the zone may reach.
-    3. **Add device** or **Add firewall** at the tunnel, and commit.
+    3. **Add peer** or **Add firewall** at the tunnel, and commit.
 
     ![A WireGuard tunnel](images/gui/vpn/vpn+vpn0.png)
 
@@ -104,7 +104,7 @@ With WireGuard, each side needs the public key of the other. The firewall that o
     2. On the other firewall, **Remote access › VPN clients**: **Add tunnel**, then **Add server** at it, with the key that
        the first one shows and where to connect to.
 
-    When both can reach each other, both can be servers, each with **Connect to** filled in.
+    When both can reach each other, both can be servers, each with **Remote server** filled in.
 
     ![Another firewall on a WireGuard tunnel](images/gui/vpn/vpn!add-firewall.png)
 
@@ -159,7 +159,7 @@ have a second factor, the app asks for the code too:
 
     1. **Remote access › VPN servers**: **Add tunnel** of the type **OpenVPN**, with its zone, its address in the tunnel
        and the internet name of this firewall.
-    2. **Add device** at the tunnel for each device, and choose its user. Give the person the `.ovpn` file, and commit.
+    2. **Add peer** at the tunnel for each device, and choose its user. Give the person the `.ovpn` file, and commit.
     3. **Policies and objects › Policies**: allow what the zone may reach.
 
     ![An OpenVPN server](images/gui/vpn/vpn+ovpn0.png)
@@ -205,7 +205,7 @@ The firewall reads the `.ovpn` file of a VPN provider, a company or another fire
     1. **Remote access › VPN clients**: **Import file**. Choose the file, a zone of its own, and the user name and password
        if the server asks for them.
     2. Read what the firewall left out, and commit.
-    3. Edit the tunnel to enter the **Networks on the other side**, or send internet traffic through it with a policy, as
+    3. Edit the tunnel to enter the **Remote subnets**, or send internet traffic through it with a policy, as
        [above](#connect-to-a-vpn-provider).
 
     <!-- pictures: set interface office0 type openvpn mode none; set interface office0 openvpn role client server vpn.example.net:1194 username branch remote-network 10.70.0.0/16; set interface office0 openvpn authority "-----BEGIN CERTIFICATE-----\nMIIBeTCCAR+gAwIBAgIUKP/ykE+5xSjoIMIhO7okkHTYgX8wCgYIKoZIzj0EAwIw\nEjEQMA4GA1UEAwwHZXhhbXBsZTAeFw0yNzAxMDEyMTMzMjBaFw00NjAzMDIyMTMz\nMjBaMBIxEDAOBgNVBAMMB2V4YW1wbGUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNC\nAASUtPrVdOhFcRg1dPHvFbp3/eGRaG4iuJq6RK3sfMPkeynQuxSOyAoDV6cFQAI9\njPyAxEmBytaLQdKu1SjAk13vo1MwUTAdBgNVHQ4EFgQUQpnj6VSKPrnkhpxv39kG\nfU/8bscwHwYDVR0jBBgwFoAUQpnj6VSKPrnkhpxv39kGfU/8bscwDwYDVR0TAQH/\nBAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiAyoSowwT0veKwdXoFRR6ZvkUH2X7i8\nPk4zewsiWomKhgIhAMkh2T3NxEe2O3pl3hsEw0JScKIPh5314dpk5xXQ7a9b\n-----END CERTIFICATE-----"; set zone office interface office0 -->
@@ -237,8 +237,8 @@ Windows, macOS, iPhones and Android have an IPsec client built in, so nobody has
 
 === "Web interface"
 
-    1. **Remote access › VPN servers**: **Add tunnel** of the type **IPsec for people**, with the internet name of this firewall and a network for users.
-    2. **Add device** at the tunnel for each person, which shows the password once.
+    1. **Remote access › VPN servers**: **Add tunnel** of the type **IPsec remote access**, with the internet name of this firewall and a network for users.
+    2. **Add peer** at the tunnel for each person, which shows the password once.
     3. **Policies and objects › Policies**: allow what the zone may reach.
 
     ![An IPsec tunnel for people](images/gui/vpn/vpn+ike0.png)
