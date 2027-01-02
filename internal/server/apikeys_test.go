@@ -90,7 +90,7 @@ func TestKeysLimitedToSections(t *testing.T) {
 		t.Error(v)
 	}
 	net.do("POST", "/config/confirm", key, "", 200)
-	net.do("POST", "/system/reboot", key, `{}`, 403)
+	net.do("POST", "/system/power", key, `{"action":"restart"}`, 403)
 	net.do("POST", "/users/admin/tokens", admin, `{"name":"x","sections":["users"]}`, 422)
 }
 

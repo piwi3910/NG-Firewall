@@ -1,6 +1,6 @@
 # API keys and AI agents
 
-Programs and AI agents use the same [API](reference/api.md) as the web interface and the command line, each with an
+Programs and AI agents use the same [API](api.md) as the web interface and the command line, each with an
 API key of its own. A key acts as a user, and its limits decide what it may do.
 
 <!-- pictures: set zone inside interface eth1; set zone lab; set api mcp -->
@@ -9,7 +9,7 @@ API key of its own. A key acts as a user, and its limits decide what it may do.
 
 === "Web interface"
 
-    1. **System › API keys**: **New API key**, with a name. Administrators choose the user.
+    1. **System › API › API keys**: **New API key**, with a name. Administrators choose the user.
     2. Set the limits. A new key needs approval for changes and ends after 90 days, unless you choose something else.
     3. **Create API key**, and copy it. It is shown only once.
 
@@ -42,7 +42,7 @@ Limits without a use for the program cost nothing to set. For access from the in
 
 === "Web interface"
 
-    **System › API keys**: choose the key. **Rotate** makes a new secret, and the old one still works for the hours you
+    **System › API › API keys**: choose the key. **Rotate** makes a new secret, and the old one still works for the hours you
     choose. **Disabled** refuses the key until you turn it on again, and **Delete** withdraws it.
 
 === "Command line"
@@ -61,6 +61,8 @@ works out itself what they change. Nothing changes until an operator or administ
 
     **System › Change requests**: choose one, read the changes and the warnings, then **Commit** or **Reject**. The bar at the top shows
     how many wait.
+
+    ![Change requests](images/gui/api-access/change-requests.png)
 
 === "Command line"
 
@@ -84,7 +86,7 @@ with an older version work too. It is off until you turn it on.
 
 === "Web interface"
 
-    **System › API keys**: turn on **MCP server for AI agents** under **Settings**, and commit. **Endpoints** shows its address.
+    **System › API › API keys**: turn on **MCP server for AI agents** under **Settings**, and commit. **Endpoints** shows its address.
 
     ![Settings and endpoints](images/gui/api-access/api-keys.png)
 

@@ -89,7 +89,8 @@ func openPath(p string) bool {
 // needs lists the operations with other rules than: reading needs Read, and
 // everything else needs Operate. Zero is for everyone who signed in.
 var needs = map[string]model.Rights{
-	"GetSession": 0, "DeleteSession": 0, "ChangePassword": 0, "GetDesk": 0, "SetDesk": 0,
+	"GetApiDescription": 0,
+	"GetSession":        0, "DeleteSession": 0, "ChangePassword": 0, "GetDesk": 0, "SetDesk": 0,
 	"SetChangelogSeen": model.Read,
 	"GetUsers":         0, "CreateToken": 0, "DeleteToken": 0, "UpdateToken": 0, "RotateToken": 0, "GetApiStatus": 0,
 	"GetAuthorization": 0, "AuthorizeClient": 0,
