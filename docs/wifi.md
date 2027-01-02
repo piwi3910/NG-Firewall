@@ -46,7 +46,8 @@ which networks are around.
 
 - **Security** takes WPA2 and WPA3 unless you choose otherwise. **An account for
   everybody** uses the names and passwords of the page [802.1X accounts](wifi-accounts.md),
-  which must be on. The VLAN of an account has no effect here, only on other access points.
+  and the built-in RADIUS server then runs by itself. Or choose
+  [a remote RADIUS server](wifi-accounts.md#a-remote-radius-server). The VLAN of an account has no effect here, only on other access points.
 - **Band**: 5 GHz unless you choose otherwise. 2.4 GHz reaches further and is slower.
   6 GHz needs WPA3 and a card that can be an access point there.
 - **Channel** and its width are chosen for you: 6, 36 or 37. When the neighbors use the same,

@@ -1897,6 +1897,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/radius/servers/{name}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a remote RADIUS server whether it accepts a user
+         * @description Uses the draft, so it works before a commit
+         */
+        post: operations["testRadiusServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vpn/ca": {
         parameters: {
             query?: never;
@@ -4877,9 +4897,12 @@ export interface components {
             partOf?: string[];
         };
         RadiusStatus: {
+            /** @description The built-in server should run */
             enabled: boolean;
             /** @description The service answers */
             running: boolean;
+            /** @description Remote servers that features use unless they choose their own, in order. Missing when that is the built-in one */
+            remote?: string[];
             /** @description Name in the certificate. Devices ask for it */
             server?: string;
             /** @description Devices that joined and whose access point or switch did not say that they left */
@@ -7278,6 +7301,8 @@ export interface components {
             radius?: components["schemas"]["Radius"];
             /** @description Access points and switches that ask the RADIUS server who may join */
             radiusClients?: components["schemas"]["RadiusClient"][];
+            /** @description RADIUS servers elsewhere that can check who signs in or joins a Wi-Fi network, instead of the built-in one */
+            radiusServers?: components["schemas"]["RadiusServer"][];
             /** @description Names and passwords for Wi-Fi and network sockets, checked by the RADIUS server */
             networkAccounts?: components["schemas"]["NetworkAccount"][];
             central?: components["schemas"]["Central"];
@@ -7924,12 +7949,76 @@ export interface components {
          *     their own name and password instead of one that everybody knows, and get their own VLAN
          */
         Radius: {
-            /** @description Run the RADIUS server */
+            /** @description Run the built-in RADIUS server. Empty means only while a Wi-Fi network of this firewall needs it */
             enabled?: boolean;
+            /**
+             * @description The RADIUS server that the features of this firewall use, unless they choose their own. Built-in is the one of this firewall with its network accounts. Remote means the ones listed in servers
+             * @default built-in
+             * @enum {string}
+             */
+            use: "built-in" | "remote";
+            /** @description The remote servers to use, in this order. The next one is asked when one does not answer */
+            servers?: string[];
             /** @description Zones with the access points and switches. No policy is needed */
             from?: string[];
             /** @description Certificate that devices see before they send a password. Empty means one that the firewall makes */
             certificate?: string;
+        };
+        RadiusServer: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Do not ask this server, without deleting it */
+            disabled?: boolean;
+            /**
+             * @description Host name or IP address of the server. Not an address object, because this server decides who signs in. Wi-Fi networks need an IP address
+             * @default
+             */
+            address: string;
+            /**
+             * @description Empty means udp. Udp is plain RADIUS, which hides only the password and with an old method. Tls is RadSec, which encrypts everything. Wi-Fi networks need udp
+             * @enum {string}
+             */
+            transport?: "udp" | "tls";
+            /** @description Port for authentication. Empty means 1812 for udp and 2083 for tls */
+            port?: number;
+            /**
+             * Format: password
+             * @description Secret shared with the server, of 1 to 128 characters without spaces. With tls, empty means radsec, which is the usual one
+             */
+            secret?: string;
+            /** @description TLS - certificate in PEM format of the authority that signed the one of the server. Empty means the public authorities */
+            certificate?: string;
+            /** @description TLS - certificate that this firewall shows to the server. Most RadSec servers ask for one */
+            clientCertificate?: string;
+            /** @description How long to wait for an answer at sign-in before the next server is asked. Empty means 5 */
+            timeoutSeconds?: number;
+            /** @description Report to this server who joins and leaves the Wi-Fi networks that use it */
+            accounting?: boolean;
+            /** @description Port for accounting. Empty means 1813 */
+            accountingPort?: number;
+        };
+        RadiusTestRequest: {
+            /** @description User to sign in as. Empty means a made-up one that the server must refuse */
+            username?: string;
+            /**
+             * Format: password
+             * @description Password of that user. It is not saved
+             */
+            password?: string;
+        };
+        RadiusTest: {
+            /** @description The server gave a valid answer. So its address and the secret are right */
+            answered: boolean;
+            /** @description The server accepted the user */
+            accepted: boolean;
+            /** @description What happened, in words */
+            message: string;
+            /** @description Time until the answer */
+            milliseconds?: number;
+            /** @description Groups of the user that the server told in Filter-Id and Class */
+            groups?: string[];
         };
         RadiusClient: {
             uuid?: components["schemas"]["Uuid"];
@@ -8106,7 +8195,7 @@ export interface components {
             ssoUrl?: string;
             /** @description SAML - certificate of the service on one line. Not needed with a metadata address. LDAP - certificate of the authority that signed the one of the server */
             certificate?: string;
-            /** @description LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812 */
+            /** @description LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812. Empty means the servers in radius-server */
             server?: string;
             /** @description LDAP - where to look for users and groups, such as dc=example,dc=com */
             baseDn?: string;
@@ -8124,6 +8213,8 @@ export interface components {
              * @description RADIUS - secret shared with the server
              */
             secret?: string;
+            /** @description RADIUS - servers from the list of RADIUS servers to ask, in this order, when server is empty. Empty means the remote ones that the firewall uses by default */
+            radiusServers?: string[];
             /** @description Claim or attribute that lists the groups of a user. Empty means groups */
             groupsClaim?: string;
             /** @description OpenID Connect - accept addresses the service does not mark as verified. Only for a service whose users cannot choose their address */
@@ -10523,10 +10614,17 @@ export interface components {
             /** @description Name of the Wi-Fi network */
             ssid?: string;
             /**
-             * @description How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own from the list of network accounts, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
+             * @description How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own, which a RADIUS server checks, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
              * @enum {string}
              */
             security?: "wpa2-wpa3" | "wpa3" | "wpa2" | "accounts" | "open";
+            /**
+             * @description RADIUS server that checks the accounts, with the security accounts. Empty means the one that the firewall uses by default
+             * @enum {string}
+             */
+            radius?: "built-in" | "remote";
+            /** @description Remote servers for this network, in this order. Empty means the ones that the firewall uses by default */
+            radiusServers?: string[];
             country?: components["schemas"]["Country"];
             /**
              * @description Frequency band in GHz of an access point. Empty means 5. A client finds the network on any band
@@ -15100,6 +15198,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RadiusStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    testRadiusServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the remote RADIUS server */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadiusTestRequest"];
+            };
+        };
+        responses: {
+            /** @description How it went, also when the server did not answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiusTest"];
                 };
             };
             default: components["responses"]["Error"];

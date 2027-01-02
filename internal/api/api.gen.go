@@ -4684,6 +4684,42 @@ func (e QuarantineSeverity) Valid() bool {
 	}
 }
 
+// Defines values for RadiusUse.
+const (
+	RadiusUseBuiltIn RadiusUse = "built-in"
+	RadiusUseRemote  RadiusUse = "remote"
+)
+
+// Valid indicates whether the value is a known member of the RadiusUse enum.
+func (e RadiusUse) Valid() bool {
+	switch e {
+	case RadiusUseBuiltIn:
+		return true
+	case RadiusUseRemote:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RadiusServerTransport.
+const (
+	RadiusServerTransportTls RadiusServerTransport = "tls"
+	RadiusServerTransportUdp RadiusServerTransport = "udp"
+)
+
+// Valid indicates whether the value is a known member of the RadiusServerTransport enum.
+func (e RadiusServerTransport) Valid() bool {
+	switch e {
+	case RadiusServerTransportTls:
+		return true
+	case RadiusServerTransportUdp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReportAdviceImportance.
 const (
 	ReportAdviceImportanceHigh   ReportAdviceImportance = "high"
@@ -6568,6 +6604,24 @@ func (e WifiSettingsBand) Valid() bool {
 	case WifiSettingsBandN5:
 		return true
 	case WifiSettingsBandN6:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WifiSettingsRadius.
+const (
+	WifiSettingsRadiusBuiltIn WifiSettingsRadius = "built-in"
+	WifiSettingsRadiusRemote  WifiSettingsRadius = "remote"
+)
+
+// Valid indicates whether the value is a known member of the WifiSettingsRadius enum.
+func (e WifiSettingsRadius) Valid() bool {
+	switch e {
+	case WifiSettingsRadiusBuiltIn:
+		return true
+	case WifiSettingsRadiusRemote:
 		return true
 	default:
 		return false
@@ -8981,6 +9035,9 @@ type Config struct {
 
 	// RadiusClients Access points and switches that ask the RADIUS server who may join
 	RadiusClients *[]RadiusClient `json:"radiusClients,omitempty"`
+
+	// RadiusServers RADIUS servers elsewhere that can check who signs in or joins a Wi-Fi network, instead of the built-in one
+	RadiusServers *[]RadiusServer `json:"radiusServers,omitempty"`
 
 	// Reporting Remembers which devices use which websites and apps, how much, and what policies did with it. Turning this on
 	// makes the firewall look at the first data of every connection. It stays on this firewall
@@ -13760,10 +13817,13 @@ type Provider struct {
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
+	// RadiusServers RADIUS - servers from the list of RADIUS servers to ask, in this order, when server is empty. Empty means the remote ones that the firewall uses by default
+	RadiusServers *[]string `json:"radiusServers,omitempty"`
+
 	// Secret RADIUS - secret shared with the server
 	Secret *string `json:"secret,omitempty"`
 
-	// Server LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812
+	// Server LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812. Empty means the servers in radius-server
 	Server *string `json:"server,omitempty"`
 
 	// SsoUrl SAML - sign-in address of the service. Not needed with a metadata address
@@ -14258,12 +14318,21 @@ type Radius struct {
 	// Certificate Certificate that devices see before they send a password. Empty means one that the firewall makes
 	Certificate *string `json:"certificate,omitempty"`
 
-	// Enabled Run the RADIUS server
+	// Enabled Run the built-in RADIUS server. Empty means only while a Wi-Fi network of this firewall needs it
 	Enabled *bool `json:"enabled,omitempty"`
 
 	// From Zones with the access points and switches. No policy is needed
 	From *[]string `json:"from,omitempty"`
+
+	// Servers The remote servers to use, in this order. The next one is asked when one does not answer
+	Servers *[]string `json:"servers,omitempty"`
+
+	// Use The RADIUS server that the features of this firewall use, unless they choose their own. Built-in is the one of this firewall with its network accounts. Remote means the ones listed in servers
+	Use *RadiusUse `json:"use,omitempty"`
 }
+
+// RadiusUse The RADIUS server that the features of this firewall use, unless they choose their own. Built-in is the one of this firewall with its network accounts. Remote means the ones listed in servers
+type RadiusUse string
 
 // RadiusAnswer defines model for RadiusAnswer.
 type RadiusAnswer struct {
@@ -14305,6 +14374,53 @@ type RadiusClient struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
+// RadiusServer defines model for RadiusServer.
+type RadiusServer struct {
+	// Accounting Report to this server who joins and leaves the Wi-Fi networks that use it
+	Accounting *bool `json:"accounting,omitempty"`
+
+	// AccountingPort Port for accounting. Empty means 1813
+	AccountingPort *int `json:"accountingPort,omitempty"`
+
+	// Address Host name or IP address of the server. Not an address object, because this server decides who signs in. Wi-Fi networks need an IP address
+	Address string `json:"address"`
+
+	// Certificate TLS - certificate in PEM format of the authority that signed the one of the server. Empty means the public authorities
+	Certificate *string `json:"certificate,omitempty"`
+
+	// ClientCertificate TLS - certificate that this firewall shows to the server. Most RadSec servers ask for one
+	ClientCertificate *string `json:"clientCertificate,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Do not ask this server, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Port Port for authentication. Empty means 1812 for udp and 2083 for tls
+	Port *int `json:"port,omitempty"`
+
+	// Secret Secret shared with the server, of 1 to 128 characters without spaces. With tls, empty means radsec, which is the usual one
+	Secret *string `json:"secret,omitempty"`
+
+	// TimeoutSeconds How long to wait for an answer at sign-in before the next server is asked. Empty means 5
+	TimeoutSeconds *int `json:"timeoutSeconds,omitempty"`
+
+	// Transport Empty means udp. Udp is plain RADIUS, which hides only the password and with an old method. Tls is RadSec, which encrypts everything. Wi-Fi networks need udp
+	Transport *RadiusServerTransport `json:"transport,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// RadiusServerTransport Empty means udp. Udp is plain RADIUS, which hides only the password and with an old method. Tls is RadSec, which encrypts everything. Wi-Fi networks need udp
+type RadiusServerTransport string
+
 // RadiusSession defines model for RadiusSession.
 type RadiusSession struct {
 	// Account Empty for a device that joined by its hardware address
@@ -14326,16 +14442,48 @@ type RadiusSession struct {
 type RadiusStatus struct {
 	// Connected Devices that joined and whose access point or switch did not say that they left
 	Connected []RadiusSession `json:"connected"`
-	Enabled   bool            `json:"enabled"`
+
+	// Enabled The built-in server should run
+	Enabled bool `json:"enabled"`
 
 	// Recent The last answers, newest first
 	Recent []RadiusAnswer `json:"recent"`
+
+	// Remote Remote servers that features use unless they choose their own, in order. Missing when that is the built-in one
+	Remote *[]string `json:"remote,omitempty"`
 
 	// Running The service answers
 	Running bool `json:"running"`
 
 	// Server Name in the certificate. Devices ask for it
 	Server *string `json:"server,omitempty"`
+}
+
+// RadiusTest defines model for RadiusTest.
+type RadiusTest struct {
+	// Accepted The server accepted the user
+	Accepted bool `json:"accepted"`
+
+	// Answered The server gave a valid answer. So its address and the secret are right
+	Answered bool `json:"answered"`
+
+	// Groups Groups of the user that the server told in Filter-Id and Class
+	Groups *[]string `json:"groups,omitempty"`
+
+	// Message What happened, in words
+	Message string `json:"message"`
+
+	// Milliseconds Time until the answer
+	Milliseconds *int `json:"milliseconds,omitempty"`
+}
+
+// RadiusTestRequest defines model for RadiusTestRequest.
+type RadiusTestRequest struct {
+	// Password Password of that user. It is not saved
+	Password *string `json:"password,omitempty"`
+
+	// Username User to sign in as. Empty means a made-up one that the server must refuse
+	Username *string `json:"username,omitempty"`
 }
 
 // RecoveryCodes defines model for RecoveryCodes.
@@ -17791,10 +17939,16 @@ type WifiSettings struct {
 	// Isolate Devices on this network cannot reach each other, for example for guests
 	Isolate *bool `json:"isolate,omitempty"`
 
+	// Radius RADIUS server that checks the accounts, with the security accounts. Empty means the one that the firewall uses by default
+	Radius *WifiSettingsRadius `json:"radius,omitempty"`
+
+	// RadiusServers Remote servers for this network, in this order. Empty means the ones that the firewall uses by default
+	RadiusServers *[]string `json:"radiusServers,omitempty"`
+
 	// Role Client joins a network of others, for example as a way to the internet. Access-point makes a network that devices join
 	Role *WifiSettingsRole `json:"role,omitempty"`
 
-	// Security How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own from the list of network accounts, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
+	// Security How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own, which a RADIUS server checks, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
 	Security *WifiSettingsSecurity `json:"security,omitempty"`
 
 	// Ssid Name of the Wi-Fi network
@@ -17807,10 +17961,13 @@ type WifiSettings struct {
 // WifiSettingsBand Frequency band in GHz of an access point. Empty means 5. A client finds the network on any band
 type WifiSettingsBand string
 
+// WifiSettingsRadius RADIUS server that checks the accounts, with the security accounts. Empty means the one that the firewall uses by default
+type WifiSettingsRadius string
+
 // WifiSettingsRole Client joins a network of others, for example as a way to the internet. Access-point makes a network that devices join
 type WifiSettingsRole string
 
-// WifiSettingsSecurity How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own from the list of network accounts, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
+// WifiSettingsSecurity How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own, which a RADIUS server checks, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
 type WifiSettingsSecurity string
 
 // WifiSettingsWidth Width of the channel in MHz. Wider is faster and disturbs more neighbors. Empty means 20 on 2.4 GHz and else 80. The card can make it less
@@ -18579,6 +18736,9 @@ type ChangePasswordJSONRequestBody = PasswordChange
 
 // RuleFromTrafficJSONRequestBody defines body for RuleFromTraffic for application/json ContentType.
 type RuleFromTrafficJSONRequestBody = TrafficRule
+
+// TestRadiusServerJSONRequestBody defines body for TestRadiusServer for application/json ContentType.
+type TestRadiusServerJSONRequestBody = RadiusTestRequest
 
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = Credentials
@@ -19589,6 +19749,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /policies/from-traffic (the `RuleFromTraffic` operationId).
 	RuleFromTraffic(ctx context.Context, body RuleFromTrafficJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestRadiusServerWithBody Ask a remote RADIUS server whether it accepts a user
+	//
+	// Uses the draft, so it works before a commit
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /radius/servers/{name}/test (the `TestRadiusServer` operationId).
+	TestRadiusServerWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestRadiusServer Ask a remote RADIUS server whether it accepts a user
+	//
+	// Uses the draft, so it works before a commit
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /radius/servers/{name}/test (the `TestRadiusServer` operationId).
+	TestRadiusServer(ctx context.Context, name string, body TestRadiusServerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetReportAdvice What stands out in the traffic and in how policies are used, with rules to consider
 	//
@@ -22750,6 +22928,44 @@ func (c *Client) RuleFromTrafficWithBody(ctx context.Context, contentType string
 // Corresponds with POST /policies/from-traffic (the `RuleFromTraffic` operationId).
 func (c *Client) RuleFromTraffic(ctx context.Context, body RuleFromTrafficJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRuleFromTrafficRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestRadiusServerWithBody Ask a remote RADIUS server whether it accepts a user
+//
+// # Uses the draft, so it works before a commit
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /radius/servers/{name}/test (the `TestRadiusServer` operationId).
+func (c *Client) TestRadiusServerWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestRadiusServerRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestRadiusServer Ask a remote RADIUS server whether it accepts a user
+//
+// # Uses the draft, so it works before a commit
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /radius/servers/{name}/test (the `TestRadiusServer` operationId).
+func (c *Client) TestRadiusServer(ctx context.Context, name string, body TestRadiusServerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestRadiusServerRequest(c.Server, name, body)
 	if err != nil {
 		return nil, err
 	}
@@ -28778,6 +28994,53 @@ func NewRuleFromTrafficRequestWithBody(server string, contentType string, body i
 	}
 
 	operationPath := "/policies/from-traffic"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTestRadiusServerRequest calls the generic TestRadiusServer builder with application/json body
+func NewTestRadiusServerRequest(server string, name string, body TestRadiusServerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTestRadiusServerRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewTestRadiusServerRequestWithBody constructs an http.Request for the TestRadiusServer method, with any body, and a specified content type
+func NewTestRadiusServerRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/radius/servers/" + pathParam0 + "/test"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -35423,6 +35686,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /policies/from-traffic (the `RuleFromTraffic` operationId).
 	RuleFromTrafficWithResponse(ctx context.Context, body RuleFromTrafficJSONRequestBody, reqEditors ...RequestEditorFn) (*RuleFromTrafficResponse, error)
 
+	// TestRadiusServerWithBodyWithResponse Ask a remote RADIUS server whether it accepts a user
+	//
+	// Uses the draft, so it works before a commit
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /radius/servers/{name}/test (the `TestRadiusServer` operationId).
+	TestRadiusServerWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestRadiusServerResponse, error)
+
+	// TestRadiusServerWithResponse Ask a remote RADIUS server whether it accepts a user
+	//
+	// Uses the draft, so it works before a commit
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /radius/servers/{name}/test (the `TestRadiusServer` operationId).
+	TestRadiusServerWithResponse(ctx context.Context, name string, body TestRadiusServerJSONRequestBody, reqEditors ...RequestEditorFn) (*TestRadiusServerResponse, error)
+
 	// GetReportAdviceWithResponse What stands out in the traffic and in how policies are used, with rules to consider
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -40552,6 +40833,54 @@ func (r RuleFromTrafficResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RuleFromTrafficResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TestRadiusServerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RadiusTest
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TestRadiusServerResponse) GetJSON200() *RadiusTest {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r TestRadiusServerResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r TestRadiusServerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TestRadiusServerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestRadiusServerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TestRadiusServerResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -49193,6 +49522,36 @@ func (c *ClientWithResponses) RuleFromTrafficWithResponse(ctx context.Context, b
 	return ParseRuleFromTrafficResponse(rsp)
 }
 
+// TestRadiusServerWithBodyWithResponse Ask a remote RADIUS server whether it accepts a user
+//
+// # Uses the draft, so it works before a commit
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /radius/servers/{name}/test (the `TestRadiusServer` operationId).
+func (c *ClientWithResponses) TestRadiusServerWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestRadiusServerResponse, error) {
+	rsp, err := c.TestRadiusServerWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestRadiusServerResponse(rsp)
+}
+
+// TestRadiusServerWithResponse Ask a remote RADIUS server whether it accepts a user
+//
+// # Uses the draft, so it works before a commit
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /radius/servers/{name}/test (the `TestRadiusServer` operationId).
+func (c *ClientWithResponses) TestRadiusServerWithResponse(ctx context.Context, name string, body TestRadiusServerJSONRequestBody, reqEditors ...RequestEditorFn) (*TestRadiusServerResponse, error) {
+	rsp, err := c.TestRadiusServer(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestRadiusServerResponse(rsp)
+}
+
 // GetReportAdviceWithResponse What stands out in the traffic and in how policies are used, with rules to consider
 //
 // Returns a wrapper object for the known response body format(s).
@@ -54259,6 +54618,39 @@ func ParseRuleFromTrafficResponse(rsp *http.Response) (*RuleFromTrafficResponse,
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest TrafficRuleResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTestRadiusServerResponse parses an HTTP response from a TestRadiusServerWithResponse call
+func ParseTestRadiusServerResponse(rsp *http.Response) (*TestRadiusServerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestRadiusServerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RadiusTest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -59367,6 +59759,9 @@ type ServerInterface interface {
 	// RuleFromTraffic Make a policy from traffic that was seen
 	// (POST /policies/from-traffic)
 	RuleFromTraffic(w http.ResponseWriter, r *http.Request)
+	// TestRadiusServer Ask a remote RADIUS server whether it accepts a user
+	// (POST /radius/servers/{name}/test)
+	TestRadiusServer(w http.ResponseWriter, r *http.Request, name string)
 	// GetReportAdvice What stands out in the traffic and in how policies are used, with rules to consider
 	// (GET /reports/advice)
 	GetReportAdvice(w http.ResponseWriter, r *http.Request, params GetReportAdviceParams)
@@ -61560,6 +61955,32 @@ func (siw *ServerInterfaceWrapper) RuleFromTraffic(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RuleFromTraffic(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestRadiusServer operation middleware
+func (siw *ServerInterfaceWrapper) TestRadiusServer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestRadiusServer(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -65136,6 +65557,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn/phones", wrapper.GetPhoneVpn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/phones", wrapper.AddPhone)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/radius", wrapper.GetRadiusStatus)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/radius/servers/{name}/test", wrapper.TestRadiusServer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn/ca", wrapper.GetVpnCa)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/connections", wrapper.ClearConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/connections", wrapper.GetConnections)
@@ -68395,6 +68817,46 @@ type RuleFromTrafficdefaultJSONResponse struct {
 }
 
 func (response RuleFromTrafficdefaultJSONResponse) VisitRuleFromTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestRadiusServerRequestObject struct {
+	Name string `json:"name"`
+	Body *TestRadiusServerJSONRequestBody
+}
+
+type TestRadiusServerResponseObject interface {
+	VisitTestRadiusServerResponse(w http.ResponseWriter) error
+}
+
+type TestRadiusServer200JSONResponse RadiusTest
+
+func (response TestRadiusServer200JSONResponse) VisitTestRadiusServerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestRadiusServerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response TestRadiusServerdefaultJSONResponse) VisitTestRadiusServerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -74316,6 +74778,9 @@ type StrictServerInterface interface {
 	// RuleFromTraffic Make a policy from traffic that was seen
 	// (POST /policies/from-traffic)
 	RuleFromTraffic(ctx context.Context, request RuleFromTrafficRequestObject) (RuleFromTrafficResponseObject, error)
+	// TestRadiusServer Ask a remote RADIUS server whether it accepts a user
+	// (POST /radius/servers/{name}/test)
+	TestRadiusServer(ctx context.Context, request TestRadiusServerRequestObject) (TestRadiusServerResponseObject, error)
 	// GetReportAdvice What stands out in the traffic and in how policies are used, with rules to consider
 	// (GET /reports/advice)
 	GetReportAdvice(ctx context.Context, request GetReportAdviceRequestObject) (GetReportAdviceResponseObject, error)
@@ -76980,6 +77445,39 @@ func (sh *strictHandler) RuleFromTraffic(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RuleFromTrafficResponseObject); ok {
 		if err := validResponse.VisitRuleFromTrafficResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestRadiusServer operation middleware
+func (sh *strictHandler) TestRadiusServer(w http.ResponseWriter, r *http.Request, name string) {
+	var request TestRadiusServerRequestObject
+
+	request.Name = name
+
+	var body TestRadiusServerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestRadiusServer(ctx, request.(TestRadiusServerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestRadiusServer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestRadiusServerResponseObject); ok {
+		if err := validResponse.VisitTestRadiusServerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

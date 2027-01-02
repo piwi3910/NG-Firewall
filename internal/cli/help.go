@@ -224,6 +224,12 @@ var operational = []command{
 			}
 			return []Option{{"trust-new-key", "Forget the key of its server first"}}
 		}},
+		{word: "radius", help: "Ask a remote RADIUS server whether it accepts a user. Without a user it only checks the address and the secret", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 0 {
+				return c.entryNames(schema.Root.ByJSON("radiusServers"), c.tree())
+			}
+			return nil
+		}},
 		{word: "speed", help: "Test the speed of an internet connection. Fills it for about 20 seconds", args: func(c *CLI, ws []string) []Option {
 			if len(ws) == 0 {
 				return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())

@@ -7,12 +7,35 @@ export const texts = {
       "\n" +
       "It listens on UDP 1812 (authentication) and 1813 (accounting). Clients use PEAP with MSCHAPv2, or EAP-TTLS.",
   },
-  off: { doc: "wifi-accounts", text: "The RADIUS server does not run. Access points and switches get no answer, so nobody can join a network that depends on it." },
+  off: { doc: "wifi-accounts", text: "The built-in RADIUS server does not run. Access points and switches get no answer, so nobody can join a network that depends on it." },
   on: { doc: "wifi-accounts", text: 
       "The RADIUS server answers the access points and switches listed below, and no others.\n" +
       "\n" +
-      "Next, choose the zone of the access points, add each of them with a shared secret, and add an account for each person.\n\nNext, choose the zone of the access points, add each access point or switch as a RADIUS client with a shared secret, and create the accounts.",
+      "Features of this firewall use it too, such as a Wi-Fi network with WPA2/WPA3-Enterprise.\n\nNext, choose the zone of the access points, add each access point or switch as a RADIUS client with a shared secret, and create the accounts.",
   },
+  remote: { doc: "wifi-accounts#a-remote-radius-server", text:
+      "Wi-Fi networks of this firewall with WPA2/WPA3-Enterprise, and RADIUS as an identity provider under Authentication, use the remote servers chosen below. Each can have an exception of its own.\n" +
+      "\n" +
+      "The built-in server only runs when a Wi-Fi network still uses it. Other access points and switches that send their requests to this firewall get no answer: enter the remote server there.",
+  },
+  servers: { doc: "wifi-accounts#a-remote-radius-server", text: "Servers that features use by default, in failover order. The next one is asked when one does not answer. A server that refuses a user is not followed by the next one." },
+  enabled: { doc: "wifi-accounts#a-remote-radius-server", text: "Keeps the built-in RADIUS server running for the access points and switches listed below, while features of this firewall use the remote servers." },
+  remoteServers: { doc: "wifi-accounts#a-remote-radius-server", text: "RADIUS servers on other machines, such as FreeRADIUS, Microsoft NPS or Cisco ISE. They are only used when they are the default or chosen in a feature. Only administrators can change them, because they decide who signs in." },
+  serverAddress: { doc: "wifi-accounts#a-remote-radius-server", text: "Host name or IP address of the RADIUS server. Wi-Fi networks need an IP address. With TLS, the certificate of the server must contain what you enter here." },
+  transport: { doc: "wifi-accounts#a-remote-radius-server", text:
+      "- UDP: RADIUS as most servers speak it (RFC 2865). Only the password is hidden, with MD5, so use it only on a trusted network or through a VPN\n" +
+      "- TLS (RadSec): encrypts everything (RFC 6614). For signing in users. Wi-Fi networks of this firewall cannot use it",
+  },
+  port: { doc: "wifi-accounts#a-remote-radius-server", text: "Authentication port. The default is 1812 for UDP and 2083 for TLS. Old servers use 1645." },
+  serverSecret: { doc: "wifi-accounts#a-remote-radius-server", text: "Shared secret, the same as for this firewall as a client on the server, 1 to 128 characters without spaces. Use a long random value. With TLS, empty means `radsec`, as the RFC says." },
+  serverCertificate: { doc: "wifi-accounts#a-remote-radius-server", text: "CA certificate in PEM format that signed the certificate of the server. Empty means the public CAs." },
+  clientCertificate: { doc: "wifi-accounts#a-remote-radius-server", text: "Certificate that the firewall presents to the server (mutual TLS). Most RadSec servers require one." },
+  timeout: { doc: "wifi-accounts#a-remote-radius-server", text: "Seconds to wait for an answer at sign-in before the next server is asked, 1 to 10. The default is 5. A server that did not answer is asked last for a minute. All servers together get 20 seconds. Wi-Fi networks use fixed times of their own." },
+  accounting: { doc: "wifi-accounts#a-remote-radius-server", text: "Sends accounting records (start, interim and stop) of the Wi-Fi networks that use this server." },
+  accountingPort: { doc: "wifi-accounts#a-remote-radius-server", text: "Accounting port. The default is 1813. Old servers use 1646." },
+  test: { doc: "wifi-accounts#a-remote-radius-server", text: "Sends an Access-Request to this server, also before a commit. Without a username it uses a random one: if the server refuses it, the address and the secret are right.\n\nThe password is not saved." },
+  testName: { doc: "wifi-accounts#a-remote-radius-server", text: "Username to test with. Leave it empty to check only the address and the secret." },
+  testPassword: { doc: "wifi-accounts#a-remote-radius-server", text: "Password of this user. The firewall sends it with PAP, as it does when somebody signs in." },
   from: { doc: "wifi-accounts", text: "Zones from which RADIUS requests are accepted, usually the management network of the access points and switches. No policy is needed. Requests from other zones are dropped, so leave out guest and client networks." },
   certificate: { doc: "wifi-accounts", text: 
       "Server certificate for PEAP and EAP-TTLS. Clients should verify it before they send a password, or a rogue access point can steal credentials.\n" +

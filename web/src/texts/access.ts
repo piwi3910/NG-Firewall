@@ -102,6 +102,7 @@ export const texts = {
       "\n" +
       "RADIUS: host name or IP address, with a port if it is not 1812. The server has to send a Message-Authenticator, because answers without one can be forged (CVE-2024-3596).",
   },
+  radiusServers: { doc: "wifi-accounts#a-remote-radius-server", text: "Remote RADIUS servers that check the passwords, in failover order. Empty means the default remote servers of the firewall, which are chosen under 802.1X accounts.\n\nThe built-in RADIUS server is no option here: its accounts are only for joining networks. Users of this firewall sign in with their own password without any of this." },
   secret: { doc: "users", text: "Shared secret between this firewall and the RADIUS server. Enter the same value for the firewall as a client on that server. Use a long random value, as it protects the passwords on the way." },
   baseDn: { doc: "users", text: "Base DN of the search for users, such as `dc=example,dc=com` or `ou=staff,dc=example,dc=com`. Only accounts below it can sign in. The search includes all levels below." },
   bindUser: { doc: "users", text: "Account that the firewall uses to search the directory, as a DN or, with Active Directory, a user principal name such as `firewall@example.com`. Read access is enough, so do not use an administrator." },

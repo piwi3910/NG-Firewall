@@ -39,6 +39,8 @@ export const users = making((c) => c.users.map((x) => ({ value: x.name })), "use
 export const devices = making((c) => (c.devices ?? []).map((x) => ({ value: x.name })), "devices");
 export const monitors = making((c) => (c.monitors ?? []).map((x) => ({ value: x.name })), "monitors");
 export const certificates = making((c) => (c.certificates ?? []).map((x) => ({ value: x.name })), "certificates");
+/** RADIUS servers elsewhere. */
+export const radiusServers = making((c) => (c.radiusServers ?? []).map((x) => ({ value: x.name, label: `${x.address}  ${x.name}` })), "radiusServers");
 /** Objects that programs, policies and monitors fill. */
 export const dynamicObjects = making((c) => c.addresses.filter((a) => a.type === "dynamic").map((x) => ({ value: x.name })), { kind: "addresses", with: { type: "dynamic" } });
 

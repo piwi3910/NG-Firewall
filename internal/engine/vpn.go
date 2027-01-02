@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"crypto/tls"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -77,6 +78,15 @@ func (e *Engine) chosenCertificate(c model.Config, name string) (chain []string,
 	return chain, key
 }
 
+// ClientCertificate reads a certificate of the configuration, for showing it to a server.
+func (e *Engine) ClientCertificate(c model.Config, name string) (tls.Certificate, error) {
+	chain, key := e.chosenCertificate(c, name)
+	if len(chain) == 0 {
+		return tls.Certificate{}, errors.New("the certificate " + name + " is not there yet")
+	}
+	return tls.X509KeyPair([]byte(strings.Join(chain, "")), []byte(key))
+}
+
 // addRadiusCertificate adds the certificate that devices check before they send
 // a password. The authority comes with it, because some devices only offer to
 // trust one that they are shown.
@@ -84,7 +94,7 @@ func (e *Engine) addRadiusCertificate(c model.Config, r *render.Rendered) {
 	if !model.RadiusOn(c) {
 		return
 	}
-	if chain, key := e.chosenCertificate(c, model.Str(c.Radius.Certificate)); len(chain) > 0 {
+	if chain, key := e.chosenCertificate(c, model.Str(model.RadiusSettings(c).Certificate)); len(chain) > 0 {
 		r.Files[render.RadiusCert] = render.File{Content: strings.Join(chain, ""), Mode: 0o600}
 		r.Files[render.RadiusKey] = render.File{Content: key, Mode: 0o600}
 		return
