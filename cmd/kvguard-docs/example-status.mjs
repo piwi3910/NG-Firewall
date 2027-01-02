@@ -292,6 +292,22 @@ export const status = {
     enabled: true,
     devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.31"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
   }),
+  "/status/incidents": () => {
+    const signal = (time, source, kind, subject, text, severity, more) => ({ time: ago(time), last: ago(time), source, kind, subject, text, severity, active: true, count: 1, ...more });
+    const incident = (id, title, severity, category, cause, affected, started, signals, more) => ({ id, title, severity, category, cause, affected, started: ago(started), last: ago(started - 2), state: "open", decision: "alert", reasons: ["It is critical"], signals, ...more });
+    return {
+      enabled: true, measurements: 24, learned: 24, patterns: 61, logsLearnedAt: ago(20 * day),
+      incidents: [
+        incident("k3v9q2m7xw4a", "Monitor web-shop is down", "warning", "service", "Commit 41 by anna came 3 minutes before and changed something that this depends on", [], 12,
+          [signal(12, "event", "monitor-down", "Monitor web-shop", "Monitor web-shop is down: The server answers with 503", "warning"), signal(9, "log", "log-burst", "Service reverse-proxy", "no server of the pool shop answers", "warning", { count: 3, value: 64, usual: 2 })],
+          { reasons: ["It began after a commit that changed something it depends on"], commit: { version: 41, previous: 40, user: "anna", comment: "New address for the shop", time: ago(15), related: true } }),
+        incident("h6d4z9y3sj7u", "The file system /var is 82% full and is full in about 5 days if it goes on like this", "warning", "hardware", "Not known", [], 2 * day, [signal(2 * day, "forecast", "disk-fills", "This firewall", "The file system /var is 82% full and is full in about 5 days if it goes on like this", "warning")], { decision: "show", reasons: ["It is a fault, but not a critical one"] }),
+        incident("p8c2n5t1rb6e", "The internet line eth0 does not work", "critical", "internet", "Interface eth0. Everything else here depends on it", ["Interface wg0", "Monitor internet", "Service dynamic-dns"], 3 * day,
+          [signal(3 * day, "metric", "packet-loss", "Interface eth0", "Packet loss is 38%, usually 0%", "warning", { active: false, value: 38, usual: 0 }), signal(3 * day - 2, "event", "line-down", "Interface eth0", "The internet line eth0 does not work", "critical", { active: false })],
+          { state: "resolved", ended: ago(3 * day - 21), verdict: "real" }),
+      ],
+    };
+  },
   "/status/behaviour": () => ({
     enabled: true, waits: false, learnDays: 7,
     findings: [

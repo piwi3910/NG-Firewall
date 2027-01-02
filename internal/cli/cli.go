@@ -281,6 +281,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "incident":
+		return c.judgeIncident(ctx, ws[1:])
 	case "behaviour":
 		return c.behaviour(ctx, ws[1:])
 	case "quarantine":
@@ -625,6 +627,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 			return c.showLogSummary(ctx, ws[2:])
 		}
 		return c.log(ctx, ws[1:])
+	case "incidents":
+		return c.showIncidents(ctx, ws[1:])
 	case "behaviour":
 		return c.showBehaviour(ctx, ws[1:])
 	case "security-check":

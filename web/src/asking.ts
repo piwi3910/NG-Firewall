@@ -3,6 +3,9 @@ import { createContext } from "react";
 /** Opens the assistant from a dialog, which covers its button. Nothing for those who may not use it. */
 export const Asking = createContext<(() => void) | null>(null);
 
+/** Shows a conversation of the assistant. Nothing for those who may not use it. */
+export const Discussing = createContext<((id: string) => void) | null>(null);
+
 const enough = 20000;
 const block = /^(address|article|dd|details|div|dl|dt|fieldset|form|h[1-6]|header|label|legend|li|ol|p|pre|section|summary|table|tr|ul)$/;
 const secret = /passw|secret|token|\bkey\b|\bcode\b/i;

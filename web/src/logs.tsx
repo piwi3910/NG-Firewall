@@ -55,6 +55,7 @@ export const parts: Record<Part, { label: string; group: keyof typeof groups; to
   changes: { label: "Authentication and audit", group: "firewall" },
   configuration: { label: "Configuration", group: "firewall", to: "/history" },
   monitors: { label: "Monitors", group: "firewall", to: "/monitors" },
+  incidents: { label: "Incidents", group: "firewall", to: "/incidents" },
   watchdog: { label: "Watchdog", group: "firewall", to: "/watchdog" },
   schedules: { label: "Schedules", group: "firewall", to: "/schedules" },
   updates: { label: "Updates", group: "firewall", to: "/updates" },

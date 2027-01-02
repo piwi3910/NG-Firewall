@@ -17,6 +17,7 @@
 | `show log follow` | Traffic and logs › Log | Decisions of policies, attacks, threats |
 | `show log service` | Traffic and logs › Log, All services | [What DHCP, VPN and every other service did](#what-the-services-did) |
 | `show alerts` | Alerts and automation › Notifications, and the card **Alerts** of a dashboard | Recent events |
+| `show incidents` | Alerts and automation › Incidents | [What goes wrong, with its probable cause](incidents.md) |
 | `show time` | System › Time | Whether the clock is right, and who asks for it |
 | `show audit` | Traffic and logs › Audit log | [Who signed in and changed what](#who-changed-what) |
 

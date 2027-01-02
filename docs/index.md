@@ -92,7 +92,7 @@ where it stands. Every feature is there in all three.
     Dashboards that you arrange, a map of every device with its traffic, reports, and a log with filters. Messages
     to your phone, and a watchdog that repairs.
     [Dashboards](dashboards.md), [devices](devices.md), [reports](reports.md), [monitoring](monitoring.md),
-    [notifications](notifications.md), [watchdog](watchdog.md), [hardware](hardware.md), [assistant](assistant.md)
+    [notifications](notifications.md), [incidents](incidents.md), [watchdog](watchdog.md), [hardware](hardware.md), [assistant](assistant.md)
 
 - **Apps and virtual machines**
 

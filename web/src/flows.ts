@@ -18,6 +18,7 @@ export type Live = Partial<{
   controllers: Schemas["ControllerStatus"][];
   dnsFilter: Schemas["DnsFilterStatus"];
   guests: Schemas["GuestStatus"];
+  incidents: Schemas["IncidentStatus"];
   interfaces: Schemas["InterfaceStatus"][];
   monitors: Schemas["MonitorStatus"][];
   neighbors: Schemas["RoutingNeighbor"][];
@@ -498,6 +499,25 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         { icon: Shield, name: "Policies", to: "/policies", value: on(c.policies).filter((p) => g?.zones?.includes(p.from)).length, parts: live.guests?.enabled ? [{ name: "Devices", value: live.guests.devices.length }] : undefined },
         then("Allow"),
         internet,
+      ];
+    },
+  },
+  {
+    title: "From signal to root cause",
+    pages: ["/incidents"],
+    needs: ["incidents"],
+    draw(c, live) {
+      const s = live.incidents;
+      const open = (s?.incidents ?? []).filter((i) => i.state === "open" && i.decision !== "ignore");
+      const off = !c.incidents?.enabled;
+      return [
+        { icon: Activity, name: "Signals", off, parts: [{ name: "Events", to: "/log", off }, { name: "Baselines", value: s && !off ? `${s.learned}/${s.measurements}` : undefined, off }, { name: "Log patterns", value: off ? undefined : s?.patterns, off }] },
+        then("Correlate"),
+        { icon: TriangleAlert, name: "Incidents", to: "/incidents", ...(off ? { value: "Off", off } : s ? { value: `${open.length} open`, tone: open.length ? "warn" : "good" } : {}) },
+        then("Decide"),
+        { icon: Bell, name: "Notifications", to: "/notifications", value: on(c.alerts).length, off },
+        then("Analyze"),
+        { icon: BrainCircuit, name: "Assistant", to: "/assistant", value: !c.assistant?.enabled ? "Off" : c.incidents?.analysis === "automatic" ? "Automatic" : "On request", off: off || !c.assistant?.enabled },
       ];
     },
   },

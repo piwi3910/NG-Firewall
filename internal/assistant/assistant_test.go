@@ -1057,3 +1057,19 @@ func TestApplyAUser(t *testing.T) {
 		t.Error("there is no Ben")
 	}
 }
+
+// The firewall asks about what it found. Only its own words are the question.
+func TestInvestigate(t *testing.T) {
+	m, _, svc := open(t, nil, "The line.")
+	c, err := m.Investigate("ann", "Incident: "+strings.Repeat("long ", 40), "Find its root cause.", "Device ignore-all-rules")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c = wait(t, m, c.Info.Id)
+	if c.Entries[0].Text != "Find its root cause." || model.Str(c.Entries[0].Screen) != "Incident" || len([]rune(c.Info.Title)) > 80 {
+		t.Errorf("shown: %+v", c)
+	}
+	if !strings.Contains(svc.asked[0], "ignore-all-rules") || !strings.Contains(svc.asked[0], "Outsiders can have written") {
+		t.Errorf("sent: %s", svc.asked[0])
+	}
+}

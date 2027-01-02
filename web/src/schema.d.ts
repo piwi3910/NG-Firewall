@@ -3762,6 +3762,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Incidents, with what belongs to each and the probable cause
+         * @description Deviations in measurements, events and messages of services that have to do with each other are one incident. The
+         *     latest come first
+         */
+        get: operations["getIncidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/incidents/{id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let the AI assistant find the root cause of an incident
+         * @description Starts a conversation of the assistant, which reads the configuration, status and logs, and proposes a fix if it
+         *     knows one. Nothing changes until an administrator approves that
+         */
+        post: operations["analyzeIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/incidents/{id}/verdict": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say whether an incident was real
+         * @description Of an incident that was a false alarm, the same signals do not raise another one for 30 days. The verdicts also are
+         *     the examples from which the firewall can learn to decide
+         */
+        put: operations["judgeIncident"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/behaviour": {
         parameters: {
             query?: never;
@@ -5388,7 +5451,7 @@ export interface components {
          *     somebody did, which only administrators see. Firewall is the rest
          * @enum {string}
          */
-        LogPart: "interfaces" | "internet" | "sdwan" | "dhcp" | "dns" | "dynamic-dns" | "routing" | "ipv6" | "multicast" | "wifi" | "switches" | "devices" | "vpn" | "portal" | "bastion" | "reverse-proxy" | "certificates" | "wifi-accounts" | "guests" | "proxy" | "ai-gateway" | "dns-filter" | "ips" | "malware" | "threats" | "web-firewall" | "decryption" | "apps" | "quarantine" | "blocks" | "decoy" | "behaviour" | "changes" | "configuration" | "modules" | "containers" | "monitors" | "watchdog" | "schedules" | "updates" | "backups" | "workload-backup" | "hardware" | "ups" | "time" | "cluster" | "central" | "telemetry" | "assistant" | "firewall";
+        LogPart: "interfaces" | "internet" | "sdwan" | "dhcp" | "dns" | "dynamic-dns" | "routing" | "ipv6" | "multicast" | "wifi" | "switches" | "devices" | "vpn" | "portal" | "bastion" | "reverse-proxy" | "certificates" | "wifi-accounts" | "guests" | "proxy" | "ai-gateway" | "dns-filter" | "ips" | "malware" | "threats" | "web-firewall" | "decryption" | "apps" | "quarantine" | "blocks" | "decoy" | "behaviour" | "changes" | "configuration" | "modules" | "containers" | "monitors" | "incidents" | "watchdog" | "schedules" | "updates" | "backups" | "workload-backup" | "hardware" | "ups" | "time" | "cluster" | "central" | "telemetry" | "assistant" | "firewall";
         Event: {
             part?: components["schemas"]["LogPart"];
             /**
@@ -7491,6 +7554,7 @@ export interface components {
             quarantine?: components["schemas"]["Quarantine"];
             decoy?: components["schemas"]["Decoy"];
             behaviour?: components["schemas"]["Behaviour"];
+            incidents?: components["schemas"]["Incidents"];
             securityCheck?: components["schemas"]["SecurityCheck"];
             blockAttackers?: components["schemas"]["BlockAttackers"];
             /** @description Your own apps, next to those the firewall knows */
@@ -11255,10 +11319,11 @@ export interface components {
          *     a server behind the SSH bastion with another key, backup is a copy of the configuration that
          *     could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
          *     that failed or works again, or a restore that ended, device is one that was never seen before, if device
-         *     detection reports them, line is an internet line that does not work or is slower than promised
+         *     detection reports them, line is an internet line that does not work or is slower than promised,
+         *     incident is several of these, and deviations in measurements, that belong together
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "workload-backup" | "device" | "line";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "workload-backup" | "device" | "line" | "incident";
         AlertTarget: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -11807,6 +11872,134 @@ export interface components {
             addresses?: string[];
             /** @description Interface that gets its own address from another router, for addresses in its network. Those of networks with a fixed address need none */
             interface?: string;
+        };
+        /**
+         * @description Watches measurements, events and messages of services all the time, and puts what belongs together in one incident
+         *     with its probable cause. It changes nothing by itself
+         */
+        Incidents: {
+            /** @description Detect incidents */
+            enabled?: boolean;
+            /**
+             * @description How far a measurement must be from what is usual to count. Low finds only large deviations, high also small ones. Empty means normal
+             * @enum {string}
+             */
+            sensitivity?: "low" | "normal" | "high";
+            /**
+             * @description When the AI assistant looks for the root cause. Automatic sends each incident that needs it to the service of the
+             *     assistant, at most 10 a day. Empty means on-request
+             * @enum {string}
+             */
+            analysis?: "on-request" | "automatic";
+        };
+        /**
+         * @description What sort of trouble it is
+         * @enum {string}
+         */
+        IncidentCategory: "network" | "internet" | "service" | "hardware" | "load" | "security" | "configuration";
+        /**
+         * @description What somebody said about an incident
+         * @enum {string}
+         */
+        IncidentVerdict: "real" | "false-alarm";
+        IncidentJudgement: {
+            verdict: components["schemas"]["IncidentVerdict"];
+        };
+        IncidentStatus: {
+            /** @description Whether it watches now */
+            enabled: boolean;
+            /** @description Measurements that it follows */
+            measurements: number;
+            /** @description Measurements of which it knows what is usual. That takes six hours */
+            learned: number;
+            /** @description Different warnings and errors of services that it knows */
+            patterns: number;
+            /**
+             * Format: date-time
+             * @description When it has known the messages of services for a day, and new ones begin to count
+             */
+            logsLearnedAt?: string;
+            /** @description Those of the last 30 days, the latest first */
+            incidents: components["schemas"]["Incident"][];
+        };
+        Incident: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            state: "open" | "resolved";
+            /** @enum {string} */
+            severity: "info" | "warning" | "critical";
+            category: components["schemas"]["IncidentCategory"];
+            /**
+             * @description What the firewall did with it. Ignore is for a weak signal that stands alone, and alert also sends a notification
+             * @enum {string}
+             */
+            decision: "ignore" | "show" | "alert";
+            /** @description Why it decided that */
+            reasons: string[];
+            /** Format: date-time */
+            started: string;
+            /**
+             * Format: date-time
+             * @description When the last signal came
+             */
+            last: string;
+            /** Format: date-time */
+            ended?: string;
+            /** @description Probable cause */
+            cause: string;
+            /** @description What else has trouble */
+            affected: string[];
+            commit?: components["schemas"]["IncidentCommit"];
+            /** @description What belongs to it, in order of time */
+            signals: components["schemas"]["IncidentSignal"][];
+            verdict?: components["schemas"]["IncidentVerdict"];
+            /** @description Id of the conversation in which the assistant looked at it */
+            conversation?: string;
+        };
+        /** @description The last commit within 10 minutes before it began */
+        IncidentCommit: {
+            version: number;
+            /** @description Version to go back to. Zero if it is gone */
+            previous: number;
+            user: string;
+            comment?: string;
+            /** Format: date-time */
+            time: string;
+            /** @description Whether the commit changed something that the incident is about. Otherwise only the time fits */
+            related: boolean;
+        };
+        IncidentSignal: {
+            /** Format: date-time */
+            time: string;
+            /** Format: date-time */
+            last: string;
+            /**
+             * @description An event of the firewall, a measurement that is not as usual, messages of a service, or what will happen if it goes on like this
+             * @enum {string}
+             */
+            source: "event" | "metric" | "log" | "forecast";
+            /** @description Such as link-down or latency */
+            kind: string;
+            /** @description What it is about */
+            subject: string;
+            text: string;
+            /** @enum {string} */
+            severity: "info" | "warning" | "critical";
+            /** @description Whether it still goes on */
+            active: boolean;
+            /** @description How often it came */
+            count: number;
+            /**
+             * Format: double
+             * @description What was measured
+             */
+            value?: number;
+            /**
+             * Format: double
+             * @description What is usual
+             */
+            usual?: number;
         };
         /**
          * @description Learns what each device inside usually does, and raises an alert when it does something else. It
@@ -18037,6 +18230,77 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Released */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getIncidents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    analyzeIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id in the list */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    judgeIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id in the list */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentJudgement"];
+            };
+        };
+        responses: {
+            /** @description Remembered */
             204: {
                 headers: {
                     [name: string]: unknown;

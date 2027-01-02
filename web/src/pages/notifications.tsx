@@ -21,6 +21,7 @@ const kinds: Option[] = Object.entries({
   sdwan: "an internet line or site goes down or comes back",
   line: "an internet line does not work or is slow",
   mobile: "the mobile connection takes over",
+  incident: "the firewall detected an incident, or one is over",
   monitor: "a monitor goes down or comes back",
   watchdog: "the watchdog repaired something, gave up or restarts the firewall",
   "sign-in": "repeated failed sign-ins",

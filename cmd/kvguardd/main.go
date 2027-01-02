@@ -48,6 +48,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/hardware"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/history"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/identity"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/incident"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ips"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/kube"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/linetest"
@@ -372,6 +373,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	s.UseIncidents(incident.New(o.state))
+	defer s.Incidents.Save()
 	s.Catalog = catalog.Open(filepath.Join(o.state, "catalogue.json"))
 	updates.Containers = s.ContainerUpdates
 	clu.Trial = updates.Trial
@@ -429,7 +432,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return err
 	}
 	said := servicelog.New(decisions, s.Audit())
-	said.Clean, said.Tell = helper.Cleaner, s.Alerts().Seen
+	said.Clean, said.Tell = helper.Cleaner, func(e api.Event) {
+		s.Alerts().Seen(e)
+		s.Incidents.Log(e)
+	}
 	s.VPN.Tell = said.VPN
 	if sys.Services {
 		go said.Run(ctx)
@@ -437,6 +443,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		said.Start(nil)
 	}
 	events.Subscribe(decisions.System)
+	events.Subscribe(s.Incidents.Event)
 	logStart(filepath.Join(o.state, "boot-id"), decisions.System)
 	if err := shell.Serve(ctx, s.Auth(), s.Handler(false)); err != nil {
 		slog.Error("users cannot sign in on the console and with SSH", "error", err)
@@ -461,6 +468,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.FastPath = !sys.NoFastPath
 	go background(ctx, e, s, sys.Services, o.state)
 	go s.Hardware.Run(ctx)
+	go s.Incidents.Run(ctx.Done())
 	go s.Measure(ctx)
 	go s.WatchUse(ctx)
 	go s.RunReports(ctx, sys.Root+render.AppsSocket, sys.Root+render.ProxySocket)

@@ -457,6 +457,7 @@ const (
 	AlertKindFault               AlertKind = "fault"
 	AlertKindFirewall            AlertKind = "firewall"
 	AlertKindHardware            AlertKind = "hardware"
+	AlertKindIncident            AlertKind = "incident"
 	AlertKindLine                AlertKind = "line"
 	AlertKindLink                AlertKind = "link"
 	AlertKindMalware             AlertKind = "malware"
@@ -508,6 +509,8 @@ func (e AlertKind) Valid() bool {
 	case AlertKindFirewall:
 		return true
 	case AlertKindHardware:
+		return true
+	case AlertKindIncident:
 		return true
 	case AlertKindLine:
 		return true
@@ -3049,6 +3052,201 @@ func (e Importance) Valid() bool {
 	}
 }
 
+// Defines values for IncidentDecision.
+const (
+	IncidentDecisionAlert  IncidentDecision = "alert"
+	IncidentDecisionIgnore IncidentDecision = "ignore"
+	IncidentDecisionShow   IncidentDecision = "show"
+)
+
+// Valid indicates whether the value is a known member of the IncidentDecision enum.
+func (e IncidentDecision) Valid() bool {
+	switch e {
+	case IncidentDecisionAlert:
+		return true
+	case IncidentDecisionIgnore:
+		return true
+	case IncidentDecisionShow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentSeverity.
+const (
+	IncidentSeverityCritical IncidentSeverity = "critical"
+	IncidentSeverityInfo     IncidentSeverity = "info"
+	IncidentSeverityWarning  IncidentSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the IncidentSeverity enum.
+func (e IncidentSeverity) Valid() bool {
+	switch e {
+	case IncidentSeverityCritical:
+		return true
+	case IncidentSeverityInfo:
+		return true
+	case IncidentSeverityWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentState.
+const (
+	IncidentStateOpen     IncidentState = "open"
+	IncidentStateResolved IncidentState = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the IncidentState enum.
+func (e IncidentState) Valid() bool {
+	switch e {
+	case IncidentStateOpen:
+		return true
+	case IncidentStateResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentCategory.
+const (
+	IncidentCategoryConfiguration IncidentCategory = "configuration"
+	IncidentCategoryHardware      IncidentCategory = "hardware"
+	IncidentCategoryInternet      IncidentCategory = "internet"
+	IncidentCategoryLoad          IncidentCategory = "load"
+	IncidentCategoryNetwork       IncidentCategory = "network"
+	IncidentCategorySecurity      IncidentCategory = "security"
+	IncidentCategoryService       IncidentCategory = "service"
+)
+
+// Valid indicates whether the value is a known member of the IncidentCategory enum.
+func (e IncidentCategory) Valid() bool {
+	switch e {
+	case IncidentCategoryConfiguration:
+		return true
+	case IncidentCategoryHardware:
+		return true
+	case IncidentCategoryInternet:
+		return true
+	case IncidentCategoryLoad:
+		return true
+	case IncidentCategoryNetwork:
+		return true
+	case IncidentCategorySecurity:
+		return true
+	case IncidentCategoryService:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentSignalSeverity.
+const (
+	IncidentSignalSeverityCritical IncidentSignalSeverity = "critical"
+	IncidentSignalSeverityInfo     IncidentSignalSeverity = "info"
+	IncidentSignalSeverityWarning  IncidentSignalSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the IncidentSignalSeverity enum.
+func (e IncidentSignalSeverity) Valid() bool {
+	switch e {
+	case IncidentSignalSeverityCritical:
+		return true
+	case IncidentSignalSeverityInfo:
+		return true
+	case IncidentSignalSeverityWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentSignalSource.
+const (
+	IncidentSignalSourceEvent    IncidentSignalSource = "event"
+	IncidentSignalSourceForecast IncidentSignalSource = "forecast"
+	IncidentSignalSourceLog      IncidentSignalSource = "log"
+	IncidentSignalSourceMetric   IncidentSignalSource = "metric"
+)
+
+// Valid indicates whether the value is a known member of the IncidentSignalSource enum.
+func (e IncidentSignalSource) Valid() bool {
+	switch e {
+	case IncidentSignalSourceEvent:
+		return true
+	case IncidentSignalSourceForecast:
+		return true
+	case IncidentSignalSourceLog:
+		return true
+	case IncidentSignalSourceMetric:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentVerdict.
+const (
+	IncidentVerdictFalseAlarm IncidentVerdict = "false-alarm"
+	IncidentVerdictReal       IncidentVerdict = "real"
+)
+
+// Valid indicates whether the value is a known member of the IncidentVerdict enum.
+func (e IncidentVerdict) Valid() bool {
+	switch e {
+	case IncidentVerdictFalseAlarm:
+		return true
+	case IncidentVerdictReal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentsAnalysis.
+const (
+	IncidentsAnalysisAutomatic IncidentsAnalysis = "automatic"
+	IncidentsAnalysisOnRequest IncidentsAnalysis = "on-request"
+)
+
+// Valid indicates whether the value is a known member of the IncidentsAnalysis enum.
+func (e IncidentsAnalysis) Valid() bool {
+	switch e {
+	case IncidentsAnalysisAutomatic:
+		return true
+	case IncidentsAnalysisOnRequest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentsSensitivity.
+const (
+	IncidentsSensitivityHigh   IncidentsSensitivity = "high"
+	IncidentsSensitivityLow    IncidentsSensitivity = "low"
+	IncidentsSensitivityNormal IncidentsSensitivity = "normal"
+)
+
+// Valid indicates whether the value is a known member of the IncidentsSensitivity enum.
+func (e IncidentsSensitivity) Valid() bool {
+	switch e {
+	case IncidentsSensitivityHigh:
+		return true
+	case IncidentsSensitivityLow:
+		return true
+	case IncidentsSensitivityNormal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InstalledSystemState.
 const (
 	InstalledSystemStateFailed   InstalledSystemState = "failed"
@@ -3569,6 +3767,7 @@ const (
 	LogPartFirewall       LogPart = "firewall"
 	LogPartGuests         LogPart = "guests"
 	LogPartHardware       LogPart = "hardware"
+	LogPartIncidents      LogPart = "incidents"
 	LogPartInterfaces     LogPart = "interfaces"
 	LogPartInternet       LogPart = "internet"
 	LogPartIps            LogPart = "ips"
@@ -3646,6 +3845,8 @@ func (e LogPart) Valid() bool {
 	case LogPartGuests:
 		return true
 	case LogPartHardware:
+		return true
+	case LogPartIncidents:
 		return true
 	case LogPartInterfaces:
 		return true
@@ -7690,7 +7891,8 @@ type AlertEventImportance string
 // a server behind the SSH bastion with another key, backup is a copy of the configuration that
 // could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
 // that failed or works again, or a restore that ended, device is one that was never seen before, if device
-// detection reports them, line is an internet line that does not work or is slower than promised
+// detection reports them, line is an internet line that does not work or is slower than promised,
+// incident is several of these, and deviations in measurements, that belong together
 type AlertKind string
 
 // AlertTarget defines model for AlertTarget.
@@ -9106,6 +9308,10 @@ type Config struct {
 
 	// IgmpProxy Multicast from the provider, such as television (IPTV). A policy must also allow it, from the zone of the provider to the zone of the receivers
 	IgmpProxy *IgmpProxy `json:"igmpProxy,omitempty"`
+
+	// Incidents Watches measurements, events and messages of services all the time, and puts what belongs together in one incident
+	// with its probable cause. It changes nothing by itself
+	Incidents *Incidents `json:"incidents,omitempty"`
 
 	// Interfaces Network ports
 	Interfaces []Interface `json:"interfaces"`
@@ -11917,6 +12123,156 @@ type IgmpProxy struct {
 
 // Importance defines model for Importance.
 type Importance string
+
+// Incident defines model for Incident.
+type Incident struct {
+	// Affected What else has trouble
+	Affected []string `json:"affected"`
+
+	// Category What sort of trouble it is
+	Category IncidentCategory `json:"category"`
+
+	// Cause Probable cause
+	Cause string `json:"cause"`
+
+	// Commit The last commit within 10 minutes before it began
+	Commit *IncidentCommit `json:"commit,omitempty"`
+
+	// Conversation Id of the conversation in which the assistant looked at it
+	Conversation *string `json:"conversation,omitempty"`
+
+	// Decision What the firewall did with it. Ignore is for a weak signal that stands alone, and alert also sends a notification
+	Decision IncidentDecision `json:"decision"`
+	Ended    *time.Time       `json:"ended,omitempty"`
+	Id       string           `json:"id"`
+
+	// Last When the last signal came
+	Last time.Time `json:"last"`
+
+	// Reasons Why it decided that
+	Reasons  []string         `json:"reasons"`
+	Severity IncidentSeverity `json:"severity"`
+
+	// Signals What belongs to it, in order of time
+	Signals []IncidentSignal `json:"signals"`
+	Started time.Time        `json:"started"`
+	State   IncidentState    `json:"state"`
+	Title   string           `json:"title"`
+
+	// Verdict What somebody said about an incident
+	Verdict *IncidentVerdict `json:"verdict,omitempty"`
+}
+
+// IncidentDecision What the firewall did with it. Ignore is for a weak signal that stands alone, and alert also sends a notification
+type IncidentDecision string
+
+// IncidentSeverity defines model for Incident.Severity.
+type IncidentSeverity string
+
+// IncidentState defines model for Incident.State.
+type IncidentState string
+
+// IncidentCategory What sort of trouble it is
+type IncidentCategory string
+
+// IncidentCommit The last commit within 10 minutes before it began
+type IncidentCommit struct {
+	Comment *string `json:"comment,omitempty"`
+
+	// Previous Version to go back to. Zero if it is gone
+	Previous int `json:"previous"`
+
+	// Related Whether the commit changed something that the incident is about. Otherwise only the time fits
+	Related bool      `json:"related"`
+	Time    time.Time `json:"time"`
+	User    string    `json:"user"`
+	Version int       `json:"version"`
+}
+
+// IncidentJudgement defines model for IncidentJudgement.
+type IncidentJudgement struct {
+	// Verdict What somebody said about an incident
+	Verdict IncidentVerdict `json:"verdict"`
+}
+
+// IncidentSignal defines model for IncidentSignal.
+type IncidentSignal struct {
+	// Active Whether it still goes on
+	Active bool `json:"active"`
+
+	// Count How often it came
+	Count int `json:"count"`
+
+	// Kind Such as link-down or latency
+	Kind     string                 `json:"kind"`
+	Last     time.Time              `json:"last"`
+	Severity IncidentSignalSeverity `json:"severity"`
+
+	// Source An event of the firewall, a measurement that is not as usual, messages of a service, or what will happen if it goes on like this
+	Source IncidentSignalSource `json:"source"`
+
+	// Subject What it is about
+	Subject string    `json:"subject"`
+	Text    string    `json:"text"`
+	Time    time.Time `json:"time"`
+
+	// Usual What is usual
+	Usual *float64 `json:"usual,omitempty"`
+
+	// Value What was measured
+	Value *float64 `json:"value,omitempty"`
+}
+
+// IncidentSignalSeverity defines model for IncidentSignal.Severity.
+type IncidentSignalSeverity string
+
+// IncidentSignalSource An event of the firewall, a measurement that is not as usual, messages of a service, or what will happen if it goes on like this
+type IncidentSignalSource string
+
+// IncidentStatus defines model for IncidentStatus.
+type IncidentStatus struct {
+	// Enabled Whether it watches now
+	Enabled bool `json:"enabled"`
+
+	// Incidents Those of the last 30 days, the latest first
+	Incidents []Incident `json:"incidents"`
+
+	// Learned Measurements of which it knows what is usual. That takes six hours
+	Learned int `json:"learned"`
+
+	// LogsLearnedAt When it has known the messages of services for a day, and new ones begin to count
+	LogsLearnedAt *time.Time `json:"logsLearnedAt,omitempty"`
+
+	// Measurements Measurements that it follows
+	Measurements int `json:"measurements"`
+
+	// Patterns Different warnings and errors of services that it knows
+	Patterns int `json:"patterns"`
+}
+
+// IncidentVerdict What somebody said about an incident
+type IncidentVerdict string
+
+// Incidents Watches measurements, events and messages of services all the time, and puts what belongs together in one incident
+// with its probable cause. It changes nothing by itself
+type Incidents struct {
+	// Analysis When the AI assistant looks for the root cause. Automatic sends each incident that needs it to the service of the
+	// assistant, at most 10 a day. Empty means on-request
+	Analysis *IncidentsAnalysis `json:"analysis,omitempty"`
+
+	// Enabled Detect incidents
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Sensitivity How far a measurement must be from what is usual to count. Low finds only large deviations, high also small ones. Empty means normal
+	Sensitivity *IncidentsSensitivity `json:"sensitivity,omitempty"`
+}
+
+// IncidentsAnalysis When the AI assistant looks for the root cause. Automatic sends each incident that needs it to the service of the
+// assistant, at most 10 a day. Empty means on-request
+type IncidentsAnalysis string
+
+// IncidentsSensitivity How far a measurement must be from what is usual to count. Low finds only large deviations, high also small ones. Empty means normal
+type IncidentsSensitivity string
 
 // InstallRequest defines model for InstallRequest.
 type InstallRequest struct {
@@ -19277,6 +19633,9 @@ type BlockSenderJSONRequestBody = QuarantineRequest
 // CreateVouchersJSONRequestBody defines body for CreateVouchers for application/json ContentType.
 type CreateVouchersJSONRequestBody = VoucherRequest
 
+// JudgeIncidentJSONRequestBody defines body for JudgeIncident for application/json ContentType.
+type JudgeIncidentJSONRequestBody = IncidentJudgement
+
 // AddToQuarantineJSONRequestBody defines body for AddToQuarantine for application/json ContentType.
 type AddToQuarantineJSONRequestBody = QuarantineRequest
 
@@ -20803,6 +21162,42 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/history (the `GetMeasurements` operationId).
 	GetMeasurements(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetIncidents Incidents, with what belongs to each and the probable cause
+	//
+	// Deviations in measurements, events and messages of services that have to do with each other are one incident. The
+	// latest come first
+	//
+	// Corresponds with GET /status/incidents (the `GetIncidents` operationId).
+	GetIncidents(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnalyzeIncident Let the AI assistant find the root cause of an incident
+	//
+	// Starts a conversation of the assistant, which reads the configuration, status and logs, and proposes a fix if it
+	// knows one. Nothing changes until an administrator approves that
+	//
+	// Corresponds with POST /status/incidents/{id}/analysis (the `AnalyzeIncident` operationId).
+	AnalyzeIncident(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// JudgeIncidentWithBody Say whether an incident was real
+	//
+	// Of an incident that was a false alarm, the same signals do not raise another one for 30 days. The verdicts also are
+	// the examples from which the firewall can learn to decide
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /status/incidents/{id}/verdict (the `JudgeIncident` operationId).
+	JudgeIncidentWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// JudgeIncident Say whether an incident was real
+	//
+	// Of an incident that was a false alarm, the same signals do not raise another one for 30 days. The verdicts also are
+	// the examples from which the firewall can learn to decide
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /status/incidents/{id}/verdict (the `JudgeIncident` operationId).
+	JudgeIncident(ctx context.Context, id string, body JudgeIncidentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInterfaceStatus Network ports present on the machine
 	//
@@ -24871,6 +25266,82 @@ func (c *Client) GetHardwareHistory(ctx context.Context, params *GetHardwareHist
 // Corresponds with GET /status/history (the `GetMeasurements` operationId).
 func (c *Client) GetMeasurements(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMeasurementsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetIncidents Incidents, with what belongs to each and the probable cause
+//
+// Deviations in measurements, events and messages of services that have to do with each other are one incident. The
+// latest come first
+//
+// Corresponds with GET /status/incidents (the `GetIncidents` operationId).
+func (c *Client) GetIncidents(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetIncidentsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnalyzeIncident Let the AI assistant find the root cause of an incident
+//
+// Starts a conversation of the assistant, which reads the configuration, status and logs, and proposes a fix if it
+// knows one. Nothing changes until an administrator approves that
+//
+// Corresponds with POST /status/incidents/{id}/analysis (the `AnalyzeIncident` operationId).
+func (c *Client) AnalyzeIncident(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnalyzeIncidentRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// JudgeIncidentWithBody Say whether an incident was real
+//
+// Of an incident that was a false alarm, the same signals do not raise another one for 30 days. The verdicts also are
+// the examples from which the firewall can learn to decide
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /status/incidents/{id}/verdict (the `JudgeIncident` operationId).
+func (c *Client) JudgeIncidentWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewJudgeIncidentRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// JudgeIncident Say whether an incident was real
+//
+// Of an incident that was a false alarm, the same signals do not raise another one for 30 days. The verdicts also are
+// the examples from which the firewall can learn to decide
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /status/incidents/{id}/verdict (the `JudgeIncident` operationId).
+func (c *Client) JudgeIncident(ctx context.Context, id string, body JudgeIncidentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewJudgeIncidentRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -32555,6 +33026,114 @@ func NewGetMeasurementsRequest(server string, params *GetMeasurementsParams) (*h
 	return req, nil
 }
 
+// NewGetIncidentsRequest constructs an http.Request for the GetIncidents method
+func NewGetIncidentsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/incidents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAnalyzeIncidentRequest constructs an http.Request for the AnalyzeIncident method
+func NewAnalyzeIncidentRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/incidents/" + pathParam0 + "/analysis"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewJudgeIncidentRequest calls the generic JudgeIncident builder with application/json body
+func NewJudgeIncidentRequest(server string, id string, body JudgeIncidentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewJudgeIncidentRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewJudgeIncidentRequestWithBody constructs an http.Request for the JudgeIncident method, with any body, and a specified content type
+func NewJudgeIncidentRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/incidents/" + pathParam0 + "/verdict"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetInterfaceStatusRequest constructs an http.Request for the GetInterfaceStatus method
 func NewGetInterfaceStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -37229,6 +37808,46 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/history (the `GetMeasurements` operationId).
 	GetMeasurementsWithResponse(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*GetMeasurementsResponse, error)
+
+	// GetIncidentsWithResponse Incidents, with what belongs to each and the probable cause
+	//
+	// Deviations in measurements, events and messages of services that have to do with each other are one incident. The
+	// latest come first
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/incidents (the `GetIncidents` operationId).
+	GetIncidentsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetIncidentsResponse, error)
+
+	// AnalyzeIncidentWithResponse Let the AI assistant find the root cause of an incident
+	//
+	// Starts a conversation of the assistant, which reads the configuration, status and logs, and proposes a fix if it
+	// knows one. Nothing changes until an administrator approves that
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/incidents/{id}/analysis (the `AnalyzeIncident` operationId).
+	AnalyzeIncidentWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*AnalyzeIncidentResponse, error)
+
+	// JudgeIncidentWithBodyWithResponse Say whether an incident was real
+	//
+	// Of an incident that was a false alarm, the same signals do not raise another one for 30 days. The verdicts also are
+	// the examples from which the firewall can learn to decide
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /status/incidents/{id}/verdict (the `JudgeIncident` operationId).
+	JudgeIncidentWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*JudgeIncidentResponse, error)
+
+	// JudgeIncidentWithResponse Say whether an incident was real
+	//
+	// Of an incident that was a false alarm, the same signals do not raise another one for 30 days. The verdicts also are
+	// the examples from which the firewall can learn to decide
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /status/incidents/{id}/verdict (the `JudgeIncident` operationId).
+	JudgeIncidentWithResponse(ctx context.Context, id string, body JudgeIncidentJSONRequestBody, reqEditors ...RequestEditorFn) (*JudgeIncidentResponse, error)
 
 	// GetInterfaceStatusWithResponse Network ports present on the machine
 	//
@@ -45213,6 +45832,143 @@ func (r GetMeasurementsResponse) ContentType() string {
 	return ""
 }
 
+type GetIncidentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IncidentStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetIncidentsResponse) GetJSON200() *IncidentStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetIncidentsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetIncidentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetIncidentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetIncidentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetIncidentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AnalyzeIncidentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Conversation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r AnalyzeIncidentResponse) GetJSON202() *Conversation {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AnalyzeIncidentResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AnalyzeIncidentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AnalyzeIncidentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AnalyzeIncidentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AnalyzeIncidentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type JudgeIncidentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r JudgeIncidentResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r JudgeIncidentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r JudgeIncidentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r JudgeIncidentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r JudgeIncidentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInterfaceStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -51796,6 +52552,70 @@ func (c *ClientWithResponses) GetMeasurementsWithResponse(ctx context.Context, p
 	return ParseGetMeasurementsResponse(rsp)
 }
 
+// GetIncidentsWithResponse Incidents, with what belongs to each and the probable cause
+//
+// Deviations in measurements, events and messages of services that have to do with each other are one incident. The
+// latest come first
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/incidents (the `GetIncidents` operationId).
+func (c *ClientWithResponses) GetIncidentsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetIncidentsResponse, error) {
+	rsp, err := c.GetIncidents(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetIncidentsResponse(rsp)
+}
+
+// AnalyzeIncidentWithResponse Let the AI assistant find the root cause of an incident
+//
+// Starts a conversation of the assistant, which reads the configuration, status and logs, and proposes a fix if it
+// knows one. Nothing changes until an administrator approves that
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/incidents/{id}/analysis (the `AnalyzeIncident` operationId).
+func (c *ClientWithResponses) AnalyzeIncidentWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*AnalyzeIncidentResponse, error) {
+	rsp, err := c.AnalyzeIncident(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnalyzeIncidentResponse(rsp)
+}
+
+// JudgeIncidentWithBodyWithResponse Say whether an incident was real
+//
+// Of an incident that was a false alarm, the same signals do not raise another one for 30 days. The verdicts also are
+// the examples from which the firewall can learn to decide
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /status/incidents/{id}/verdict (the `JudgeIncident` operationId).
+func (c *ClientWithResponses) JudgeIncidentWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*JudgeIncidentResponse, error) {
+	rsp, err := c.JudgeIncidentWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseJudgeIncidentResponse(rsp)
+}
+
+// JudgeIncidentWithResponse Say whether an incident was real
+//
+// Of an incident that was a false alarm, the same signals do not raise another one for 30 days. The verdicts also are
+// the examples from which the firewall can learn to decide
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /status/incidents/{id}/verdict (the `JudgeIncident` operationId).
+func (c *ClientWithResponses) JudgeIncidentWithResponse(ctx context.Context, id string, body JudgeIncidentJSONRequestBody, reqEditors ...RequestEditorFn) (*JudgeIncidentResponse, error) {
+	rsp, err := c.JudgeIncident(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseJudgeIncidentResponse(rsp)
+}
+
 // GetInterfaceStatusWithResponse Network ports present on the machine
 //
 // Returns a wrapper object for the known response body format(s).
@@ -58227,6 +59047,101 @@ func ParseGetMeasurementsResponse(rsp *http.Response) (*GetMeasurementsResponse,
 	return response, nil
 }
 
+// ParseGetIncidentsResponse parses an HTTP response from a GetIncidentsWithResponse call
+func ParseGetIncidentsResponse(rsp *http.Response) (*GetIncidentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetIncidentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IncidentStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAnalyzeIncidentResponse parses an HTTP response from a AnalyzeIncidentWithResponse call
+func ParseAnalyzeIncidentResponse(rsp *http.Response) (*AnalyzeIncidentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AnalyzeIncidentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Conversation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseJudgeIncidentResponse parses an HTTP response from a JudgeIncidentWithResponse call
+func ParseJudgeIncidentResponse(rsp *http.Response) (*JudgeIncidentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &JudgeIncidentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInterfaceStatusResponse parses an HTTP response from a GetInterfaceStatusWithResponse call
 func ParseGetInterfaceStatusResponse(rsp *http.Response) (*GetInterfaceStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -61317,6 +62232,15 @@ type ServerInterface interface {
 	// GetMeasurements Measurements over time, for graphs
 	// (GET /status/history)
 	GetMeasurements(w http.ResponseWriter, r *http.Request, params GetMeasurementsParams)
+	// GetIncidents Incidents, with what belongs to each and the probable cause
+	// (GET /status/incidents)
+	GetIncidents(w http.ResponseWriter, r *http.Request)
+	// AnalyzeIncident Let the AI assistant find the root cause of an incident
+	// (POST /status/incidents/{id}/analysis)
+	AnalyzeIncident(w http.ResponseWriter, r *http.Request, id string)
+	// JudgeIncident Say whether an incident was real
+	// (PUT /status/incidents/{id}/verdict)
+	JudgeIncident(w http.ResponseWriter, r *http.Request, id string)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(w http.ResponseWriter, r *http.Request)
@@ -65097,6 +66021,72 @@ func (siw *ServerInterfaceWrapper) GetMeasurements(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetIncidents operation middleware
+func (siw *ServerInterfaceWrapper) GetIncidents(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIncidents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AnalyzeIncident operation middleware
+func (siw *ServerInterfaceWrapper) AnalyzeIncident(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnalyzeIncident(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// JudgeIncident operation middleware
+func (siw *ServerInterfaceWrapper) JudgeIncident(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.JudgeIncident(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInterfaceStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetInterfaceStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -67096,6 +68086,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/quarantine", wrapper.GetQuarantine)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/quarantine", wrapper.AddToQuarantine)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/quarantine/{device}", wrapper.ReleaseFromQuarantine)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/incidents", wrapper.GetIncidents)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/incidents/{id}/analysis", wrapper.AnalyzeIncident)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/status/incidents/{id}/verdict", wrapper.JudgeIncident)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/behaviour", wrapper.GetBehaviour)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/behaviour/findings/{id}", wrapper.AcceptBehaviour)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/behaviour/devices/{device}", wrapper.RelearnBehaviour)
@@ -73048,6 +74041,117 @@ func (response GetMeasurementsdefaultJSONResponse) VisitGetMeasurementsResponse(
 	return err
 }
 
+type GetIncidentsRequestObject struct {
+}
+
+type GetIncidentsResponseObject interface {
+	VisitGetIncidentsResponse(w http.ResponseWriter) error
+}
+
+type GetIncidents200JSONResponse IncidentStatus
+
+func (response GetIncidents200JSONResponse) VisitGetIncidentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncidentsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetIncidentsdefaultJSONResponse) VisitGetIncidentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeIncidentRequestObject struct {
+	Id string `json:"id"`
+}
+
+type AnalyzeIncidentResponseObject interface {
+	VisitAnalyzeIncidentResponse(w http.ResponseWriter) error
+}
+
+type AnalyzeIncident202JSONResponse Conversation
+
+func (response AnalyzeIncident202JSONResponse) VisitAnalyzeIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeIncidentdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AnalyzeIncidentdefaultJSONResponse) VisitAnalyzeIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type JudgeIncidentRequestObject struct {
+	Id   string `json:"id"`
+	Body *JudgeIncidentJSONRequestBody
+}
+
+type JudgeIncidentResponseObject interface {
+	VisitJudgeIncidentResponse(w http.ResponseWriter) error
+}
+
+type JudgeIncident204Response struct {
+}
+
+func (response JudgeIncident204Response) VisitJudgeIncidentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type JudgeIncidentdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response JudgeIncidentdefaultJSONResponse) VisitJudgeIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetInterfaceStatusRequestObject struct {
 }
 
@@ -76596,6 +77700,15 @@ type StrictServerInterface interface {
 	// GetMeasurements Measurements over time, for graphs
 	// (GET /status/history)
 	GetMeasurements(ctx context.Context, request GetMeasurementsRequestObject) (GetMeasurementsResponseObject, error)
+	// GetIncidents Incidents, with what belongs to each and the probable cause
+	// (GET /status/incidents)
+	GetIncidents(ctx context.Context, request GetIncidentsRequestObject) (GetIncidentsResponseObject, error)
+	// AnalyzeIncident Let the AI assistant find the root cause of an incident
+	// (POST /status/incidents/{id}/analysis)
+	AnalyzeIncident(ctx context.Context, request AnalyzeIncidentRequestObject) (AnalyzeIncidentResponseObject, error)
+	// JudgeIncident Say whether an incident was real
+	// (PUT /status/incidents/{id}/verdict)
+	JudgeIncident(ctx context.Context, request JudgeIncidentRequestObject) (JudgeIncidentResponseObject, error)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(ctx context.Context, request GetInterfaceStatusRequestObject) (GetInterfaceStatusResponseObject, error)
@@ -80969,6 +82082,89 @@ func (sh *strictHandler) GetMeasurements(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeasurementsResponseObject); ok {
 		if err := validResponse.VisitGetMeasurementsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIncidents operation middleware
+func (sh *strictHandler) GetIncidents(w http.ResponseWriter, r *http.Request) {
+	var request GetIncidentsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetIncidents(ctx, request.(GetIncidentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIncidents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIncidentsResponseObject); ok {
+		if err := validResponse.VisitGetIncidentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AnalyzeIncident operation middleware
+func (sh *strictHandler) AnalyzeIncident(w http.ResponseWriter, r *http.Request, id string) {
+	var request AnalyzeIncidentRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AnalyzeIncident(ctx, request.(AnalyzeIncidentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AnalyzeIncident")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AnalyzeIncidentResponseObject); ok {
+		if err := validResponse.VisitAnalyzeIncidentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// JudgeIncident operation middleware
+func (sh *strictHandler) JudgeIncident(w http.ResponseWriter, r *http.Request, id string) {
+	var request JudgeIncidentRequestObject
+
+	request.Id = id
+
+	var body JudgeIncidentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.JudgeIncident(ctx, request.(JudgeIncidentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "JudgeIncident")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(JudgeIncidentResponseObject); ok {
+		if err := validResponse.VisitJudgeIncidentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

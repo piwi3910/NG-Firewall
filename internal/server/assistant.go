@@ -25,6 +25,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"usage":            {About: "Devices, apps and destinations with the most traffic in the last 24 hours", Log: true, Read: source(s.GetUsage, api.GetUsageRequestObject{Params: api.GetUsageParams{Range: model.Ptr(api.HistoryRangeDay)}})},
 		"policies":         {About: "How many connections each policy decided since the last commit and in total, and when it last did", Read: source(s.GetPolicyStatus, api.GetPolicyStatusRequestObject{})},
 		"security":         {About: "Security check of the running configuration: score, what is not safe, and advice on policies", Read: source(s.GetSecurityCheck, api.GetSecurityCheckRequestObject{})},
+		"incidents":        {About: "Incidents: deviations, events and messages that belong together, with the probable cause and the commit before them", Log: true, Read: source(s.GetIncidents, api.GetIncidentsRequestObject{})},
 		"monitors":         {About: "Results of the monitors", Read: source(s.GetMonitorStatus, api.GetMonitorStatusRequestObject{})},
 		"workload-backups": {About: "Backups of containers and virtual machines: what is stored where, when they run next and why one failed", Read: source(s.GetWorkloadBackups, api.GetWorkloadBackupsRequestObject{})},
 		"watchdog":         {About: "Watchdog: what its rules see, what they restarted, and whether a hang is noticed", Read: source(s.GetWatchdogStatus, api.GetWatchdogStatusRequestObject{})},

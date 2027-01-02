@@ -20,7 +20,7 @@ var ofKind = map[api.EventKind]api.LogPart{
 // ofEvent tells the part for the first word of a system event, or for all of it.
 var ofEvent = map[string]api.LogPart{
 	"link": api.LogPartInterfaces, "line": api.LogPartInternet, "mobile": api.LogPartInternet, "sdwan": api.LogPartSdwan,
-	"monitor": api.LogPartMonitors, "watchdog": api.LogPartWatchdog, "schedule": api.LogPartSchedules,
+	"monitor": api.LogPartMonitors, "incident": api.LogPartIncidents, "watchdog": api.LogPartWatchdog, "schedule": api.LogPartSchedules,
 	"power": api.LogPartUps, "time": api.LogPartTime, "storage": api.LogPartHardware, "hardware": api.LogPartHardware,
 	"threat": api.LogPartThreats, "malware": api.LogPartMalware, "attack": api.LogPartIps, "signatures": api.LogPartIps,
 	"behaviour": api.LogPartBehaviour, "quarantine": api.LogPartQuarantine, "sender": api.LogPartBlocks, "sign-in": api.LogPartBlocks,
