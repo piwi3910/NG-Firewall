@@ -64,7 +64,7 @@ func PolicyIntercepts(c Config, p api.Policy) bool {
 
 // Decrypts reports whether any policy needs the proxy.
 func Decrypts(c Config) bool {
-	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return PolicyDecrypts(c, p) || PolicyScan(c, p) != "" })
+	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return PolicyDecrypts(c, p) || PolicyScan(c, p) != "" || OnlyProxied(c, p) })
 }
 
 // maxDecryptLabels is how many labels the kernel has for a connection.
@@ -81,14 +81,14 @@ func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 			continue
 		}
 		ps = append(ps, p)
-		if PolicyIntercepts(c, p) {
+		if PolicyIntercepts(c, p) || OnlyProxied(c, p) {
 			last, again = len(ps), again || len(List(p.Apps)) > 0
 		}
 	}
 	if !again {
 		ps = ps[:last]
 	}
-	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return AsksFirst(p) || PolicyRewrites(c, p) })
+	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return AsksFirst(p) || PolicyRewrites(c, p) || OnlyProxied(c, p) })
 }
 
 // DecryptServersWalk returns the policies that decide which connections between
@@ -185,6 +185,8 @@ func (v *checker) decryption() {
 	}
 	if n := len(DecryptLabels(v.c)); n > maxDecryptLabels {
 		v.add(at("decryption"), "%d policies take part in choosing by app what to decrypt. At most %d can", n, maxDecryptLabels)
+	} else if m := len(ExtraLabels(v.c)); n+m > maxDecryptLabels {
+		v.add(at("decryption"), "%d policies and %d services with a bypass in tenant restrictions are too many together. At most %d can take part", n, m, maxDecryptLabels)
 	}
 	if d.OnFailure != nil && *d.OnFailure != "" && !d.OnFailure.Valid() {
 		v.add(at("decryption", "onFailure"), "Choose allow or deny")

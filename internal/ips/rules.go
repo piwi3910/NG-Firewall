@@ -85,7 +85,7 @@ config classification: command-and-control,Malware Command and Control Activity 
 // which is a tar.gz or a single rules file.
 func sourceFile(b []byte, f func(name string, r io.Reader) error) error {
 	if !bytes.HasPrefix(b, []byte{0x1f, 0x8b}) {
-		return f("local.rules", bytes.NewReader(b))
+		return f(single, bytes.NewReader(b))
 	}
 	z, err := gzip.NewReader(bytes.NewReader(b))
 	if err != nil {
@@ -106,6 +106,10 @@ func sourceFile(b []byte, f func(name string, r io.Reader) error) error {
 			return err
 		}
 		name := path.Base(h.Name)
+		// Snort adds signatures that need its own modules.
+		if strings.Contains(h.Name, "so_rules/") || strings.Contains(h.Name, "preproc_rules/") {
+			continue
+		}
 		if h.Typeflag == tar.TypeReg && (strings.HasSuffix(name, ".rules") || name == "classification.config") {
 			if err := f(name, t); err != nil {
 				return err
@@ -164,10 +168,13 @@ func parseRule(line string, priorities map[string]int) (rule, bool) {
 
 // decide returns what the engine for mode does when it finds r, or nothing
 // when it should not look for it.
-func decide(r rule, mode api.IpsMode, s api.Ips, exceptions map[string]api.IpsExceptionAction) string {
+func decide(r rule, mode api.IpsMode, s api.Ips, exceptions map[string]api.IpsExceptionAction, category api.IpsCategoryAction) string {
 	x, special := exceptions[r.id]
+	if !special {
+		x = api.IpsExceptionAction(category)
+	}
 	switch {
-	case x == api.IpsExceptionActionIgnore && special:
+	case x == api.IpsExceptionActionIgnore && (special || !r.quiet):
 		return ""
 	case r.action == "pass":
 		return "pass"
@@ -190,12 +197,35 @@ type built struct {
 	rules    map[api.IpsMode]*bytes.Buffer
 	blocking map[api.IpsMode]int
 	count    map[string]int // signatures by source
+	// categories are in the order they were found, and of has the place in them by signature.
+	categories []api.IpsCategoryStatus
+	of         map[uint32]uint16
 }
+
+// categoryOf names the category of the signatures in a file. Makers put their own
+// name in front, and a source that is a single file is a category itself.
+func categoryOf(file, source string) string {
+	name := strings.TrimSuffix(strings.ToLower(file), ".rules")
+	if file == single {
+		name = strings.ToLower(source)
+	}
+	for _, p := range []string{"emerging-", "etpro-", "et-", "snort-"} {
+		name = strings.TrimPrefix(name, p)
+	}
+	return strings.Trim(notCategory.ReplaceAllString(name, "-"), "-.")
+}
+
+// single is how a download without an archive is called.
+const single = "local.rules"
+
+var notCategory = regexp.MustCompile(`[^a-z0-9_.-]+`)
 
 // build joins the downloads of all sources. The first source wins when two
 // have the same signature.
-func build(s api.Ips, modes []api.IpsMode, download func(source string) ([]byte, error)) (built, error) {
-	out := built{classes: classes, rules: map[api.IpsMode]*bytes.Buffer{}, blocking: map[api.IpsMode]int{}, count: map[string]int{}}
+//
+// networks are those of the zones that categories are limited to.
+func build(s api.Ips, modes []api.IpsMode, networks map[string][]string, download func(source string) ([]byte, error)) (built, error) {
+	out := built{of: map[uint32]uint16{}, classes: classes, rules: map[api.IpsMode]*bytes.Buffer{}, blocking: map[api.IpsMode]int{}, count: map[string]int{}}
 	for _, m := range modes {
 		out.rules[m] = &bytes.Buffer{}
 	}
@@ -216,6 +246,32 @@ func build(s api.Ips, modes []api.IpsMode, download func(source string) ([]byte,
 	for _, x := range *s.Exceptions {
 		exceptions[x.Signature] = x.Action
 	}
+	type choice struct {
+		action  api.IpsCategoryAction
+		limited bool
+		in      string // the networks, as Suricata writes them
+	}
+	choices := map[string]choice{}
+	for _, x := range *s.Categories {
+		var c choice
+		if x.Action != nil {
+			c.action = *x.Action
+		}
+		if zones := model.List(x.Zones); len(zones) > 0 {
+			var l []string
+			for _, z := range zones {
+				l = append(l, networks[z]...)
+			}
+			c.limited = true
+			if len(l) > 0 {
+				c.in = "[" + strings.Join(l, ",") + "]"
+			}
+		}
+		choices[x.Name] = c
+	}
+	categories := map[string]*api.IpsCategoryStatus{}
+	numbers := map[string]uint16{}
+	var names []string
 	seen := map[string]bool{}
 	for _, src := range *s.Sources {
 		b, err := download(src.Name)
@@ -242,6 +298,8 @@ func build(s api.Ips, modes []api.IpsMode, download func(source string) ([]byte,
 			if name == "classification.config" {
 				return nil
 			}
+			category := categoryOf(name, src.Name)
+			chosen := choices[category]
 			return scan(r, func(l string) {
 				x, ok := parseRule(l, priorities)
 				if !ok || seen[x.id] {
@@ -249,11 +307,35 @@ func build(s api.Ips, modes []api.IpsMode, download func(source string) ([]byte,
 				}
 				seen[x.id] = true
 				out.count[src.Name]++
+				st := categories[category]
+				if st == nil {
+					st = &api.IpsCategoryStatus{Name: category, Sources: []string{}}
+					categories[category], numbers[category] = st, uint16(len(names))
+					names = append(names, category)
+				}
+				st.Signatures++
+				if !slices.Contains(st.Sources, src.Name) {
+					st.Sources = append(st.Sources, src.Name)
+				}
+				if n, err := strconv.ParseUint(x.id, 10, 32); err == nil {
+					out.of[uint32(n)] = numbers[category]
+				}
+				texts := []string{x.rest}
+				if _, special := exceptions[x.id]; chosen.limited && !special && !x.quiet {
+					texts = within(x.rest, chosen.in)
+				}
 				for _, m := range modes {
-					if a := decide(x, m, s, exceptions); a != "" {
-						fmt.Fprintf(out.rules[m], "%s %s\n", a, x.rest)
-						if a == "drop" {
-							out.blocking[m]++
+					a := decide(x, m, s, exceptions, chosen.action)
+					if a == "" || len(texts) == 0 {
+						continue
+					}
+					for _, t := range texts {
+						fmt.Fprintf(out.rules[m], "%s %s\n", a, t)
+					}
+					if a == "drop" {
+						out.blocking[m]++
+						if m == api.IpsModeBlock {
+							st.Blocking++
 						}
 					}
 				}
@@ -262,6 +344,9 @@ func build(s api.Ips, modes []api.IpsMode, download func(source string) ([]byte,
 		if err != nil {
 			return out, fmt.Errorf("%s: %w", src.Name, err)
 		}
+	}
+	for _, n := range names {
+		out.categories = append(out.categories, *categories[n])
 	}
 	return out, nil
 }

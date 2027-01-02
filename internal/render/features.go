@@ -14,7 +14,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	ownDNS,
 	nat64,
 	igmpProxy,
-	vpn, openvpn, vrfs, evpn, frr,
+	vpn, tunnels, openvpn, vrfs, evpn, frr,
 	ips,
 	dnsFilter,
 	identify,

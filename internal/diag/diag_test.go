@@ -184,6 +184,27 @@ func TestPolicy(t *testing.T) {
 	}
 }
 
+func TestPolicyOfAKnownUser(t *testing.T) {
+	c := model.Config{
+		Zones:    []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "servers", Interfaces: []string{"srv0"}}},
+		Groups:   []api.Group{{Name: "admins", Members: &[]string{"ann"}}},
+		Policies: []api.Policy{{Name: "ssh", From: "inside", To: "servers", Action: "allow", Users: &[]string{"admins"}}},
+	}
+	route := func(a netip.Addr, _ string) (Hop, error) {
+		return Hop{Interface: map[bool]string{true: "lan0", false: "srv0"}[strings.HasPrefix(a.String(), "192.168.1.")]}, nil
+	}
+	for _, x := range []struct {
+		user   string
+		groups []string
+		want   string
+	}{{"", nil, "deny"}, {"ann", nil, "allow"}, {"bob", nil, "deny"}, {"bob", []string{"admins"}, "allow"}} {
+		r, err := Policy(c, nil, System{Route: route}, Question{Source: netip.MustParseAddr("192.168.1.5"), Destination: netip.MustParseAddr("10.0.0.1"), Protocol: "tcp", Port: 22, App: "ssh", User: x.user, Groups: x.groups})
+		if err != nil || r.Action != x.want {
+			t.Errorf("%+v: %+v %v", x, r, err)
+		}
+	}
+}
+
 func TestPolicyWithPublishedServices(t *testing.T) {
 	c := model.Config{
 		Interfaces: []api.Interface{{Name: "lan0", Addresses: &[]string{"192.168.1.1/24"}}, {Name: "wan0"}},

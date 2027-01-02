@@ -143,3 +143,13 @@ func TestPublicHosts(t *testing.T) {
 		t.Error("web addresses")
 	}
 }
+
+func TestWeakRemoteDesktop(t *testing.T) {
+	c := Config{PortalApps: &[]api.PortalApp{
+		{Name: "windows", Address: "192.168.1.21", Kind: Ptr(api.PortalAppKindRdp)},
+		{Name: "linux", Address: "192.168.1.22", Kind: Ptr(api.PortalAppKindRdp), WithoutNla: Ptr(true)},
+	}}
+	if got := WeakEncryption(c); len(got) != 1 || got[0].Entry != "linux" || got[0].Setting != "portalApps.withoutNla" {
+		t.Errorf("got %+v", got)
+	}
+}

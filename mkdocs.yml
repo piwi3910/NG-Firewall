@@ -59,6 +59,7 @@ nav:
       - When something is wrong: troubleshooting.md
   - Firewall:
       - Zones, objects and policies: policies.md
+      - IPAM: address-plan.md
       - Time ranges: time-ranges.md
       - Security posture: security-check.md
       - Encryption: encryption.md
@@ -71,6 +72,7 @@ nav:
       - Proxy: proxy.md
       - SSL inspection: decryption.md
       - Tenant restrictions: company-accounts.md
+      - Threat center: threat-center.md
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
       - Honeypot: decoy.md
@@ -79,7 +81,6 @@ nav:
       - Floods and port scans: limits.md
       - DNS filtering: dns-filtering.md
   - Network:
-      - IPAM: address-plan.md
       - Network integrations: switches.md
       - IPv6 and IPv4 together: ipv6.md
       - Wi-Fi card: wifi.md
@@ -105,6 +106,7 @@ nav:
   - Operation:
       - Reports: reports.md
       - Monitoring: monitoring.md
+      - Incidents: incidents.md
       - Watchdog: watchdog.md
       - Speedtest: internet-lines.md
       - Hardware: hardware.md

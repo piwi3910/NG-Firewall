@@ -24,6 +24,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/behaviour"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/central"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decoy"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
@@ -65,6 +66,8 @@ type hello struct {
 	Guests string `json:"guests,omitempty"`
 	// Quarantine is the same for the devices in quarantine.
 	Quarantine string `json:"quarantine,omitempty"`
+	// Honeypot is the same for who connected to the honeypot.
+	Honeypot string `json:"honeypot,omitempty"`
 	// Usage is the same for when policies were last used.
 	Usage string `json:"usage,omitempty"`
 	// Behaviour is the same for what devices usually do.
@@ -171,6 +174,12 @@ func (m *Manager) handler() http.Handler {
 		}
 		return struct{}{}, nil
 	})
+	handle(mux, "PUT /honeypot", func(_ context.Context, in decoy.State) (struct{}, error) {
+		if m.Honeypot != nil {
+			m.Honeypot.Import(in)
+		}
+		return struct{}{}, nil
+	})
 	handle(mux, "PUT /usage", func(_ context.Context, in map[string]int64) (struct{}, error) {
 		if m.Usage != nil {
 			m.Usage.Import(in)
@@ -265,6 +274,9 @@ func (m *Manager) hello(s stamp) hello {
 	if m.Quarantine != nil {
 		h.Quarantine = m.Quarantine.Digest()
 	}
+	if m.Honeypot != nil {
+		h.Honeypot = m.Honeypot.Digest()
+	}
 	if m.Usage != nil {
 		h.Usage = m.Usage.Digest()
 	}
@@ -282,19 +294,21 @@ func (m *Manager) hello(s stamp) hello {
 
 // ---- files that the leading member gives to the other ----
 
-// Files with which the SSH bastion, Tailscale and decryption stay the same to
-// others, whichever member they run on.
+// Files with which the SSH bastion, Tailscale, ZeroTier and decryption stay the
+// same to others, whichever member they run on.
 const (
 	DecryptFile = "decryption/" + decrypt.AuthorityFile
 	// KubernetesFile has what the operators in Kubernetes clusters told.
 	KubernetesFile = "kubernetes.json"
 	BastionFile    = "bastion.json"
 	TailscaleFile  = "tailscale/tailscaled.state"
+	ZerotierSecret = "zerotier/identity.secret"
+	ZerotierPublic = "zerotier/identity.public"
 )
 
 // kept are the names of files in our directory that are shared.
 func kept() []string {
-	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", "radius-server.pem", "openvpn-server.pem", BastionFile, TailscaleFile, DecryptFile, KubernetesFile, "decryption/" + decrypt.MadeFile}, central.Files...)
+	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", "radius-server.pem", "openvpn-server.pem", BastionFile, TailscaleFile, ZerotierSecret, ZerotierPublic, DecryptFile, KubernetesFile, "decryption/" + decrypt.MadeFile}, central.Files...)
 }
 
 func (m *Manager) files() map[string][]byte {
@@ -489,6 +503,11 @@ func (m *Manager) talk(ctx context.Context) {
 	if m.Quarantine != nil && h.Quarantine != "" && h.Quarantine != m.Quarantine.Digest() {
 		if err := m.ask(ctx, other, "PUT", "/quarantine", m.Quarantine.Export(), nil); err != nil {
 			slog.Warn("the other member did not take the devices in quarantine", "error", err)
+		}
+	}
+	if m.Honeypot != nil && h.Honeypot != "" && h.Honeypot != m.Honeypot.Digest() {
+		if err := m.ask(ctx, other, "PUT", "/honeypot", m.Honeypot.Export(), nil); err != nil {
+			slog.Warn("the other member did not take who connected to the honeypot", "error", err)
 		}
 	}
 	if m.Usage != nil && h.Usage != "" && h.Usage != m.Usage.Digest() {

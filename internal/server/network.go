@@ -335,11 +335,20 @@ func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) 
 	default:
 		return nil, fail(http.StatusUnprocessableEntity, "Choose tcp, udp or icmp")
 	}
-	q.Hardware = hardware(ctx)[q.Source.String()]
 	c := s.engine.Effective()
 	if model.Bool(b.Draft) {
 		c = model.Effective(s.engine.DraftConfig())
 	}
+	res, err := s.judge(ctx, c, q)
+	if err != nil {
+		return nil, fail(http.StatusUnprocessableEntity, "%s", sentence(err.Error()))
+	}
+	return api.TestPolicy200JSONResponse(res), nil
+}
+
+// judge works out what c does with new traffic, with what is known about the sender.
+func (s *Server) judge(ctx context.Context, c model.Config, q diag.Question) (api.PolicyTestResult, error) {
+	q.Hardware = hardware(ctx)[q.Source.String()]
 	q.Waiting = s.Guests != nil && s.Guests.Waiting(c, q.Hardware, q.Source)
 	for _, h := range diag.Holding(ctx, c) {
 		q.Held = append(q.Held, h)
@@ -348,15 +357,20 @@ func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) 
 		q.Blocked = s.Quarantine.IsBlocked(c, q.Source)
 		q.Isolated = s.Quarantine.Which(c, q.Hardware, q.Source, q.Destination)
 	}
-	res, err := diag.Policy(c, s.engine.Contents(c), diag.System{
+	return diag.Policy(c, s.engine.Contents(c), diag.System{
 		Route:    func(a netip.Addr, vrf string) (diag.Hop, error) { return diag.Route(ctx, a, vrf) },
 		Up:       diag.Up,
 		Steering: s.engine.Steering(c),
 	}, q)
-	if err != nil {
-		return nil, fail(http.StatusUnprocessableEntity, "%s", sentence(err.Error()))
-	}
-	return api.TestPolicy200JSONResponse(res), nil
+}
+
+// MayReach reports whether the policies let a user reach a server with SSH from their
+// own address. The bastion asks it for servers that follow the policies.
+func (s *Server) MayReach(user string, groups []string, from netip.Addr, to netip.AddrPort) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	res, err := s.judge(ctx, s.engine.Effective(), diag.Question{Source: from, Destination: to.Addr(), Protocol: "tcp", Port: int(to.Port()), App: "ssh", User: user, Groups: groups})
+	return res.Action == string(api.PolicyActionAllow), err
 }
 
 // CapturePackets checks the request. The answer does the recording.

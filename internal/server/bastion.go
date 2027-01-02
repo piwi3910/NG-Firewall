@@ -20,6 +20,20 @@ func (s *Server) EndSshSession(ctx context.Context, r api.EndSshSessionRequestOb
 	return api.EndSshSession204Response{}, s.Bastion.End(r.Id)
 }
 
+func (s *Server) TypeInSshSession(ctx context.Context, r api.TypeInSshSessionRequestObject) (api.TypeInSshSessionResponseObject, error) {
+	if len(r.Body.Text) > 4096 {
+		return nil, fail(http.StatusUnprocessableEntity, "Send up to 4096 characters at a time")
+	}
+	c := from(ctx)
+	// Only the first one goes to the audit record, see guard.
+	about, err := s.Bastion.Type(r.Id, c.Name, r.Body.Text)
+	c.detail = about
+	if errors.Is(err, broker.ErrNoScreen) {
+		return nil, fail(http.StatusConflict, "%s", sentence(err.Error()))
+	}
+	return api.TypeInSshSession204Response{}, err
+}
+
 func (s *Server) ForgetSshHostKey(ctx context.Context, r api.ForgetSshHostKeyRequestObject) (api.ForgetSshHostKeyResponseObject, error) {
 	from(ctx).detail = r.Name
 	return api.ForgetSshHostKey204Response{}, s.Bastion.Forget(r.Name)

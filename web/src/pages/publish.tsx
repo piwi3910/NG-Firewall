@@ -6,7 +6,7 @@ import type { Field, Item } from "../form";
 import { making } from "../making";
 import { bytes, Tag } from "../ui";
 import { certificates } from "../objects";
-import { names } from "./collections";
+import { addressObjects } from "./collections";
 import { clusters, useClusters } from "./kubernetesclusters";
 import { openAt, sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
@@ -103,11 +103,11 @@ const poolFields = (servicesOf: (i: Item) => { name: string; namespace?: string;
   ] satisfies Field[]),
   ...[
     {
-      key: "servers", label: "Backend servers", type: "items" as const, help: "Servers that share the traffic, each with a weight, connection limit and admin state of its own. An address object or a hostname can stand for several servers.", show: (i: Item) => !i.source, fresh: { name: "", address: "", port: 80 }, entry: "server",
+      key: "servers", label: "Backend servers", type: "items" as const, help: "Servers that share the traffic, each with a weight, connection limit and admin state of its own. An address object or a hostname can stand for several servers.", show: (i: Item) => !i.source, fresh: { name: "", address: "", port: 80 }, of: "serverPools.servers",
       fields: [
         { key: "name", label: "Name", help: "Name of the server in the live status, the logs and the health check alerts, unique within this load balancer. Example: `web1`." },
         {
-          key: "address", label: "Address", options: names("addresses"),
+          key: "address", label: "Address", options: addressObjects,
           help: { text: "IPv4 or IPv6 address, hostname or address object of the server.\n\n- An address object adds one backend server for each of its addresses.\n- A hostname is resolved continuously, so a DHCP or container address may change.\n\nExample: `192.168.1.10` or `web.example.com`.", doc: "load-balancer#share-traffic-among-servers" },
         },
         { key: "port", label: "Port", type: "number", help: "TCP port the server listens on, 1 to 65535. It can differ from the port of the frontend. Example: `8080`." },

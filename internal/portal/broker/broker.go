@@ -71,6 +71,7 @@ func (b *Broker) Running(c model.Config) {
 	ssh.Handle(mux, "/page", b.page)
 	ssh.Handle(mux, "/open", b.open)
 	ssh.Handle(mux, "/report", b.report)
+	ssh.Handle(mux, "/code", b.code)
 	var err error
 	if b.server, err = ssh.Serve(b.socket, mux); err != nil {
 		slog.Error("the SSL VPN portal cannot work", "error", err)
@@ -95,15 +96,18 @@ func apps(c model.Config, p visitors.Person) []portal.App {
 		if !model.IsAnyOf(c, model.List(a.Users), p.User, p.Groups) {
 			continue
 		}
-		x := portal.App{Kind: portal.VNC, Name: a.Name, Label: model.Str(a.Label), Description: model.Str(a.Description)}
-		if model.AppKind(a) == api.PortalAppKindWebsite {
+		x := portal.App{Kind: portal.VNC, Name: a.Name, Label: model.Str(a.Label), Description: model.Str(a.Description), Files: model.Bool(a.Files)}
+		switch model.AppKind(a) {
+		case api.PortalAppKindRdp:
+			x.Kind = portal.RDP
+		case api.PortalAppKindWebsite:
 			x.Kind, x.Link = portal.Website, link(model.AppHost(c, a), *set.Port, model.Str(a.Path))
 		}
 		out = append(out, x)
 	}
 	for _, s := range model.PortalSSH(c) {
 		if ssh.MayOnPortal(c, s.Name, p.User, p.Groups) {
-			out = append(out, portal.App{Kind: portal.SSH, Name: s.Name, Description: model.Str(s.Description)})
+			out = append(out, portal.App{Kind: portal.SSH, Name: s.Name, Description: model.Str(s.Description), Files: model.Bool(s.PortalFiles)})
 		}
 	}
 	for _, s := range model.ForVisitors(c) {
@@ -140,12 +144,32 @@ func (b *Broker) page(q portal.Visitor) (portal.Page, error) {
 	if title == "" {
 		title = model.Str(set.HostName)
 	}
-	return portal.Page{Title: title, User: p.User, Until: p.Until, Apps: apps(c, p)}, nil
+	return portal.Page{Title: title, User: p.User, Until: p.Until, Apps: apps(c, p), SSH: withSSH(c, p)}, nil
+}
+
+// withSSH reports whether somebody may use the SSH bastion too.
+func withSSH(c model.Config, p visitors.Person) bool {
+	_, on := model.Bastion(c)
+	return on && model.MayUse(c, p.User, p.Groups, api.AccessBastion)
+}
+
+func (b *Broker) code(q portal.Code) (portal.Program, error) {
+	p, c, ok := b.Visitors.OnPortal(q.Token)
+	if !ok {
+		return portal.Program{}, errOver
+	}
+	if !withSSH(c, p) {
+		return portal.Program{}, refuse("you may not use the SSH bastion. Ask an administrator of the firewall")
+	}
+	from, err := b.SSH.Enter(auth.Login{User: p.User, Provider: p.Provider, Groups: p.Groups}, p.Address, q.Code, q.Confirm)
+	return portal.Program{User: p.User, Address: from}, err
 }
 
 // find returns the app that somebody wants, if they may.
 func find(c model.Config, p visitors.Person, kind portal.Kind, name string) bool {
-	return slices.ContainsFunc(apps(c, p), func(a portal.App) bool { return a.Kind == kind && a.Name == name })
+	return kind != portal.Website && slices.ContainsFunc(apps(c, p), func(a portal.App) bool {
+		return a.Name == name && (a.Kind == kind || kind == portal.Files && a.Kind == portal.SSH && a.Files || kind == portal.Join && a.Kind == portal.SSH)
+	})
 }
 
 func (b *Broker) open(q portal.Open) (portal.Way, error) {
@@ -155,19 +179,32 @@ func (b *Broker) open(q portal.Open) (portal.Way, error) {
 	}
 	way := portal.Way{Address: p.Address, User: p.User}
 	// The same answer for what does not exist, so that nobody can find out.
-	if q.Kind != portal.SSH && q.Kind != portal.VNC || !find(c, p, q.Kind, q.Name) {
+	if !find(c, p, q.Kind, q.Name) {
 		err := refuse("there is no such app for you here")
 		b.Record(p.User, p.Address, "Open an app on the SSL VPN portal", bastion.Clean(q.Name), err)
 		return portal.Way{}, err
 	}
-	if q.Kind == portal.SSH {
+	if q.Kind == portal.SSH || q.Kind == portal.Files {
 		// The broker of the bastion writes the record, as soon as it says where to go.
 		way.SSH = b.SSH.Admit(auth.Login{User: p.User, Provider: p.Provider, Groups: p.Groups}, p.Address, q.Name)
 		return way, nil
 	}
+	if q.Kind == portal.Join {
+		var err error
+		for _, s := range model.PortalSSH(c) {
+			if s.Name != q.Name {
+				continue
+			}
+			if err = b.SSH.MayWatch(auth.Login{User: p.User, Provider: p.Provider, Groups: p.Groups}, p.Address, s); model.Bool(s.Approval) {
+				err = refuse("an administrator approves each session on this server, so its terminal cannot be shared")
+			}
+		}
+		b.Record(p.User, p.Address, "Join a terminal on the SSL VPN portal", q.Name+", of "+bastion.Clean(q.Of), err)
+		return way, err
+	}
 	for _, a := range model.PortalApps(c) {
 		if a.Name == q.Name {
-			way.To = b.address(c, a)
+			way.To, way.WithoutNLA = b.address(c, a), model.Bool(a.WithoutNla)
 		}
 	}
 	var err error
@@ -199,7 +236,7 @@ func (b *Broker) report(q portal.Report) (portal.Orders, error) {
 	b.mu.Lock()
 	var gone []portal.Session
 	for _, s := range b.sessions {
-		if s.Kind == portal.VNC && !slices.ContainsFunc(q.Sessions, func(n portal.Session) bool { return n.ID == s.ID }) {
+		if (s.Kind == portal.VNC || s.Kind == portal.RDP) && !slices.ContainsFunc(q.Sessions, func(n portal.Session) bool { return n.ID == s.ID }) {
 			gone = append(gone, s)
 		}
 	}

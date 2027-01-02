@@ -148,6 +148,21 @@ func (l *Log) each(q Query, f func(api.Event) bool) {
 	}
 }
 
+// Each calls f for the events that match, the newest first, until it returns false.
+// It pays no attention to the limit and the order.
+func (l *Log) Each(q Query, f func(api.Event) bool) { l.each(q, f) }
+
+// Forgot is the time before which entries are no longer in memory. It is zero while
+// nothing was left out.
+func (l *Log) Forgot() time.Time {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.list) == 0 || l.list[0].Id <= 1 {
+		return time.Time{}
+	}
+	return l.list[0].Time
+}
+
 // Find returns events, the newest first unless the query says otherwise.
 func (l *Log) Find(q Query) []api.Event {
 	out := []api.Event{}

@@ -57,6 +57,7 @@ func withoutOff(c Config) Config {
 		c.Ips = Ptr(*c.Ips)
 		c.Ips.Sources = listOn(c.Ips.Sources, func(x api.IpsSource) *bool { return x.Disabled })
 		c.Ips.Exceptions = listOn(c.Ips.Exceptions, func(x api.IpsException) *bool { return x.Disabled })
+		c.Ips.Categories = listOn(c.Ips.Categories, func(x api.IpsCategory) *bool { return x.Disabled })
 	}
 	if c.DnsFilter != nil {
 		c.DnsFilter = Ptr(*c.DnsFilter)

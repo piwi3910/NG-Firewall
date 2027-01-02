@@ -63,17 +63,17 @@ func (m *Monitor) tailscale(ctx context.Context, method, path string, out any) e
 	return json.Unmarshal(b, out)
 }
 
-func (m *Monitor) tailscaleStatus(ctx context.Context, st *api.VpnStatus) {
+func (m *Monitor) tailscaleStatus(ctx context.Context, st *api.VpnStatus, headscale bool) {
 	var s tailscaleState
 	if err := m.tailscale(ctx, http.MethodGet, "status", &s); err != nil {
 		msg := err.Error()
 		st.Error = &msg
 		return
 	}
-	describeTailscale(s, st)
+	describeTailscale(s, st, headscale)
 }
 
-func describeTailscale(s tailscaleState, st *api.VpnStatus) {
+func describeTailscale(s tailscaleState, st *api.VpnStatus, headscale bool) {
 	if len(s.Self.TailscaleIPs) > 0 {
 		st.Addresses = &s.Self.TailscaleIPs
 	}
@@ -86,8 +86,14 @@ func describeTailscale(s tailscaleState, st *api.VpnStatus) {
 	case "Running":
 	case "NeedsLogin":
 		problem = "This firewall is not signed in to the Tailscale network"
+		if headscale {
+			problem = "This firewall is not registered on the Headscale server"
+		}
 	case "NeedsMachineAuth":
 		problem = "Approve this firewall on the admin page of the Tailscale network"
+		if headscale {
+			problem = "Approve this firewall on the Headscale server"
+		}
 	default:
 		problem = strings.Join(append([]string{"Tailscale is starting"}, s.Health...), ". ")
 	}

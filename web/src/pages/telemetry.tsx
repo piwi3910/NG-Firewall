@@ -7,7 +7,7 @@ import { Lines, wholeLine } from "../lines";
 import { scope } from "../scope";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { descriptionField, disabledField, nameField, names, offField } from "./collections";
+import { addressObjects, descriptionField, disabledField, nameField, names, offField } from "./collections";
 import { DnsTracing } from "./dns";
 import { fixedObjects } from "../objects";
 import { texts } from "../texts/telemetry";
@@ -109,11 +109,12 @@ const openTelemetry: Field[] = [
 const snmp: Field[] = [
   { key: "enabled", label: "SNMP agent", type: "check", help: texts.enabled2 },
   { key: "zones", label: "Allowed source zones", help: texts.zones, type: "list", only: true, options: names("zones"), show: on },
-  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), show: on, help: texts.sources },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: addressObjects, show: on, help: texts.sources },
   {
     key: "users",
     label: "SNMPv3 users",
     type: "items",
+    of: "telemetry.snmp.users",
     show: on,
     help: texts.users,
     fields: [
