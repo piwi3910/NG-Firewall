@@ -100,6 +100,33 @@ func TestPublishedServiceChecks(t *testing.T) {
 		"nothing uploaded": {func(c *Config, _ *api.PublishedService) {
 			(*c.Certificates)[1] = api.Certificate{Name: "wild", Domains: []string{}, Challenge: "upload"}
 		}, "certificates wild chain"},
+		"web interface beside it inside": {func(_ *Config, s *api.PublishedService) { s.From = []string{"outside", "inside"} }, ""},
+		"web interface in its place": {func(c *Config, _ *api.PublishedService) {
+			c.Zones[0].Access = &[]api.ZoneAccess{"https"}
+		}, "publishedServices www from"},
+		"web interface beside an address of its own": {func(c *Config, s *api.PublishedService) {
+			c.Zones[0].Access, s.Address = &[]api.ZoneAccess{"https"}, Ptr("203.0.113.9")
+		}, ""},
+		"port forward takes the web interface": {func(c *Config, _ *api.PublishedService) {
+			c.DestinationNat = []api.DestinationNat{{Name: "fwd", From: "inside", Protocol: "tcp", Port: "400-500", Target: "192.168.1.9"}}
+		}, "destinationNat fwd address"},
+		"port forward takes its only address": {func(c *Config, _ *api.PublishedService) {
+			c.DestinationNat = []api.DestinationNat{{Name: "fwd", From: "inside", Address: Ptr("192.168.1.1"), Protocol: "tcp", Port: "443", Target: "192.168.1.9"}}
+		}, "destinationNat fwd address"},
+		"port forward for another address": {func(c *Config, _ *api.PublishedService) {
+			c.DestinationNat = []api.DestinationNat{{Name: "fwd", From: "inside", Address: Ptr("192.168.1.2"), Protocol: "tcp", Port: "443", Target: "192.168.1.9"}}
+		}, ""},
+		"port forward for udp": {func(c *Config, _ *api.PublishedService) {
+			c.DestinationNat = []api.DestinationNat{{Name: "fwd", From: "inside", Protocol: "udp", Port: "443", Target: "192.168.1.9"}}
+		}, ""},
+		"IPv6 alone is not enough": {func(c *Config, s *api.PublishedService) {
+			c.Interfaces[1].Addresses = &[]string{"192.168.1.1/24", "fd00::1/64"}
+			s.From, s.Address = []string{"inside"}, Ptr("192.168.1.1")
+		}, "publishedServices www address"},
+		"another address for the web interface": {func(c *Config, s *api.PublishedService) {
+			c.Interfaces[1].Addresses = &[]string{"192.168.1.1/24", "192.168.1.2/24"}
+			s.From, s.Address = []string{"inside"}, Ptr("192.168.1.2")
+		}, ""},
 		"web interface": {func(c *Config, _ *api.PublishedService) { c.System.Certificate = Ptr("nope") }, "system certificate"},
 	}
 	for name, x := range tests {

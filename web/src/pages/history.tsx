@@ -5,6 +5,7 @@ import { ApiError, type Config, client, take, useAction, useHistory, useRights }
 import { Changes, GoBack } from "../commit";
 import { Input, type Item } from "../form";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { texts } from "../texts/history";
 
 function Detail({ version, onBack, onClose }: { version: number; onBack?: () => void; onClose: () => void }) {
   const d = useQuery({ queryKey: ["version", version], queryFn: () => take(client.GET("/config/history/{version}", { params: { path: { version } } })) });
@@ -46,7 +47,7 @@ function Backup({ onClose }: { onClose: () => void }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   });
   return (
-    <Dialog title="Download backup" onClose={onClose}>
+    <Dialog title="Download backup" about={{ doc: "configuration#make-a-copy", text: "Exports the running configuration as a readable text file. Logs, session recordings and container volumes are not included." }} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -54,10 +55,9 @@ function Backup({ onClose }: { onClose: () => void }) {
           save.mutate(undefined, { onSuccess: onClose });
         }}
       >
-        <p className="text-soft">The running configuration as a readable text file. Logs, recordings and the data of containers are not in it.</p>
         {save.error && <Notice tone="bad">{save.error.message}</Notice>}
         <Input
-          field={{ key: "password", label: "Encryption password", type: "password", help: "At least 10 characters. It protects the secrets in the file, such as VPN keys. Without a password, only this firewall can read them, so the file is of little use after a new installation" }}
+          field={{ key: "password", label: "Encryption password", type: "password", help: texts.password }}
           item={item}
           config={blank}
           onChange={(password) => setItem({ ...item, password })}
@@ -89,7 +89,7 @@ function Restore({ file, onClose }: { file: { name: string; text: string }; onCl
       >
         <p className="text-soft">{file.name} replaces the draft. Nothing changes until you commit it. On another machine, the network ports can have other names, which you change before.</p>
         {load.error && <Notice tone="bad">{load.error.message}</Notice>}
-        {locked && <Input field={{ key: "password", label: "Decryption password", type: "password" }} item={item} config={blank} onChange={(password) => setItem({ password })} />}
+        {locked && <Input field={{ key: "password", label: "Decryption password", help: texts.password2, type: "password" }} item={item} config={blank} onChange={(password) => setItem({ password })} />}
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="main" type="submit" disabled={load.isPending}>
@@ -112,7 +112,7 @@ export function History() {
   const running = h.data?.find((v) => v.current)?.version;
   return (
     <>
-      <PageHead title="History" about="You can go back to any version.">
+      <PageHead title="History" about={texts.history}>
         {manage && (
           <Button onClick={() => setSaving(true)}>
             <Download size={16} /> Download backup

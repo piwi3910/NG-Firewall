@@ -115,11 +115,18 @@ type router struct {
 	one   map[string]row
 	lists map[string][]row
 	next  int
+
+	reboots int
+	down    bool // it does not answer
 }
 
 func (r *router) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.down {
+		w.WriteHeader(503)
+		return
+	}
 	if u, p, _ := q.BasicAuth(); u != "fw" || p != "secret" {
 		w.WriteHeader(401)
 		return
@@ -144,6 +151,11 @@ func (r *router) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 			fail(400)
 		}
 	case http.MethodPost:
+		if menu == "/system/reboot" {
+			r.reboots++
+			answer([]row{})
+			return
+		}
 		o, ok := r.one[strings.TrimSuffix(menu, "/set")]
 		if !ok {
 			fail(400)
@@ -291,6 +303,7 @@ type omadaFake struct {
 	lldp  bool
 	nets  []map[string]any
 	calls []string
+	off   map[string]bool // ports and Wi-Fi networks
 }
 
 func (o *omadaFake) ServeHTTP(w http.ResponseWriter, q *http.Request) {
@@ -362,12 +375,24 @@ func (o *omadaFake) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		}, 2)
 	case rest == "/clients":
 		page([]any{map[string]any{"mac": "AA-00-00-00-00-09", "hostName": "phone", "wireless": true, "ssid": "Home", "apMac": "AA-00-00-00-00-02"}, map[string]any{"mac": "AA-00-00-00-00-08", "switchMac": "AA-00-00-00-00-01", "port": 4}}, 2)
+	case rest == "/switches/AA-00-00-00-00-01":
+		ports := []any{}
+		for n := 1; n <= 4; n++ {
+			ports = append(ports, map[string]any{"port": n, "name": fmt.Sprintf("Port%d", n), "status": map[bool]int{true: 0, false: 1}[o.off[fmt.Sprint(n)]], "profileId": map[bool]string{true: "P0", false: "P30"}[n == 4], "portStatus": map[string]any{"linkStatus": 1}})
+		}
+		reply(0, map[string]any{"portList": ports})
+	case strings.HasSuffix(rest, "/status") && q.Method == http.MethodPut:
+		o.off[strings.Split(rest, "/")[4]] = in["status"] == 0.0
+		reply(0, nil)
+	case rest == "/wireless-network/ssids/X/enable":
+		o.off["X"] = in["ssidEnable"] == false
+		reply(0, nil)
 	case rest == "/lan-profiles":
 		page([]any{map[string]any{"id": "P0", "flag": 2, "nativeNetworkId": "N30"}, map[string]any{"id": "P30", "flag": 1, "nativeNetworkId": "N30"}}, 2)
 	case rest == "/wireless-network/wlans":
 		reply(0, []any{map[string]any{"wlanId": "W", "name": "Default"}})
 	case rest == "/wireless-network/wlans/W/ssids":
-		page([]any{map[string]any{"ssidId": "X", "name": "Home", "ssidEnable": true}}, 1)
+		page([]any{map[string]any{"ssidId": "X", "name": "Home", "ssidEnable": !o.off["X"]}}, 1)
 	case rest == "/wireless-network/wlans/W/ssids/X":
 		reply(0, map[string]any{"name": "Home", "band": 3, "security": 3, "pskSetting": map[string]any{"securityKey": "k"}})
 	default:
@@ -388,8 +413,8 @@ func TestOmada(t *testing.T) {
 	x.ClientId, x.Key = model.Ptr("id"), model.Ptr("s")
 	m := New(filepath.Join(t.TempDir(), "blocked"))
 	o.calls = nil
-	if err := m.SetPort(t.Context(), x, needs, "aa:00:00:00:00:01", "4", 30); err == nil {
-		t.Error("no list of ports, so nothing is known about port 4")
+	if err := m.SetPort(t.Context(), x, needs, "aa:00:00:00:00:01", "3", 30); err == nil {
+		t.Error("the port to the access point can be moved")
 	}
 	err := m.With(t.Context(), x, needs, func(ctx context.Context, l Link, f Facts) error {
 		if len(f.Clients) != 2 || f.Clients[0].Wifi != "Home" || f.Clients[1].Port != "4" || f.Equipment[1].Above != "aa:00:00:00:00:01" {

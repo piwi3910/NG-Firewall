@@ -1,0 +1,20 @@
+import type { Topic } from "../help";
+
+/** Help behind the question marks of pages/proxy.tsx. */
+export const texts = {
+  proxy: { doc: "proxy", text: "Explicit forward proxy for clients: HTTP, HTTPS (CONNECT), SOCKS 4 and 5, and FTP. To publish internal servers, use the reverse proxy." },
+  off: { doc: "proxy", text: "Clients connect directly. Nothing runs." },
+  on: { doc: "proxy#turn-it-on", text: "Clients in the chosen zones can use the proxy. Direct connections are still possible as far as the policies allow them.\n\nThe same policies apply as without the proxy, with their web filters, SSL inspection and malware scanning. It gives no access to destinations that are blocked for direct connections." },
+  from: { doc: "proxy#turn-it-on", text: "Zones whose clients may use the proxy. Never choose an external zone, as an open proxy is abused within hours." },
+  sources: { doc: "proxy#turn-it-on", text: "Source address objects that may use the proxy. Empty allows all clients in these zones." },
+  protocols: { doc: "proxy#turn-it-on", text: "Protocols that the proxy serves: HTTP with CONNECT for HTTPS, SOCKS 4 and 5, and FTP. Empty enables all three." },
+  signIn: { doc: "proxy#ask-people-to-sign-in", text: "Requires proxy authentication with a user of this firewall. Policies and the log then know the user, also on shared computers." },
+  announce: { doc: "proxy#let-devices-find-it", text: "Web Proxy Auto-Discovery: publishes a PAC file at `/proxy.pac` and announces it with DHCP option 252. Only clients that detect proxies automatically use it." },
+  blockSites: { doc: "proxy#settings", text: "Domains and URLs that the proxy refuses: `example.com` with all subdomains, `example.com/games`, or `*/ads/` for a path on any site. Paths can be matched only in unencrypted requests. To block by user or category, use a web filter." },
+  blockFiles: { doc: "proxy#settings", text: "File extensions that are not downloaded, such as `exe`. Works for FTP and unencrypted HTTP." },
+  ftpReadOnly: { doc: "proxy#settings", text: "Blocks FTP commands that upload, rename or delete files." },
+  httpPort: { doc: "proxy#settings", text: "TCP port for HTTP and CONNECT, 1024 to 65535. The default is 3128." },
+  socksPort: { doc: "proxy#settings", text: "TCP port for SOCKS 4 and 5, 1024 to 65535. The default is 1080." },
+  ftpPort: { doc: "proxy#settings", text: "TCP port for FTP clients, 1024 to 65535. The default is 2121." },
+  tag: { doc: "proxy#allow-the-internet-only-through-the-proxy", text: "Tag on all connections of the proxy. Policies that match it can allow internet access only through the proxy." },
+} satisfies Record<string, Topic>;

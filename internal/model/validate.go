@@ -340,6 +340,21 @@ func withoutFiles(c Config) map[string]any {
 			c.Interfaces[i].Openvpn = &s
 		}
 	}
+	c.ReverseProxies = Ptr(slices.Clone(List(c.ReverseProxies)))
+	for i, r := range *c.ReverseProxies { // checked in website
+		if r.Tls != nil {
+			t := *r.Tls
+			t.ClientAuthorityCertificates = nil
+			(*c.ReverseProxies)[i].Tls = &t
+		}
+		if r.Routes != nil {
+			routes := slices.Clone(*r.Routes)
+			for j := range routes {
+				routes[j].Text = nil
+			}
+			(*c.ReverseProxies)[i].Routes = &routes
+		}
+	}
 	return toMap(c)
 }
 
