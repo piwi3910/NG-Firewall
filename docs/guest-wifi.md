@@ -93,8 +93,9 @@ see in the editor is the page as the firewall serves it to them.
 - The page has no scripts and loads nothing from the internet, which guests cannot reach yet. A link works before
   signing in only if `allow` has its address.
 
-Images are not in a backup of the configuration, and a central server does not send them: upload them on each
-firewall. The members of a cluster give them to each other. A page whose image is missing shows without it.
+A backup of the configuration has the images that the page shows, up to 8 MB together, and loading it brings them
+back. A central server sends its firewalls the images of the pages that it shares: upload them on the server. The
+members of a cluster give them to each other. A page whose image is missing shows without it.
 
 ## Text, and withdrawing a voucher
 
