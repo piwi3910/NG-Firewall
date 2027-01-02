@@ -136,7 +136,29 @@ func (m *Manager) ImageNames() []string {
 	m.mu.Lock()
 	c := m.c
 	m.mu.Unlock()
-	return slices.DeleteFunc(model.GuestImages(c), func(n string) bool { return !m.hasImage(n) })
+	return slices.DeleteFunc(model.KeptGuestImages(c), func(n string) bool { return !m.hasImage(n) })
+}
+
+// ImagesOf returns those of names that are here, as long as they have up to most bytes
+// together. The first one always fits.
+func (m *Manager) ImagesOf(names []string, most int) map[string][]byte {
+	out := map[string][]byte{}
+	for _, n := range names {
+		if !model.GuestImageName(n) {
+			continue
+		}
+		b, _, err := m.Image(n)
+		if err != nil || len(out) > 0 && len(b) > most {
+			continue
+		}
+		out[n], most = b, most-len(b)
+	}
+	return out
+}
+
+// MissingImages lists what c shows, here or on other firewalls, and is not here.
+func (m *Manager) MissingImages(c model.Config) []string {
+	return slices.DeleteFunc(model.KeptGuestImages(c), m.hasImage)
 }
 
 // ImportImages takes images of the other member. The name of each tells what must be in it.
