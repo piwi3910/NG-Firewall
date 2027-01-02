@@ -55,6 +55,8 @@ export type CollectionProps = {
   empty: string;
   /** The collection is a section of another page. */
   part?: boolean;
+  /** What the firewall does now, above the list. */
+  top?: ReactNode;
   children?: ReactNode;
   /** Opens the dialog for a new entry with these values, once. */
   prefill?: Item;
@@ -78,7 +80,7 @@ export type CollectionProps = {
 const asIs = { in: (i: Item) => i, out: (i: Item) => i };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, others, columns: all, fields, fresh, empty, part, children, minor, note, known, prefill, onPrefilled, adder, convert = asIs, also, problem }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, others, columns: all, fields, fresh, empty, part, top, children, minor, note, known, prefill, onPrefilled, adder, convert = asIs, also, problem }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -248,7 +250,8 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       {(items.length > 8 || others || search) && (
         <input aria-label={`Search ${plural}`} type="search" className="field mb-3 max-w-md" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
       )}
-      <Panel {...(part ? { title, about, actions: add, className: "mt-4" } : {})}>
+      {top}
+      <Panel {...(part ? { title, about, actions: add, className: "mt-4" } : top ? { title: `Configured ${/^[A-Z]{2}/.test(title) ? title : title[0]!.toLowerCase() + title.slice(1)}` } : {})}>
         <Table filtered head={[...(ordered ? ["Order"] : []), ...columns.map((c) => c.head), ""]} empty={words ? "Nothing matches." : empty}>
           {[...standing.map((o) => (
             <Fragment key={o.key}>

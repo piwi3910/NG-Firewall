@@ -699,7 +699,7 @@ export const Routes = () => (
     keyField="destination"
     title="Static routes"
     about={texts.staticRoutes}
-    empty="No static routes. DHCP and PPPoE install the default route."
+    empty="No static routes configured."
     fresh={() => ({ destination: "", gateway: "" })}
     columns={[
       { head: "Destination", cell: text("destination") },

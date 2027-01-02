@@ -4568,6 +4568,8 @@ export interface components {
             dashboards?: components["schemas"]["Dashboard"][];
             /** @description Pages, such as /policies */
             favourites?: string[];
+            /** @description Kinds of cards that a newer version added to these dashboards once, so that it does not add them again after you remove them */
+            offered?: string[];
         };
         Changelog: {
             /** @description The version that runs */
@@ -5647,10 +5649,10 @@ export interface components {
             candidates: components["schemas"]["RouteStatus"][];
         };
         RouteStatus: {
-            /** @description Main, the name of a VRF, or the way out of a policy route */
+            /** @description main, the name of a VRF, the way out of a policy route, or the number of a table that another program made */
             table: string;
             destination: string;
-            /** @description Where the route comes from: connected, static, dhcp, bgp, ospf, isis, rip or another source */
+            /** @description Where the route comes from: local for an address of the firewall itself, connected, static, dhcp, bgp, ospf, isis, rip or another source */
             protocol: string;
             /** @description Decides between routes to the same network from one source. The lower wins */
             metric?: number;
@@ -5668,6 +5670,7 @@ export interface components {
         };
         RouteHop: {
             gateway?: string;
+            /** @description blackhole, unreachable or prohibit for a route that drops or refuses traffic */
             interface?: string;
             /** @description The link of the interface is connected */
             active: boolean;
