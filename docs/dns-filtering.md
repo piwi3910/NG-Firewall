@@ -134,7 +134,7 @@ own names on the page **DNS servers** are easier, and they also work while the f
 
 === "Web interface"
 
-    1. **Network › DNS › DNS zones**: press **Add zone**. Enter the domain and the address of this firewall.
+    1. **Network › DNS › DNS zones**: press **Add DNS zone**. Enter the domain and the address of this firewall.
     2. **Records** next to the zone opens its records.
     3. To sign the zone, turn on **DNSSEC signing**. After the commit, **DS record** shows what your registrar needs.
 

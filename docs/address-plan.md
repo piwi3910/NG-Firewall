@@ -5,7 +5,7 @@ IPAM means IP address management. Plan your networks and addresses once and use 
 === "Web interface"
 
     1. **Network › IPAM**: **Add subnet** for the whole network and for each part of it.
-    2. **Allocate** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add address** takes one you type.
+    2. **Allocate** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add reserved address** takes one you type.
     3. Use the names elsewhere, such as in the address of an interface.
 
     Networks that your interfaces have already are listed there too. **Add** puts one in the plan under the name of its zone, and changes nothing else.

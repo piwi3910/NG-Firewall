@@ -86,7 +86,7 @@ Give the connections of the proxy a [tag](tags.md), allow that tag, and refuse t
 
 === "Web interface"
 
-    1. **Policies and objects › Traffic tags**: **Add tag**, such as `proxied`.
+    1. **Policies and objects › Traffic tags**: **Add traffic tag**, such as `proxied`.
     2. **Protection › Proxy**, part **Settings**: choose it under **More settings** as **Traffic tag**.
     3. **Policies and objects › Policies**: add a policy that allows with **Match tag**, and one after it that rejects the rest.
 

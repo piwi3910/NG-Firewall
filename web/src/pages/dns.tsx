@@ -165,7 +165,7 @@ const Upstreams = () => (
     about={texts.upstreamResolversOfTheDns}
     noun="upstream server"
     ordered
-    empty="None, so the filter asks the DNS servers of your network."
+    empty="No upstream servers. The filter uses the DNS servers of the network."
     fresh={() => ({ name: "", protocol: "udp" })}
     columns={[
       { head: "Name", cell: (i) => <span className="flex items-center gap-2 font-medium">{String(i.name)}</span> },

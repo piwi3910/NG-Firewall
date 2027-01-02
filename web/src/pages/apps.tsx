@@ -70,7 +70,7 @@ export function Apps() {
         noun="app"
         title="Application control"
         about={texts.applicationControl}
-        empty="No apps of your own. The firewall already knows the apps below."
+        empty="No custom apps."
         fresh={() => ({ name: "", domains: [] })}
         columns={[nameColumn, { head: "Domains", cell: (i) => <Words of={i.domains} any="none" /> }]}
         fields={[
