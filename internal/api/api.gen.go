@@ -2992,6 +2992,108 @@ func (e GuestAccessMethods) Valid() bool {
 	}
 }
 
+// Defines values for GuestBlockAlign.
+const (
+	GuestBlockAlignCenter GuestBlockAlign = "center"
+	GuestBlockAlignLeft   GuestBlockAlign = "left"
+	GuestBlockAlignRight  GuestBlockAlign = "right"
+)
+
+// Valid indicates whether the value is a known member of the GuestBlockAlign enum.
+func (e GuestBlockAlign) Valid() bool {
+	switch e {
+	case GuestBlockAlignCenter:
+		return true
+	case GuestBlockAlignLeft:
+		return true
+	case GuestBlockAlignRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuestBlockShown.
+const (
+	GuestBlockShownAfter  GuestBlockShown = "after"
+	GuestBlockShownBefore GuestBlockShown = "before"
+)
+
+// Valid indicates whether the value is a known member of the GuestBlockShown enum.
+func (e GuestBlockShown) Valid() bool {
+	switch e {
+	case GuestBlockShownAfter:
+		return true
+	case GuestBlockShownBefore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuestBlockSize.
+const (
+	GuestBlockSizeLarge  GuestBlockSize = "large"
+	GuestBlockSizeMedium GuestBlockSize = "medium"
+	GuestBlockSizeSmall  GuestBlockSize = "small"
+)
+
+// Valid indicates whether the value is a known member of the GuestBlockSize enum.
+func (e GuestBlockSize) Valid() bool {
+	switch e {
+	case GuestBlockSizeLarge:
+		return true
+	case GuestBlockSizeMedium:
+		return true
+	case GuestBlockSizeSmall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuestBlockType.
+const (
+	GuestBlockTypeAccept  GuestBlockType = "accept"
+	GuestBlockTypeDivider GuestBlockType = "divider"
+	GuestBlockTypeHeading GuestBlockType = "heading"
+	GuestBlockTypeImage   GuestBlockType = "image"
+	GuestBlockTypeLink    GuestBlockType = "link"
+	GuestBlockTypeSpace   GuestBlockType = "space"
+	GuestBlockTypeTerms   GuestBlockType = "terms"
+	GuestBlockTypeText    GuestBlockType = "text"
+	GuestBlockTypeUser    GuestBlockType = "user"
+	GuestBlockTypeVoucher GuestBlockType = "voucher"
+)
+
+// Valid indicates whether the value is a known member of the GuestBlockType enum.
+func (e GuestBlockType) Valid() bool {
+	switch e {
+	case GuestBlockTypeAccept:
+		return true
+	case GuestBlockTypeDivider:
+		return true
+	case GuestBlockTypeHeading:
+		return true
+	case GuestBlockTypeImage:
+		return true
+	case GuestBlockTypeLink:
+		return true
+	case GuestBlockTypeSpace:
+		return true
+	case GuestBlockTypeTerms:
+		return true
+	case GuestBlockTypeText:
+		return true
+	case GuestBlockTypeUser:
+		return true
+	case GuestBlockTypeVoucher:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GuestDeviceMethod.
 const (
 	GuestDeviceMethodTerms   GuestDeviceMethod = "terms"
@@ -3007,6 +3109,54 @@ func (e GuestDeviceMethod) Valid() bool {
 	case GuestDeviceMethodUser:
 		return true
 	case GuestDeviceMethodVoucher:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuestPageFont.
+const (
+	GuestPageFontMono    GuestPageFont = "mono"
+	GuestPageFontRounded GuestPageFont = "rounded"
+	GuestPageFontSans    GuestPageFont = "sans"
+	GuestPageFontSerif   GuestPageFont = "serif"
+)
+
+// Valid indicates whether the value is a known member of the GuestPageFont enum.
+func (e GuestPageFont) Valid() bool {
+	switch e {
+	case GuestPageFontMono:
+		return true
+	case GuestPageFontRounded:
+		return true
+	case GuestPageFontSans:
+		return true
+	case GuestPageFontSerif:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuestPageTemplate.
+const (
+	GuestPageTemplateEvent       GuestPageTemplate = "event"
+	GuestPageTemplateHospitality GuestPageTemplate = "hospitality"
+	GuestPageTemplateKuvrynGuard GuestPageTemplate = "kuvryn-guard"
+	GuestPageTemplateMinimal     GuestPageTemplate = "minimal"
+)
+
+// Valid indicates whether the value is a known member of the GuestPageTemplate enum.
+func (e GuestPageTemplate) Valid() bool {
+	switch e {
+	case GuestPageTemplateEvent:
+		return true
+	case GuestPageTemplateHospitality:
+		return true
+	case GuestPageTemplateKuvrynGuard:
+		return true
+	case GuestPageTemplateMinimal:
 		return true
 	default:
 		return false
@@ -4933,6 +5083,27 @@ func (e PortalAppServerTls) Valid() bool {
 	case PortalAppServerTlsNone:
 		return true
 	case PortalAppServerTlsVerify:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalPreviewRequestView.
+const (
+	PortalPreviewRequestViewConnected PortalPreviewRequestView = "connected"
+	PortalPreviewRequestViewError     PortalPreviewRequestView = "error"
+	PortalPreviewRequestViewLogin     PortalPreviewRequestView = "login"
+)
+
+// Valid indicates whether the value is a known member of the PortalPreviewRequestView enum.
+func (e PortalPreviewRequestView) Valid() bool {
+	switch e {
+	case PortalPreviewRequestViewConnected:
+		return true
+	case PortalPreviewRequestViewError:
+		return true
+	case PortalPreviewRequestViewLogin:
 		return true
 	default:
 		return false
@@ -12952,6 +13123,10 @@ type GuestAccess struct {
 	// voucher asks for a code, user asks for the name and password of a user
 	Methods *[]GuestAccessMethods `json:"methods,omitempty"`
 
+	// Page Look of the login page. Everything starts as the template has it. Without any of this, guests see the
+	// template kuvryn-guard
+	Page *GuestPage `json:"page,omitempty"`
+
 	// Terms Terms that guests accept when they connect. Each entry is a paragraph
 	Terms *[]string `json:"terms,omitempty"`
 
@@ -12970,6 +13145,68 @@ type GuestAccess struct {
 
 // GuestAccessMethods defines model for GuestAccess.Methods.
 type GuestAccessMethods string
+
+// GuestBlock defines model for GuestBlock.
+type GuestBlock struct {
+	// Align Horizontal alignment. Empty means center for an image and left for the rest
+	Align *GuestBlockAlign `json:"align,omitempty"`
+
+	// Button Text on the button of a form or link
+	Button *string `json:"button,omitempty"`
+
+	// Color Color of the text or of the button. Empty means that of the page
+	Color *string `json:"color,omitempty"`
+
+	// Height Height of an image or a space in pixels. Empty means 96 for an image and 24 for a space
+	Height *int `json:"height,omitempty"`
+
+	// Image Name of an uploaded image. Empty means the logo of Kuvryn Guard
+	Image *string `json:"image,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// PasswordLabel Label of the password in the form of the method user. Empty means Password
+	PasswordLabel *string `json:"passwordLabel,omitempty"`
+
+	// Shown Show it only before or only after signing in. Empty means both. Forms are always shown before
+	Shown *GuestBlockShown `json:"shown,omitempty"`
+
+	// Size Size of the text. Empty means medium
+	Size *GuestBlockSize `json:"size,omitempty"`
+
+	// Text Its text. Each entry is a paragraph. Empty means the title for a heading, and the welcome text for a text. For a
+	// form, the label of its first input
+	Text *[]string `json:"text,omitempty"`
+
+	// Type What it is. Voucher, user and accept are the forms of the methods voucher, user and terms. Terms is the box with
+	// the terms of use
+	Type GuestBlockType `json:"type"`
+
+	// Url Where a link goes. Before signing in
+	Url *string `json:"url,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Width Width in twelfths of the card: 3, 4, 6, 8, 9 or 12. 6 is half. Empty means 12. On a phone everything has the full width
+	Width *int `json:"width,omitempty"`
+}
+
+// GuestBlockAlign Horizontal alignment. Empty means center for an image and left for the rest
+type GuestBlockAlign string
+
+// GuestBlockShown Show it only before or only after signing in. Empty means both. Forms are always shown before
+type GuestBlockShown string
+
+// GuestBlockSize Size of the text. Empty means medium
+type GuestBlockSize string
+
+// GuestBlockType What it is. Voucher, user and accept are the forms of the methods voucher, user and terms. Terms is the box with
+// the terms of use
+type GuestBlockType string
 
 // GuestDevice defines model for GuestDevice.
 type GuestDevice struct {
@@ -12994,6 +13231,53 @@ type GuestDevice struct {
 
 // GuestDeviceMethod defines model for GuestDevice.Method.
 type GuestDeviceMethod string
+
+// GuestPage Look of the login page. Everything starts as the template has it. Without any of this, guests see the
+// template kuvryn-guard
+type GuestPage struct {
+	// Background Background color, such as #0b1220
+	Background *string `json:"background,omitempty"`
+
+	// BackgroundEnd Second color, for a gradient from top to bottom. The same as background means no gradient
+	BackgroundEnd *string `json:"backgroundEnd,omitempty"`
+
+	// BackgroundImage Name of an uploaded image that fills the background
+	BackgroundImage *string `json:"backgroundImage,omitempty"`
+
+	// Blocks Components of the page, from top to bottom. Empty means those of the template. What a chosen method needs for
+	// signing in is always on the page, at the end if it is not listed
+	Blocks *[]GuestBlock `json:"blocks,omitempty"`
+
+	// ButtonColor Color of buttons. Their text is black or white by itself
+	ButtonColor *string `json:"buttonColor,omitempty"`
+
+	// CardColor Color of the card with the contents
+	CardColor *string `json:"cardColor,omitempty"`
+
+	// CardOpacity Opacity of the card in percent. 0 shows the contents without a card
+	CardOpacity *int `json:"cardOpacity,omitempty"`
+
+	// CardWidth Maximum width of the card in pixels. On a phone it fills the screen
+	CardWidth *int `json:"cardWidth,omitempty"`
+
+	// Corners Radius of the corners in pixels
+	Corners *int `json:"corners,omitempty"`
+
+	// Font Typeface. Phones and laptops use their own font of this kind
+	Font *GuestPageFont `json:"font,omitempty"`
+
+	// Template Design that the page starts from. Empty means kuvryn-guard
+	Template *GuestPageTemplate `json:"template,omitempty"`
+
+	// TextColor Color of text. Empty chooses a light or a dark one that fits the card
+	TextColor *string `json:"textColor,omitempty"`
+}
+
+// GuestPageFont Typeface. Phones and laptops use their own font of this kind
+type GuestPageFont string
+
+// GuestPageTemplate Design that the page starts from. Empty means kuvryn-guard
+type GuestPageTemplate string
 
 // GuestStatus defines model for GuestStatus.
 type GuestStatus struct {
@@ -16038,6 +16322,40 @@ type PortalAppKind string
 
 // PortalAppServerTls Website - whether the server itself uses https. Verify only accepts a certificate of a public authority for its host name, no-verify accepts any. Empty means none
 type PortalAppServerTls string
+
+// PortalImage defines model for PortalImage.
+type PortalImage struct {
+	// Name Name to use in the configuration, such as hotel-1f0c9a3e.webp
+	Name string `json:"name"`
+
+	// Size Bytes
+	Size int64 `json:"size"`
+
+	// Used The running configuration or the draft uses it
+	Used bool `json:"used"`
+}
+
+// PortalPreview defines model for PortalPreview.
+type PortalPreview struct {
+	// Html The page. Addresses of images begin with /image/
+	Html string `json:"html"`
+}
+
+// PortalPreviewRequest defines model for PortalPreviewRequest.
+type PortalPreviewRequest struct {
+	// Editing Show a placeholder for components that have no contents yet
+	Editing *bool `json:"editing,omitempty"`
+
+	// Settings A page where devices in some zones sign in before they get further than the firewall, such as
+	// guests on Wi-Fi. After that, policies decide as usual
+	Settings GuestAccess `json:"settings"`
+
+	// View What the guest sees: the page before signing in, after it, or after a wrong code or password. Empty means login
+	View *PortalPreviewRequestView `json:"view,omitempty"`
+}
+
+// PortalPreviewRequestView What the guest sees: the page before signing in, after it, or after a wrong code or password. Empty means login
+type PortalPreviewRequestView string
 
 // PortalSession defines model for PortalSession.
 type PortalSession struct {
@@ -21475,6 +21793,12 @@ type UploadBootFileParams struct {
 	Name string `form:"name" json:"name"`
 }
 
+// UploadPortalImageParams defines parameters for UploadPortalImage.
+type UploadPortalImageParams struct {
+	// Name Name of the file, such as hotel.png. The name of the image begins with it
+	Name string `form:"name" json:"name"`
+}
+
 // ApplyAdviceJSONBody defines body for ApplyAdvice for application/json ContentType.
 type ApplyAdviceJSONBody struct {
 	// Finding Finding of the security check, such as unused/old-camera
@@ -22004,6 +22328,9 @@ type MakeClientCertificateJSONRequestBody = ClientCertificateRequest
 // AuthorizeClientJSONRequestBody defines body for AuthorizeClient for application/json ContentType.
 type AuthorizeClientJSONRequestBody = AuthorizationRequest
 
+// PreviewPortalPageJSONRequestBody defines body for PreviewPortalPage for application/json ContentType.
+type PreviewPortalPageJSONRequestBody = PortalPreviewRequest
+
 // InviteFirewallJSONRequestBody defines body for InviteFirewall for application/json ContentType.
 type InviteFirewallJSONRequestBody = CentralInvitation
 
@@ -22452,6 +22779,52 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /boot-files (the `UploadBootFile` operationId).
 	UploadBootFileWithBody(ctx context.Context, params *UploadBootFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPortalImages Images that the login page of the captive portal can show
+	//
+	// Corresponds with GET /captive-portal/images (the `GetPortalImages` operationId).
+	GetPortalImages(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UploadPortalImageWithBody Upload an image for the login page of the captive portal
+	//
+	// A PNG, JPEG or WebP file of up to 1 MB. The answer has the name to use in `image` and `backgroundImage` of
+	// `guestAccess.page`. It contains a hash of the file, so an image never changes under its name, and an earlier version of
+	// the configuration shows what it showed then
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /captive-portal/images (the `UploadPortalImage` operationId).
+	UploadPortalImageWithBody(ctx context.Context, params *UploadPortalImageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePortalImage Delete an image of the captive portal
+	//
+	// Refused while the running configuration or the draft uses it. Earlier versions of the configuration show the page without it
+	//
+	// Corresponds with DELETE /captive-portal/images/{name} (the `DeletePortalImage` operationId).
+	DeletePortalImage(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPortalImage Download an image of the captive portal
+	//
+	// Corresponds with GET /captive-portal/images/{name} (the `GetPortalImage` operationId).
+	GetPortalImage(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewPortalPageWithBody The login page of the captive portal with other settings
+	//
+	// Makes the page as guests would see it, and changes nothing. Values that are not valid are left out
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /captive-portal/preview (the `PreviewPortalPage` operationId).
+	PreviewPortalPageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewPortalPage The login page of the captive portal with other settings
+	//
+	// Makes the page as guests would see it, and changes nothing. Values that are not valid are left out
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /captive-portal/preview (the `PreviewPortalPage` operationId).
+	PreviewPortalPage(ctx context.Context, body PreviewPortalPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// InviteFirewallWithBody Make a code with which a firewall joins this server
 	//
@@ -25196,6 +25569,112 @@ func (c *Client) GetBootFiles(ctx context.Context, reqEditors ...RequestEditorFn
 // Corresponds with PUT /boot-files (the `UploadBootFile` operationId).
 func (c *Client) UploadBootFileWithBody(ctx context.Context, params *UploadBootFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUploadBootFileRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPortalImages Images that the login page of the captive portal can show
+//
+// Corresponds with GET /captive-portal/images (the `GetPortalImages` operationId).
+func (c *Client) GetPortalImages(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPortalImagesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UploadPortalImageWithBody Upload an image for the login page of the captive portal
+//
+// A PNG, JPEG or WebP file of up to 1 MB. The answer has the name to use in `image` and `backgroundImage` of
+// `guestAccess.page`. It contains a hash of the file, so an image never changes under its name, and an earlier version of
+// the configuration shows what it showed then
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /captive-portal/images (the `UploadPortalImage` operationId).
+func (c *Client) UploadPortalImageWithBody(ctx context.Context, params *UploadPortalImageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadPortalImageRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeletePortalImage Delete an image of the captive portal
+//
+// Refused while the running configuration or the draft uses it. Earlier versions of the configuration show the page without it
+//
+// Corresponds with DELETE /captive-portal/images/{name} (the `DeletePortalImage` operationId).
+func (c *Client) DeletePortalImage(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePortalImageRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPortalImage Download an image of the captive portal
+//
+// Corresponds with GET /captive-portal/images/{name} (the `GetPortalImage` operationId).
+func (c *Client) GetPortalImage(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPortalImageRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewPortalPageWithBody The login page of the captive portal with other settings
+//
+// Makes the page as guests would see it, and changes nothing. Values that are not valid are left out
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /captive-portal/preview (the `PreviewPortalPage` operationId).
+func (c *Client) PreviewPortalPageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewPortalPageRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewPortalPage The login page of the captive portal with other settings
+//
+// Makes the page as guests would see it, and changes nothing. Values that are not valid are left out
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /captive-portal/preview (the `PreviewPortalPage` operationId).
+func (c *Client) PreviewPortalPage(ctx context.Context, body PreviewPortalPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewPortalPageRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -31502,6 +31981,193 @@ func NewUploadBootFileRequestWithBody(server string, params *UploadBootFileParam
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetPortalImagesRequest constructs an http.Request for the GetPortalImages method
+func NewGetPortalImagesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/captive-portal/images"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUploadPortalImageRequestWithBody constructs an http.Request for the UploadPortalImage method, with any body, and a specified content type
+func NewUploadPortalImageRequestWithBody(server string, params *UploadPortalImageParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/captive-portal/images"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeletePortalImageRequest constructs an http.Request for the DeletePortalImage method
+func NewDeletePortalImageRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/captive-portal/images/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPortalImageRequest constructs an http.Request for the GetPortalImage method
+func NewGetPortalImageRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/captive-portal/images/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPreviewPortalPageRequest calls the generic PreviewPortalPage builder with application/json body
+func NewPreviewPortalPageRequest(server string, body PreviewPortalPageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewPortalPageRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewPortalPageRequestWithBody constructs an http.Request for the PreviewPortalPage method, with any body, and a specified content type
+func NewPreviewPortalPageRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/captive-portal/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -41377,6 +42043,58 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /boot-files (the `UploadBootFile` operationId).
 	UploadBootFileWithBodyWithResponse(ctx context.Context, params *UploadBootFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadBootFileResponse, error)
 
+	// GetPortalImagesWithResponse Images that the login page of the captive portal can show
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /captive-portal/images (the `GetPortalImages` operationId).
+	GetPortalImagesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPortalImagesResponse, error)
+
+	// UploadPortalImageWithBodyWithResponse Upload an image for the login page of the captive portal
+	//
+	// A PNG, JPEG or WebP file of up to 1 MB. The answer has the name to use in `image` and `backgroundImage` of
+	// `guestAccess.page`. It contains a hash of the file, so an image never changes under its name, and an earlier version of
+	// the configuration shows what it showed then
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /captive-portal/images (the `UploadPortalImage` operationId).
+	UploadPortalImageWithBodyWithResponse(ctx context.Context, params *UploadPortalImageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadPortalImageResponse, error)
+
+	// DeletePortalImageWithResponse Delete an image of the captive portal
+	//
+	// Refused while the running configuration or the draft uses it. Earlier versions of the configuration show the page without it
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /captive-portal/images/{name} (the `DeletePortalImage` operationId).
+	DeletePortalImageWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeletePortalImageResponse, error)
+
+	// GetPortalImageWithResponse Download an image of the captive portal
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /captive-portal/images/{name} (the `GetPortalImage` operationId).
+	GetPortalImageWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetPortalImageResponse, error)
+
+	// PreviewPortalPageWithBodyWithResponse The login page of the captive portal with other settings
+	//
+	// Makes the page as guests would see it, and changes nothing. Values that are not valid are left out
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /captive-portal/preview (the `PreviewPortalPage` operationId).
+	PreviewPortalPageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewPortalPageResponse, error)
+
+	// PreviewPortalPageWithResponse The login page of the captive portal with other settings
+	//
+	// Makes the page as guests would see it, and changes nothing. Values that are not valid are left out
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /captive-portal/preview (the `PreviewPortalPage` operationId).
+	PreviewPortalPageWithResponse(ctx context.Context, body PreviewPortalPageJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewPortalPageResponse, error)
+
 	// InviteFirewallWithBodyWithResponse Make a code with which a firewall joins this server
 	//
 	// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -44922,6 +45640,232 @@ func (r UploadBootFileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UploadBootFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPortalImagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]PortalImage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPortalImagesResponse) GetJSON200() *[]PortalImage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPortalImagesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPortalImagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPortalImagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPortalImagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPortalImagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UploadPortalImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PortalImage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UploadPortalImageResponse) GetJSON200() *PortalImage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UploadPortalImageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UploadPortalImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UploadPortalImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UploadPortalImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UploadPortalImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeletePortalImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeletePortalImageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeletePortalImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePortalImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePortalImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeletePortalImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPortalImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPortalImageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPortalImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPortalImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPortalImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPortalImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewPortalPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PortalPreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewPortalPageResponse) GetJSON200() *PortalPreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewPortalPageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewPortalPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewPortalPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewPortalPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewPortalPageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -56815,6 +57759,94 @@ func (c *ClientWithResponses) UploadBootFileWithBodyWithResponse(ctx context.Con
 	return ParseUploadBootFileResponse(rsp)
 }
 
+// GetPortalImagesWithResponse Images that the login page of the captive portal can show
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /captive-portal/images (the `GetPortalImages` operationId).
+func (c *ClientWithResponses) GetPortalImagesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPortalImagesResponse, error) {
+	rsp, err := c.GetPortalImages(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPortalImagesResponse(rsp)
+}
+
+// UploadPortalImageWithBodyWithResponse Upload an image for the login page of the captive portal
+//
+// A PNG, JPEG or WebP file of up to 1 MB. The answer has the name to use in `image` and `backgroundImage` of
+// `guestAccess.page`. It contains a hash of the file, so an image never changes under its name, and an earlier version of
+// the configuration shows what it showed then
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /captive-portal/images (the `UploadPortalImage` operationId).
+func (c *ClientWithResponses) UploadPortalImageWithBodyWithResponse(ctx context.Context, params *UploadPortalImageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadPortalImageResponse, error) {
+	rsp, err := c.UploadPortalImageWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadPortalImageResponse(rsp)
+}
+
+// DeletePortalImageWithResponse Delete an image of the captive portal
+//
+// Refused while the running configuration or the draft uses it. Earlier versions of the configuration show the page without it
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /captive-portal/images/{name} (the `DeletePortalImage` operationId).
+func (c *ClientWithResponses) DeletePortalImageWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeletePortalImageResponse, error) {
+	rsp, err := c.DeletePortalImage(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePortalImageResponse(rsp)
+}
+
+// GetPortalImageWithResponse Download an image of the captive portal
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /captive-portal/images/{name} (the `GetPortalImage` operationId).
+func (c *ClientWithResponses) GetPortalImageWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetPortalImageResponse, error) {
+	rsp, err := c.GetPortalImage(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPortalImageResponse(rsp)
+}
+
+// PreviewPortalPageWithBodyWithResponse The login page of the captive portal with other settings
+//
+// Makes the page as guests would see it, and changes nothing. Values that are not valid are left out
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /captive-portal/preview (the `PreviewPortalPage` operationId).
+func (c *ClientWithResponses) PreviewPortalPageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewPortalPageResponse, error) {
+	rsp, err := c.PreviewPortalPageWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewPortalPageResponse(rsp)
+}
+
+// PreviewPortalPageWithResponse The login page of the captive portal with other settings
+//
+// Makes the page as guests would see it, and changes nothing. Values that are not valid are left out
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /captive-portal/preview (the `PreviewPortalPage` operationId).
+func (c *ClientWithResponses) PreviewPortalPageWithResponse(ctx context.Context, body PreviewPortalPageJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewPortalPageResponse, error) {
+	rsp, err := c.PreviewPortalPage(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewPortalPageResponse(rsp)
+}
+
 // InviteFirewallWithBodyWithResponse Make a code with which a firewall joins this server
 //
 // The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -62011,6 +63043,160 @@ func ParseUploadBootFileResponse(rsp *http.Response) (*UploadBootFileResponse, e
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPortalImagesResponse parses an HTTP response from a GetPortalImagesWithResponse call
+func ParseGetPortalImagesResponse(rsp *http.Response) (*GetPortalImagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPortalImagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []PortalImage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUploadPortalImageResponse parses an HTTP response from a UploadPortalImageWithResponse call
+func ParseUploadPortalImageResponse(rsp *http.Response) (*UploadPortalImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UploadPortalImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PortalImage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeletePortalImageResponse parses an HTTP response from a DeletePortalImageWithResponse call
+func ParseDeletePortalImageResponse(rsp *http.Response) (*DeletePortalImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePortalImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPortalImageResponse parses an HTTP response from a GetPortalImageWithResponse call
+func ParseGetPortalImageResponse(rsp *http.Response) (*GetPortalImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPortalImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewPortalPageResponse parses an HTTP response from a PreviewPortalPageWithResponse call
+func ParsePreviewPortalPageResponse(rsp *http.Response) (*PreviewPortalPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewPortalPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PortalPreview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -70079,6 +71265,21 @@ type ServerInterface interface {
 	// UploadBootFile Upload a file for the TFTP server
 	// (PUT /boot-files)
 	UploadBootFile(w http.ResponseWriter, r *http.Request, params UploadBootFileParams)
+	// GetPortalImages Images that the login page of the captive portal can show
+	// (GET /captive-portal/images)
+	GetPortalImages(w http.ResponseWriter, r *http.Request)
+	// UploadPortalImage Upload an image for the login page of the captive portal
+	// (POST /captive-portal/images)
+	UploadPortalImage(w http.ResponseWriter, r *http.Request, params UploadPortalImageParams)
+	// DeletePortalImage Delete an image of the captive portal
+	// (DELETE /captive-portal/images/{name})
+	DeletePortalImage(w http.ResponseWriter, r *http.Request, name string)
+	// GetPortalImage Download an image of the captive portal
+	// (GET /captive-portal/images/{name})
+	GetPortalImage(w http.ResponseWriter, r *http.Request, name string)
+	// PreviewPortalPage The login page of the captive portal with other settings
+	// (POST /captive-portal/preview)
+	PreviewPortalPage(w http.ResponseWriter, r *http.Request)
 	// InviteFirewall Make a code with which a firewall joins this server
 	// (POST /central/invitations)
 	InviteFirewall(w http.ResponseWriter, r *http.Request)
@@ -71314,6 +72515,119 @@ func (siw *ServerInterfaceWrapper) UploadBootFile(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UploadBootFile(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPortalImages operation middleware
+func (siw *ServerInterfaceWrapper) GetPortalImages(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPortalImages(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadPortalImage operation middleware
+func (siw *ServerInterfaceWrapper) UploadPortalImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UploadPortalImageParams
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadPortalImage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePortalImage operation middleware
+func (siw *ServerInterfaceWrapper) DeletePortalImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePortalImage(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPortalImage operation middleware
+func (siw *ServerInterfaceWrapper) GetPortalImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPortalImage(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewPortalPage operation middleware
+func (siw *ServerInterfaceWrapper) PreviewPortalPage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewPortalPage(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -77294,6 +78608,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway", wrapper.GetAiGatewayStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/dns-finds", wrapper.DeleteDnsFind)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-finds", wrapper.GetDnsFinds)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/captive-portal/images", wrapper.GetPortalImages)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/captive-portal/images", wrapper.UploadPortalImage)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/captive-portal/images/{name}", wrapper.DeletePortalImage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/captive-portal/images/{name}", wrapper.GetPortalImage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/captive-portal/preview", wrapper.PreviewPortalPage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/guests", wrapper.GetGuests)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/guests/devices/{mac}", wrapper.EndGuest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/guests/vouchers", wrapper.GetVouchers)
@@ -78096,6 +79415,241 @@ type UploadBootFiledefaultJSONResponse struct {
 }
 
 func (response UploadBootFiledefaultJSONResponse) VisitUploadBootFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPortalImagesRequestObject struct {
+}
+
+type GetPortalImagesResponseObject interface {
+	VisitGetPortalImagesResponse(w http.ResponseWriter) error
+}
+
+type GetPortalImages200JSONResponse []PortalImage
+
+func (response GetPortalImages200JSONResponse) VisitGetPortalImagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPortalImagesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPortalImagesdefaultJSONResponse) VisitGetPortalImagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadPortalImageRequestObject struct {
+	Params UploadPortalImageParams
+	Body   io.Reader
+}
+
+type UploadPortalImageResponseObject interface {
+	VisitUploadPortalImageResponse(w http.ResponseWriter) error
+}
+
+type UploadPortalImage200JSONResponse PortalImage
+
+func (response UploadPortalImage200JSONResponse) VisitUploadPortalImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadPortalImagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UploadPortalImagedefaultJSONResponse) VisitUploadPortalImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortalImageRequestObject struct {
+	Name string `json:"name"`
+}
+
+type DeletePortalImageResponseObject interface {
+	VisitDeletePortalImageResponse(w http.ResponseWriter) error
+}
+
+type DeletePortalImage204Response struct {
+}
+
+func (response DeletePortalImage204Response) VisitDeletePortalImageResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePortalImagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeletePortalImagedefaultJSONResponse) VisitDeletePortalImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPortalImageRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetPortalImageResponseObject interface {
+	VisitGetPortalImageResponse(w http.ResponseWriter) error
+}
+
+type GetPortalImage200ImagejpegResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetPortalImage200ImagejpegResponse) VisitGetPortalImageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/jpeg")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetPortalImage200ImagepngResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetPortalImage200ImagepngResponse) VisitGetPortalImageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/png")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetPortalImage200ImagewebpResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetPortalImage200ImagewebpResponse) VisitGetPortalImageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/webp")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetPortalImagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPortalImagedefaultJSONResponse) VisitGetPortalImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewPortalPageRequestObject struct {
+	Body *PreviewPortalPageJSONRequestBody
+}
+
+type PreviewPortalPageResponseObject interface {
+	VisitPreviewPortalPageResponse(w http.ResponseWriter) error
+}
+
+type PreviewPortalPage200JSONResponse PortalPreview
+
+func (response PreviewPortalPage200JSONResponse) VisitPreviewPortalPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewPortalPagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response PreviewPortalPagedefaultJSONResponse) VisitPreviewPortalPageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -87607,6 +89161,21 @@ type StrictServerInterface interface {
 	// UploadBootFile Upload a file for the TFTP server
 	// (PUT /boot-files)
 	UploadBootFile(ctx context.Context, request UploadBootFileRequestObject) (UploadBootFileResponseObject, error)
+	// GetPortalImages Images that the login page of the captive portal can show
+	// (GET /captive-portal/images)
+	GetPortalImages(ctx context.Context, request GetPortalImagesRequestObject) (GetPortalImagesResponseObject, error)
+	// UploadPortalImage Upload an image for the login page of the captive portal
+	// (POST /captive-portal/images)
+	UploadPortalImage(ctx context.Context, request UploadPortalImageRequestObject) (UploadPortalImageResponseObject, error)
+	// DeletePortalImage Delete an image of the captive portal
+	// (DELETE /captive-portal/images/{name})
+	DeletePortalImage(ctx context.Context, request DeletePortalImageRequestObject) (DeletePortalImageResponseObject, error)
+	// GetPortalImage Download an image of the captive portal
+	// (GET /captive-portal/images/{name})
+	GetPortalImage(ctx context.Context, request GetPortalImageRequestObject) (GetPortalImageResponseObject, error)
+	// PreviewPortalPage The login page of the captive portal with other settings
+	// (POST /captive-portal/preview)
+	PreviewPortalPage(ctx context.Context, request PreviewPortalPageRequestObject) (PreviewPortalPageResponseObject, error)
 	// InviteFirewall Make a code with which a firewall joins this server
 	// (POST /central/invitations)
 	InviteFirewall(ctx context.Context, request InviteFirewallRequestObject) (InviteFirewallResponseObject, error)
@@ -88885,6 +90454,141 @@ func (sh *strictHandler) UploadBootFile(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UploadBootFileResponseObject); ok {
 		if err := validResponse.VisitUploadBootFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPortalImages operation middleware
+func (sh *strictHandler) GetPortalImages(w http.ResponseWriter, r *http.Request) {
+	var request GetPortalImagesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPortalImages(ctx, request.(GetPortalImagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPortalImages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPortalImagesResponseObject); ok {
+		if err := validResponse.VisitGetPortalImagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadPortalImage operation middleware
+func (sh *strictHandler) UploadPortalImage(w http.ResponseWriter, r *http.Request, params UploadPortalImageParams) {
+	var request UploadPortalImageRequestObject
+
+	request.Params = params
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadPortalImage(ctx, request.(UploadPortalImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadPortalImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadPortalImageResponseObject); ok {
+		if err := validResponse.VisitUploadPortalImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePortalImage operation middleware
+func (sh *strictHandler) DeletePortalImage(w http.ResponseWriter, r *http.Request, name string) {
+	var request DeletePortalImageRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeletePortalImage(ctx, request.(DeletePortalImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePortalImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePortalImageResponseObject); ok {
+		if err := validResponse.VisitDeletePortalImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPortalImage operation middleware
+func (sh *strictHandler) GetPortalImage(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetPortalImageRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPortalImage(ctx, request.(GetPortalImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPortalImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPortalImageResponseObject); ok {
+		if err := validResponse.VisitGetPortalImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewPortalPage operation middleware
+func (sh *strictHandler) PreviewPortalPage(w http.ResponseWriter, r *http.Request) {
+	var request PreviewPortalPageRequestObject
+
+	var body PreviewPortalPageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewPortalPage(ctx, request.(PreviewPortalPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewPortalPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewPortalPageResponseObject); ok {
+		if err := validResponse.VisitPreviewPortalPageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

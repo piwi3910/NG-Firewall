@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
@@ -146,6 +148,88 @@ func voucherCodes(c *CLI, ws []string) []Option {
 		for _, v := range vs {
 			out = append(out, Option{v.Code, or(v.Description, string(v.State))})
 		}
+	}
+	return out
+}
+
+func (c *CLI) portalImages(ctx context.Context) ([]api.PortalImage, error) {
+	var l []api.PortalImage
+	r, err := c.Client.GetPortalImages(ctx)
+	return l, read(r, err, &l)
+}
+
+func (c *CLI) showPortalImages(ctx context.Context) error {
+	l, err := c.portalImages(ctx)
+	if err != nil {
+		return err
+	}
+	if len(l) == 0 {
+		fmt.Fprintln(c.Out, "There are none. Add one with: portal-image add <file>")
+		return nil
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "IMAGE\tSIZE\tUSED")
+		for _, x := range l {
+			used := "no"
+			if x.Used {
+				used = "yes"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\n", x.Name, size(x.Size), used)
+		}
+	})
+	return nil
+}
+
+func (c *CLI) portalImage(ctx context.Context, ws []string) error {
+	op, err := conf.Pick(arg(ws, 0), []string{"add", "save", "delete"})
+	if err != nil || len(ws) != 2 && op != "save" || len(ws) != 3 && op == "save" {
+		return errors.New("use: portal-image add <file>, portal-image save <name> <file>, or portal-image delete <name>")
+	}
+	switch op {
+	case "delete":
+		r, err := c.Client.DeletePortalImage(ctx, ws[1])
+		return read(r, err, nil)
+	case "save":
+		r, err := c.Client.GetPortalImage(ctx, ws[1])
+		if err != nil {
+			return err
+		}
+		if r.StatusCode != 200 {
+			return read(r, nil, nil)
+		}
+		defer r.Body.Close()
+		f, err := c.openFile(ws[2], os.O_CREATE|os.O_EXCL|os.O_WRONLY)
+		if err != nil {
+			return err
+		}
+		_, err = io.Copy(f, r.Body)
+		return errors.Join(err, f.Close())
+	}
+	f, err := c.openFile(ws[1], os.O_RDONLY)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	var x api.PortalImage
+	r, err := c.Client.UploadPortalImageWithBody(ctx, &api.UploadPortalImageParams{Name: filepath.Base(ws[1])}, "application/octet-stream", f)
+	if err := read(r, err, &x); err != nil {
+		return err
+	}
+	fmt.Fprintf(c.Out, "Use it as %s, such as: set guest-access page block logo type image image %s\n", x.Name, x.Name)
+	return nil
+}
+
+func portalImageNames(c *CLI, ws []string) []Option {
+	if len(ws) > 0 {
+		return nil
+	}
+	l, err := c.portalImages(context.Background())
+	if err != nil {
+		return nil
+	}
+	out := make([]Option, len(l))
+	for i, x := range l {
+		out[i] = Option{x.Name, size(x.Size)}
 	}
 	return out
 }
