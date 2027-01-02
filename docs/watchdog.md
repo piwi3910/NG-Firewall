@@ -83,6 +83,9 @@ second line while the first one is down:
     fw# set watchdog rule first-line action run-actions run backup-on afterwards backup-off
     ```
 
+An action can also turn on an interface of a linked device, such as the modem of a 5G router, or
+[reboot the device](switches.md#enable-and-disable-interfaces-and-reboot-devices).
+
 [Turning things off](turning-off.md) explains what such an action changes. `afterwards` works for the other
 repairs too, and only runs when the rule had something to repair.
 

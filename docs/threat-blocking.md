@@ -41,3 +41,7 @@ any policy looks at it. It is off until you turn it on:
   `set threat-blocking early-drop off` avoids the driver.
 - Each sender and each pair of device and destination is logged once a minute at
   most. The counts have every packet.
+
+## Update lists
+
+`refresh-minutes` of an address object of the type `feed` or `dns` is how often the firewall updates it.

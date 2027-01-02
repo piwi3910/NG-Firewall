@@ -143,3 +143,16 @@ WhatsApp only accepts automatic messages from businesses, under conditions of Me
 
 `account` is the phone number ID that Meta shows, not the number. Use the permanent token of a system
 user, because the first one Meta shows ends after a day. If this is only for yourself, Telegram or ntfy need none of that.
+
+## Telegram
+
+Make a bot with BotFather in Telegram, give the channel its token, and send the bot a message. Then the firewall finds the
+chat to send to:
+
+```
+fw# set alert telegram type telegram token "123456789:AAF-the-token"
+fw# exit
+fw> find telegram-chats telegram
+fw> configure
+fw# set alert telegram recipient 123456789
+```

@@ -96,3 +96,13 @@ The categories are the [IPFire Domain Blocklist](https://www.ipfire.org/dbl), fr
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The firewall downloads only the lists that a
 filter names, straight from the IPFire project, and asks for changes twice a day. Before the first download a
 category blocks nothing. People there also correct a website that is in the wrong list.
+
+## Check a website
+
+```
+fw> show web-categories
+fw> test website www.example.com
+```
+
+`show web-categories` lists the categories and how many websites they have. `test website` tells in which categories a
+website is and what each web filter does with it.

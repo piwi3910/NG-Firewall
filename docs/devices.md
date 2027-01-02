@@ -176,3 +176,13 @@ that were away for 30 days are forgotten.
 - **Report devices** (`report`) tells about each device that was never seen before, in the log and with
   [alerts](monitoring.md) about the event `device`.
 - **Do not look** (`disabled`) turns it off and forgets all devices. Objects by kind need it on.
+
+## Search the network
+
+```
+fw> find devices
+fw> find address 192.168.1.77
+```
+
+`find devices` looks for devices now, instead of in a while. `find address` asks the network who uses an address, also
+when that device never talked to the firewall.

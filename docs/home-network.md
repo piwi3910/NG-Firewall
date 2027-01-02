@@ -522,6 +522,18 @@ It can also be your phone, Slack, Teams or another service, and rules decide wha
 
 To go back, connect the old router again. Nothing in it has changed.
 
+## More settings
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `lease-minutes` | DHCP: how long a device keeps its address |
+| `bond-mode` | Interface of the type `bond`: `lacp` uses all ports and needs a switch with LACP (802.3ad). `active-backup` uses one port and works with any switch |
+| `prefix-id` | Interface with `prefix-from`: which /64 of the delegated prefix it gets. Empty picks the VLAN ID, or a free one |
+| `overhead` | Traffic shaping: bytes that the line adds to each packet. The default of 44 is safe for all common lines |
+| `hostname` | Under `system`: the name of this firewall |
+
 ## What to turn on next
 
 [Threat blocking](threat-blocking.md) and [DNS filtering](dns-filtering.md) take a minute each.
