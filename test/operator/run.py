@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests the Kubernetes operator with a real cluster and a real firewall.
 
-Needs root, docker, nft, dnsmasq, openssl and curl. K3s and kvguardd run in containers on one network. The
+Needs root, docker, nft, dnsmasq, haproxy, openssl and curl. K3s and kvguardd run in containers on one network. The
 operator is installed the way the documentation says.
 """
 import argparse, json, os, signal, subprocess, sys, time

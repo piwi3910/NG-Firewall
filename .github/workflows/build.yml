@@ -137,7 +137,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
-      - run: sudo apt-get update -q && sudo apt-get install -y -q dnsmasq-base nftables
+      - run: sudo apt-get update -q && sudo apt-get install -y -q dnsmasq-base nftables haproxy
       - run: CGO_ENABLED=0 go build -o build/kvguardd ./cmd/kvguardd
       - name: Build the images
         run: |
