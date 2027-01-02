@@ -1187,6 +1187,10 @@ def upgrade(con, token, vm):
     assert not s["last"]["undone"], s
     new = kept(token)
     assert new != old and state(s) == {"running": new, "previous": old}, s
+    # Earlier versions had the web interface on port 443, which now leads to its own.
+    assert web_port() == 4443, "the web interface has no port of its own"
+    led = subprocess.run(["curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code} %{redirect_url}", "https://192.168.1.1/system"], capture_output=True, text=True).stdout
+    assert led == "308 https://192.168.1.1:4443/system", led
     code, out = con.run("grep -c nomodeset /etc/kvguard/cmdline; findmnt -no SOURCE /var/lib/kvguard && findmnt -no SOURCE /var/lib/kvguard-dns && findmnt -no SOURCE /var/lib/kvguard-volumes && ! grep -E '^[^#].* /var/lib/ngfw' /etc/fstab && ! systemctl list-units --plain --no-legend 'ngfw*' | grep . && ! ls -d /var/lib/ngfw-*.old 2>/dev/null && ls /var/log/kvguard/")
     assert code == 0, "the firewall did not move to the new names: " + out
     print(f"updated from {old} to {new}", con.run("cat /proc/cmdline; efibootmgr; ls -l /boot/efi/EFI/*")[1], flush=True)
@@ -1307,8 +1311,9 @@ def main():
             qemu.secure = True
         vm = qemu(drives=both)
         code = wait("the setup code on the login screen", lambda: re.search(r"first sign-in: (\w+)", log()), 900)[1]
-        assert "https://192.168.1.1:4443" in log(), "the login screen does not show the address"
         api_up = wait("the web interface", lambda: api("GET", "/setup"), 60)
+        at = "https://192.168.1.1" + ("" if web_port() == 443 else ":4443")
+        assert re.search(re.escape(at) + r"\s", log()), "the login screen does not show the address"
         print(f"ready in {time.time() - start:.0f} seconds", flush=True)
         assert api_up["required"] is True
         api("POST", "/setup", {"code": code, "password": ADMIN})
