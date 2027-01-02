@@ -18,7 +18,7 @@ download program on the NAS marks with `cs1`, and lets everything else go first:
 === "Web interface"
 
     1. **Policies and objects › Traffic shaping**, part **Bufferbloat control (SQM)**: **Add SQM interface** and enter both rates.
-    2. On the same page: **Add bandwidth**.
+    2. On the same page: **Add traffic shaper**.
     3. **Policies and objects › Policies**: **Add policy** with the action **Continue**.
     4. Below **Add**, choose **Traffic shaping** and **Match DSCP**.
     5. **Save to draft** puts it above the policies that allow or deny. Then **Review and commit**.

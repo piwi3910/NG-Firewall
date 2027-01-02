@@ -42,8 +42,8 @@ export function AiRules() {
       name="aiGateway.rules"
       title="Model routing rules"
       about={texts.modelRoutingRules}
-      noun="rule"
-      empty="No rules, so the model that a program asks for always answers."
+      noun="routing rule"
+      empty="No routing rules. Requests go to the model they name."
       ordered
       fresh={() => ({ name: "", targets: ["/"] })}
       convert={{ in: ruleIn, out: ruleOut }}
@@ -130,7 +130,7 @@ export function AiClasses() {
       title="Prompt classes"
       about={texts.promptClasses2}
       noun="prompt class"
-      empty="No prompt classes, so rules can't look at what a question is about."
+      empty="No prompt classes yet."
       fresh={() => ({ name: "", examples: [] })}
       convert={{ in: (i) => i, out: classOut }}
       columns={[
@@ -198,7 +198,7 @@ export function AiTools() {
         title="MCP servers"
         about={texts.mcpServers}
         noun="MCP server"
-        empty="No tool servers. Add one that you run, or one of a service."
+        empty="No MCP servers yet."
         fresh={() => ({ name: "", address: "" })}
         columns={[
           { head: "Name", cell: described },

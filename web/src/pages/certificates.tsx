@@ -163,7 +163,7 @@ function Authorities() {
       noun="CA"
       title="More CAs"
       about={texts.moreCas}
-      empty="None yet. An own authority suits names that only exist in your network."
+      empty="No CAs yet."
       fresh={() => ({ name: "", type: "own" })}
       convert={{ in: (i) => (i.type === "acme" ? acmeIn(i) : i), out: (i) => (i.type === "acme" ? acmeOut(i) : i) }}
       columns={[
@@ -281,7 +281,7 @@ function Accounts() {
       noun="DNS account"
       title="DNS provider accounts"
       about={texts.dnsProviderAccounts}
-      empty="None yet. You can also add one while adding a certificate."
+      empty="No DNS accounts yet."
       fresh={() => ({ name: "", provider: "cloudflare" })}
       convert={{ in: accountIn, out: accountOut(providers) }}
       columns={[
@@ -631,7 +631,7 @@ export function Certificates() {
         name="certificates"
         noun="certificate"
         title="Certificates"
-        empty="No certificates yet. Add one, commit, and the firewall gets it within a minute or two."
+        empty="No certificates yet."
         fresh={() => ({ name: "", domains: [], challenge: "http" })}
         adder={(x) => <AddCertificate {...x} />}
         columns={[

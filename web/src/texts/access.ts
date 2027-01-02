@@ -146,11 +146,6 @@ export const texts = {
       "\n" +
       "Somebody removed at an external identity provider stays signed in until then, so a shorter time revokes access sooner.",
   },
-  url: { doc: "users", text: 
-      "External URL of this web interface, such as `https://fw.example.com`. OpenID Connect and SAML providers send the browser back to it, so the redirect URIs on this page are made from it.\n" +
-      "\n" +
-      "Google and Microsoft accept only HTTPS with a real domain name, not an IP address. The name has to resolve for the browser, not on the internet.",
-  },
   visitorHost: { doc: "visitor-sign-in#one-sign-in-for-all-servers", text: 
       "Hostname of a shared sign-in page for published services, such as `login.example.com`. One sign-in then gives single sign-on to all services the visitor may use, and a provider needs only one redirect URI.\n" +
       "\n" +
