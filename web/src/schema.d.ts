@@ -895,6 +895,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/kubernetes/{cluster}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tell what runs in a Kubernetes cluster
+         * @description For the operator in the cluster. It sends everything at once, when something changes and every
+         *     minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+         */
+        put: operations["replaceKubernetesCluster"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/kubernetes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kubernetes clusters, their services and the routes they ask for */
+        get: operations["getKubernetesClusters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/leases": {
         parameters: {
             query?: never;
@@ -4647,6 +4685,107 @@ export interface components {
             /** @description Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer */
             problem?: string;
         };
+        KubernetesContents: {
+            /** @description Version of the operator */
+            operator?: string;
+            services: components["schemas"]["KubernetesService"][];
+            /** @description What Ingresses and HTTPRoutes ask for, one entry for each host name and path */
+            routes?: components["schemas"]["KubernetesRoute"][];
+            certificates?: components["schemas"]["KubernetesCertificate"][];
+        };
+        KubernetesService: {
+            namespace: string;
+            name: string;
+            /** @description What the load balancer of the cluster gave the service */
+            addresses?: string[];
+            ports: components["schemas"]["KubernetesPort"][];
+        };
+        KubernetesPort: {
+            name?: string;
+            port: number;
+            nodePort?: number;
+            /** @description Pods that are ready */
+            endpoints?: components["schemas"]["KubernetesEndpoint"][];
+        };
+        KubernetesEndpoint: {
+            address: string;
+            port: number;
+            /** @description Address of the node where it runs */
+            node?: string;
+        };
+        KubernetesRoute: {
+            /** @description Ingress or HTTPRoute */
+            kind: string;
+            namespace: string;
+            name: string;
+            /** @description Such as shop.example.com or *.example.com. Empty asks for every name */
+            host?: string;
+            path: string;
+            /** @description Only this path, not what is below it */
+            exact?: boolean;
+            /** @description In the same namespace */
+            service: string;
+            port?: string;
+            /** @description The service itself wants HTTPS */
+            serverTls?: boolean;
+            /** @description One of the certificates, such as shop/shop-tls */
+            certificate?: string;
+        };
+        KubernetesCertificate: {
+            /** @description Namespace and name of the secret, such as shop/shop-tls */
+            name: string;
+            chain: string;
+            /** Format: password */
+            key: string;
+        };
+        KubernetesAnswer: {
+            routes: components["schemas"]["KubernetesRouteStatus"][];
+        };
+        KubernetesRouteStatus: {
+            kind: string;
+            namespace: string;
+            name: string;
+            host?: string;
+            path: string;
+            service: string;
+            accepted: boolean;
+            /** @description Why it is not accepted, or what is missing */
+            message?: string;
+            /** @description The reverse proxy that answers */
+            reverseProxy?: string;
+            /** @description Where visitors find it, if the firewall answers on fixed addresses */
+            addresses?: string[];
+        };
+        KubernetesStatus: {
+            /** @description A cluster, or firewall for the containers and virtual machines on it */
+            name: string;
+            /** @description The operator was heard in the last three minutes */
+            connected: boolean;
+            /**
+             * Format: date-time
+             * @description When the operator was heard last
+             */
+            updated?: string;
+            /** @description Version of the operator */
+            operator?: string;
+            /** @description Addresses that are not in the zone of the cluster, and so are not used */
+            leftOut?: number;
+            services: components["schemas"]["KubernetesServiceStatus"][];
+            routes: components["schemas"]["KubernetesRouteStatus"][];
+        };
+        KubernetesServiceStatus: {
+            namespace?: string;
+            name: string;
+            ports: components["schemas"]["KubernetesPortStatus"][];
+        };
+        KubernetesPortStatus: {
+            name?: string;
+            port: number;
+            /** @description Pods that are ready */
+            ready: number;
+            /** @description The ways the firewall can take, the usual one first */
+            reach?: string[];
+        };
         ObjectStatus: {
             name: string;
             type: string;
@@ -7141,6 +7280,8 @@ export interface components {
             serverPools?: components["schemas"]["ServerPool"][];
             /** @description How the firewall answers for websites inside, such as the host names and the certificate. Several policies can send visitors through the same one */
             reverseProxies?: components["schemas"]["ReverseProxy"][];
+            /** @description Kubernetes clusters whose services the load balancer and the reverse proxy can use. The operator in the cluster tells the firewall what runs there */
+            kubernetesClusters?: components["schemas"]["KubernetesCluster"][];
             /** @description Translate whole networks one to one, in both directions */
             networkTranslations?: components["schemas"]["NetworkTranslation"][];
             /** @description Replace the sender's address, such as to share one internet address */
@@ -8961,6 +9102,8 @@ export interface components {
             description?: string;
             /** @description Inside servers that share the work */
             servers: components["schemas"]["PublishedServer"][];
+            /** @description Instead of servers: what runs behind a Kubernetes service, followed while it changes */
+            kubernetes?: components["schemas"]["KubernetesBackend"];
             /**
              * @description Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
              * @enum {string}
@@ -8978,6 +9121,40 @@ export interface components {
             /** @description Time between health checks. Empty means 5 */
             healthSeconds?: number;
         };
+        KubernetesBackend: {
+            /** @description Cluster where the service runs */
+            cluster?: string;
+            /** @description Namespace of the service. Empty means default */
+            namespace?: string;
+            /** @description Name of the service in the cluster */
+            service?: string;
+            /** @description Instead of a cluster and a service: a container or virtual machine on this firewall. It is followed when its address changes */
+            container?: string;
+            /** @description Port of the service, by number or name. It can be empty if the service has only one. A container needs the number */
+            port?: string;
+            /**
+             * @description How the firewall gets there. Node-port goes to the nodes where the pods run, pod straight to
+             *     the pods if the firewall has a route to them, and load-balancer to the address that the cluster
+             *     gave the service. Empty means node-port if the service has one, then load-balancer, then pod
+             * @enum {string}
+             */
+            reach?: "node-port" | "load-balancer" | "pod";
+        };
+        KubernetesCluster: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Use nothing of this cluster and refuse what its operator sends */
+            disabled?: boolean;
+            /**
+             * @description Zone where the nodes are. Addresses of other zones and of the firewall itself are left out, whatever the cluster says
+             * @default
+             */
+            zone: string;
+            /** @description Only the operator with a token of this user may fill this cluster. Empty means every user with the role updater */
+            user?: string;
+        };
         ReverseProxy: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -8988,6 +9165,10 @@ export interface components {
              * @default
              */
             pool: string;
+            /** @description Instead of a pool: answer for the Ingresses and HTTPRoutes of this Kubernetes cluster. They add names and paths by themselves, only within the host names here, and never a name that something else on the firewall answers to */
+            cluster?: string;
+            /** @description Show the certificates that the Ingresses and Gateways of the cluster name, such as those of cert-manager. Other names get the certificate here */
+            clusterCertificates?: boolean;
             /**
              * @description What visitors use. Empty means https
              * @enum {string}
@@ -13833,6 +14014,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObjectStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    replaceKubernetesCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cluster: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KubernetesContents"];
+            };
+        };
+        responses: {
+            /** @description What the firewall made of it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesAnswer"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getKubernetesClusters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The clusters in the configuration, and the firewall itself */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesStatus"][];
                 };
             };
             default: components["responses"]["Error"];

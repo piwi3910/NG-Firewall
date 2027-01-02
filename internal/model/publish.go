@@ -565,6 +565,10 @@ func (v *checker) published() {
 		if t := s.ServerTls; t != nil && *t != "" && *t != "none" && !web && !decrypts {
 			v.add(p("serverTls"), "A %s service leaves encryption to the servers", s.Mode)
 		}
+		if len(s.Servers) == 0 && slices.ContainsFunc(List(v.raw.PublishedServices), func(o api.PublishedService) bool { return o.Name == s.Name }) {
+			// Those that policies make can wait for a service in a Kubernetes cluster.
+			v.add(p("servers"), "Add a server")
+		}
 		v.poolOf(poolOf(s), p)
 	}
 	said := map[string]bool{}
@@ -673,9 +677,6 @@ func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
 	}
 	if n := s.HealthSeconds; n != nil && (*n < 1 || *n > 3600) {
 		v.add(p("healthSeconds"), "Check between every 1 and 3600 seconds")
-	}
-	if len(s.Servers) == 0 {
-		v.add(p("servers"), "Add a server")
 	}
 	seen := map[string]bool{}
 	for _, x := range s.Servers {

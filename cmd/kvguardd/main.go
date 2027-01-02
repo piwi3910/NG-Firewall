@@ -49,6 +49,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/history"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/identity"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ips"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/kube"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/linetest"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/malware"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/mobile"
@@ -222,6 +223,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	names := &classify.Names{}
 	sites := websites.New(sys.Root+websites.Dir, o.lists)
 	updates := update.NewManager(sys.Services)
+	services := kube.New(filepath.Join(o.state, cluster.KubernetesFile))
 	shell := console.New(sys.Root, o.run, sys.Services)
 	words := server.NewKeywords()
 	usage := review.OpenUsage(filepath.Join(o.state, "policy-usage.json"))
@@ -230,10 +232,12 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	var err error
 	access := portal.New(o.run, visit, ssh)
-	e, err = engine.Open(o.state, sys, first, usage, mon, dog, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, access, isolated, trap, fast, proxy, shell, words)
+	e, err = engine.Open(o.state, sys, first, usage, mon, dog, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, access, isolated, trap, fast, proxy, shell, words, services)
 	if err != nil {
 		return err
 	}
+	services.Refill, services.View = e.Refill, e.View
+	e.OnRename(services.Rename)
 	ai.People = aigateway.Look(e.Identities().All, e.Objects().Resolve)
 	if err := os.MkdirAll(o.run, 0o755); err != nil {
 		return err
@@ -257,7 +261,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 				again(render.BastionUnit)
 			}
 		},
-		cluster.DecryptFile: func() { again(render.DecryptUnit) },
+		cluster.KubernetesFile: services.Reload,
+		cluster.DecryptFile:    func() { again(render.DecryptUnit) },
 	}
 	cen.Active, cen.Replicate, certificates.Active = clu.Leads, clu.Replicate, clu.Leads
 	if o.rulesOnly {
@@ -289,6 +294,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	tele.Owner = func(t telemetry.Tuple) telemetry.Owner {
 		return telemetry.Owner(decisions.About(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)}))
 	}
+	s.Kube = services
 	s.Hardware = hardware.New(sys.Services)
 	e.Lacks = func(c model.Config) []api.Problem {
 		// Without services, ports need not be real. The cards that are there still count.

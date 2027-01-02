@@ -1,0 +1,7 @@
+# Optional, for clusters with the Gateway API. Gateways with this class are for the firewall.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: kuvryn-guard
+spec:
+  controllerName: guard.kuvryn.io/gateway
