@@ -167,6 +167,7 @@ var operational = []command{
 			leaf("sensors", "Temperatures, fans, power and voltages"),
 			leaf("drives", "The drives, and whether everything is mirrored"),
 			leaf("ports", "Network cards, their packets and errors, and modules in them"),
+			leaf("acceleration", "Offloads and other help for speed: what is there and what is in use"),
 			{word: "history", help: "Measurements of the hardware over time", next: historyRanges},
 		}},
 		leaf("capabilities", "What the hardware can do, and settings that lack it"),

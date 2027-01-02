@@ -97,6 +97,17 @@ const sections: Part[] = [
         options: certificates,
         help: texts.certificate,
       },
+      {
+        key: "powerProfile",
+        label: "Power profile",
+        type: "choice",
+        none: "Default (balanced)",
+        options: () => [
+          { value: "balanced", label: "Balanced" },
+          { value: "low-latency", label: "Low latency" },
+        ],
+        help: texts.powerProfile,
+      },
     ],
   },
 ];

@@ -21,6 +21,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/identity"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/nic"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/objects"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/seal"
@@ -271,6 +272,9 @@ func (e *Engine) render(c model.Config) render.Rendered {
 	contents, here := e.resolve(c), e.place(c)
 	r := render.Render(e.routed(here), contents)
 	e.addVPNCertificate(here, &r)
+	if offloadsIPsec() {
+		render.OffloadIPsec(r.Files)
+	}
 	e.addOpenvpnCertificate(here, &r)
 	e.addRadiusCertificate(here, &r)
 	e.addTimeCertificate(here, &r)
@@ -286,6 +290,15 @@ func (e *Engine) render(c model.Config) render.Rendered {
 		}
 	}
 	return r
+}
+
+// offloadsIPsec reports whether a network card here can encrypt IPsec.
+func offloadsIPsec() bool {
+	return slices.ContainsFunc(Ports(), func(p string) bool {
+		f, err := nic.Features(p)
+		x := f[nic.IPsecOffload]
+		return err == nil && x.On
+	})
 }
 
 // Steerer is a Follower that chooses between the lines of SD-WAN.

@@ -82,3 +82,30 @@ func TestManyDeviceLimits(t *testing.T) {
 		}
 	}
 }
+
+// The switch for XDP moved from threat blocking to the ports.
+func TestEarlyDropMovesToThePorts(t *testing.T) {
+	off, auto := api.ThreatBlockingEarlyDropOff, api.ThreatBlockingEarlyDropAuto
+	ports := func() []api.Interface {
+		return []api.Interface{{Name: "eth0", Type: "ethernet"}, {Name: "eth1", Type: "ethernet", Xdp: ptr(api.InterfaceXdpNative)}, {Name: "v7", Type: "vlan"}}
+	}
+	old := api.ThreatBlocking{EarlyDrop: &off}
+	c := Config{Interfaces: ports(), ThreatBlocking: &old}
+	Modernize(&c)
+	if c.ThreatBlocking.EarlyDrop != nil || c.Interfaces[0].Xdp == nil || *c.Interfaces[0].Xdp != "off" || *c.Interfaces[1].Xdp != "native" || c.Interfaces[2].Xdp != nil {
+		t.Errorf("%+v", c.Interfaces)
+	}
+	if old.EarlyDrop == nil {
+		t.Error("changed the configuration of somebody else")
+	}
+	c = Config{Interfaces: ports(), ThreatBlocking: &api.ThreatBlocking{EarlyDrop: &auto}}
+	Modernize(&c)
+	if c.ThreatBlocking.EarlyDrop != nil || c.Interfaces[0].Xdp != nil {
+		t.Errorf("%+v", c.Interfaces)
+	}
+	c = Config{ThreatBlocking: &api.ThreatBlocking{EarlyDrop: &off}}
+	Modernize(&c)
+	if c.ThreatBlocking.EarlyDrop == nil {
+		t.Error("a configuration without ports lost the switch")
+	}
+}

@@ -56,7 +56,9 @@ See [Changing the configuration](configuration.md).
 
 - `request-prefix` asks for IPv6 for your networks. 56 is usual, some providers give 48 or 64.
   Leave it out, and `prefix-from` too, when the provider has no IPv6.
-- The firewall lowers the size of packets by itself, as PPPoE needs.
+- The firewall lowers the size of packets by itself, as PPPoE needs. Many providers also take full
+  packets of 1500 bytes over PPPoE (RFC 4638, baby jumbo frames): set `mtu 1500` on the PPPoE interface. The ports below it
+  get 1508 by themselves. A provider that does not support it gets 1492.
 - `show interfaces` and the dashboard **Network** tell whether the line is up and which address it got, and if not,
   why: the provider refuses the password, nothing answers, or the cable has no link.
 
@@ -185,6 +187,77 @@ between its ports.
     ```
 
 `type bond` joins ports to one faster or safer connection to a switch, with LACP or as a backup.
+
+## Jumbo frames
+
+Packets of 9000 bytes cost the devices less work for large transfers, such as those of a NAS. All devices in that
+network and the switch need the same size. Everywhere else 1500 is right, because the internet does not carry more.
+
+=== "Web interface"
+
+    **Network › Interfaces**: edit the interface and set **MTU** to 9000. The field is on the tab **Hardware** of a port, and under **More settings** of other interfaces.
+
+    ![Packets of 9000 bytes](images/gui/home-network/interfaces=eth1--tab-hardware.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface eth1 mtu 9000
+    ```
+
+- Set it only where the devices are. The firewall raises what carries the interface: the port of a VLAN and the members of
+  a bridge or bond. Other VLANs on the same port stay at 1500.
+- A commit refuses more than the network card can send. **System › Hardware › Network adapters** and `show hardware ports`
+  show the size in force and the maximum of each card.
+- Devices learn the size over DHCP (option 26) and IPv6 router advertisements, but many ignore it for IPv4. Containers
+  get the size of their network when they start, and virtual machines need it set inside.
+- Between a network with jumbo frames and one without, the firewall lowers the size for TCP and tells other senders.
+- VPN and VXLAN keep a size that fits through the internet. Set a larger `mtu` by hand if the way between the sites carries it.
+- Most network cards restart when the size changes, so the link can be away for a moment.
+
+## Flow control
+
+With Ethernet flow control (802.3x), a port that cannot keep up sends pause frames, and the other end stops sending. That avoids
+loss, but one slow device can then hold up the whole link. New installations switch it off, because a full queue that
+drops a packet costs less delay than a link that stands still. An earlier installation keeps what the driver does, which often is on.
+
+=== "Web interface"
+
+    **Network › Interfaces**: edit the port, open the tab **Hardware** and choose **Flow control (802.3x)**.
+
+=== "Command line"
+
+    ```
+    fw# set interface eth1 flow-control off
+    ```
+
+`on`, `receive` and `send` are the other choices. Both ends negotiate it, so the switch has a say too: `show hardware ports`
+shows what is in force. A change makes the port connect again, which takes a few seconds. Without a value, a port
+keeps what it has until the next restart, and then what the driver does. Priority flow control (PFC, 802.1Qbb) for lossless
+storage networks is not supported.
+
+## XDP and other offloads
+
+The tab **Hardware** of a port has all that concerns its network card: MTU, flow control, XDP, and a list of what the card
+supports and what is in use. `show hardware ports` lists the offloads in use too.
+
+With XDP, the driver of the card handles packets before the network stack. It runs on the processor, so it is not hardware
+offload, but it is the earliest place to drop a packet. [Threat blocking](threat-blocking.md) uses it to drop listed
+senders, on ports where everything is in its external zones. It is on by default where the driver has native XDP. Turn it off for a card that misbehaves:
+
+=== "Web interface"
+
+    **Network › Interfaces**: edit the port, open the tab **Hardware** and set **XDP** to **Off**.
+
+    ![The hardware settings of a port](images/gui/home-network/interfaces=eth0--tab-hardware.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface eth0 xdp off
+    ```
+
+nftables then drops the listed senders. `native` is the default. The link can go down for a moment when XDP starts or stops.
 
 ## Fixed addresses and names
 

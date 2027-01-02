@@ -533,7 +533,7 @@ async function certificate(way, file) {
   await shoot(dialog(), file);
 }
 
-for (const part of ["processor", "sensors", "drives", "ports", "capabilities"])
+for (const part of ["processor", "sensors", "drives", "ports", "acceleration", "capabilities"])
   special[`_${part}`] = async (file) => {
     await open(`hardware?part=${part}`);
     await whole(file);

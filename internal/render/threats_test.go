@@ -96,7 +96,14 @@ func TestEarlyPorts(t *testing.T) {
 		"in a bridge": {func(c *model.Config) {
 			c.Interfaces = append(c.Interfaces, api.Interface{Name: "br", Type: "bridge", Members: &[]string{"wan0"}})
 		}, nil},
-		"switched off": {func(c *model.Config) { c.ThreatBlocking.EarlyDrop = model.Ptr(api.ThreatBlockingEarlyDropOff) }, nil},
+		"switched off on the port": {func(c *model.Config) {
+			for n := range c.Interfaces {
+				if c.Interfaces[n].Name == "wan0" {
+					c.Interfaces[n].Xdp = model.Ptr(api.InterfaceXdpOff)
+				}
+			}
+		}, nil},
+		"switched off for all": {func(c *model.Config) { c.ThreatBlocking.EarlyDrop = model.Ptr(api.ThreatBlockingEarlyDropOff) }, nil},
 		"a second line": {func(c *model.Config) {
 			c.Interfaces = append(c.Interfaces, api.Interface{Name: "wan1", Type: "ethernet"})
 			c.Zones[1].Interfaces = append(c.Zones[1].Interfaces, "wan1")

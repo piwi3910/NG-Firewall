@@ -1081,7 +1081,7 @@ def t_threats():
         wait(lambda: from_evil() and reaches("lan", "198.51.100.8"), "the entry to end", 40)
         commit(lambda c: c["threatBlocking"].update(lists=["evil"], overrides=[]))
         wait(lambda: not from_evil(), "the list to block again", 20)
-        commit(lambda c: c["threatBlocking"].update(earlyDrop="off"))
+        commit(lambda c: next(i for i in c["interfaces"] if i["name"] == "wan0").update(xdp="off"))
         wait(lambda: not api("GET", "/status/threats")["ports"], "the driver to stop", 20)
         assert not from_evil() and from_evil("198.51.100.7")
     finally:
@@ -6781,7 +6781,15 @@ def run_networkd():
                   f"chown -R systemd-network /run/systemd/netif; mount --bind {tmp}/root/etc/systemd/network /etc/systemd/network; mkdir -p /run/udev && mount -t tmpfs tmpfs /run/udev && mkdir /run/udev/data && for i in $(seq 300); do echo I:1 >/run/udev/data/n$i; done; SYSTEMD_LOG_LEVEL=debug exec /lib/systemd/systemd-networkd"], "fw", "networkd")
 
 
-pppd = None
+pppd = pppoe_server = None
+
+
+def provider():
+    """Starts the PPPoE server, or starts it again. It reads the MTU of its port only then."""
+    global pppoe_server
+    if pppoe_server:
+        pppoe_server.terminate(); pppoe_server.wait()
+    pppoe_server = spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
 
 
 def dial(change):
@@ -6795,7 +6803,7 @@ def dial(change):
         shutil.copy(os.path.dirname(os.path.abspath(__file__)) + "/../../packaging/files/ppp-ipv6-up", "/etc/ppp/ipv6-up.d/kvguard")
         open("/etc/ppp/chap-secrets", "a").write('"me@isp" * "p\\"a ss" *\n')
         open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n+ipv6\n")
-        spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
+        provider()
         def add(c):
             c["interfaces"] += [{"name": "isp0", "type": "ethernet", "mode": "none"},
                                 {"name": "dsl", "type": "pppoe", "parent": "isp0", "mode": "none", "username": "me@isp", "password": 'p"a ss'}]
@@ -6819,6 +6827,27 @@ def t_pppoe():
     "an internet connection over PPPoE passes traffic on the fast path"
     dial(None)
     offloaded("lan", "100.64.0.1")
+
+
+def t_pppoe_full():
+    "PPPoE carries packets of 1500 bytes where the provider does, and 1492 elsewhere"
+    def full(c):
+        next(i for i in c["interfaces"] if i["name"] == "dsl").update(mtu=1500)
+    mtu = lambda: int(sh("cat /sys/class/net/dsl/mtu", "fw").stdout)
+    dial(full)
+    assert mtu() == 1492, mtu()
+    try:
+        # networkd does this on a real firewall.
+        sh("ip link set isp0 mtu 1508", "fw"); sh("ip link set dsl mtu 1508", "wan")
+        open(f"{tmp}/pppoe-options", "a").write("mtu 1500\nmru 1500\n")
+        provider()
+        dial(None)
+        assert mtu() == 1500, mtu()
+        assert sh("ping -c1 -W2 -M do -s 1472 100.64.0.1", "fw", check=False).returncode == 0, "a full packet"
+    finally:
+        o = open(f"{tmp}/pppoe-options").read().replace("mtu 1500\nmru 1500\n", "")
+        open(f"{tmp}/pppoe-options", "w").write(o)
+        dial(lambda c: next(i for i in c["interfaces"] if i["name"] == "dsl").pop("mtu"))
 
 
 PD = """
@@ -7645,7 +7674,7 @@ LONG = {"wifi": 140, "wificlient": 107, "wifiboth": 100, "wifichannels": 60, "cl
 
 
 # These build on what the one before left behind, so they stay together.
-TOGETHER = [("objects", "address_plan", "dynamic"), ("pppoe", "prefix")]
+TOGETHER = [("objects", "address_plan", "dynamic"), ("pppoe", "pppoe_full", "prefix")]
 
 
 def share(part, parts, groups):
@@ -7697,7 +7726,7 @@ try:
     for name, t in [(n, f) for n, f in globals().items() if n.startswith("t_")]:  # in the order above
         if only and t is not t_basic and name[2:] not in only:
             continue
-        lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
+        lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_pppoe_full, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_pppoe_full, t_prefix) and not os.path.exists("/dev/ppp") else ""
         if t is t_lldp and int(sh("networkctl --version").stdout.split()[1]) < 257:
             lacks = "recent networkctl"
         missing = [b for b in {t_mobile: ("fakemodem",), t_ptp: ("kvguard-ptp",), t_wifi: ("kvguard-wifi",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_pangolin: ("newt", "pangolin-standin"), t_ngrok: ("kvguard-ngrok", "ngrok-standin"), t_zerotier: ("zerotier-one", "zerotier-controller"), t_headscale: ("headscale", "tailscaled"), t_decrypt: ("kvguard-decrypt",), t_decrypt_modes: ("kvguard-decrypt",), t_webfirewall: ("kvguard-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]

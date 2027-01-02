@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { client, take, useDraft, useHardware } from "../api";
+import { Link } from "react-router";
+import { client, take, useDraft } from "../api";
 import { Feature, turn } from "../feature";
 import { Catalogue, toggleFeed, useFeeds } from "../feeds";
 import type { Field } from "../form";
 import { scope, live as onFirewall } from "../scope";
-import { Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { Cell, Notice, PageHead, Panel, Table, when } from "../ui";
 import { addressObjects, names } from "./collections";
 import { FeedList, Lookup, Overrides } from "./threatlists";
 import { Section } from "./system";
@@ -21,14 +22,6 @@ const settings: Field[] = [
   },
   { key: "lists", label: "Active feeds and address objects", type: "list", only: true, options: addressObjects, help: texts.lists },
   { key: "exceptions", label: "Allowlisted address objects", type: "list", only: true, options: addressObjects, help: texts.exceptions },
-  {
-    key: "earlyDrop",
-    label: "Hardware offload (XDP)",
-    type: "choice",
-    none: "Native driver mode, if supported",
-    options: () => [{ value: "off", label: "Disabled, use nftables" }],
-    help: texts.earlyDrop,
-  },
 ];
 
 function Hours({ hours }: { hours: { time: string; packetsIn: number; packetsOut: number }[] }) {
@@ -57,7 +50,6 @@ function Hours({ hours }: { hours: { time: string; packetsIn: number; packetsOut
 
 export function Threats() {
   const draft = useDraft();
-  const { can } = useHardware();
   const feeds = useFeeds();
   const live = useQuery({ queryKey: ["threats"], queryFn: () => take(client.GET("/status/threats")), refetchInterval: 10000, enabled: onFirewall });
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
@@ -98,7 +90,7 @@ export function Threats() {
               <ul className="space-y-1 border-t border-line px-4 py-4 text-sm text-soft">
                 {s.ports.map((p) => (
                   <li key={p.name}>
-                    <Tag mono>{p.name}</Tag> {p.early ? "The network card drops senders on a list." : `The firewall rules drop senders on a list. ${p.reason ?? ""}`}
+                    <Link className="text-link font-mono" to={`/interfaces?open=${encodeURIComponent(`interfaces:${p.name}`)}`}>{p.name}</Link> {p.early ? "Dropped in the driver (native XDP)." : `Dropped by nftables, not by XDP. ${p.reason ?? ""}`}
                   </li>
                 ))}
               </ul>
@@ -120,7 +112,7 @@ export function Threats() {
         </div>
       )}
       <div className="mt-4">
-        <Section part={{ key: "threatBlocking", title: "Settings", fields: settings.filter((f) => f.key !== "earlyDrop" || can("early-drop") || t?.earlyDrop) }} config={config} />
+        <Section part={{ key: "threatBlocking", title: "Settings", fields: settings }} config={config} />
       </div>
     </>
   );
