@@ -73,6 +73,8 @@ In the web interface, they are under **More settings** of a container.
 
 ## Import Docker Compose, Kubernetes and Helm
 
+<!-- pictures: set interface apps type bridge mode static address 192.168.50.1/24; set container blog image docker.io/library/wordpress:6 interface apps address 192.168.50.20 description "From a Helm chart, pod blog/blog, wordpress 24.1.0"; set container blog-mariadb image docker.io/library/mariadb:11 interface apps address 192.168.50.21 description "From a Helm chart, pod blog/blog-mariadb, wordpress 24.1.0" -->
+
 Many programs come with a file for Docker Compose, a manifest for Kubernetes or a Helm chart. The firewall makes its own
 settings of each: containers, server pools, policies and names, which you see in the draft and can change like all others.
 

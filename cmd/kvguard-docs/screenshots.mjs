@@ -129,7 +129,7 @@ async function signIn() {
     const path = url.pathname.replace("/api/v1", "");
     if (route.request().method() !== "GET") return route.continue();
     if (path === "/config/draft" && calm) return route.fulfill({ json: { ...(await api("GET", path)), changes: [] } });
-    if (path.endsWith("/removal")) return route.fulfill({ json: { ...(await api("GET", path)), ...removal(path.split("/")[2]) } });
+    if (path.endsWith("/removal")) return route.fulfill({ json: { ...(await api("GET", path + url.search)), ...removal(path.split("/")[2]) } });
     const example = inDoc[doc]?.[path] ?? status[path] ?? (doc === "dashboards" ? more[path] : undefined);
     if (example) return route.fulfill({ json: typeof example === "function" ? example(url.searchParams) : example });
     return route.continue();
