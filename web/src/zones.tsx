@@ -15,7 +15,7 @@ export function ZoneName({ zone, config, children }: { zone: string; config: Con
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <Icon size={14} aria-hidden className={`shrink-0 ${at < 0 ? "text-soft" : colours[at % colours.length]}`} />
-      <span className="truncate">{children ?? (zone === "firewall" ? "this firewall" : zone)}</span>
+      <span className="truncate">{children ?? (zone === "firewall" ? "firewall" : zone)}</span>
     </span>
   );
 }
@@ -44,7 +44,7 @@ function passes(config: Config, policies: Policy[], access: string[]): { all: bo
     for (const a of allows) {
       const names = [...(a.services ?? []), ...(a.apps ?? [])];
       const part = p.action === "apply" || [a.sources, a.destinations, a.users, a.tags, a.dscp, a.during].some((x) => x?.length) || !!a.sendTo;
-      if (!names.length && !part && !denied) return { all: true, what: "everything" };
+      if (!names.length && !part && !denied) return { all: true, what: "any" };
       if (!names.length) unnamed = true;
       for (const n of names) what.add(n);
     }
@@ -70,9 +70,9 @@ export function ZoneMap({ config, goal, hits, from, to, onPick }: { config: Conf
         <table aria-label="What may pass between zones" className="w-full table-fixed border-separate border-spacing-1" style={{ minWidth: `${(zones.length + 2) * 7.5}rem` }}>
           <thead>
             <tr>
-              <th className="w-36 px-2 text-left text-xs font-normal text-soft">From ↓ to →</th>
+              <th className="w-36 px-2 text-left text-xs font-normal text-soft">Source ↓ Destination →</th>
               {[...zones.map((z) => z.name), "firewall"].map((b) => (
-                <th key={b} className="text-left">{head(b, to === b && !from, () => onPick({ from: "", to: to === b && !from ? "" : b }), `All policies to ${b === "firewall" ? "this firewall" : b}`)}</th>
+                <th key={b} className="text-left">{head(b, to === b && !from, () => onPick({ from: "", to: to === b && !from ? "" : b }), `All policies to ${b === "firewall" ? "firewall" : b}`)}</th>
               ))}
             </tr>
           </thead>
@@ -88,19 +88,19 @@ export function ZoneMap({ config, goal, hits, from, to, onPick }: { config: Conf
                   const count = mine.reduce((n, p) => n + (hits(p.name) ?? 0), 0);
                   const on = from === a.name && to === b;
                   const Icon = all ? CheckCheck : what ? CircleCheck : Ban;
-                  const say = `${a.name} → ${b === "firewall" ? "this firewall" : b}: ${what || "blocked"}`;
+                  const say = `${a.name} → ${b === "firewall" ? "firewall" : b}: ${what || "denied"}`;
                   return (
                     <td key={b} className="p-0">
                       <button
                         type="button"
                         aria-pressed={on}
                         aria-label={say}
-                        title={`${say}${count ? `, ${count.toLocaleString()} matches` : ""}`}
+                        title={`${say}${count ? `, ${count.toLocaleString()} hits` : ""}`}
                         className={`flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-left text-xs text-ink-2 hover:text-ink ${on ? "ring-2 ring-[var(--az-indicator)]" : ""} ${all ? "bg-good/30" : what ? "bg-good/12" : "bg-bad/10"}`}
                         onClick={() => onPick(on ? { from: "", to: "" } : { from: a.name, to: b })}
                       >
                         <Icon size={14} aria-hidden className={`shrink-0 ${what ? "text-good" : "text-bad"}`} />
-                        <span className="min-w-0 flex-1 truncate">{what || "blocked"}</span>
+                        <span className="min-w-0 flex-1 truncate">{what || "denied"}</span>
                         {count > 0 && <span className="shrink-0 text-soft tabular-nums">{few.format(count)}</span>}
                       </button>
                     </td>
