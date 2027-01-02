@@ -64,6 +64,8 @@ type hello struct {
 	Objects map[string]time.Time `json:"objects"` // when they changed
 	// Guests tells whether both know the same guests.
 	Guests string `json:"guests,omitempty"`
+	// GuestImages are the images that the page for guests shows and this member has. An older version has no list.
+	GuestImages *[]string `json:"guestImages,omitempty"`
 	// Quarantine is the same for the devices in quarantine.
 	Quarantine string `json:"quarantine,omitempty"`
 	// Honeypot is the same for who connected to the honeypot.
@@ -168,6 +170,12 @@ func (m *Manager) handler() http.Handler {
 		}
 		return struct{}{}, nil
 	})
+	handle(mux, "PUT /guest-images", func(_ context.Context, in map[string][]byte) (struct{}, error) {
+		if m.Guests == nil {
+			return struct{}{}, nil
+		}
+		return struct{}{}, m.Guests.ImportImages(in)
+	})
 	handle(mux, "PUT /quarantine", func(_ context.Context, in quarantine.State) (struct{}, error) {
 		if m.Quarantine != nil {
 			m.Quarantine.Import(in)
@@ -270,6 +278,7 @@ func (m *Manager) hello(s stamp) hello {
 	}
 	if m.Guests != nil {
 		h.Guests = m.Guests.Digest()
+		h.GuestImages = new(filled(m.Guests.ImageNames()))
 	}
 	if m.Quarantine != nil {
 		h.Quarantine = m.Quarantine.Digest()
@@ -497,6 +506,20 @@ func (m *Manager) talk(ctx context.Context) {
 	if m.Guests != nil && h.Guests != m.Guests.Digest() {
 		if err := m.ask(ctx, other, "PUT", "/guests", m.Guests.Export(), nil); err != nil {
 			slog.Warn("the other member did not take the guests", "error", err)
+		}
+	}
+	if m.Guests != nil && h.GuestImages != nil {
+		// Somebody can have uploaded them on either member, and they never change under their name.
+		missing := map[string][]byte{}
+		for _, n := range m.Guests.ImageNames() {
+			if b, _, err := m.Guests.Image(n); err == nil && !slices.Contains(*h.GuestImages, n) && len(missing) < 10 {
+				missing[n] = b
+			}
+		}
+		if len(missing) > 0 {
+			if err := m.ask(ctx, other, "PUT", "/guest-images", missing, nil); err != nil {
+				slog.Warn("the other member did not take the images for guests", "error", err)
+			}
 		}
 	}
 	// A member with an older version does not say what it knows.
