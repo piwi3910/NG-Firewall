@@ -197,6 +197,21 @@ const special = {
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: file });
   },
+  /** An SSH program that wants to sign in there. */
+  async _code(file) {
+    await page.route("https://vpn.example.com/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/page") return route.fulfill({ json: { title: "Example Company", user: "carl@example.com", until: new Date(Date.now() + 9 * 3600e3).toISOString(), apps: [], ssh: true } });
+      if (path === "/api/code") return route.fulfill({ json: { user: "carl@example.com", address: "198.51.100.23" } });
+      return route.fulfill({ path: join(`${web}-portal`, path === "/" ? "index.html" : path) });
+    });
+    await page.setViewportSize({ width: 1000, height: 440 });
+    await page.goto("https://vpn.example.com/?ssh");
+    await page.getByLabel("Code from your SSH program").fill("BKTR-WQZD");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Allow" }).waitFor();
+    await page.screenshot({ path: file });
+  },
   /** The files of a server on that portal. */
   async _files(file) {
     await page.route("https://vpn.example.com/**", (route) => {

@@ -284,6 +284,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Central, s.Cluster = cen, clu
 	cen.API, cen.Uses = s.CentralHandler(), s.AddressUses
 	ssh.Use(e.Effective, s.Auth(), s.Audit())
+	ssh.MayReach = s.MayReach
 	decisions, err := traffic.Open(o.log)
 	if err != nil {
 		// A full or broken disk must not stop the firewall.

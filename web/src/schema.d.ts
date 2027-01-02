@@ -8943,6 +8943,11 @@ export interface components {
             certificate?: boolean;
             /** @description An administrator has to approve each session before it starts */
             approval?: boolean;
+            /**
+             * @description Only open a session if the policies would let this user reach the server with SSH from their own address.
+             *     Otherwise only the list of users of the server decides, because the firewall itself connects to it
+             */
+            followPolicies?: boolean;
             /** @description Time ranges in which users may use this server, one of them. Open sessions end with it. Empty means always */
             during?: string[];
             /** @description Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there */

@@ -34,6 +34,7 @@ const serverFields: Field[] = [
   { key: "password", label: "Remote password", type: "password", help: texts.password },
   { key: "hostKey", label: "Host key", placeholder: "ssh-ed25519 AAAA…", help: texts.hostKey },
   { key: "during", label: "Time ranges", type: "list", only: true, any: "Always", options: timeRanges, help: texts.during },
+  { key: "followPolicies", label: "Enforce policies", type: "check", help: texts.followPolicies },
   { key: "certificate", label: "SSH certificate authentication", type: "check", show: (i) => !i.password, help: texts.certificate },
   { key: "approval", label: "Require session approval", type: "check", show: (i) => !i.tunnel, help: texts.approval },
   { key: "record", label: "Session recording", type: "check", show: (i) => !i.tunnel, help: texts.record },
@@ -252,7 +253,7 @@ export function Bastion() {
           { head: "Address", cell: (i) => <span className="font-mono">{`${i.address}${i.port ? ` port ${i.port}` : ""}`}</span> },
           { head: "Users", cell: (i) => <Words of={i.users} any="nobody" /> },
           { head: "Remote username", cell: (i) => <>{String(i.login ?? "same username")} {i.password ? <Tag>password</Tag> : i.certificate ? <Tag>certificate</Tag> : <Tag>key</Tag>}</> },
-          { head: "", cell: (i) => <div className="flex flex-wrap gap-1">{i.record ? <Tag>recorded</Tag> : null}{i.tunnel ? <Tag>ssh -J</Tag> : null}{i.approval ? <Tag>approval</Tag> : null}{i.portal ? <Tag>SSL VPN</Tag> : null}</div> },
+          { head: "", cell: (i) => <div className="flex flex-wrap gap-1">{i.record ? <Tag>recorded</Tag> : null}{i.tunnel ? <Tag>ssh -J</Tag> : null}{i.approval ? <Tag>approval</Tag> : null}{i.followPolicies ? <Tag>policies</Tag> : null}{i.portal ? <Tag>SSL VPN</Tag> : null}</div> },
         ]}
         fields={serverFields}
       />

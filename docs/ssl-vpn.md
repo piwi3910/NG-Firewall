@@ -111,6 +111,15 @@ the rights of the account on the server.
 The server needs SFTP, which most SSH servers have. The log names who copied or changed which file. Approval and time ranges
 of the server count here too. Only empty folders can be deleted.
 
+## Share a terminal
+
+**Share this terminal** above a terminal gives a link for others. Whoever opens it sees the same screen, and can also type if you
+choose **Others can type**.
+
+- The link works only for signed-in users who may open the same server themselves, and only until you stop sharing or the terminal ends.
+- You see who is there. The audit record has who joined, and a recording covers what appears on the screen for everybody.
+- A terminal on a server with [approval](ssh-bastion.md#approve-each-session) cannot be shared.
+
 ## Who may use what
 
 The setting **Remote access** of a user or group says what they may use at all. Somebody in several groups may use

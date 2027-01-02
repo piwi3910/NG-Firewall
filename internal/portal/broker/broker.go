@@ -191,8 +191,13 @@ func (b *Broker) open(q portal.Open) (portal.Way, error) {
 	}
 	if q.Kind == portal.Join {
 		var err error
-		if slices.ContainsFunc(model.PortalSSH(c), func(s api.SshServer) bool { return s.Name == q.Name && model.Bool(s.Approval) }) {
-			err = refuse("an administrator approves each session on this server, so its terminal cannot be shared")
+		for _, s := range model.PortalSSH(c) {
+			if s.Name != q.Name {
+				continue
+			}
+			if err = b.SSH.MayWatch(auth.Login{User: p.User, Provider: p.Provider, Groups: p.Groups}, p.Address, s); model.Bool(s.Approval) {
+				err = refuse("an administrator approves each session on this server, so its terminal cannot be shared")
+			}
 		}
 		b.Record(p.User, p.Address, "Join a terminal on the SSL VPN portal", q.Name+", of "+bastion.Clean(q.Of), err)
 		return way, err

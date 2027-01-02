@@ -45,7 +45,7 @@ export function Code({ user }: { user: string }) {
         ) : address !== undefined ? (
           <>
             <p>
-              An SSH program at <strong className="font-mono">{address}</strong> wants to sign in as <strong className="break-all">{user}</strong>.
+              An SSH program at <strong className="font-mono">{address}</strong> wants to sign in as <strong className="break-words">{user}</strong>.
             </p>
             <p className="text-sm text-ink-2">Allow this only if you started it yourself just now. Somebody who sent you a code wants to use your account.</p>
             <div className="flex flex-wrap gap-2">

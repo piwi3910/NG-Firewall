@@ -47,6 +47,7 @@ export const texts = {
       "\n" +
       "The server has to trust the certificate authority of the bastion with `TrustedUserCAKeys` in `sshd_config`. It is shown under Connect.",
   },
+  followPolicies: { doc: "ssh-bastion#follow-the-policies", text: "A session opens only if a policy allows SSH from the user's own address to this server, with the zones, users and time ranges of that policy. Otherwise only the allowed users decide, because the firewall itself connects to the server." },
   approval: { doc: "ssh-bastion#approve-each-session", text: "Each session waits until another administrator approves it, for that session or for some time. Requests are on this page. A notification rule for `ssh-request` tells administrators about them." },
   pending: { doc: "ssh-bastion#approve-each-session", text: "Users who wait for a session. This session approves only the one that waits. With a time, the user can come back during it, and open sessions end with it. A request ends after 15 minutes." },
   disabled: { doc: "turning-off", text: "Refuses connections to this server without deleting its settings. Open sessions end within seconds." },

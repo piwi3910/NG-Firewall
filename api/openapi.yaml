@@ -8322,6 +8322,12 @@ components:
             minutes and names the user. The server has to trust the certificate authority of the bastion
             (TrustedUserCAKeys). Instead of a password or the key of the bastion
         approval: { type: boolean, description: An administrator has to approve each session before it starts }
+        followPolicies:
+          type: boolean
+          x-cli-name: follow-policies
+          description: |
+            Only open a session if the policies would let this user reach the server with SSH from their own address.
+            Otherwise only the list of users of the server decides, because the firewall itself connects to it
         during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which users may use this server, one of them. Open sessions end with it. Empty means always', items: { type: string } }
         tunnel: { type: boolean, description: 'Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there' }
     Token:

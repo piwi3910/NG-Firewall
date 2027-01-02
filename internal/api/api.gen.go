@@ -17134,6 +17134,10 @@ type SshServer struct {
 	// During Time ranges in which users may use this server, one of them. Open sessions end with it. Empty means always
 	During *[]string `json:"during,omitempty"`
 
+	// FollowPolicies Only open a session if the policies would let this user reach the server with SSH from their own address.
+	// Otherwise only the list of users of the server decides, because the firewall itself connects to it
+	FollowPolicies *bool `json:"followPolicies,omitempty"`
+
 	// HostKey Public key of the server. Empty means the one it shows at the first connection, which is then remembered
 	HostKey *string `json:"hostKey,omitempty"`
 

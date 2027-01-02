@@ -17,6 +17,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	osuser "os/user"
 	"path/filepath"
@@ -81,6 +82,10 @@ type lastReport struct {
 // Broker answers the bastion on a socket of its own.
 type Broker struct {
 	path, socket, recordings string
+
+	// MayReach asks the policies whether a user can reach an address. Set it before
+	// the engine starts.
+	MayReach func(user string, groups []string, from netip.Addr, to netip.AddrPort) (bool, error)
 
 	config func() model.Config
 	auth   *auth.Auth
@@ -496,6 +501,10 @@ func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 	if t.server != "" {
 		detail += ", on the SSL VPN portal"
 	}
+	to := address(s)
+	if err == nil && model.Bool(s.FollowPolicies) {
+		to, err = b.allowed(t.login, t.addr, s)
+	}
 	var until *time.Time
 	if err == nil && model.Bool(s.Approval) {
 		var id string
@@ -511,7 +520,7 @@ func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 	if err != nil {
 		return none, err
 	}
-	out := bastion.Target{Server: s.Name, Address: address(s), Record: model.Bool(s.Record), Until: until}
+	out := bastion.Target{Server: s.Name, Address: to, Record: model.Bool(s.Record), Until: until}
 	if q.Kind == api.SshSessionKindTunnel {
 		return out, nil
 	}
