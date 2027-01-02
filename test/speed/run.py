@@ -192,6 +192,20 @@ wait(lambda: '100.64.0.1' in sh('ip addr show dsl', check=False), 'PPPoE')
     return ""
 
 
+def pairs(what, switch, target="203.0.113.1"):
+    """Switches a setting off and on in turn, because the computer itself gets faster and slower."""
+    got = {False: [], True: []}
+    for n in range(12):
+        on = n % 4 in (1, 2)
+        switch(on)
+        fw.do("api('DELETE', '/status/connections')")
+        got[on].append((iperf(1, target, seconds=2), iperf(8, target, seconds=2), packets(target), packets(target, 1, 1400) * 1428 * 8 / 1000, json.loads(load(f"ping {target} 7 2"))["p50"]))
+    switch(False)
+    for on, rows in got.items():
+        cells = [f"{statistics.median(x):.2f} ({min(x):.2f} to {max(x):.2f})" for x in zip(*rows)]
+        print(f"| {what} {'on' if on else 'off'} | " + " | ".join(cells) + " |", flush=True)
+
+
 only = [x for x in args.only.split(",") if x]
 code = 0
 try:
@@ -213,6 +227,10 @@ try:
         measure("Cards served by threads (threaded NAPI)")
         for p in ("lan0", "wan0"):
             fw.do(f"open('/sys/class/net/{p}/threaded', 'w').write('0')")
+    if "pairs" in only:
+        print("\nOff and on in turn, the middle of six (lowest to highest)\n\n| | 1 TCP connection, Gbit/s | 8 out | Small packets, million/s | 1 UDP flow, Gbit/s | Latency idle, µs |\n|" + " --- |" * 6, flush=True)
+        pairs("RPS", lambda on: spread(["lan0", "wan0"], on))
+        pairs("rx-udp-gro-forwarding", lambda on: ethtool(f"rx-udp-gro-forwarding {'on' if on else 'off'}"))
     if not only or "features" in only:
         head("What features cost")
         measure("Nothing but the fast path")
