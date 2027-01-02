@@ -9597,7 +9597,7 @@ type Antivirus struct {
 	// ExceptFileTypes File type objects that are not scanned, such as large disk images. The content decides where it is known, and otherwise the name
 	ExceptFileTypes *[]string `json:"exceptFileTypes,omitempty"`
 
-	// ExceptHosts Sites whose files are not scanned. example.com includes every name below it
+	// ExceptHosts Sites whose files are not scanned. example.com includes every name below it. The name of a domain list object works too
 	ExceptHosts *[]string `json:"exceptHosts,omitempty"`
 
 	// MaxSize Largest file to scan, in MB. Larger ones pass without a scan. Empty means 100
@@ -9606,7 +9606,7 @@ type Antivirus struct {
 	// OnFailure What happens to files while the scanner starts or is down. Empty means allow
 	OnFailure *AntivirusOnFailure `json:"onFailure,omitempty"`
 
-	// Ports Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080
+	// Ports Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080. The name of a service object with TCP ports works too
 	Ports *[]string `json:"ports,omitempty"`
 }
 
@@ -11043,6 +11043,9 @@ type Config struct {
 	// DnsFilter DNS filtering for the zones with dns access. The own screens of Nexora change the same settings
 	DnsFilter *DnsFilter `json:"dnsFilter,omitempty"`
 
+	// DomainLists Domain list objects. The proxy, web filters, the DNS filter, SSL inspection and malware scanning take their names next to typed domains
+	DomainLists *[]DomainList `json:"domainLists,omitempty"`
+
 	// DynamicDns Names on the internet that follow the address of this firewall
 	DynamicDns *[]DynamicDns `json:"dynamicDns,omitempty"`
 
@@ -11945,13 +11948,13 @@ type Decryption struct {
 	// ExceptAddresses Address objects whose traffic is never decrypted or checked, as sender or receiver. For devices that cannot trust the certificate of this firewall
 	ExceptAddresses *[]string `json:"exceptAddresses,omitempty"`
 
-	// ExceptHosts Sites that are never decrypted or checked. example.com includes every name below it
+	// ExceptHosts Sites that are never decrypted or checked. example.com includes every name below it. The name of a domain list object works too
 	ExceptHosts *[]string `json:"exceptHosts,omitempty"`
 
 	// OnFailure What happens to connections that cannot be decrypted, such as those of apps that only accept their own certificate. Empty means allow
 	OnFailure *DecryptionOnFailure `json:"onFailure,omitempty"`
 
-	// Ports Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443
+	// Ports Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443. The name of a service object with TCP ports works too
 	Ports *[]string `json:"ports,omitempty"`
 }
 
@@ -12552,7 +12555,7 @@ type DnsFilter struct {
 	// AcceptTerms Accept the terms of lists that are only free for non-commercial use. Some categories need it
 	AcceptTerms *bool `json:"acceptTerms,omitempty"`
 
-	// Allow Domains that are never blocked
+	// Allow Domains that are never blocked. The name of a domain list object works too
 	Allow *[]string `json:"allow,omitempty"`
 
 	// Answer Answer for a blocked name. Empty means no-address
@@ -12665,7 +12668,7 @@ type DnsForwardZone struct {
 
 // DnsGroup defines model for DnsGroup.
 type DnsGroup struct {
-	// Allow Domains that are not blocked for it, besides those for everyone
+	// Allow Domains that are not blocked for it, besides those for everyone. The name of a domain list object works too
 	Allow *[]string `json:"allow,omitempty"`
 
 	// Categories Categories to block for it. Only these count for its devices
@@ -12926,7 +12929,7 @@ type DnsSuspicious struct {
 	// Hours Hours that a domain stays stopped after the last such question
 	Hours *int `json:"hours,omitempty"`
 
-	// Ignore Domains whose questions are never suspicious
+	// Ignore Domains whose questions are never suspicious. The name of a domain list object works too
 	Ignore *[]string `json:"ignore,omitempty"`
 }
 
@@ -13023,6 +13026,26 @@ type DnsZoneStatusKind string
 // DnsZonesStatus defines model for DnsZonesStatus.
 type DnsZonesStatus struct {
 	Zones []DnsZoneStatus `json:"zones"`
+}
+
+// DomainList defines model for DomainList.
+type DomainList struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Domains Domains such as example.com. Each includes every name below it
+	Domains *[]string `json:"domains,omitempty"`
+
+	// Members Other domain list objects that belong to this one, for a group
+	Members *[]string `json:"members,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // Draft defines model for Draft.
@@ -17358,7 +17381,7 @@ type ProxyServer struct {
 	// BlockFiles Endings of files that the proxy does not fetch, such as exe. Earlier way to write block-file-type, which also looks at the content. Works for FTP and for web pages without encryption
 	BlockFiles *[]string `json:"blockFiles,omitempty"`
 
-	// BlockSites Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and */ads/ a part of all sites. Parts only work without encryption
+	// BlockSites Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and */ads/ a part of all sites. Parts only work without encryption. The name of a domain list object works too
 	BlockSites *[]string `json:"blockSites,omitempty"`
 
 	// Enabled Run the proxy
@@ -22274,10 +22297,10 @@ type WebCategoryName string
 
 // WebFilter defines model for WebFilter.
 type WebFilter struct {
-	// Allow Websites that are never blocked, also when a category or a name in block has them. Names below them count too
+	// Allow Websites that are never blocked, also when a category or a name in block has them. Names below them count too. The name of a domain list object works too
 	Allow *[]string `json:"allow,omitempty"`
 
-	// Block Websites to block, such as example.com. Names below them count too
+	// Block Websites to block, such as example.com. Names below them count too. The name of a domain list object works too
 	Block *[]string `json:"block,omitempty"`
 
 	// Categories Kinds of websites to block. The firewall downloads the lists and keeps them up to date

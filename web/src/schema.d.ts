@@ -9021,6 +9021,8 @@ export interface components {
             webFilters?: components["schemas"]["WebFilter"][];
             /** @description Your own file type objects, next to those that every firewall has. The proxy, policies, malware scanning and reverse proxies name them */
             fileTypes?: components["schemas"]["FileType"][];
+            /** @description Domain list objects. The proxy, web filters, the DNS filter, SSL inspection and malware scanning take their names next to typed domains */
+            domainLists?: components["schemas"]["DomainList"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             containers?: components["schemas"]["Container"][];
             /** @description Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -9484,7 +9486,7 @@ export interface components {
             announce?: boolean;
             /** @description Tag for connections through the proxy, so that policies can tell them from direct ones */
             tag?: string;
-            /** @description Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and *\/ads/ a part of all sites. Parts only work without encryption */
+            /** @description Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and *\/ads/ a part of all sites. Parts only work without encryption. The name of a domain list object works too */
             blockSites?: string[];
             /** @description Endings of files that the proxy does not fetch, such as exe. Earlier way to write block-file-type, which also looks at the content. Works for FTP and for web pages without encryption */
             blockFiles?: string[];
@@ -13783,11 +13785,11 @@ export interface components {
              * @enum {string}
              */
             onFailure: "allow" | "deny";
-            /** @description Sites whose files are not scanned. example.com includes every name below it */
+            /** @description Sites whose files are not scanned. example.com includes every name below it. The name of a domain list object works too */
             exceptHosts?: string[];
             /** @description File type objects that are not scanned, such as large disk images. The content decides where it is known, and otherwise the name */
             exceptFileTypes?: string[];
-            /** @description Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080 */
+            /** @description Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080. The name of a service object with TCP ports works too */
             ports?: string[];
         };
         /**
@@ -14374,9 +14376,9 @@ export interface components {
             description?: string;
             /** @description Kinds of websites to block. The firewall downloads the lists and keeps them up to date */
             categories?: components["schemas"]["WebCategoryName"][];
-            /** @description Websites to block, such as example.com. Names below them count too */
+            /** @description Websites to block, such as example.com. Names below them count too. The name of a domain list object works too */
             block?: string[];
-            /** @description Websites that are never blocked, also when a category or a name in block has them. Names below them count too */
+            /** @description Websites that are never blocked, also when a category or a name in block has them. Names below them count too. The name of a domain list object works too */
             allow?: string[];
             /** @description Block every website that is not in allow */
             onlyAllowed?: boolean;
@@ -14394,6 +14396,16 @@ export interface components {
             /** @description File extensions without the dot, such as exe or tar.gz. Where the content can be read, a file counts by what it really is, whatever its name says */
             extensions?: string[];
             /** @description Other file type objects that belong to this one, for a group */
+            members?: string[];
+        };
+        DomainList: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Domains such as example.com. Each includes every name below it */
+            domains?: string[];
+            /** @description Other domain list objects that belong to this one, for a group */
             members?: string[];
         };
         /** @enum {string} */
@@ -14473,7 +14485,7 @@ export interface components {
             enabled?: boolean;
             /** @description Own authority that signs for opened connections, such as one of your company that devices trust already. Empty means one that the firewall makes */
             authority?: string;
-            /** @description Sites that are never decrypted or checked. example.com includes every name below it */
+            /** @description Sites that are never decrypted or checked. example.com includes every name below it. The name of a domain list object works too */
             exceptHosts?: string[];
             /** @description Address objects whose traffic is never decrypted or checked, as sender or receiver. For devices that cannot trust the certificate of this firewall */
             exceptAddresses?: string[];
@@ -14485,7 +14497,7 @@ export interface components {
              * @enum {string}
              */
             onFailure: "allow" | "deny";
-            /** @description Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443 */
+            /** @description Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443. The name of a service object with TCP ports works too */
             ports?: string[];
         };
         IpsSource: {
@@ -14762,7 +14774,7 @@ export interface components {
              * @enum {string}
              */
             answer: "no-address" | "no-such-name" | "refused";
-            /** @description Domains that are never blocked */
+            /** @description Domains that are never blocked. The name of a domain list object works too */
             allow?: string[];
             safeSearch?: components["schemas"]["SafeSearch"];
             /** @description Kinds of sites to block */
@@ -14865,7 +14877,7 @@ export interface components {
              * @default 24
              */
             hours: number;
-            /** @description Domains whose questions are never suspicious */
+            /** @description Domains whose questions are never suspicious. The name of a domain list object works too */
             ignore?: string[];
         };
         /** @description Make search engines leave out explicit results */
@@ -14927,7 +14939,7 @@ export interface components {
             categories?: string[];
             /** @description Your own lists that count for it. Only these count for its devices */
             lists?: string[];
-            /** @description Domains that are not blocked for it, besides those for everyone */
+            /** @description Domains that are not blocked for it, besides those for everyone. The name of a domain list object works too */
             allow?: string[];
             safeSearch?: components["schemas"]["SafeSearch"];
         };

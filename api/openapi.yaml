@@ -8150,6 +8150,12 @@ components:
           x-cli-key: name
           description: Your own file type objects, next to those that every firewall has. The proxy, policies, malware scanning and reverse proxies name them
           items: { $ref: '#/components/schemas/FileType' }
+        domainLists:
+          type: array
+          x-cli-name: domain-list
+          x-cli-key: name
+          description: Domain list objects. The proxy, web filters, the DNS filter, SSL inspection and malware scanning take their names next to typed domains
+          items: { $ref: '#/components/schemas/DomainList' }
         containers:
           type: array
           x-cli-name: container
@@ -8745,7 +8751,8 @@ components:
         blockSites:
           type: array
           x-cli-name: block-site
-          description: 'Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and */ads/ a part of all sites. Parts only work without encryption'
+          x-ref: [domainLists]
+          description: 'Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and */ads/ a part of all sites. Parts only work without encryption. The name of a domain list object works too'
           items: { type: string }
         blockFiles:
           type: array
@@ -12846,7 +12853,8 @@ components:
         exceptHosts:
           type: array
           x-cli-name: except-host
-          description: 'Sites whose files are not scanned. example.com includes every name below it'
+          x-ref: [domainLists]
+          description: 'Sites whose files are not scanned. example.com includes every name below it. The name of a domain list object works too'
           items: { type: string }
         exceptFileTypes:
           type: array
@@ -12857,7 +12865,8 @@ components:
         ports:
           type: array
           x-cli-name: port
-          description: Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080
+          x-ref: [services]
+          description: 'Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080. The name of a service object with TCP ports works too'
           items: { type: string }
     Quarantine:
       type: object
@@ -13430,12 +13439,14 @@ components:
         block:
           type: array
           x-cli-name: block
-          description: Websites to block, such as example.com. Names below them count too
+          x-ref: [domainLists]
+          description: 'Websites to block, such as example.com. Names below them count too. The name of a domain list object works too'
           items: { type: string }
         allow:
           type: array
           x-cli-name: allow
-          description: Websites that are never blocked, also when a category or a name in block has them. Names below them count too
+          x-ref: [domainLists]
+          description: 'Websites that are never blocked, also when a category or a name in block has them. Names below them count too. The name of a domain list object works too'
           items: { type: string }
         onlyAllowed: { type: boolean, x-cli-name: only-allowed, description: Block every website that is not in allow }
         unnamed:
@@ -13459,6 +13470,24 @@ components:
           x-cli-name: member
           x-ref: [fileTypes]
           description: Other file type objects that belong to this one, for a group
+          items: { type: string }
+    DomainList:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        domains:
+          type: array
+          x-cli-name: domain
+          description: 'Domains such as example.com. Each includes every name below it'
+          items: { type: string }
+        members:
+          type: array
+          x-cli-name: member
+          x-ref: [domainLists]
+          description: Other domain list objects that belong to this one, for a group
           items: { type: string }
     WebCategoryName:
       type: string
@@ -13564,7 +13593,8 @@ components:
         exceptHosts:
           type: array
           x-cli-name: except-host
-          description: 'Sites that are never decrypted or checked. example.com includes every name below it'
+          x-ref: [domainLists]
+          description: 'Sites that are never decrypted or checked. example.com includes every name below it. The name of a domain list object works too'
           items: { type: string }
         exceptAddresses:
           type: array
@@ -13582,7 +13612,8 @@ components:
         ports:
           type: array
           x-cli-name: port
-          description: Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443
+          x-ref: [services]
+          description: 'Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443. The name of a service object with TCP ports works too'
           items: { type: string }
     IpsSource:
       type: object
@@ -13821,7 +13852,8 @@ components:
           description: Answer for a blocked name. Empty means no-address
         allow:
           type: array
-          description: Domains that are never blocked
+          x-ref: [domainLists]
+          description: 'Domains that are never blocked. The name of a domain list object works too'
           items: { type: string }
         safeSearch: { $ref: '#/components/schemas/SafeSearch' }
         categories:
@@ -13948,7 +13980,8 @@ components:
         hours: { type: integer, default: 24, description: Hours that a domain stays stopped after the last such question }
         ignore:
           type: array
-          description: Domains whose questions are never suspicious
+          x-ref: [domainLists]
+          description: 'Domains whose questions are never suspicious. The name of a domain list object works too'
           items: { type: string }
     SafeSearch:
       type: object
@@ -14019,7 +14052,8 @@ components:
           items: { type: string }
         allow:
           type: array
-          description: 'Domains that are not blocked for it, besides those for everyone'
+          x-ref: [domainLists]
+          description: 'Domains that are not blocked for it, besides those for everyone. The name of a domain list object works too'
           items: { type: string }
         safeSearch: { $ref: '#/components/schemas/SafeSearch' }
     DnsRewrite:

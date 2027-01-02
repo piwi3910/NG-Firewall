@@ -227,6 +227,9 @@ func (v *checker) zonesInVrf() map[string]bool {
 func (v *checker) portRanges(list, where []string) (ports [][2]int) {
 	for _, p := range list {
 		from, to, err := PortRange(p)
+		if nameRE.MatchString(p) {
+			_, err = tcpPorts(v.c, p) // the others are ports by now
+		}
 		if err != nil {
 			v.add(where, "%v", err)
 			continue

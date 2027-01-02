@@ -6,6 +6,7 @@ import { client, type Config, samePath, take, useAction, useDraft, useEdit, useR
 import { CollectionPage, Words } from "../collection";
 import { Feature, turn } from "../feature";
 import type { Field, Item } from "../form";
+import { domainLists } from "../known";
 import { Making, making } from "../making";
 import { fixedObjects } from "../objects";
 import type { components } from "../schema";
@@ -318,7 +319,7 @@ const suspicious: Field[] = [
     help: texts.suspiciousAction,
   },
   { key: "suspicious.hours", label: "Block duration (hours)", type: "number", placeholder: "24", help: texts.suspiciousHours, show: (i) => i["suspicious.action"] === "block" },
-  { key: "suspicious.ignore", label: "Detection exceptions", type: "list", placeholder: "example.com", help: texts.suspiciousIgnore, show: (i) => i["suspicious.action"] !== "off" },
+  { key: "suspicious.ignore", label: "Detection exceptions", type: "list", placeholder: "example.com", options: domainLists, help: texts.suspiciousIgnore, show: (i) => i["suspicious.action"] !== "off" },
 ];
 
 /** Devices that no list would find. */
@@ -371,7 +372,7 @@ function Finds() {
 }
 
 const exceptions: Field[] = [
-  { key: "allow", label: "Never block", type: "list", placeholder: "example.com", help: texts.allow },
+  { key: "allow", label: "Never block", type: "list", placeholder: "example.com", options: domainLists, help: texts.allow },
   {
     key: "answer",
     label: "Block response", help: texts.answer,
@@ -566,7 +567,7 @@ export function DnsGroups() {
           help: texts.categories,
         },
         { key: "lists", label: "Custom lists", help: texts.lists, type: "list", only: true, any: "None", options: ownLists },
-        { key: "allow", label: "Never block", type: "list", placeholder: "example.com", help: texts.allow2 },
+        { key: "allow", label: "Never block", type: "list", placeholder: "example.com", options: domainLists, help: texts.allow2 },
         ...safeSearch,
       ]}
     >

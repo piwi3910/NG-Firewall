@@ -3537,7 +3537,8 @@ def t_decrypt():
     policy = {"from": "inside", "to": "outside", "action": "allow", "ips": "block", "decrypt": True, "log": True}
     def f(c):
         c["ips"] = {"enabled": True, "sources": [{"name": "test", "url": "http://127.0.0.1:8097/test.rules"}]}
-        c["decryption"] = {"enabled": True, "exceptHosts": ["private.test"]}
+        c["domainLists"] = [{"name": "private", "domains": ["private.test"]}, {"name": "outer", "members": ["private"]}]
+        c["decryption"] = {"enabled": True, "exceptHosts": ["outer"], "ports": ["https", "8443"]}
         c["addresses"] += [{"name": "eight", "type": "static", "values": [eight]}, {"name": "me", "type": "static", "values": ["192.168.1.10"]}]
         c["policies"][:0] = [{"name": "plain", "from": "inside", "to": "outside", "destinations": ["eight"], "action": "allow"}, {**policy, "name": "open"}]
     commit(f)
@@ -3644,7 +3645,7 @@ def t_decrypt():
         def undo(c):
             c["policies"] = [p for p in c["policies"] if p["name"] not in ("plain", "open", "no-secret", "rest")]
             c["addresses"] = [a for a in c["addresses"] if a["name"] not in ("eight", "me")]
-            c["ips"] = c["decryption"] = c["apps"] = None
+            c["ips"] = c["decryption"] = c["apps"] = c["domainLists"] = None
         commit(undo)
     assert "5310" not in sh("ip rule", "fw").stdout, "the proxy left its routes"
 
@@ -3792,13 +3793,15 @@ def t_antivirus():
     mine = [spawn([sys.executable, "-c", web, p], "wan", f"files-{p}") for p in ("8081", "443")]
     wait(lambda: reaches("fw", seven, 8081) and reaches("fw", seven, 443), "the web servers", 30)
     def f(c):
-        c["antivirus"] = {"enabled": True, "ports": ["80", "8081"]}
-        c["decryption"] = {"enabled": True}
+        c["services"].append({"name": "test-web", "protocol": "tcp", "ports": ["8081"]})
+        c["antivirus"] = {"enabled": True, "ports": ["http", "test-web"]}
+        c["decryption"] = {"enabled": True, "ports": ["https"]}
         c["addresses"].append({"name": "eight", "type": "static", "values": [eight]})
         c["policies"][:0] = [{"name": "plain", "from": "inside", "to": "outside", "destinations": ["eight"], "action": "allow"},
                              {"name": "scan", "from": "inside", "to": "outside", "action": "allow", "tls": "open", "antivirus": "block", "webFilter": "kids", "blockFileTypes": ["setups"], "log": True}]
         c["fileTypes"] = [{"name": "setups", "members": ["windows-programs"]}]
-        c["webFilters"] = [{"name": "kids", "block": ["casino.example"]}]
+        c["domainLists"] = [{"name": "gambling", "domains": ["casino.example"]}]
+        c["webFilters"] = [{"name": "kids", "block": ["gambling"]}]
     def get(name, a=seven, tls=False, more=""):
         """The status, and what arrived."""
         at = f"[{a}]" if ":" in a else a
@@ -3889,7 +3892,8 @@ def t_antivirus():
         def undo(c):
             c["policies"] = [p for p in c["policies"] if p["name"] not in ("plain", "scan")]
             c["addresses"] = [a for a in c["addresses"] if a["name"] != "eight"]
-            c["antivirus"] = c["decryption"] = c["webFilters"] = None
+            c["services"] = [s for s in c["services"] if s["name"] != "test-web"]
+            c["antivirus"] = c["decryption"] = c["webFilters"] = c["domainLists"] = None
         if any(p["name"] == "scan" for p in api("GET", "/config/running")["policies"]):
             commit(undo)
     assert not os.path.exists(f"{tmp}/root/etc/kvguard/generated/decrypt.json") and not api("GET", "/status/antivirus")["active"]
@@ -4126,13 +4130,14 @@ def t_proxy():
     wait(lambda: reaches("fw", seven, 8081) and reaches("fw", seven, 21), "the servers", 30)
     def f(c):
         c["reporting"] = {"enabled": True}  # puts people and zones in the log
-        c["proxy"] = {"enabled": True, "from": ["inside"], "announce": True, "blockSites": ["bad.test"], "blockFiles": ["exe"], "tag": "proxied"}
+        c["proxy"] = {"enabled": True, "from": ["inside"], "announce": True, "blockSites": ["refused"], "blockFiles": ["exe"], "tag": "proxied"}
         c["tags"] = (c.get("tags") or []) + [{"name": "proxied", "number": 77}]
         c["dns"]["hosts"] += [{"name": "web.test", "address": seven}, {"name": "bad.test", "address": seven}, {"name": "eight.test", "address": eight}, {"name": "casino.test", "address": seven}]
         c["dns"]["hosts"] += [{"name": n + ".test", "address": seven} for n in ("news", "game", "chat")]
         c["apps"] = [{"name": n, "domains": [n + ".test"]} for n in ("game", "chat")]
         c["addresses"] += [{"name": "p-eight", "type": "static", "values": [eight]}]
-        c["webFilters"] = [{"name": "kids", "block": ["casino.test"]}, {"name": "everybody", "block": ["news.test"]}]
+        c["webFilters"] = [{"name": "kids", "block": ["casino.test"]}, {"name": "everybody", "block": ["papers"]}]
+        c["domainLists"] = [{"name": "refused", "domains": ["bad.test"]}, {"name": "papers", "domains": ["news.test"]}]
         c["policies"][:0] = [{"name": "p-no-eight", "from": "inside", "to": "outside", "destinations": ["p-eight"], "action": "deny", "log": True},
                              {"name": "p-no-chat", "from": "inside", "to": "outside", "apps": ["chat"], "action": "deny", "log": True},
                              {"name": "p-web", "from": "inside", "to": "outside", "action": "allow", "webFilter": "kids", "log": True}]

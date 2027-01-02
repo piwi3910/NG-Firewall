@@ -36,11 +36,12 @@ func keysOf(l []api.Problem) []string {
 }
 
 // judge parts what c lacks into what is new, which refuses c, and what may
-// stay. Known has the keys of what came with a loaded configuration.
+// stay. A domain list that is gone but still named refuses c too. Known has the keys of what came with a loaded configuration.
 func (e *Engine) judge(c model.Config, known []string) (refused, missing []api.Problem) {
+	refused = model.LeftDomains(e.running.Config, c)
 	all := e.lacks(c)
 	if len(all) == 0 {
-		return nil, nil
+		return refused, nil
 	}
 	known = append(keysOf(e.lacks(e.running.Config)), known...)
 	for _, p := range all {

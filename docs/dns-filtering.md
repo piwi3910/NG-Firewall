@@ -93,6 +93,7 @@ device off as well, add a [quarantine rule](quarantine.md#rules) with the trigge
 
     **Protection › DNS filtering**, part **DGA and DNS tunneling detection**: choose what happens, then **Save to draft** and commit. The devices that were
     found are listed below it. **Detection exceptions** is for a program that you know.
+    It takes domains and [domain lists](domain-lists.md), and so does **Never block**.
 
     ![Suspicious questions](images/gui/dns-filtering/dns-filtering~dga-and-dns-tunneling-detection.png)
 
