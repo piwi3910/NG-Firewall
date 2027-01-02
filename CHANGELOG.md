@@ -4,6 +4,20 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.3.3](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.3.3), 2027-01-02
+
+The web interface is denser: all pages have one layout with less scrolling, and buttons, switches and fields have one height. It uses the usual technical terms. Explanations are behind a question mark, which also opens with F1 and links to the documentation. The page Policies has a map of the zones that shows what is allowed between them. The light theme is the default, and you can still choose the dark one. System > API documents every request, and you can send them from there.
+
+- One dense layout for all pages ([#222](https://github.com/azrtydxb/Kuvryn-Guard/pull/222))
+- Policies page with a map of zones, colours and icons ([#226](https://github.com/azrtydxb/Kuvryn-Guard/pull/226))
+- Explanations behind a question mark, with links into the documentation ([#229](https://github.com/azrtydxb/Kuvryn-Guard/pull/229))
+- Technical terms instead of plain descriptions in the web interface ([#233](https://github.com/azrtydxb/Kuvryn-Guard/pull/233))
+- Usual words on buttons, such as Refresh and Import ([#225](https://github.com/azrtydxb/Kuvryn-Guard/pull/225))
+- API documentation in the web interface, with requests you can send ([#231](https://github.com/azrtydxb/Kuvryn-Guard/pull/231))
+- Light theme by default ([#227](https://github.com/azrtydxb/Kuvryn-Guard/pull/227))
+- Give controls next to each other the same height ([#228](https://github.com/azrtydxb/Kuvryn-Guard/pull/228))
+- Show whose logos are in the app catalogue ([#221](https://github.com/azrtydxb/Kuvryn-Guard/pull/221))
+
 ## [0.3.2](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.3.2), 2027-01-02
 
 The network map opens a switch or an access point with a plus and shows the devices on it. Live traffic has room for the connections, lists devices on a shared port, and hides what the firewall says to itself until you switch it on. The pages of the web interface have shorter texts and fewer headers. The assistant lies over the page instead of making it narrower, and a click on the page puts it away. The add-on for Splunk knows the entries again.
