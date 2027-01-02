@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
-	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 const (
@@ -45,6 +44,17 @@ type service struct {
 	// refused are the bridges that the kernel keeps to itself, by number, so that it is not
 	// asked again and again: each time the ports start from nothing.
 	refused map[string]string
+}
+
+// The model of the configuration has these too, but this program must not contain it. It takes
+// a third of a second to start, and seconds when packets in a loop keep all processors busy.
+func ptr[T any](v T) *T { return &v }
+
+func value[T any](p *T) (v T) {
+	if p != nil {
+		v = *p
+	}
+	return v
 }
 
 func call(name string, args ...string) ([]byte, error) {
@@ -336,7 +346,7 @@ func (s *service) keep(b Bridge) (api.SpanningTreeStatus, error) {
 	}
 	slices.SortFunc(out.Ports, func(a, b api.SpanningTreePort) int { return strings.Compare(a.Name, b.Name) })
 	if err != nil {
-		out.Error = model.Ptr(err.Error())
+		out.Error = ptr(err.Error())
 	}
 	return out, nil
 }
@@ -394,7 +404,7 @@ func (s *service) take(b Bridge) error {
 		}
 	}
 	var l []map[string]string
-	if err := s.ask(&l, "showbridge", b.Name); err == nil && len(l) == 1 && l[0]["stp-enabled"] == "yes" {
+	if err := s.ask(&l, "showbridge", b.Name); err == nil && len(l) == 1 {
 		return nil
 	}
 	_, err := s.mstpctl("addbridge", b.Name)
@@ -430,7 +440,7 @@ func (s *service) guard(b Bridge, p map[string]string) api.SpanningTreePort {
 	}
 	if was {
 		out.State = api.SpanningTreePortStateGuarded
-		out.Until = model.Ptr(since.Add(s.shutFor).UTC().Truncate(time.Second))
+		out.Until = ptr(since.Add(s.shutFor).UTC().Truncate(time.Second))
 	}
 	return out
 }
@@ -454,7 +464,7 @@ func bridgeID(s string) *string {
 	if err1 != nil || err2 != nil {
 		return nil
 	}
-	return model.Ptr(fmt.Sprintf("%d/%s", a*4096+b, strings.ToLower(l[2])))
+	return ptr(fmt.Sprintf("%d/%s", a*4096+b, strings.ToLower(l[2])))
 }
 
 func describe(b Bridge, now map[string]string, at time.Time) api.SpanningTreeStatus {
@@ -463,8 +473,8 @@ func describe(b Bridge, now map[string]string, at time.Time) api.SpanningTreeSta
 	if port, _, _ := strings.Cut(now["root-port"], " "); port != "" {
 		out.RootPort = &port
 	}
-	if n := number(now["time-since-topology-change"]); n != nil && model.Int(out.TopologyChanges) > 0 {
-		out.LastChange = model.Ptr(at.Add(-time.Duration(*n) * time.Second).UTC().Truncate(time.Second))
+	if n := number(now["time-since-topology-change"]); n != nil && value(out.TopologyChanges) > 0 {
+		out.LastChange = ptr(at.Add(-time.Duration(*n) * time.Second).UTC().Truncate(time.Second))
 		// Of the last two, the first is the newest.
 		for _, k := range []string{"topology-change-port", "last-topology-change-port"} {
 			if p := now[k]; p != "" && p != "None" && out.LastChangePort == nil {
@@ -503,7 +513,7 @@ func port(p map[string]string) api.SpanningTreePort {
 	if out.Role != api.SpanningTreePortRoleDisabled {
 		out.DesignatedBridge = bridgeID(p["designated-bridge"])
 		if !out.Edge {
-			out.Neighbor = model.Ptr(map[bool]api.SpanningTreePortNeighbor{true: api.SpanningTreePortNeighborRstp, false: api.SpanningTreePortNeighborStp}[p["send-rstp"] == "yes"])
+			out.Neighbor = ptr(map[bool]api.SpanningTreePortNeighbor{true: api.SpanningTreePortNeighborRstp, false: api.SpanningTreePortNeighborStp}[p["send-rstp"] == "yes"])
 		}
 	}
 	return out
@@ -512,7 +522,7 @@ func port(p map[string]string) api.SpanningTreePort {
 // byKernel describes a bridge whose tree the kernel makes itself.
 func (s *service) byKernel(b Bridge) api.SpanningTreeStatus {
 	out := api.SpanningTreeStatus{Bridge: b.Name, Protocol: api.SpanningTreeStatusProtocolStp, Ports: []api.SpanningTreePort{},
-		Error: model.Ptr("This bridge uses STP of the kernel until the firewall restarts. STP takes seconds for a change and has no guards")}
+		Error: ptr("This bridge uses STP of the kernel until the firewall restarts. STP takes seconds for a change and has no guards")}
 	root := s.of(b.Name, "bridge/root_id")
 	out.Root = root == s.of(b.Name, "bridge/bridge_id")
 	for _, p := range entries(filepath.Join(s.sys, b.Name, "brif")) {
@@ -528,7 +538,7 @@ func (s *service) byKernel(b Bridge) api.SpanningTreeStatus {
 			x.Role = api.SpanningTreePortRoleAlternate
 		}
 		if x.State != api.SpanningTreePortStateDisabled && s.of(p, "brport/port_no") == "0x"+strconv.FormatUint(rootPort(s.of(b.Name, "bridge/root_port")), 16) {
-			x.Role, out.RootPort = api.SpanningTreePortRoleRoot, model.Ptr(p)
+			x.Role, out.RootPort = api.SpanningTreePortRoleRoot, ptr(p)
 		}
 		out.Ports = append(out.Ports, x)
 	}
@@ -543,14 +553,14 @@ func rootPort(s string) uint64 {
 // tell writes to the log what changed.
 func (s *service) tell(x api.SpanningTreeStatus) {
 	was, known := s.before[x.Bridge]
-	if e := model.Str(x.Error); e != "" && e != model.Str(was.Error) {
+	if e := value(x.Error); e != "" && e != value(was.Error) {
 		fmt.Printf("%s: %s\n", x.Bridge, e)
 	}
-	if r := model.Str(x.RootId); r != "" && (!known || r != model.Str(was.RootId)) {
+	if r := value(x.RootId); r != "" && (!known || r != value(was.RootId)) {
 		if x.Root {
 			fmt.Printf("%s: this firewall is the root bridge\n", x.Bridge)
 		} else {
-			fmt.Printf("%s: the root bridge is %s, through port %s\n", x.Bridge, r, model.Str(x.RootPort))
+			fmt.Printf("%s: the root bridge is %s, through port %s\n", x.Bridge, r, value(x.RootPort))
 		}
 	}
 	for _, p := range x.Ports {
