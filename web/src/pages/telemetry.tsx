@@ -285,7 +285,7 @@ export function TelemetryPage() {
         <Panel title="Prometheus">
           <div className="space-y-3 p-4 text-sm">
             <p>Prometheus and programs like it can collect the measurements themselves, from a zone with https access:</p>
-            <p className="font-mono break-all">{scope.kind === "own" ? window.location.origin : "https://<firewall>"}/api/v1/metrics</p>
+            <p className="font-mono break-all">{scope.kind === "own" ? window.location.origin : "https://<firewall>:4443"}/api/v1/metrics</p>
             <p className="text-soft">They need an API token. Make one on the page Your account with the role metrics, which can read nothing else.</p>
           </div>
         </Panel>

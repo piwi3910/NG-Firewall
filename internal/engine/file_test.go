@@ -195,3 +195,34 @@ func TestFromBeforeEntriesHadAUuid(t *testing.T) {
 		t.Errorf("%d versions, changes %+v", len(h), d.Changes)
 	}
 }
+
+// An update must not lock anyone out whose firewall uses the new port of the web
+// interface for something else.
+func TestOldConfigurationKeepsPort443(t *testing.T) {
+	dir := t.TempDir()
+	e := open(t, dir, &fakeSystem{})
+	c, v := e.Running()
+	if model.WebPort(c) != 4443 {
+		t.Fatalf("a new firewall has port %d", model.WebPort(c))
+	}
+	// As the earlier software left it: something on 4443, and no word about a port.
+	c.DestinationNat = append(c.DestinationNat, api.DestinationNat{Name: "nas", From: "inside", Protocol: "tcp", Port: "4443", Target: "192.168.1.9"})
+	model.Modernize(&c)
+	if err := errors.Join(e.writeVersion(version{Version: v.Version, Config: c}), e.writeFile(c), e.saveDraft(c)); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckFile(dir); err != nil {
+		t.Errorf("the update would be refused: %v", err)
+	}
+	e = open(t, dir, &fakeSystem{})
+	c, _ = e.Running()
+	if model.WebPort(c) != 443 || len(c.Policies) != 2 {
+		t.Errorf("port %d, %+v", model.WebPort(c), c.Policies)
+	}
+	if d := e.Draft(); len(d.Changes)+len(d.Problems) != 0 {
+		t.Errorf("draft %+v %+v", d.Changes, d.Problems)
+	}
+	if h := must(e.History()); len(h) != 1 {
+		t.Errorf("the file made a version: %+v", h)
+	}
+}

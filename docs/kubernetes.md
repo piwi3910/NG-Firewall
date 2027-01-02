@@ -55,11 +55,14 @@ trust already, leave out `ca.crt` and `server-name`.
 ```
 kubectl apply -f operator/deploy/namespace.yaml
 kubectl -n kvguard-operator create secret generic firewall \
-  --from-literal=url=https://192.168.1.1 \
+  --from-literal=url=https://192.168.1.1:4443 \
   --from-literal=token=... \
   --from-file=ca.crt=ca.crt --from-literal=server-name=kvguard
 kubectl apply -k operator/deploy
 ```
+
+The operator needs the [port of the API](install.md#port-of-the-web-interface-and-api) in the address. One from before that port existed stops
+at port 443 until you update it or add the port.
 
 A changed secret is used within a minute or two, without a restart.
 

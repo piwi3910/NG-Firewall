@@ -128,7 +128,7 @@ def t_install():
     sh(f"docker exec {K3S} sed -i 's|newName:.*|newName: docker.io/library/{name}|; s|newTag:.*|newTag: {tag}|' /tmp/deploy/kustomization.yaml")
     kubectl("apply -f /tmp/deploy/namespace.yaml")
     sh(f"openssl x509 -in {state}/state/web.pem | docker exec -i {K3S} sh -c 'cat >/tmp/ca.crt'")
-    kubectl(f"-n kvguard-operator create secret generic firewall --from-literal=url=https://{fw_ip} --from-literal=token={token} "
+    kubectl(f"-n kvguard-operator create secret generic firewall --from-literal=url=https://{fw_ip}:4443 --from-literal=token={token} "
             "--from-literal=server-name=kvguard --from-file=ca.crt=/tmp/ca.crt")
     kubectl("apply -k /tmp/deploy")
     kubectl("-n kvguard-operator rollout status deployment kvguard-operator --timeout=60s")
@@ -224,7 +224,7 @@ def t_gateways():
 def t_token():
     "the token of the operator cannot change the configuration"
     t = kubectl("-n kvguard-operator get secret firewall -o jsonpath='{.data.token}' | base64 -d")
-    code = lambda m, p: sh(f"curl -sk -o /dev/null -w '%{{http_code}}' -X {m} -H 'Authorization: Bearer {t}' https://{fw_ip}/api/v1{p}")
+    code = lambda m, p: sh(f"curl -sk -o /dev/null -w '%{{http_code}}' -X {m} -H 'Authorization: Bearer {t}' https://{fw_ip}:4443/api/v1{p}")
     assert code("GET", "/objects") == "200"
     assert code("GET", "/config/running") == "403" and code("DELETE", "/config/draft") == "403"
 

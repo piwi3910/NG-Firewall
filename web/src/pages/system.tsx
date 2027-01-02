@@ -4,6 +4,7 @@ import { type Field, flatten, Input, type Item, unflatten, same } from "../form"
 import { Lines, wholeLine } from "../lines";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
+import { usualPort } from "../webport";
 
 export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "companyAccounts" | "watchdog" | "workloadBackup"; title: string; about?: string; fields: Field[] };
 
@@ -94,6 +95,16 @@ const sections: Part[] = [
         none: "Self-signed",
         options: certificates,
         help: "Browsers warn about a certificate that the firewall made itself. Add your own on the page Certificates",
+      },
+      {
+        key: "webPort",
+        label: "HTTPS port of the web interface and API",
+        type: "number",
+        placeholder: String(usualPort),
+        help: {
+          doc: "install#port-of-the-web-interface-and-api",
+          text: "TCP port of the web interface and the API in every zone with management access.\n\n- Ports 80 and 443 stay free for published services, the SSL VPN portal and OpenVPN\n- As long as nothing is published on port 443, it redirects to this port\n- API clients, Prometheus and the Kubernetes operator need the address with the port",
+        },
       },
     ],
   },

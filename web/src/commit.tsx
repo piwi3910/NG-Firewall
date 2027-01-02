@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { type Change, type Problem, client, take, useAction, useRights, useStatus, useWholeDraft } from "./api";
 import { useSecurityCheck } from "./pages/securitycheck";
+import { scope } from "./scope";
 import { Button, Check, Dialog, Notice, when } from "./ui";
+import { moved as movedTo, usualPort, webOrigin } from "./webport";
 
 const signs = { added: "+", removed: "−", changed: "~", renamed: "~", moved: "↕" };
 const colors = { added: "text-good", removed: "text-bad", changed: "text-warn", renamed: "text-warn", moved: "text-warn" };
@@ -42,6 +44,26 @@ function movesTo(changes: Change[]): string | undefined {
   return list(c.after).find((a) => /^[\d.]+$/.test(a)) ?? "";
 }
 
+/** The port of the web interface after a commit that changes it. */
+function newPort(changes: Change[]): number | undefined {
+  const c = changes.find((x) => x.path[0] === "system" && x.path[1] === "webPort");
+  return c && Number(c.after ?? usualPort);
+}
+
+const portNow = () => take(client.GET("/config/running")).then((c) => c.system.webPort ?? usualPort);
+
+/** Does something that can move the web interface to another port, and goes there with it. */
+async function following<T>(act: () => Promise<T>): Promise<T> {
+  if (scope.kind !== "own") return act();
+  const was = await portNow().catch(() => undefined);
+  const done = await act();
+  // The open connection stays, so this still gets an answer.
+  const now = await portNow().catch(() => was);
+  const to = was && now && movedTo(window.location, was, now);
+  if (to) setTimeout(() => window.location.assign(to), 1500);
+  return done;
+}
+
 /** Settings that stay, for hardware that is not there. */
 export function Missing({ list }: { list: Problem[] }) {
   if (list.length === 0) return null;
@@ -62,6 +84,7 @@ export function Missing({ list }: { list: Problem[] }) {
 /** What stands in the way of a commit, and what it does to this page. */
 function Before({ changes, problems, missing = [] }: { changes: Change[]; problems: Problem[]; /** Settings without hardware that may stay. */ missing?: Problem[] }) {
   const next = movesTo(changes);
+  const port = newPort(changes);
   return (
     <>
         {problems.length > 0 && (
@@ -81,9 +104,12 @@ function Before({ changes, problems, missing = [] }: { changes: Change[]; proble
           <Notice tone="warn">
             <p>
               This page uses an address that the firewall gives up. After the commit, disconnect your computer from the network and connect it again, so it gets a new address.
-              {next && ` Then open https://${next}, sign in and choose “Keep the change”.`}
+              {next && ` Then open ${webOrigin(next, port ?? (Number(window.location.port) || 443))}, sign in and choose “Keep the change”.`}
             </p>
           </Notice>
+        )}
+        {port !== undefined && next === undefined && scope.kind === "own" && (
+          <Notice tone="warn">After the commit, the web interface and API answer on TCP port {port}. This page goes to {webOrigin(window.location.hostname, port)}. API clients need the new port.</Notice>
         )}
     </>
   );
@@ -136,7 +162,7 @@ function Review({ onClose }: { onClose: () => void }) {
   const [terms, setTerms] = useState(usual);
   // Commit what was reviewed, not what someone else changed meanwhile.
   const [seen, setSeen] = useState(draft.data);
-  const commit = useAction(() => take(client.POST("/config/commit", { body: { revision: seen?.revision ?? 0, ...sent(terms) } })));
+  const commit = useAction(() => following(() => take(client.POST("/config/commit", { body: { revision: seen?.revision ?? 0, ...sent(terms) } }))));
   const discard = useAction(() => take(client.DELETE("/config/draft")));
   if (!seen) return null;
   const moved = draft.data && draft.data.revision !== seen.revision;
@@ -181,7 +207,7 @@ export function GoBack({ version, onClose }: { version: number; onClose: () => v
   const draft = useWholeDraft();
   const status = useStatus();
   const [terms, setTerms] = useState(usual);
-  const restore = useAction(() => take(client.POST("/config/history/{version}/restore", { params: { path: { version } }, body: { revision: draft.data?.revision ?? 0, ...sent(terms) } })));
+  const restore = useAction(() => following(() => take(client.POST("/config/history/{version}/restore", { params: { path: { version } }, body: { revision: draft.data?.revision ?? 0, ...sent(terms) } }))));
   const load = useAction(() => take(client.POST("/config/draft/load", { body: { version } })));
   const failed = restore.error ?? load.error ?? d.error ?? draft.error;
   const to = d.data?.restore;
@@ -269,7 +295,7 @@ export function CommitBar() {
   const { operate } = useRights();
   const [open, setOpen] = useState(false);
   const confirm = useAction(() => take(client.POST("/config/confirm")));
-  const back = useAction(() => take(client.DELETE("/config/confirm")));
+  const back = useAction(() => following(() => take(client.DELETE("/config/confirm"))));
   const until = status.data?.version.confirmBy;
   const n = draft.data?.changes.length ?? 0;
   const bad = draft.data?.problems.length ?? 0;

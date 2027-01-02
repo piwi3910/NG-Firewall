@@ -699,6 +699,7 @@ func (m *Manager) Join(ctx context.Context, user, text string) error {
 		return err
 	}
 	model.Modernize(&in.Config)
+	model.KeepWebPort(&in.Config)
 	m.applying.Lock()
 	defer m.applying.Unlock()
 	_, err = m.engine.Take(ctx, user, "Joined the cluster", 0, func(c *model.Config) error {

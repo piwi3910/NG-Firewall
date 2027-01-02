@@ -1,7 +1,7 @@
 # API
 
 Everything the web interface and the command line do goes through one HTTP API, below
-`https://<firewall>/api/v1`.
+`https://<firewall>:4443/api/v1`.
 
 Every firewall has the documentation of its own version, under **System › API** in the web interface. It works without
 internet:
@@ -44,8 +44,8 @@ from `/var/lib/kvguard/web.pem` as root, or give the web interface a
 [certificate](certificates.md) that computers trust.
 
 ```
-curl --cacert fw.pem --resolve kvguard:443:192.168.1.1 \
-  -H "Authorization: Bearer $KVGUARD_TOKEN" https://kvguard/api/v1/status
+curl --cacert fw.pem --resolve kvguard:4443:192.168.1.1 \
+  -H "Authorization: Bearer $KVGUARD_TOKEN" https://kvguard:4443/api/v1/status
 ```
 
 ## Change the configuration

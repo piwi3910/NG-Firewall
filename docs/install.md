@@ -101,7 +101,7 @@ numbers often do not follow the names. The login screen shows the address of the
 
 ## 5. First sign-in
 
-1. Open `https://192.168.1.1`. The browser warns, because the firewall made its certificate
+1. Open `https://192.168.1.1:4443`. The browser warns, because the firewall made its certificate
    itself. Go on anyway.
 2. Type the **setup code** from the login screen of the firewall, and choose a password of at
    least 10 characters for `admin`.
@@ -134,6 +134,31 @@ The command line is there too: `ssh admin@192.168.1.1`, or sign in as `admin` at
 Before you unplug it, shut it down on the page System or with `shut-down now`. `restart now` restarts it.
 
 If something does not work, see [When something is wrong](troubleshooting.md).
+
+## Port of the web interface and API
+
+The web interface and the API answer on TCP port 4443 in the zones with the access `https`, so that ports 80 and 443
+are free for [published services](published-services.md), the [SSL VPN portal](ssl-vpn.md) and
+[OpenVPN](vpn.md). As long as nothing else uses port 443 in such a zone, it redirects to port 4443, so
+`https://192.168.1.1` works too.
+
+=== "Web interface"
+
+    1. **System › System**: type another port in **HTTPS port of the web interface and API**.
+    2. Commit. The page goes to the new port, and you confirm the commit there.
+
+=== "Command line"
+
+    ```
+    fw# set system web-port 8444
+    ```
+
+- Policies to the zone `firewall` that allow or refuse TCP port 443 also count for this port.
+- A commit refuses a port forward, a published service or a VPN that would take this port.
+- **API clients** need the address with the port, such as `https://192.168.1.1:4443/api/v1`. On port 443 they get the status
+  308 with the new address. Many clients, such as `curl` and Python, do not send their token again to another port.
+- **Firewalls installed before this port existed** move to 4443 with the update. If port 4443 is in use for something
+  else there, the web interface stays on 443 until you choose another port.
 
 ## On an existing Debian
 

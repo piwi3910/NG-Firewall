@@ -367,6 +367,20 @@ def t_manage():
     assert not reaches("guest", "192.168.20.1", 4443) and not reaches("guest", "192.168.1.1", 4443)
     assert not reaches("wan", "203.0.113.2", 4443) and not pings("wan", "203.0.113.2")
 
+    # Port 443 leads there, for everybody who may use it, and for the update check of earlier versions.
+    get = lambda ns, url: sh(f"curl -gsk -m 5 -o /dev/null -w '%{{http_code}} %{{redirect_url}}' '{url}'", ns, check=False).stdout
+    for host in ("192.168.1.1", "[2001:db8:2::1]"):
+        assert get("lan", f"https://{host}/system?a=1") == f"308 https://{host}:4443/system?a=1", get("lan", f"https://{host}/system?a=1")
+    assert get("fw", "https://127.0.0.1/") == "308 https://127.0.0.1:4443/", get("fw", "https://127.0.0.1/")
+    assert not reaches("guest", "192.168.20.1", 443) and not reaches("wan", "203.0.113.2", 443)
+
+    # It moves with a commit, and back again.
+    commit(lambda c: c["system"].update(webPort=8444))
+    wait(lambda: get("lan", "https://192.168.1.1/") == "308 https://192.168.1.1:8444/" and reaches("lan", "192.168.1.1", 8444), "the other port", 20)
+    assert not reaches("lan", "192.168.1.1", 4443) and not reaches("guest", "192.168.20.1", 8444)
+    commit(lambda c: c["system"].pop("webPort"))
+    wait(lambda: reaches("lan", "192.168.1.1", 4443), "the usual port", 20)
+
 
 def t_dhcp_dns():
     "devices get an address and names from the firewall"
@@ -6598,7 +6612,7 @@ cat ca.pem >>roots.pem""")
 
         # Inside, the same name works, and the web interface stays where it was.
         assert fetch("lan", "https://443/", "www.example.test", "203.0.113.2")[0] == 200
-        assert "self-signed" in fetch("lan", "https://443/", "www.example.test", "192.168.1.1")[2], "the web interface is gone"
+        assert "self-signed" in fetch("lan", "https://4443/", "www.example.test", "192.168.1.1")[2], "the web interface is gone"
 
         # Zones and address objects decide.
         assert fetch("lan", "http://8088/", "any", "192.168.1.1")[0] == 200

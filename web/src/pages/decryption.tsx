@@ -9,6 +9,7 @@ import type { Field } from "../form";
 import { making } from "../making";
 import { scope, live as onFirewall } from "../scope";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { webOrigin } from "../webport";
 import { names } from "./collections";
 import { Section } from "./system";
 
@@ -131,7 +132,7 @@ export function Decryption() {
   const way: Way = !on ? "off" : opens.length ? "open" : "check";
   const inspects = !!config.ips?.enabled || !!config.antivirus?.enabled;
   const count = (n?: number) => (s?.running ? (n ?? 0).toLocaleString() : "—");
-  const page = scope.kind === "firewall" ? "https://<that firewall>/certificate" : `${location.origin}/certificate`;
+  const page = scope.kind === "firewall" ? `${webOrigin("<that firewall>", config.system.webPort)}/certificate` : `${location.origin}/certificate`;
   return (
     <>
       <PageHead

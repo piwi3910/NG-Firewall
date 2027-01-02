@@ -35,7 +35,7 @@ until you set it:
   HTTP in JSON.
 - **SNMP** is read-only. Version 3 users need SHA-256 and AES-128. A `community`
   turns on version 2c, which does not encrypt.
-- **Prometheus** can read `https://<firewall>/api/v1/metrics` with an API token of
+- **Prometheus** can read `https://<firewall>:4443/api/v1/metrics` with an API token of
   the role `metrics`: `token add <user> prometheus metrics`. Features such as
   clusters, SD-WAN lines, mobile connections, the UPS, DNS filtering, decryption,
   threat blocking and the AI assistant have measurements while you use them. The

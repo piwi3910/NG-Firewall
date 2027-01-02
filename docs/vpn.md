@@ -187,8 +187,8 @@ have a second factor, the app asks for the code too:
   old file then no longer works.
 - Without client networks, all traffic of the device goes through the tunnel. If the tunnel has no IPv6 address, IPv6 of
   the device is blocked meanwhile, so that nothing goes around it.
-- Use `protocol tcp` with a port such as 8443 where a network blocks UDP. It is slower. The ports 22, 53, 80 and 443
-  are taken by the firewall itself.
+- Use `protocol tcp` with a port such as 8443 where a network blocks UDP. It is slower. The ports 22, 53, 80 and the [port of the
+  web interface](install.md#port-of-the-web-interface-and-api) are taken by the firewall itself. Port 443 works as long as nothing is published on it.
 - Each device keeps the same address. A change of the server's settings connects everybody again, and with a password
   they sign in again.
 - The app for the command line and OpenVPN Connect ask for the code of the second factor. NetworkManager on Linux cannot.

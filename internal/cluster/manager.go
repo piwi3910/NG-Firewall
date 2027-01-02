@@ -479,6 +479,7 @@ func (m *Manager) adopt(ctx context.Context, in configuration) error {
 		return errors.New("the other member has other software, and this one does not know all of its settings. Update both to the same version")
 	}
 	model.Modernize(&in.Config) // from a member before its update
+	model.KeepWebPort(&in.Config)
 	id, err := m.id()
 	if err != nil {
 		return err

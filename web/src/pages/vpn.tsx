@@ -119,7 +119,7 @@ const tunnelFields: Field[] = [
     show: (i) => is("ovpnServer")(i) || (is("ovpnClient")(i) && !i.fresh),
     more: true,
   },
-  { key: "port", label: "Listen port", type: "number", placeholder: "1194", help: "With TCP, not 22, 53, 80 or 443, which the firewall uses itself", show: is("ovpnServer"), more: true },
+  { key: "port", label: "Listen port", type: "number", placeholder: "1194", help: "With TCP, not 22, 53, 80 or the port of the web interface. Port 443 works as long as nothing is published on it", show: is("ovpnServer"), more: true },
   { key: "serverName", label: "Server certificate name (verify-x509-name)", help: "Empty accepts each server of its authority", show: (i) => is("ovpnClient")(i) && !i.fresh, more: true },
   { key: "anyCertificate", label: "Skip server certificate EKU check (remote-cert-tls)", type: "check", help: "Only for old servers. Another client of that VPN could pretend to be the server", show: (i) => is("ovpnClient")(i) && !i.fresh, more: true },
   {
