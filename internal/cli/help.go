@@ -147,7 +147,11 @@ var operational = []command{
 			leaf("policies", "Only policies that are not used, too wide or not needed"),
 		}, args: findingNames(func(api.SecurityFinding) bool { return true })},
 		leaf("threats", "What threat blocking stopped, and devices to check"),
-		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
+		{word: "threat-center", help: "Threats that all protections found in the last day", args: func(*CLI, []string) []Option {
+			return []Option{{"follow", "Show new threats as they come"}, {"<text>", "Only threats with these words, such as a device, country or signature"}}
+		}},
+		leaf("threat-sources", "Signatures and lists in use, with their number and age"),
+		leaf("threat-feeds", "Ready-made lists of dangerous addresses, and sources of signatures"),
 		{word: "hardware", help: "Health of the machine itself, or one part of it", next: []command{
 			leaf("processor", "Load, clock and temperature of the processor, and the busiest programs"),
 			leaf("memory", "Memory, its modules and errors"),
@@ -335,6 +339,10 @@ var operational = []command{
 		{word: "release", help: "Let a device back", args: quarantined},
 	}},
 	{word: "block", help: "Block a sender on the internet for a while, at once", args: quarantineArgs},
+	{word: "threat", help: "Always allow or block what a threat is about, at once", next: []command{
+		{word: "allow", help: "Make an exception", args: threatArgs},
+		{word: "block", help: "Always stop it", args: threatArgs},
+	}},
 	{word: "unblock", help: "Let a blocked sender back", args: blockedSenders},
 	{word: "central", help: "Manage firewalls from one place", next: []command{
 		{word: "invite", help: "On the server: make a code with which a firewall joins", args: func(*CLI, []string) []Option {

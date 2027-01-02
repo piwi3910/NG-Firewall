@@ -614,6 +614,31 @@ export const more = {
     devices: [{ address: "192.168.1.52", destination: "203.0.113.66", list: "feodo", attempts: 4, last: ago(500) }],
     ports: [{ name: "eth0", early: true }],
   }),
+  "/status/ips": () => ({
+    engines: [{ mode: "detect", running: true, signatures: 57932, blocking: 0 }],
+    sources: [{ name: "emerging-threats", signatures: 49812, updated: ago(200), added: 46, changed: ago(200) }, { name: "sslbl", signatures: 8120, updated: ago(200), added: 12, changed: ago(1640) }],
+    categories: [["botcc", 212, 212], ["exploit", 2110, 1904], ["games", 91, 0], ["malware", 28410, 25122], ["p2p", 148, 0], ["phishing", 6120, 5874], ["policy", 702, 0], ["sslbl", 8120, 8120]].map(([name, signatures, blocking]) => ({ name, signatures, blocking, sources: [name === "sslbl" ? "sslbl" : "emerging-threats"] })),
+  }),
+  "/status/threat-center": () => ({
+    since: ago(day), total: 1318, blocked: 1296,
+    hours: wave(24, 20, 110).map((n, i) => ({ value: ago((23 - i) * 60), total: Math.round(n) + (i % 7 === 3 ? 6 : 0), blocked: Math.round(n) })),
+    sources: [["reputation", 1188, 1188], ["ips", 61, 39], ["dns", 44, 44], ["blocklist", 17, 17], ["honeypot", 8, 8]].map(([value, total, blocked]) => ({ value, total, blocked })),
+    devices: [["192.168.1.52", "television", 31, 31], ["192.168.1.20", "ben-laptop", 19, 11], ["192.168.20.14", "guest phone", 9, 9]].map(([value, label, total, blocked]) => ({ value, label, total, blocked })),
+    countries: [["NL", 402], ["US", 377], ["CN", 198], ["RU", 121], ["BR", 64]].map(([value, total]) => ({ value, total, blocked: total })),
+    threats: [["Address on spamhaus-drop", 811, 811], ["Address on dshield", 377, 377], ["ET MALWARE Known botnet check-in", 23, 23], ["ET POLICY Remote desktop tool", 14, 0]].map(([value, total, blocked]) => ({ value, total, blocked })),
+  }),
+  "/status/threat-center/events": () => [
+    { id: "ips-3", time: ago(1), source: "ips", blocked: true, title: "ET MALWARE Known botnet check-in", severity: "critical", category: "malware", signature: "2019401", device: "192.168.1.52", deviceName: "television", remote: "203.0.113.66", country: "NL", outward: true, policy: "inside-to-internet", port: "tcp 80", event: 3 },
+    { id: "rep-9", time: ago(2), source: "reputation", blocked: true, title: "Address on spamhaus-drop", list: "spamhaus-drop", remote: "198.51.100.23", country: "US", outward: false, port: "tcp 23", event: 9 },
+    { id: "dns-1", time: ago(6), source: "dns", blocked: true, title: "login-parcel.example", category: "phishing", domain: "login-parcel.example", device: "192.168.20.14", deviceName: "guest phone", outward: true },
+    { id: "ips-2", time: ago(31), source: "ips", blocked: false, title: "ET POLICY Remote desktop tool", severity: "minor", category: "policy", signature: "2027865", device: "192.168.1.20", deviceName: "ben-laptop", remote: "203.0.113.90", country: "US", outward: true, policy: "inside-to-internet", port: "tcp 443", event: 2 },
+  ],
+  "/status/threat-center/sources": () => [
+    { kind: "signatures", name: "standard", title: "Emerging Threats Open", catalog: "emerging-threats", entries: 49812, used: true, updated: ago(200), added: 46, changed: ago(200) },
+    { kind: "signatures", name: "sslbl", title: "SSLBL", catalog: "sslbl", entries: 8120, used: true, updated: ago(200), added: 12, changed: ago(1640) },
+    { kind: "addresses", name: "spamhaus-drop", title: "Spamhaus DROP", catalog: "spamhaus-drop", entries: 1580, used: true, updated: ago(200) },
+    { kind: "domains", name: "malware", title: "Malware", entries: 214300, used: true, updated: ago(95) },
+  ],
   "/status/security-check": () => ({
     score: 86,
     checks: quarters.map((i) => ({ name: `check-${i}`, area: ["access", "traffic", "protection", "upkeep"][i % 4], title: `Check ${i}`, importance: ["high", "medium", "low"][i % 3], state: [5, 10, 17].includes(i) ? "failed" : "passed" })),
@@ -636,6 +661,8 @@ const list = (name, title, entries, license, more = {}) => ({ name, title, used:
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
 export const inDoc = {
+  "threat-center": more,
+  "intrusion-prevention": { "/status/ips": more["/status/ips"] },
   routing: { "/status/routes": routingTable },
   kubernetes: {
     "/status/kubernetes": () => {

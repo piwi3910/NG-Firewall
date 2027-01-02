@@ -71,6 +71,7 @@ nav:
       - Proxy: proxy.md
       - SSL inspection: decryption.md
       - Tenant restrictions: company-accounts.md
+      - Threat center: threat-center.md
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
       - Honeypot: decoy.md

@@ -365,6 +365,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	guest.Log = func(name, text string) {
 		decisions.System(events.Event{Time: time.Now(), Kind: "guest", Name: name, Text: text})
 	}
+	signatures.Behind = e.Objects().Behind
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
 	decisions.Threat = s.Threats.Seen

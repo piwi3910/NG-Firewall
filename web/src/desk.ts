@@ -28,6 +28,7 @@ export const brought: Dashboard[] = [
     id: "security", name: "Security",
     cards: cards(
       ["score", 3, 3], ["decisions", 6, 3], ["protection", 3, 3],
+      ["threat-feed", 6, 3], ["threat-hours", 6, 3],
       ["attacks", 4, 3], ["behaviour", 4, 3], ["isolated", 4, 3],
       ["policies", 4, 3], ["threats", 4, 3], ["stopped", 4, 3],
     ),

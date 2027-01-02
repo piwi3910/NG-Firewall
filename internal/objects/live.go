@@ -201,6 +201,14 @@ func (m *Manager) behind(ctx context.Context, interfaces []string) ([]ipset.Rang
 	return ipset.Merge(rs), nil
 }
 
+// Behind reads the networks of a zone of the running configuration.
+func (m *Manager) Behind(ctx context.Context, zone string) ([]ipset.Range, error) {
+	m.mu.Lock()
+	c := m.c
+	m.mu.Unlock()
+	return m.behind(ctx, zoneInterfaces(c, api.Address{Zones: &[]string{zone}}))
+}
+
 // uses reads the addresses that hardware addresses have now.
 func (m *Manager) uses(ctx context.Context, macs []string) ([]ipset.Range, error) {
 	if len(macs) == 0 {

@@ -308,6 +308,29 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
     },
   },
   {
+    title: "From signatures and feeds to the live feed",
+    pages: ["/threat-center", "/threat-sources"],
+    draw(c) {
+      const sources = on(c.ips?.sources).length || 1; // none means the standard one
+      const t = c.threatBlocking;
+      return [
+        { icon: Cloud, name: "Signatures and feeds", to: "/threat-sources", parts: [{ name: "Signature sources", to: "/ips", value: sources, off: !c.ips?.enabled }, count("Blocklists", t?.lists?.length ?? 0, "/threats")] },
+        then("Download"),
+        {
+          icon: ShieldCheck, name: "Protections",
+          parts: [
+            { name: "Threat blocking", to: "/threats", off: !t?.enabled },
+            { name: "Intrusion prevention", to: "/ips", off: !c.ips?.enabled },
+            { name: "DNS filtering", to: "/dns-filtering", off: !c.dnsFilter?.enabled },
+            { name: "Honeypot", to: "/decoy", off: !c.decoy?.enabled },
+          ],
+        },
+        then("Verdict"),
+        { icon: Radar, name: "Live feed", to: "/threat-center" },
+      ];
+    },
+  },
+  {
     title: "Where threat blocking acts",
     pages: ["/threats"],
     draw: (c) => [

@@ -109,7 +109,8 @@ type Server struct {
 	// Radius knows who joined the network through the RADIUS server.
 	Radius *radius.Manager
 	// Traffic is the log of decisions and alerts.
-	Traffic *traffic.Log
+	Traffic      *traffic.Log
+	threatCenter threatCenter
 	// Reports counts all traffic for reports.
 	Reports *Reports
 	// Cut ends open connections and returns them, and Refuse keeps them from

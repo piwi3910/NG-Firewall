@@ -3369,6 +3369,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/threat-center": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many threats each part of the firewall found, and where they came from */
+        get: operations["getThreatSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/threat-center/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Threats that the firewall stopped or noticed, newest first
+         * @description Ask again every few seconds for a live view. Each threat keeps its id.
+         */
+        get: operations["getThreatEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/threat-center/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signatures and lists in use, with their number and age */
+        get: operations["getThreatSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threat-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Always allow or block what a threat is about
+         * @description Changes the exceptions of the feature that found it. This is committed at once, without waiting for a
+         *     confirmation. Other changes in the draft stay there.
+         */
+        post: operations["decideThreat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/ips": {
         parameters: {
             query?: never;
@@ -6315,7 +6390,7 @@ export interface components {
             expires: string;
         };
         ThreatFeed: {
-            /** @description What a feed object calls it */
+            /** @description What a feed object or a source of signatures calls it */
             name: string;
             title: string;
             description: string;
@@ -6327,6 +6402,22 @@ export interface components {
             updateMinutes: number;
             /** @description Suited for blocking on most networks */
             advised?: boolean;
+            /**
+             * @description Addresses are for feed objects and signatures for the sources of intrusion prevention
+             * @enum {string}
+             */
+            kind: "addresses" | "signatures";
+            /**
+             * @description What it takes: nothing, a free account of yours, or a subscription
+             * @enum {string}
+             */
+            price: "free" | "account" | "paid";
+            /** @description Settings that it needs from you */
+            needs?: ("key" | "username" | "url")[];
+            /** @description Web page where the key comes from */
+            keyPage?: string;
+            /** @description Only free for non-commercial use. Companies need a subscription */
+            notCommercial?: boolean;
         };
         ThreatStatus: {
             active: boolean;
@@ -6337,6 +6428,127 @@ export interface components {
             devices: components["schemas"]["ThreatDevice"][];
             /** @description Physical ports of the zones where the internet comes in */
             ports: components["schemas"]["ThreatPort"][];
+        };
+        /**
+         * @description Part of the firewall that found a threat: intrusion prevention, threat blocking by address, DNS filtering, the
+         *     web filter, malware scanning, the web application firewall, the limits against floods and scans, the honeypot,
+         *     quarantine, or the automatic blocklist. DNS and the web filter only count categories about security
+         * @enum {string}
+         */
+        ThreatOrigin: "ips" | "reputation" | "dns" | "web-filter" | "malware" | "waf" | "flood" | "honeypot" | "quarantine" | "blocklist";
+        ThreatEvent: {
+            id: string;
+            /** Format: date-time */
+            time: string;
+            source: components["schemas"]["ThreatOrigin"];
+            /** @description Whether it was stopped. Otherwise it was only noticed */
+            blocked: boolean;
+            /** @description What it is, such as the text of a signature or the name of a list */
+            title: string;
+            severity?: components["schemas"]["IpsSeverity"];
+            /** @description Category of the signature, or of the DNS or web filter */
+            category?: string;
+            /** @description Number of the signature */
+            signature?: string;
+            /** @description Address object that has the address */
+            list?: string;
+            /** @description Name that a device asked for, or the server it wanted */
+            domain?: string;
+            /** @description Address of the device inside. Missing when no device inside is involved */
+            device?: string;
+            deviceName?: string;
+            /** @description Address outside */
+            remote?: string;
+            /** @description Two letters of the country of the outside address */
+            country?: string;
+            /** @description The device inside began it */
+            outward?: boolean;
+            /** @description Policy that the traffic belongs to */
+            policy?: string;
+            /** @description Protocol and port of the receiver, such as tcp 443 */
+            port?: string;
+            /**
+             * Format: int64
+             * @description Number of the entry in the log. Missing for DNS filtering
+             */
+            event?: number;
+        };
+        ThreatSummary: {
+            /**
+             * Format: date-time
+             * @description Beginning of the time it is about. Later than asked for when older entries are no longer in memory
+             */
+            since: string;
+            total: number;
+            blocked: number;
+            /** @description Threats by hour, oldest first */
+            hours: components["schemas"]["ThreatCount"][];
+            /** @description By the part of the firewall that found them, the most first */
+            sources: components["schemas"]["ThreatCount"][];
+            /** @description Devices inside with the most threats */
+            devices: components["schemas"]["ThreatCount"][];
+            /** @description Countries with the most threats */
+            countries: components["schemas"]["ThreatCount"][];
+            /** @description The most frequent threats */
+            threats: components["schemas"]["ThreatCount"][];
+        };
+        ThreatCount: {
+            /** @description What is counted, such as an address or the beginning of an hour */
+            value: string;
+            /** @description Its name, such as that of a device */
+            label?: string;
+            total: number;
+            blocked: number;
+        };
+        ThreatSource: {
+            /**
+             * @description For intrusion prevention, threat blocking or DNS filtering
+             * @enum {string}
+             */
+            kind: "signatures" | "addresses" | "domains";
+            /** @description What the configuration calls it */
+            name: string;
+            title?: string;
+            /** @description Name of the ready-made source */
+            catalog?: string;
+            /** @description Signatures, networks or names in it */
+            entries: number;
+            /** @description False when the feature that it is for is off */
+            used: boolean;
+            /**
+             * Format: date-time
+             * @description Last download that worked
+             */
+            updated?: string;
+            /** @description Signatures that the last change brought */
+            added?: number;
+            /**
+             * Format: date-time
+             * @description When its contents last changed
+             */
+            changed?: string;
+            /** @description Why the last download failed */
+            error?: string;
+        };
+        ThreatDecision: {
+            /**
+             * @description Allow makes an exception, block always stops it
+             * @enum {string}
+             */
+            action: "allow" | "block";
+            /**
+             * @description What the decision is for. A domain can only be allowed, for the DNS filter
+             * @enum {string}
+             */
+            about: "signature" | "category" | "address" | "domain";
+            /** @description Number of the signature, name of the category, address outside, or domain */
+            value: string;
+        };
+        ThreatDecisionResult: {
+            /** @description What was done */
+            text: string;
+            /** @description Version of the configuration with it. Missing when it was so already */
+            version?: number;
         };
         ThreatListStatus: {
             name: string;
@@ -6598,6 +6810,17 @@ export interface components {
         IpsStatus: {
             engines: components["schemas"]["IpsEngine"][];
             sources: components["schemas"]["IpsSourceStatus"][];
+            /** @description Kinds of signatures in the sources, by name */
+            categories?: components["schemas"]["IpsCategoryStatus"][];
+        };
+        IpsCategoryStatus: {
+            name: string;
+            /** @description Signatures in it */
+            signatures: number;
+            /** @description Signatures of it that stop traffic in policies that block */
+            blocking: number;
+            /** @description Sources that have it */
+            sources: string[];
         };
         IpsEngine: {
             mode: components["schemas"]["IpsMode"];
@@ -6614,6 +6837,13 @@ export interface components {
             signatures: number;
             /** Format: date-time */
             updated?: string;
+            /** @description Signatures that the last change of the file brought */
+            added?: number;
+            /**
+             * Format: date-time
+             * @description When the file last differed from the one before
+             */
+            changed?: string;
             /** @description Why the last download failed. The previous signatures stay in use */
             error?: string;
         };
@@ -8904,10 +9134,24 @@ export interface components {
             /** @description Address of a feed. One host, network or range per line */
             url?: string;
             /**
-             * @description Ready-made feed to use instead of a url. The command show threat-feeds describes them
+             * @description Ready-made feed to use instead of a url. The command show threat-feeds describes them, and says which need a key of yours
              * @enum {string}
              */
-            catalog?: "spamhaus-drop" | "dshield" | "ipsum" | "tor-exits";
+            catalog?: "spamhaus-drop" | "dshield" | "ipsum" | "tor-exits" | "crowdsec" | "abuseipdb" | "otx" | "recorded-future";
+            /**
+             * @description What the url of a feed answers: a list with one entry per line, a collection of a TAXII 2.1 server with STIX indicators, or a MISP server. Empty means list
+             * @enum {string}
+             */
+            format?: "list" | "taxii" | "misp";
+            /** @description Account for a feed that asks for one. It is sent with the key as HTTP basic authentication */
+            username?: string;
+            /**
+             * Format: password
+             * @description Key, token or password for a feed that needs one. It is only sent to the host of the feed, over https
+             */
+            key?: string;
+            /** @description HTTP header that carries the key to your own url, such as X-API-Key. Empty sends it as a bearer token, or as the password next to a username */
+            keyHeader?: string;
             /** @description How often to update a dns or feed object */
             refreshMinutes?: number;
         };
@@ -12050,6 +12294,8 @@ export interface components {
             sources?: components["schemas"]["IpsSource"][];
             /** @description Signatures to treat differently */
             exceptions?: components["schemas"]["IpsException"][];
+            /** @description Kinds of signatures to treat differently. All others are used for all inspected traffic, by their severity */
+            categories?: components["schemas"]["IpsCategory"][];
         };
         /** @description Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which */
         Decryption: {
@@ -12078,10 +12324,36 @@ export interface components {
             /** @description Do not use these rules, without deleting them */
             disabled?: boolean;
             /**
-             * @description Address of a rules file for Suricata 8, or a .tar.gz with such files
+             * @description Address of a rules file for Suricata 8, or a .tar.gz with such files. Leave it out for a ready-made source
              * @default
              */
             url: string;
+            /**
+             * @description Ready-made source to use instead of a url. The command show threat-feeds describes them, and says which need a key of yours
+             * @enum {string}
+             */
+            catalog?: "emerging-threats" | "sslbl" | "pt-open" | "lateral-movement" | "hunting" | "stalkerware" | "hunters-ledger" | "paw-patrules" | "snort-community" | "urlhaus" | "threatfox" | "snort-talos" | "et-pro" | "secureworks";
+            /**
+             * Format: password
+             * @description Your key for a ready-made source that needs one, such as the code of a subscription
+             */
+            key?: string;
+        };
+        IpsCategory: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Name of the category, such as malware or games. The command show ips lists those of your sources */
+            name: string;
+            /** @description Skip this entry without deleting it. The category then counts like all others */
+            disabled?: boolean;
+            /**
+             * @description Ignore turns the signatures off, detect only raises an alert, block stops traffic where a policy blocks. Empty means by their severity
+             * @enum {string}
+             */
+            action?: "ignore" | "detect" | "block";
+            /** @description Only look for this category in traffic of devices in these zones. Empty means all inspected traffic */
+            zones?: string[];
+            /** @description Free text */
+            description?: string;
         };
         IpsException: {
             uuid?: components["schemas"]["Uuid"];
@@ -17490,6 +17762,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ThreatStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getThreatSummary: {
+        parameters: {
+            query?: {
+                /** @description How far back */
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatSummary"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getThreatEvents: {
+        parameters: {
+            query?: {
+                /** @description Only what this part of the firewall found */
+                source?: components["schemas"]["ThreatOrigin"];
+                /** @description Only threats of this device, by its IP address, hardware address or name */
+                device?: string;
+                /** @description Only threats with all of these words in them, such as a country, signature or address */
+                search?: string;
+                /** @description True for only those that were stopped, false for only those that were let through */
+                blocked?: boolean;
+                /** @description Only threats from this time on */
+                since?: string;
+                /** @description Only threats before this time */
+                until?: string;
+                /** @description At most this many */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatEvent"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getThreatSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatSource"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    decideThreat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreatDecision"];
+            };
+        };
+        responses: {
+            /** @description What changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatDecisionResult"];
                 };
             };
             default: components["responses"]["Error"];

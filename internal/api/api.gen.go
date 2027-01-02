@@ -174,22 +174,55 @@ func (e ActionType) Valid() bool {
 
 // Defines values for AddressCatalog.
 const (
-	AddressCatalogDshield      AddressCatalog = "dshield"
-	AddressCatalogIpsum        AddressCatalog = "ipsum"
-	AddressCatalogSpamhausDrop AddressCatalog = "spamhaus-drop"
-	AddressCatalogTorExits     AddressCatalog = "tor-exits"
+	AddressCatalogAbuseipdb      AddressCatalog = "abuseipdb"
+	AddressCatalogCrowdsec       AddressCatalog = "crowdsec"
+	AddressCatalogDshield        AddressCatalog = "dshield"
+	AddressCatalogIpsum          AddressCatalog = "ipsum"
+	AddressCatalogOtx            AddressCatalog = "otx"
+	AddressCatalogRecordedFuture AddressCatalog = "recorded-future"
+	AddressCatalogSpamhausDrop   AddressCatalog = "spamhaus-drop"
+	AddressCatalogTorExits       AddressCatalog = "tor-exits"
 )
 
 // Valid indicates whether the value is a known member of the AddressCatalog enum.
 func (e AddressCatalog) Valid() bool {
 	switch e {
+	case AddressCatalogAbuseipdb:
+		return true
+	case AddressCatalogCrowdsec:
+		return true
 	case AddressCatalogDshield:
 		return true
 	case AddressCatalogIpsum:
 		return true
+	case AddressCatalogOtx:
+		return true
+	case AddressCatalogRecordedFuture:
+		return true
 	case AddressCatalogSpamhausDrop:
 		return true
 	case AddressCatalogTorExits:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AddressFormat.
+const (
+	AddressFormatList  AddressFormat = "list"
+	AddressFormatMisp  AddressFormat = "misp"
+	AddressFormatTaxii AddressFormat = "taxii"
+)
+
+// Valid indicates whether the value is a known member of the AddressFormat enum.
+func (e AddressFormat) Valid() bool {
+	switch e {
+	case AddressFormatList:
+		return true
+	case AddressFormatMisp:
+		return true
+	case AddressFormatTaxii:
 		return true
 	default:
 		return false
@@ -3292,6 +3325,27 @@ func (e IpsOnFailure) Valid() bool {
 	}
 }
 
+// Defines values for IpsCategoryAction.
+const (
+	IpsCategoryActionBlock  IpsCategoryAction = "block"
+	IpsCategoryActionDetect IpsCategoryAction = "detect"
+	IpsCategoryActionIgnore IpsCategoryAction = "ignore"
+)
+
+// Valid indicates whether the value is a known member of the IpsCategoryAction enum.
+func (e IpsCategoryAction) Valid() bool {
+	switch e {
+	case IpsCategoryActionBlock:
+		return true
+	case IpsCategoryActionDetect:
+		return true
+	case IpsCategoryActionIgnore:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IpsExceptionAction.
 const (
 	IpsExceptionActionBlock  IpsExceptionAction = "block"
@@ -3352,6 +3406,60 @@ func (e IpsSeverity) Valid() bool {
 	case IpsSeverityMajor:
 		return true
 	case IpsSeverityMinor:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IpsSourceCatalog.
+const (
+	IpsSourceCatalogEmergingThreats IpsSourceCatalog = "emerging-threats"
+	IpsSourceCatalogEtPro           IpsSourceCatalog = "et-pro"
+	IpsSourceCatalogHuntersLedger   IpsSourceCatalog = "hunters-ledger"
+	IpsSourceCatalogHunting         IpsSourceCatalog = "hunting"
+	IpsSourceCatalogLateralMovement IpsSourceCatalog = "lateral-movement"
+	IpsSourceCatalogPawPatrules     IpsSourceCatalog = "paw-patrules"
+	IpsSourceCatalogPtOpen          IpsSourceCatalog = "pt-open"
+	IpsSourceCatalogSecureworks     IpsSourceCatalog = "secureworks"
+	IpsSourceCatalogSnortCommunity  IpsSourceCatalog = "snort-community"
+	IpsSourceCatalogSnortTalos      IpsSourceCatalog = "snort-talos"
+	IpsSourceCatalogSslbl           IpsSourceCatalog = "sslbl"
+	IpsSourceCatalogStalkerware     IpsSourceCatalog = "stalkerware"
+	IpsSourceCatalogThreatfox       IpsSourceCatalog = "threatfox"
+	IpsSourceCatalogUrlhaus         IpsSourceCatalog = "urlhaus"
+)
+
+// Valid indicates whether the value is a known member of the IpsSourceCatalog enum.
+func (e IpsSourceCatalog) Valid() bool {
+	switch e {
+	case IpsSourceCatalogEmergingThreats:
+		return true
+	case IpsSourceCatalogEtPro:
+		return true
+	case IpsSourceCatalogHuntersLedger:
+		return true
+	case IpsSourceCatalogHunting:
+		return true
+	case IpsSourceCatalogLateralMovement:
+		return true
+	case IpsSourceCatalogPawPatrules:
+		return true
+	case IpsSourceCatalogPtOpen:
+		return true
+	case IpsSourceCatalogSecureworks:
+		return true
+	case IpsSourceCatalogSnortCommunity:
+		return true
+	case IpsSourceCatalogSnortTalos:
+		return true
+	case IpsSourceCatalogSslbl:
+		return true
+	case IpsSourceCatalogStalkerware:
+		return true
+	case IpsSourceCatalogThreatfox:
+		return true
+	case IpsSourceCatalogUrlhaus:
 		return true
 	default:
 		return false
@@ -5746,6 +5854,171 @@ func (e ThreatBlockingEarlyDrop) Valid() bool {
 	}
 }
 
+// Defines values for ThreatDecisionAbout.
+const (
+	ThreatDecisionAboutAddress   ThreatDecisionAbout = "address"
+	ThreatDecisionAboutCategory  ThreatDecisionAbout = "category"
+	ThreatDecisionAboutDomain    ThreatDecisionAbout = "domain"
+	ThreatDecisionAboutSignature ThreatDecisionAbout = "signature"
+)
+
+// Valid indicates whether the value is a known member of the ThreatDecisionAbout enum.
+func (e ThreatDecisionAbout) Valid() bool {
+	switch e {
+	case ThreatDecisionAboutAddress:
+		return true
+	case ThreatDecisionAboutCategory:
+		return true
+	case ThreatDecisionAboutDomain:
+		return true
+	case ThreatDecisionAboutSignature:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatDecisionAction.
+const (
+	ThreatDecisionActionAllow ThreatDecisionAction = "allow"
+	ThreatDecisionActionBlock ThreatDecisionAction = "block"
+)
+
+// Valid indicates whether the value is a known member of the ThreatDecisionAction enum.
+func (e ThreatDecisionAction) Valid() bool {
+	switch e {
+	case ThreatDecisionActionAllow:
+		return true
+	case ThreatDecisionActionBlock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatFeedKind.
+const (
+	ThreatFeedKindAddresses  ThreatFeedKind = "addresses"
+	ThreatFeedKindSignatures ThreatFeedKind = "signatures"
+)
+
+// Valid indicates whether the value is a known member of the ThreatFeedKind enum.
+func (e ThreatFeedKind) Valid() bool {
+	switch e {
+	case ThreatFeedKindAddresses:
+		return true
+	case ThreatFeedKindSignatures:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatFeedNeeds.
+const (
+	ThreatFeedNeedsKey      ThreatFeedNeeds = "key"
+	ThreatFeedNeedsUrl      ThreatFeedNeeds = "url"
+	ThreatFeedNeedsUsername ThreatFeedNeeds = "username"
+)
+
+// Valid indicates whether the value is a known member of the ThreatFeedNeeds enum.
+func (e ThreatFeedNeeds) Valid() bool {
+	switch e {
+	case ThreatFeedNeedsKey:
+		return true
+	case ThreatFeedNeedsUrl:
+		return true
+	case ThreatFeedNeedsUsername:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatFeedPrice.
+const (
+	ThreatFeedPriceAccount ThreatFeedPrice = "account"
+	ThreatFeedPriceFree    ThreatFeedPrice = "free"
+	ThreatFeedPricePaid    ThreatFeedPrice = "paid"
+)
+
+// Valid indicates whether the value is a known member of the ThreatFeedPrice enum.
+func (e ThreatFeedPrice) Valid() bool {
+	switch e {
+	case ThreatFeedPriceAccount:
+		return true
+	case ThreatFeedPriceFree:
+		return true
+	case ThreatFeedPricePaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatOrigin.
+const (
+	ThreatOriginBlocklist  ThreatOrigin = "blocklist"
+	ThreatOriginDns        ThreatOrigin = "dns"
+	ThreatOriginFlood      ThreatOrigin = "flood"
+	ThreatOriginHoneypot   ThreatOrigin = "honeypot"
+	ThreatOriginIps        ThreatOrigin = "ips"
+	ThreatOriginMalware    ThreatOrigin = "malware"
+	ThreatOriginQuarantine ThreatOrigin = "quarantine"
+	ThreatOriginReputation ThreatOrigin = "reputation"
+	ThreatOriginWaf        ThreatOrigin = "waf"
+	ThreatOriginWebFilter  ThreatOrigin = "web-filter"
+)
+
+// Valid indicates whether the value is a known member of the ThreatOrigin enum.
+func (e ThreatOrigin) Valid() bool {
+	switch e {
+	case ThreatOriginBlocklist:
+		return true
+	case ThreatOriginDns:
+		return true
+	case ThreatOriginFlood:
+		return true
+	case ThreatOriginHoneypot:
+		return true
+	case ThreatOriginIps:
+		return true
+	case ThreatOriginMalware:
+		return true
+	case ThreatOriginQuarantine:
+		return true
+	case ThreatOriginReputation:
+		return true
+	case ThreatOriginWaf:
+		return true
+	case ThreatOriginWebFilter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatSourceKind.
+const (
+	ThreatSourceKindAddresses  ThreatSourceKind = "addresses"
+	ThreatSourceKindDomains    ThreatSourceKind = "domains"
+	ThreatSourceKindSignatures ThreatSourceKind = "signatures"
+)
+
+// Valid indicates whether the value is a known member of the ThreatSourceKind enum.
+func (e ThreatSourceKind) Valid() bool {
+	switch e {
+	case ThreatSourceKindAddresses:
+		return true
+	case ThreatSourceKindDomains:
+		return true
+	case ThreatSourceKindSignatures:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeDeviceKind.
 const (
 	TimeDeviceKindClock TimeDeviceKind = "clock"
@@ -7187,7 +7460,7 @@ type ActionType string
 // a change of its contents takes effect everywhere it is used. The contents of dns, feed and
 // dynamic objects change while the firewall runs, without a commit.
 type Address struct {
-	// Catalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
+	// Catalog Ready-made feed to use instead of a url. The command show threat-feeds describes them, and says which need a key of yours
 	Catalog *AddressCatalog `json:"catalog,omitempty"`
 
 	// Countries Countries for a country object, by their two letters, such as BE. IP Geolocation by DB-IP (https://db-ip.com), updated every month
@@ -7199,11 +7472,20 @@ type Address struct {
 	// Devices Devices for a device object
 	Devices *[]string `json:"devices,omitempty"`
 
+	// Format What the url of a feed answers: a list with one entry per line, a collection of a TAXII 2.1 server with STIX indicators, or a MISP server. Empty means list
+	Format *AddressFormat `json:"format,omitempty"`
+
 	// HostPart For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes
 	HostPart *string `json:"hostPart,omitempty"`
 
 	// Interfaces Interfaces whose IPv4 and IPv6 networks an interface object holds
 	Interfaces *[]string `json:"interfaces,omitempty"`
+
+	// Key Key, token or password for a feed that needs one. It is only sent to the host of the feed, over https
+	Key *string `json:"key,omitempty"`
+
+	// KeyHeader HTTP header that carries the key to your own url, such as X-API-Key. Empty sends it as a bearer token, or as the password next to a username
+	KeyHeader *string `json:"keyHeader,omitempty"`
 
 	// Kinds For a device object: also every device of these kinds, as the firewall recognises them. Together with systems, a device must fit both
 	Kinds *[]DeviceKind `json:"kinds,omitempty"`
@@ -7233,6 +7515,9 @@ type Address struct {
 	// Url Address of a feed. One host, network or range per line
 	Url *string `json:"url,omitempty"`
 
+	// Username Account for a feed that asks for one. It is sent with the key as HTTP basic authentication
+	Username *string `json:"username,omitempty"`
+
 	// Users Users and groups for a user object. It holds the addresses of their devices, sign-ins and VPN connections
 	Users *[]string `json:"users,omitempty"`
 
@@ -7248,8 +7533,11 @@ type Address struct {
 	Zones *[]string `json:"zones,omitempty"`
 }
 
-// AddressCatalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
+// AddressCatalog Ready-made feed to use instead of a url. The command show threat-feeds describes them, and says which need a key of yours
 type AddressCatalog string
+
+// AddressFormat What the url of a feed answers: a list with one entry per line, a collection of a TAXII 2.1 server with STIX indicators, or a MISP server. Empty means list
+type AddressFormat string
 
 // AddressType static lists addresses, group joins other objects, dns follows host names, feed downloads
 // a list, dynamic is filled through the API while the firewall runs, interface follows the
@@ -12166,6 +12454,9 @@ type Ips struct {
 	// BlockSeverity Policies that block stop traffic for signatures of this severity and higher. Others only raise an alert. Empty means major
 	BlockSeverity *IpsBlockSeverity `json:"blockSeverity,omitempty"`
 
+	// Categories Kinds of signatures to treat differently. All others are used for all inspected traffic, by their severity
+	Categories *[]IpsCategory `json:"categories,omitempty"`
+
 	// Enabled Run the engine. When off
 	Enabled *bool `json:"enabled,omitempty"`
 
@@ -12190,6 +12481,45 @@ type IpsBlockSeverity string
 
 // IpsOnFailure What happens to traffic of blocking policies while the engine starts or is down. Empty means allow
 type IpsOnFailure string
+
+// IpsCategory defines model for IpsCategory.
+type IpsCategory struct {
+	// Action Ignore turns the signatures off, detect only raises an alert, block stops traffic where a policy blocks. Empty means by their severity
+	Action *IpsCategoryAction `json:"action,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this entry without deleting it. The category then counts like all others
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Name Name of the category, such as malware or games. The command show ips lists those of your sources
+	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Zones Only look for this category in traffic of devices in these zones. Empty means all inspected traffic
+	Zones *[]string `json:"zones,omitempty"`
+}
+
+// IpsCategoryAction Ignore turns the signatures off, detect only raises an alert, block stops traffic where a policy blocks. Empty means by their severity
+type IpsCategoryAction string
+
+// IpsCategoryStatus defines model for IpsCategoryStatus.
+type IpsCategoryStatus struct {
+	// Blocking Signatures of it that stop traffic in policies that block
+	Blocking int    `json:"blocking"`
+	Name     string `json:"name"`
+
+	// Signatures Signatures in it
+	Signatures int `json:"signatures"`
+
+	// Sources Sources that have it
+	Sources []string `json:"sources"`
+}
 
 // IpsEngine defines model for IpsEngine.
 type IpsEngine struct {
@@ -12238,13 +12568,19 @@ type IpsSeverity string
 
 // IpsSource defines model for IpsSource.
 type IpsSource struct {
+	// Catalog Ready-made source to use instead of a url. The command show threat-feeds describes them, and says which need a key of yours
+	Catalog *IpsSourceCatalog `json:"catalog,omitempty"`
+
 	// Disabled Do not use these rules, without deleting them
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// Key Your key for a ready-made source that needs one, such as the code of a subscription
+	Key *string `json:"key,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Url Address of a rules file for Suricata 8, or a .tar.gz with such files
+	// Url Address of a rules file for Suricata 8, or a .tar.gz with such files. Leave it out for a ready-made source
 	Url string `json:"url"`
 
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
@@ -12253,8 +12589,17 @@ type IpsSource struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
+// IpsSourceCatalog Ready-made source to use instead of a url. The command show threat-feeds describes them, and says which need a key of yours
+type IpsSourceCatalog string
+
 // IpsSourceStatus defines model for IpsSourceStatus.
 type IpsSourceStatus struct {
+	// Added Signatures that the last change of the file brought
+	Added *int `json:"added,omitempty"`
+
+	// Changed When the file last differed from the one before
+	Changed *time.Time `json:"changed,omitempty"`
+
 	// Error Why the last download failed. The previous signatures stay in use
 	Error      *string    `json:"error,omitempty"`
 	Name       string     `json:"name"`
@@ -12264,8 +12609,10 @@ type IpsSourceStatus struct {
 
 // IpsStatus defines model for IpsStatus.
 type IpsStatus struct {
-	Engines []IpsEngine       `json:"engines"`
-	Sources []IpsSourceStatus `json:"sources"`
+	// Categories Kinds of signatures in the sources, by name
+	Categories *[]IpsCategoryStatus `json:"categories,omitempty"`
+	Engines    []IpsEngine          `json:"engines"`
+	Sources    []IpsSourceStatus    `json:"sources"`
 }
 
 // IpsecClient defines model for IpsecClient.
@@ -16672,6 +17019,45 @@ type ThreatBlocking struct {
 // ThreatBlockingEarlyDrop Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
 type ThreatBlockingEarlyDrop string
 
+// ThreatCount defines model for ThreatCount.
+type ThreatCount struct {
+	Blocked int `json:"blocked"`
+
+	// Label Its name, such as that of a device
+	Label *string `json:"label,omitempty"`
+	Total int     `json:"total"`
+
+	// Value What is counted, such as an address or the beginning of an hour
+	Value string `json:"value"`
+}
+
+// ThreatDecision defines model for ThreatDecision.
+type ThreatDecision struct {
+	// About What the decision is for. A domain can only be allowed, for the DNS filter
+	About ThreatDecisionAbout `json:"about"`
+
+	// Action Allow makes an exception, block always stops it
+	Action ThreatDecisionAction `json:"action"`
+
+	// Value Number of the signature, name of the category, address outside, or domain
+	Value string `json:"value"`
+}
+
+// ThreatDecisionAbout What the decision is for. A domain can only be allowed, for the DNS filter
+type ThreatDecisionAbout string
+
+// ThreatDecisionAction Allow makes an exception, block always stops it
+type ThreatDecisionAction string
+
+// ThreatDecisionResult defines model for ThreatDecisionResult.
+type ThreatDecisionResult struct {
+	// Text What was done
+	Text string `json:"text"`
+
+	// Version Version of the configuration with it. Missing when it was so already
+	Version *int `json:"version,omitempty"`
+}
+
 // ThreatDevice defines model for ThreatDevice.
 type ThreatDevice struct {
 	Address string `json:"address"`
@@ -16685,6 +17071,57 @@ type ThreatDevice struct {
 	List        string    `json:"list"`
 }
 
+// ThreatEvent defines model for ThreatEvent.
+type ThreatEvent struct {
+	// Blocked Whether it was stopped. Otherwise it was only noticed
+	Blocked bool `json:"blocked"`
+
+	// Category Category of the signature, or of the DNS or web filter
+	Category *string `json:"category,omitempty"`
+
+	// Country Two letters of the country of the outside address
+	Country *string `json:"country,omitempty"`
+
+	// Device Address of the device inside. Missing when no device inside is involved
+	Device     *string `json:"device,omitempty"`
+	DeviceName *string `json:"deviceName,omitempty"`
+
+	// Domain Name that a device asked for, or the server it wanted
+	Domain *string `json:"domain,omitempty"`
+
+	// Event Number of the entry in the log. Missing for DNS filtering
+	Event *int64 `json:"event,omitempty"`
+	Id    string `json:"id"`
+
+	// List Address object that has the address
+	List *string `json:"list,omitempty"`
+
+	// Outward The device inside began it
+	Outward *bool `json:"outward,omitempty"`
+
+	// Policy Policy that the traffic belongs to
+	Policy *string `json:"policy,omitempty"`
+
+	// Port Protocol and port of the receiver, such as tcp 443
+	Port *string `json:"port,omitempty"`
+
+	// Remote Address outside
+	Remote   *string      `json:"remote,omitempty"`
+	Severity *IpsSeverity `json:"severity,omitempty"`
+
+	// Signature Number of the signature
+	Signature *string `json:"signature,omitempty"`
+
+	// Source Part of the firewall that found a threat: intrusion prevention, threat blocking by address, DNS filtering, the
+	// web filter, malware scanning, the web application firewall, the limits against floods and scans, the honeypot,
+	// quarantine, or the automatic blocklist. DNS and the web filter only count categories about security
+	Source ThreatOrigin `json:"source"`
+	Time   time.Time    `json:"time"`
+
+	// Title What it is, such as the text of a signature or the name of a list
+	Title string `json:"title"`
+}
+
 // ThreatFeed defines model for ThreatFeed.
 type ThreatFeed struct {
 	// Advised Suited for blocking on most networks
@@ -16694,8 +17131,23 @@ type ThreatFeed struct {
 	Credit      string `json:"credit"`
 	Description string `json:"description"`
 
-	// Name What a feed object calls it
+	// KeyPage Web page where the key comes from
+	KeyPage *string `json:"keyPage,omitempty"`
+
+	// Kind Addresses are for feed objects and signatures for the sources of intrusion prevention
+	Kind ThreatFeedKind `json:"kind"`
+
+	// Name What a feed object or a source of signatures calls it
 	Name string `json:"name"`
+
+	// Needs Settings that it needs from you
+	Needs *[]ThreatFeedNeeds `json:"needs,omitempty"`
+
+	// NotCommercial Only free for non-commercial use. Companies need a subscription
+	NotCommercial *bool `json:"notCommercial,omitempty"`
+
+	// Price What it takes: nothing, a free account of yours, or a subscription
+	Price ThreatFeedPrice `json:"price"`
 
 	// Terms Web page with the terms of use
 	Terms string `json:"terms"`
@@ -16704,6 +17156,15 @@ type ThreatFeed struct {
 	// UpdateMinutes The shortest time between downloads that its maker allows
 	UpdateMinutes int `json:"updateMinutes"`
 }
+
+// ThreatFeedKind Addresses are for feed objects and signatures for the sources of intrusion prevention
+type ThreatFeedKind string
+
+// ThreatFeedNeeds defines model for ThreatFeed.Needs.
+type ThreatFeedNeeds string
+
+// ThreatFeedPrice What it takes: nothing, a free account of yours, or a subscription
+type ThreatFeedPrice string
 
 // ThreatHour defines model for ThreatHour.
 type ThreatHour struct {
@@ -16728,6 +17189,11 @@ type ThreatListStatus struct {
 	Updated    *time.Time `json:"updated,omitempty"`
 }
 
+// ThreatOrigin Part of the firewall that found a threat: intrusion prevention, threat blocking by address, DNS filtering, the
+// web filter, malware scanning, the web application firewall, the limits against floods and scans, the honeypot,
+// quarantine, or the automatic blocklist. DNS and the web filter only count categories about security
+type ThreatOrigin string
+
 // ThreatPort defines model for ThreatPort.
 type ThreatPort struct {
 	// Early The driver of the network card drops the packets
@@ -16737,6 +17203,40 @@ type ThreatPort struct {
 	// Reason Why the firewall rules drop them instead
 	Reason *string `json:"reason,omitempty"`
 }
+
+// ThreatSource defines model for ThreatSource.
+type ThreatSource struct {
+	// Added Signatures that the last change brought
+	Added *int `json:"added,omitempty"`
+
+	// Catalog Name of the ready-made source
+	Catalog *string `json:"catalog,omitempty"`
+
+	// Changed When its contents last changed
+	Changed *time.Time `json:"changed,omitempty"`
+
+	// Entries Signatures, networks or names in it
+	Entries int `json:"entries"`
+
+	// Error Why the last download failed
+	Error *string `json:"error,omitempty"`
+
+	// Kind For intrusion prevention, threat blocking or DNS filtering
+	Kind ThreatSourceKind `json:"kind"`
+
+	// Name What the configuration calls it
+	Name  string  `json:"name"`
+	Title *string `json:"title,omitempty"`
+
+	// Updated Last download that worked
+	Updated *time.Time `json:"updated,omitempty"`
+
+	// Used False when the feature that it is for is off
+	Used bool `json:"used"`
+}
+
+// ThreatSourceKind For intrusion prevention, threat blocking or DNS filtering
+type ThreatSourceKind string
 
 // ThreatStatus defines model for ThreatStatus.
 type ThreatStatus struct {
@@ -16751,6 +17251,30 @@ type ThreatStatus struct {
 
 	// Ports Physical ports of the zones where the internet comes in
 	Ports []ThreatPort `json:"ports"`
+}
+
+// ThreatSummary defines model for ThreatSummary.
+type ThreatSummary struct {
+	Blocked int `json:"blocked"`
+
+	// Countries Countries with the most threats
+	Countries []ThreatCount `json:"countries"`
+
+	// Devices Devices inside with the most threats
+	Devices []ThreatCount `json:"devices"`
+
+	// Hours Threats by hour, oldest first
+	Hours []ThreatCount `json:"hours"`
+
+	// Since Beginning of the time it is about. Later than asked for when older entries are no longer in memory
+	Since time.Time `json:"since"`
+
+	// Sources By the part of the firewall that found them, the most first
+	Sources []ThreatCount `json:"sources"`
+
+	// Threats The most frequent threats
+	Threats []ThreatCount `json:"threats"`
+	Total   int           `json:"total"`
 }
 
 // TimeClient defines model for TimeClient.
@@ -19007,6 +19531,36 @@ type GetSecurityCheckParams struct {
 	Draft *bool `form:"draft,omitempty" json:"draft,omitempty"`
 }
 
+// GetThreatSummaryParams defines parameters for GetThreatSummary.
+type GetThreatSummaryParams struct {
+	// Hours How far back
+	Hours *int `form:"hours,omitempty" json:"hours,omitempty"`
+}
+
+// GetThreatEventsParams defines parameters for GetThreatEvents.
+type GetThreatEventsParams struct {
+	// Source Only what this part of the firewall found
+	Source *ThreatOrigin `form:"source,omitempty" json:"source,omitempty"`
+
+	// Device Only threats of this device, by its IP address, hardware address or name
+	Device *string `form:"device,omitempty" json:"device,omitempty"`
+
+	// Search Only threats with all of these words in them, such as a country, signature or address
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Blocked True for only those that were stopped, false for only those that were let through
+	Blocked *bool `form:"blocked,omitempty" json:"blocked,omitempty"`
+
+	// Since Only threats from this time on
+	Since *time.Time `form:"since,omitempty" json:"since,omitempty"`
+
+	// Until Only threats before this time
+	Until *time.Time `form:"until,omitempty" json:"until,omitempty"`
+
+	// Limit At most this many
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetUsageParams defines parameters for GetUsage.
 type GetUsageParams struct {
 	// Range How far back, an hour unless you say otherwise
@@ -19282,6 +19836,9 @@ type AddToQuarantineJSONRequestBody = QuarantineRequest
 
 // ControlPowerJSONRequestBody defines body for ControlPower for application/json ContentType.
 type ControlPowerJSONRequestBody = PowerRequest
+
+// DecideThreatJSONRequestBody defines body for DecideThreat for application/json ContentType.
+type DecideThreatJSONRequestBody = ThreatDecision
 
 // TestAlertJSONRequestBody defines body for TestAlert for application/json ContentType.
 type TestAlertJSONRequestBody TestAlertJSONBody
@@ -20961,6 +21518,23 @@ type ClientInterface interface {
 	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 	GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetThreatSummary How many threats each part of the firewall found, and where they came from
+	//
+	// Corresponds with GET /status/threat-center (the `GetThreatSummary` operationId).
+	GetThreatSummary(ctx context.Context, params *GetThreatSummaryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetThreatEvents Threats that the firewall stopped or noticed, newest first
+	//
+	// Ask again every few seconds for a live view. Each threat keeps its id.
+	//
+	// Corresponds with GET /status/threat-center/events (the `GetThreatEvents` operationId).
+	GetThreatEvents(ctx context.Context, params *GetThreatEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetThreatSources Signatures and lists in use, with their number and age
+	//
+	// Corresponds with GET /status/threat-center/sources (the `GetThreatSources` operationId).
+	GetThreatSources(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetThreatStatus What threat blocking stopped
 	//
 	// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
@@ -21082,6 +21656,26 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /terminal (the `OpenTerminal` operationId).
 	OpenTerminal(ctx context.Context, params *OpenTerminalParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideThreatWithBody Always allow or block what a threat is about
+	//
+	// Changes the exceptions of the feature that found it. This is committed at once, without waiting for a
+	// confirmation. Other changes in the draft stay there.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /threat-decisions (the `DecideThreat` operationId).
+	DecideThreatWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideThreat Always allow or block what a threat is about
+	//
+	// Changes the exceptions of the feature that found it. This is committed at once, without waiting for a
+	// confirmation. Other changes in the draft stay there.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /threat-decisions (the `DecideThreat` operationId).
+	DecideThreat(ctx context.Context, body DecideThreatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	//
@@ -25318,6 +25912,53 @@ func (c *Client) GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
+// GetThreatSummary How many threats each part of the firewall found, and where they came from
+//
+// Corresponds with GET /status/threat-center (the `GetThreatSummary` operationId).
+func (c *Client) GetThreatSummary(ctx context.Context, params *GetThreatSummaryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetThreatSummaryRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetThreatEvents Threats that the firewall stopped or noticed, newest first
+//
+// Ask again every few seconds for a live view. Each threat keeps its id.
+//
+// Corresponds with GET /status/threat-center/events (the `GetThreatEvents` operationId).
+func (c *Client) GetThreatEvents(ctx context.Context, params *GetThreatEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetThreatEventsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetThreatSources Signatures and lists in use, with their number and age
+//
+// Corresponds with GET /status/threat-center/sources (the `GetThreatSources` operationId).
+func (c *Client) GetThreatSources(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetThreatSourcesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetThreatStatus What threat blocking stopped
 //
 // Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
@@ -25620,6 +26261,46 @@ func (c *Client) ControlPower(ctx context.Context, body ControlPowerJSONRequestB
 // Corresponds with GET /terminal (the `OpenTerminal` operationId).
 func (c *Client) OpenTerminal(ctx context.Context, params *OpenTerminalParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOpenTerminalRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideThreatWithBody Always allow or block what a threat is about
+//
+// Changes the exceptions of the feature that found it. This is committed at once, without waiting for a
+// confirmation. Other changes in the draft stay there.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /threat-decisions (the `DecideThreat` operationId).
+func (c *Client) DecideThreatWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideThreatRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideThreat Always allow or block what a threat is about
+//
+// Changes the exceptions of the feature that found it. This is committed at once, without waiting for a
+// confirmation. Other changes in the draft stay there.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /threat-decisions (the `DecideThreat` operationId).
+func (c *Client) DecideThreat(ctx context.Context, body DecideThreatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideThreatRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -33492,6 +34173,213 @@ func NewGetTelemetryStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetThreatSummaryRequest constructs an http.Request for the GetThreatSummary method
+func NewGetThreatSummaryRequest(server string, params *GetThreatSummaryParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/threat-center"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Hours != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hours", *params.Hours, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetThreatEventsRequest constructs an http.Request for the GetThreatEvents method
+func NewGetThreatEventsRequest(server string, params *GetThreatEventsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/threat-center/events"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Source != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "source", *params.Source, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Device != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "device", *params.Device, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Blocked != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "blocked", *params.Blocked, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Until != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetThreatSourcesRequest constructs an http.Request for the GetThreatSources method
+func NewGetThreatSourcesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/threat-center/sources"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetThreatStatusRequest constructs an http.Request for the GetThreatStatus method
 func NewGetThreatStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -34048,6 +34936,46 @@ func NewOpenTerminalRequest(server string, params *OpenTerminalParams) (*http.Re
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewDecideThreatRequest calls the generic DecideThreat builder with application/json body
+func NewDecideThreatRequest(server string, body DecideThreatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideThreatRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewDecideThreatRequestWithBody constructs an http.Request for the DecideThreat method, with any body, and a specified content type
+func NewDecideThreatRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/threat-decisions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -37439,6 +38367,29 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 	GetTelemetryStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTelemetryStatusResponse, error)
 
+	// GetThreatSummaryWithResponse How many threats each part of the firewall found, and where they came from
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/threat-center (the `GetThreatSummary` operationId).
+	GetThreatSummaryWithResponse(ctx context.Context, params *GetThreatSummaryParams, reqEditors ...RequestEditorFn) (*GetThreatSummaryResponse, error)
+
+	// GetThreatEventsWithResponse Threats that the firewall stopped or noticed, newest first
+	//
+	// Ask again every few seconds for a live view. Each threat keeps its id.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/threat-center/events (the `GetThreatEvents` operationId).
+	GetThreatEventsWithResponse(ctx context.Context, params *GetThreatEventsParams, reqEditors ...RequestEditorFn) (*GetThreatEventsResponse, error)
+
+	// GetThreatSourcesWithResponse Signatures and lists in use, with their number and age
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/threat-center/sources (the `GetThreatSources` operationId).
+	GetThreatSourcesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatSourcesResponse, error)
+
 	// GetThreatStatusWithResponse What threat blocking stopped
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -37594,6 +38545,26 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /terminal (the `OpenTerminal` operationId).
 	OpenTerminalWithResponse(ctx context.Context, params *OpenTerminalParams, reqEditors ...RequestEditorFn) (*OpenTerminalResponse, error)
+
+	// DecideThreatWithBodyWithResponse Always allow or block what a threat is about
+	//
+	// Changes the exceptions of the feature that found it. This is committed at once, without waiting for a
+	// confirmation. Other changes in the draft stay there.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /threat-decisions (the `DecideThreat` operationId).
+	DecideThreatWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideThreatResponse, error)
+
+	// DecideThreatWithResponse Always allow or block what a threat is about
+	//
+	// Changes the exceptions of the feature that found it. This is committed at once, without waiting for a
+	// confirmation. Other changes in the draft stay there.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /threat-decisions (the `DecideThreat` operationId).
+	DecideThreatWithResponse(ctx context.Context, body DecideThreatJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideThreatResponse, error)
 
 	// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
 	//
@@ -46502,6 +47473,150 @@ func (r GetTelemetryStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetThreatSummaryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ThreatSummary
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetThreatSummaryResponse) GetJSON200() *ThreatSummary {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetThreatSummaryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetThreatSummaryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetThreatSummaryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetThreatSummaryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetThreatSummaryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetThreatEventsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ThreatEvent
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetThreatEventsResponse) GetJSON200() *[]ThreatEvent {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetThreatEventsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetThreatEventsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetThreatEventsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetThreatEventsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetThreatEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetThreatSourcesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ThreatSource
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetThreatSourcesResponse) GetJSON200() *[]ThreatSource {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetThreatSourcesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetThreatSourcesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetThreatSourcesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetThreatSourcesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetThreatSourcesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetThreatStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -47339,6 +48454,54 @@ func (r OpenTerminalResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OpenTerminalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideThreatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ThreatDecisionResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DecideThreatResponse) GetJSON200() *ThreatDecisionResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DecideThreatResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideThreatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideThreatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideThreatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideThreatResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -52173,6 +53336,47 @@ func (c *ClientWithResponses) GetTelemetryStatusWithResponse(ctx context.Context
 	return ParseGetTelemetryStatusResponse(rsp)
 }
 
+// GetThreatSummaryWithResponse How many threats each part of the firewall found, and where they came from
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/threat-center (the `GetThreatSummary` operationId).
+func (c *ClientWithResponses) GetThreatSummaryWithResponse(ctx context.Context, params *GetThreatSummaryParams, reqEditors ...RequestEditorFn) (*GetThreatSummaryResponse, error) {
+	rsp, err := c.GetThreatSummary(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetThreatSummaryResponse(rsp)
+}
+
+// GetThreatEventsWithResponse Threats that the firewall stopped or noticed, newest first
+//
+// Ask again every few seconds for a live view. Each threat keeps its id.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/threat-center/events (the `GetThreatEvents` operationId).
+func (c *ClientWithResponses) GetThreatEventsWithResponse(ctx context.Context, params *GetThreatEventsParams, reqEditors ...RequestEditorFn) (*GetThreatEventsResponse, error) {
+	rsp, err := c.GetThreatEvents(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetThreatEventsResponse(rsp)
+}
+
+// GetThreatSourcesWithResponse Signatures and lists in use, with their number and age
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/threat-center/sources (the `GetThreatSources` operationId).
+func (c *ClientWithResponses) GetThreatSourcesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatSourcesResponse, error) {
+	rsp, err := c.GetThreatSources(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetThreatSourcesResponse(rsp)
+}
+
 // GetThreatStatusWithResponse What threat blocking stopped
 //
 // Returns a wrapper object for the known response body format(s).
@@ -52441,6 +53645,38 @@ func (c *ClientWithResponses) OpenTerminalWithResponse(ctx context.Context, para
 		return nil, err
 	}
 	return ParseOpenTerminalResponse(rsp)
+}
+
+// DecideThreatWithBodyWithResponse Always allow or block what a threat is about
+//
+// Changes the exceptions of the feature that found it. This is committed at once, without waiting for a
+// confirmation. Other changes in the draft stay there.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /threat-decisions (the `DecideThreat` operationId).
+func (c *ClientWithResponses) DecideThreatWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideThreatResponse, error) {
+	rsp, err := c.DecideThreatWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideThreatResponse(rsp)
+}
+
+// DecideThreatWithResponse Always allow or block what a threat is about
+//
+// Changes the exceptions of the feature that found it. This is committed at once, without waiting for a
+// confirmation. Other changes in the draft stay there.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /threat-decisions (the `DecideThreat` operationId).
+func (c *ClientWithResponses) DecideThreatWithResponse(ctx context.Context, body DecideThreatJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideThreatResponse, error) {
+	rsp, err := c.DecideThreat(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideThreatResponse(rsp)
 }
 
 // GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
@@ -59114,6 +60350,105 @@ func ParseGetTelemetryStatusResponse(rsp *http.Response) (*GetTelemetryStatusRes
 	return response, nil
 }
 
+// ParseGetThreatSummaryResponse parses an HTTP response from a GetThreatSummaryWithResponse call
+func ParseGetThreatSummaryResponse(rsp *http.Response) (*GetThreatSummaryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetThreatSummaryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ThreatSummary
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetThreatEventsResponse parses an HTTP response from a GetThreatEventsWithResponse call
+func ParseGetThreatEventsResponse(rsp *http.Response) (*GetThreatEventsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetThreatEventsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ThreatEvent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetThreatSourcesResponse parses an HTTP response from a GetThreatSourcesWithResponse call
+func ParseGetThreatSourcesResponse(rsp *http.Response) (*GetThreatSourcesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetThreatSourcesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ThreatSource
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetThreatStatusResponse parses an HTTP response from a GetThreatStatusWithResponse call
 func ParseGetThreatStatusResponse(rsp *http.Response) (*GetThreatStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -59683,6 +61018,39 @@ func ParseOpenTerminalResponse(rsp *http.Response) (*OpenTerminalResponse, error
 	switch {
 	case rsp.StatusCode == 101:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideThreatResponse parses an HTTP response from a DecideThreatWithResponse call
+func ParseDecideThreatResponse(rsp *http.Response) (*DecideThreatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideThreatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ThreatDecisionResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -61398,6 +62766,15 @@ type ServerInterface interface {
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(w http.ResponseWriter, r *http.Request)
+	// GetThreatSummary How many threats each part of the firewall found, and where they came from
+	// (GET /status/threat-center)
+	GetThreatSummary(w http.ResponseWriter, r *http.Request, params GetThreatSummaryParams)
+	// GetThreatEvents Threats that the firewall stopped or noticed, newest first
+	// (GET /status/threat-center/events)
+	GetThreatEvents(w http.ResponseWriter, r *http.Request, params GetThreatEventsParams)
+	// GetThreatSources Signatures and lists in use, with their number and age
+	// (GET /status/threat-center/sources)
+	GetThreatSources(w http.ResponseWriter, r *http.Request)
 	// GetThreatStatus What threat blocking stopped
 	// (GET /status/threats)
 	GetThreatStatus(w http.ResponseWriter, r *http.Request)
@@ -61452,6 +62829,9 @@ type ServerInterface interface {
 	// OpenTerminal Open a terminal
 	// (GET /terminal)
 	OpenTerminal(w http.ResponseWriter, r *http.Request, params OpenTerminalParams)
+	// DecideThreat Always allow or block what a threat is about
+	// (POST /threat-decisions)
+	DecideThreat(w http.ResponseWriter, r *http.Request)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(w http.ResponseWriter, r *http.Request)
@@ -65654,6 +67034,164 @@ func (siw *ServerInterfaceWrapper) GetTelemetryStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetThreatSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetThreatSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetThreatSummaryParams
+
+	// ------------- Optional query parameter "hours" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hours", r.URL.Query(), &params.Hours, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hours"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hours", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThreatSummary(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetThreatEvents operation middleware
+func (siw *ServerInterfaceWrapper) GetThreatEvents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetThreatEventsParams
+
+	// ------------- Optional query parameter "source" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "source", r.URL.Query(), &params.Source, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "source"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "device" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "device", r.URL.Query(), &params.Device, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "device"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "device", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "blocked" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "blocked", r.URL.Query(), &params.Blocked, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "blocked"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "blocked", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "until" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "until", r.URL.Query(), &params.Until, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThreatEvents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetThreatSources operation middleware
+func (siw *ServerInterfaceWrapper) GetThreatSources(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThreatSources(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetThreatStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetThreatStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -65947,6 +67485,20 @@ func (siw *ServerInterfaceWrapper) OpenTerminal(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.OpenTerminal(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideThreat operation middleware
+func (siw *ServerInterfaceWrapper) DecideThreat(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideThreat(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -67072,6 +68624,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/installed-apps/{name}/update", wrapper.UpdateInstalledApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-feeds", wrapper.GetThreatFeeds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threat-center", wrapper.GetThreatSummary)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threat-center/events", wrapper.GetThreatEvents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threat-center/sources", wrapper.GetThreatSources)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/threat-decisions", wrapper.DecideThreat)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter/activity", wrapper.GetDnsActivity)
@@ -74074,6 +75630,122 @@ func (response GetTelemetryStatusdefaultJSONResponse) VisitGetTelemetryStatusRes
 	return err
 }
 
+type GetThreatSummaryRequestObject struct {
+	Params GetThreatSummaryParams
+}
+
+type GetThreatSummaryResponseObject interface {
+	VisitGetThreatSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetThreatSummary200JSONResponse ThreatSummary
+
+func (response GetThreatSummary200JSONResponse) VisitGetThreatSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatSummarydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetThreatSummarydefaultJSONResponse) VisitGetThreatSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatEventsRequestObject struct {
+	Params GetThreatEventsParams
+}
+
+type GetThreatEventsResponseObject interface {
+	VisitGetThreatEventsResponse(w http.ResponseWriter) error
+}
+
+type GetThreatEvents200JSONResponse []ThreatEvent
+
+func (response GetThreatEvents200JSONResponse) VisitGetThreatEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatEventsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetThreatEventsdefaultJSONResponse) VisitGetThreatEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatSourcesRequestObject struct {
+}
+
+type GetThreatSourcesResponseObject interface {
+	VisitGetThreatSourcesResponse(w http.ResponseWriter) error
+}
+
+type GetThreatSources200JSONResponse []ThreatSource
+
+func (response GetThreatSources200JSONResponse) VisitGetThreatSourcesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatSourcesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetThreatSourcesdefaultJSONResponse) VisitGetThreatSourcesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetThreatStatusRequestObject struct {
 }
 
@@ -74733,6 +76405,45 @@ type OpenTerminaldefaultJSONResponse struct {
 }
 
 func (response OpenTerminaldefaultJSONResponse) VisitOpenTerminalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideThreatRequestObject struct {
+	Body *DecideThreatJSONRequestBody
+}
+
+type DecideThreatResponseObject interface {
+	VisitDecideThreatResponse(w http.ResponseWriter) error
+}
+
+type DecideThreat200JSONResponse ThreatDecisionResult
+
+func (response DecideThreat200JSONResponse) VisitDecideThreatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideThreatdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DecideThreatdefaultJSONResponse) VisitDecideThreatResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -76677,6 +78388,15 @@ type StrictServerInterface interface {
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(ctx context.Context, request GetTelemetryStatusRequestObject) (GetTelemetryStatusResponseObject, error)
+	// GetThreatSummary How many threats each part of the firewall found, and where they came from
+	// (GET /status/threat-center)
+	GetThreatSummary(ctx context.Context, request GetThreatSummaryRequestObject) (GetThreatSummaryResponseObject, error)
+	// GetThreatEvents Threats that the firewall stopped or noticed, newest first
+	// (GET /status/threat-center/events)
+	GetThreatEvents(ctx context.Context, request GetThreatEventsRequestObject) (GetThreatEventsResponseObject, error)
+	// GetThreatSources Signatures and lists in use, with their number and age
+	// (GET /status/threat-center/sources)
+	GetThreatSources(ctx context.Context, request GetThreatSourcesRequestObject) (GetThreatSourcesResponseObject, error)
 	// GetThreatStatus What threat blocking stopped
 	// (GET /status/threats)
 	GetThreatStatus(ctx context.Context, request GetThreatStatusRequestObject) (GetThreatStatusResponseObject, error)
@@ -76731,6 +78451,9 @@ type StrictServerInterface interface {
 	// OpenTerminal Open a terminal
 	// (GET /terminal)
 	OpenTerminal(ctx context.Context, request OpenTerminalRequestObject) (OpenTerminalResponseObject, error)
+	// DecideThreat Always allow or block what a threat is about
+	// (POST /threat-decisions)
+	DecideThreat(ctx context.Context, request DecideThreatRequestObject) (DecideThreatResponseObject, error)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(ctx context.Context, request GetThreatFeedsRequestObject) (GetThreatFeedsResponseObject, error)
@@ -81641,6 +83364,82 @@ func (sh *strictHandler) GetTelemetryStatus(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetThreatSummary operation middleware
+func (sh *strictHandler) GetThreatSummary(w http.ResponseWriter, r *http.Request, params GetThreatSummaryParams) {
+	var request GetThreatSummaryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetThreatSummary(ctx, request.(GetThreatSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetThreatSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThreatSummaryResponseObject); ok {
+		if err := validResponse.VisitGetThreatSummaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetThreatEvents operation middleware
+func (sh *strictHandler) GetThreatEvents(w http.ResponseWriter, r *http.Request, params GetThreatEventsParams) {
+	var request GetThreatEventsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetThreatEvents(ctx, request.(GetThreatEventsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetThreatEvents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThreatEventsResponseObject); ok {
+		if err := validResponse.VisitGetThreatEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetThreatSources operation middleware
+func (sh *strictHandler) GetThreatSources(w http.ResponseWriter, r *http.Request) {
+	var request GetThreatSourcesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetThreatSources(ctx, request.(GetThreatSourcesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetThreatSources")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThreatSourcesResponseObject); ok {
+		if err := validResponse.VisitGetThreatSourcesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetThreatStatus operation middleware
 func (sh *strictHandler) GetThreatStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetThreatStatusRequestObject
@@ -82079,6 +83878,37 @@ func (sh *strictHandler) OpenTerminal(w http.ResponseWriter, r *http.Request, pa
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(OpenTerminalResponseObject); ok {
 		if err := validResponse.VisitOpenTerminalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideThreat operation middleware
+func (sh *strictHandler) DecideThreat(w http.ResponseWriter, r *http.Request) {
+	var request DecideThreatRequestObject
+
+	var body DecideThreatJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideThreat(ctx, request.(DecideThreatRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideThreat")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideThreatResponseObject); ok {
+		if err := validResponse.VisitDecideThreatResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

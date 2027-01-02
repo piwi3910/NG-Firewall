@@ -21,6 +21,8 @@ import { live as onFirewall } from "../scope";
 import { isVpn, moveToZone, pageOfTunnel } from "../tunnels";
 import type { About } from "../help";
 import { texts } from "../texts/collections";
+import { texts as center } from "../texts/threatcenter";
+import { useFeeds } from "../feeds";
 
 /** Controllers of which the firewall only reads. */
 const readOnlyMakers = ["snmp", "aruba", "ruckus"];
@@ -453,10 +455,11 @@ function Contents({ of: s, onClose }: { of: components["schemas"]["ObjectStatus"
 }
 
 export function Addresses() {
-  const feeds = useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
+  const feeds = useFeeds();
   const live = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), refetchInterval: 10000, enabled: onFirewall });
   useKnownAddresses();
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
+  const needs = (i: Item, what: "key" | "username" | "url") => Boolean(feeds.data?.find((f) => f.name === i.catalog)?.needs?.includes(what));
   const [looking, setLooking] = useState("");
   const shown = live.data?.find((x) => x.name === looking);
   return (
@@ -548,10 +551,21 @@ export function Addresses() {
           label: "Predefined feed", help: texts.catalog,
           type: "choice",
           none: "Custom URL",
-          options: () => (feeds.data ?? []).map((f) => ({ value: f.name, label: f.title })),
+          options: () => (feeds.data ?? []).filter((f) => f.kind === "addresses").map((f) => ({ value: f.name, label: f.title })),
           show: is("feed"),
         },
-        { key: "url", label: "Feed URL", placeholder: "https://", help: texts.url, show: (i) => i.type === "feed" && !i.catalog },
+        { key: "url", label: "Feed URL", placeholder: "https://", help: texts.url, show: (i) => i.type === "feed" && (!i.catalog || needs(i, "url")) },
+        {
+          key: "format",
+          label: "Format", help: center.format,
+          type: "choice",
+          none: "List",
+          options: () => [{ value: "taxii", label: "TAXII 2.1 (STIX)" }, { value: "misp", label: "MISP" }],
+          show: (i) => i.type === "feed" && !i.catalog,
+        },
+        { key: "username", label: "User name", help: center.username2, show: (i) => i.type === "feed" && (i.catalog ? needs(i, "username") : i.format !== "misp") },
+        { key: "key", label: "Key", type: "password", help: center.key, show: (i) => i.type === "feed" && (!i.catalog || needs(i, "key")) },
+        { key: "keyHeader", label: "Key header", placeholder: "X-API-Key", help: center.keyHeader, show: (i) => i.type === "feed" && !i.catalog && i.format !== "misp" && !i.username },
         { key: "refreshMinutes", label: "Update interval (minutes)", help: texts.refreshMinutes, type: "number", placeholder: "5 for DNS, 60 for a feed", show: is("dns", "feed") },
       ]}
     >

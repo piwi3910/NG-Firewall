@@ -619,6 +619,9 @@ func (v *checker) addresses(addrs map[string]api.Address, ifaces map[string]api.
 		if a.Catalog != nil && *a.Catalog != "" && a.Type != api.AddressTypeFeed {
 			v.add(p("catalog"), "Only a feed can be a ready-made list")
 		}
+		if a.Type != api.AddressTypeFeed && (Str(a.Key)+Str(a.Username)+Str(a.KeyHeader) != "" || a.Format != nil && *a.Format != "") {
+			v.add(p("key"), "Only a feed has an account, a key or a format")
+		}
 		if a.RefreshMinutes != nil && (*a.RefreshMinutes < 1 || *a.RefreshMinutes > 10080) {
 			v.add(p("refreshMinutes"), "Refresh between every 1 and 10080 minutes")
 		}
@@ -650,13 +653,7 @@ func (v *checker) addresses(addrs map[string]api.Address, ifaces map[string]api.
 				v.add(p("members"), "The group contains itself")
 			}
 		case api.AddressTypeFeed:
-			if a.Catalog != nil && *a.Catalog != "" {
-				if !a.Catalog.Valid() {
-					v.add(p("catalog"), "There is no ready-made list %q", *a.Catalog)
-				}
-				if Str(a.Url) != "" {
-					v.add(p("url"), "Use either a ready-made list or a URL")
-				}
+			if v.feed(a); a.Catalog != nil && *a.Catalog != "" {
 				break
 			}
 			if u, err := url.Parse(Str(a.Url)); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
