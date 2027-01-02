@@ -87,7 +87,8 @@ import { type Kind, Makers, type Place as Setting, Places } from "./making";
 import { type Scope, scope } from "./scope";
 import { SecurityCheck } from "./pages/securitycheck";
 import { Ups } from "./pages/ups";
-import { LiveTraffic, Troubleshoot } from "./pages/tools";
+import { Troubleshoot } from "./pages/tools";
+import { LiveTraffic } from "./pages/traffic";
 import { Vpn } from "./pages/vpn";
 import { LoadBalancerStatus } from "./pages/loadbalancer";
 import { ProxyServer } from "./pages/proxy";
@@ -103,7 +104,7 @@ import { Button, PageHead } from "./ui";
 const items = { "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA, API: Braces, "Load balancer": Server } satisfies Record<string, LucideIcon>;
 
 const menu: { to: string; label: string; /** The page of the documentation about it, and its heading. Every question mark on the page leads there, unless it says a better place. */ doc: string; icon: LucideIcon; page: ReactNode; group?: string; /** The item of the menu that has this page as one of its tabs. The first one that is offered opens. */ item?: keyof typeof items; /** Its name on the tab, when that is shorter. */ tab?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
-  { to: "/live", label: "Live traffic", doc: "monitoring#live-traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Traffic and logs", words: "connections sessions bandwidth who uses the line top talkers" },
+  { to: "/live", label: "Live traffic", doc: "monitoring#live-traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Traffic and logs", words: "connections sessions flows bandwidth who uses the line top talkers apps countries sankey" },
   { to: "/map", label: "Network map", doc: "devices#see-your-network", icon: MapIcon, page: <NetworkMap />, words: "topology devices clients graphical traffic follow flow" },
   { to: "/log", label: "Log", doc: "monitoring#search-the-log", icon: List, page: <Log />, words: "events traffic logs blocked denied search live" },
   { to: "/reports", label: "Reports", doc: "reports", icon: ChartPie, page: <Reports />, share: true, of: ["reporting"], words: "reporting websites visited sites apps usage users devices statistics analytics top countries suggestions advice csv telemetry insight" },

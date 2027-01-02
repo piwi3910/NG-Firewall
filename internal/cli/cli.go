@@ -730,6 +730,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showBandwidths(ctx)
 	case "traffic":
 		return c.showTraffic(ctx)
+	case "flows":
+		return c.showFlows(ctx, ws[1:])
 	case "usage":
 		return c.showUsage(ctx, arg(ws, 1))
 	case "report":

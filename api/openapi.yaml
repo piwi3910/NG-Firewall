@@ -2180,6 +2180,33 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/DeviceTraffic' }
         default: { $ref: '#/components/responses/Error' }
+  /status/flows:
+    get:
+      operationId: getFlows
+      tags: [Traffic and logs]
+      summary: What passes the firewall now, by device, app and destination
+      description: |
+        Measuring starts with the first request and stops half a minute after the last, so the first
+        answer is empty. Connections with the same device, app, destination and policy are one entry,
+        and those that carry nothing at the moment are not there. What the firewall itself does is left out.
+      parameters:
+        - name: search
+          in: query
+          description: |
+            Only entries that fit these words, in the language of the search in the log. The fields are device, user,
+            app, destination, country, address, port, protocol, policy, from, to, receive, send and speed. Without a
+            known app, app has the protocol and port, such as `tcp 443`. Speeds are in bits per second and
+            can be compared, such as `receive:>10M`.
+          schema: { type: string, maxLength: 1000 }
+        - { name: sort, in: query, description: 'Field to sort by, with - in front for the largest first. The busiest come first unless you say otherwise', schema: { type: string, maxLength: 30 } }
+        - { name: values, in: query, description: 'Count this many values of each field, for choosing a filter', schema: { type: integer, minimum: 0, maximum: 200, default: 0 } }
+      responses:
+        '200':
+          description: The busiest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FlowList' }
+        default: { $ref: '#/components/responses/Error' }
   /status/history:
     get:
       operationId: getMeasurements
@@ -4390,6 +4417,44 @@ components:
       type: string
       enum: [android, ios, macos, windows, linux, chromeos]
       description: 'Operating system of a device. ios is an iPhone or iPad'
+    FlowList:
+      type: object
+      required: [total, devices, connections, receiveBitsPerSecond, sendBitsPerSecond, flows]
+      properties:
+        total: { type: integer, description: 'Entries that fit the search, also beyond the 500 in the list' }
+        devices: { type: integer, description: 'Devices with traffic now, whatever the search asks for' }
+        connections: { type: integer, description: 'Connections that carry something now, whatever the search asks for' }
+        top:
+          type: array
+          description: What the entries have most in common. Only when asked for with values
+          items: { $ref: '#/components/schemas/EventTop' }
+        receiveBitsPerSecond: { type: integer, format: int64, description: 'From the internet to all devices. Traffic between inside networks does not count' }
+        sendBitsPerSecond: { type: integer, format: int64, description: From all devices to the internet }
+        flows:
+          type: array
+          items: { $ref: '#/components/schemas/Flow' }
+    Flow:
+      type: object
+      required: [device, direction, peer, protocol, connections, receiveBitsPerSecond, sendBitsPerSecond, receivedBytes, sentBytes]
+      properties:
+        device: { type: string, description: Address of the device }
+        deviceName: { type: string }
+        user: { type: string }
+        direction: { type: string, enum: [out, in, between, firewall] }
+        app: { type: string }
+        protocol: { type: string }
+        port: { type: integer }
+        peer: { type: string, description: 'Address on the other side, the busiest when there are several' }
+        host: { type: string, description: 'Name of the website or server, if it is known and reports may keep sites' }
+        country: { type: string, description: 'Country of the other side, as two letters' }
+        policy: { type: string, description: 'Policy that allowed it, if it is known' }
+        from: { type: string, description: Zone of the device }
+        to: { type: string, description: 'Zone on the other side, if it is known, or firewall for the firewall itself' }
+        connections: { type: integer }
+        receiveBitsPerSecond: { type: integer, format: int64, description: Towards the device }
+        sendBitsPerSecond: { type: integer, format: int64, description: From the device }
+        receivedBytes: { type: integer, format: int64, description: Since these connections began }
+        sentBytes: { type: integer, format: int64, description: Since these connections began }
     DeviceFlow:
       type: object
       required: [peer, protocol, connections, receiveBitsPerSecond, sendBitsPerSecond]
