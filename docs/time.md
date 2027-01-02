@@ -48,7 +48,7 @@ The plain time servers need only a name or address. A time server that signs or 
 
 === "Web interface"
 
-    1. **System › Time**, part **Symmetric keys**: **Add key** with the number, the method and the secret that the other side gave you.
+    1. **System › Time**, part **Symmetric keys**: **Add symmetric key** with the number, the method and the secret that the other side gave you.
     2. **Reference clocks**: **Add time source** of the kind **NTP server**, and choose the key.
     3. For a server with NTS, turn on **Encrypt and check the answers** instead. It needs no key.
 

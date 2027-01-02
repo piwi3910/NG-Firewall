@@ -200,7 +200,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
           </IconButton>
         </div>
       ))}
-      <Button onClick={() => onChange([...value, field.entry ? { ...field.fresh, name: next(field.entry, value) } : field.fresh ?? Object.fromEntries((field.fields ?? []).map((f) => [f.key, f.type === "list" ? [] : f.type === "check" ? undefined : ""]))])}>Add</Button>
+      <Button onClick={() => onChange([...value, field.entry ? { ...field.fresh, name: next(field.entry, value) } : field.fresh ?? Object.fromEntries((field.fields ?? []).map((f) => [f.key, f.type === "list" || f.type === "items" ? [] : f.type === "check" ? undefined : ""]))])}>Add</Button>
     </div>
   );
 }

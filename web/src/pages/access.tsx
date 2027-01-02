@@ -21,7 +21,7 @@ export const roles = [
   { value: "admin", label: "Administrator: full access" },
   { value: "operator", label: "Operator: read-write, except users, authentication and the SSH bastion" },
   { value: "viewer", label: "Viewer: read-only" },
-  { value: "updater", label: "Updater: dynamic address objects only" },
+  { value: "updater", label: "Updater: dynamic address objects and Kubernetes clusters" },
   { value: "metrics", label: "Metrics: read metrics only" },
 ];
 
@@ -238,7 +238,6 @@ const settings: Field[] = [
   { key: "requireTwoFactor", label: "Require MFA for local users", help: texts.requireTwoFactor, type: "check" },
   { key: "identifyDevices", label: "Map device IP to the signed-in user (User-ID)", type: "check", help: texts.identifyDevices },
   { key: "sessionHours", label: "Session lifetime (hours)", help: texts.sessionHours, type: "number", placeholder: "12" },
-  { key: "url", label: "External URL of the web interface", placeholder: "https://fw.example.com", help: texts.url },
   { key: "visitorHost", label: "Authentication portal hostname", placeholder: "Each server by itself", help: texts.visitorHost },
 ];
 
@@ -293,7 +292,10 @@ export function SignInSettings() {
             )}</Lines>
           </form>
         </Panel>
-        <Panel title="Identity providers">
+        <Panel
+          title="Identity providers"
+          actions={onFirewall && <Link className="text-sm text-link" to="/system">External URL: {config.signIn.url || "not set"}</Link>}
+        >
           <Table head={["Name", "Type", "Address", ""]} empty="None. People sign in with a password on this firewall.">
             {list.map((p, i) => (
               <tr key={p.name} className={offRow(p.disabled)}>

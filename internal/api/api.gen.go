@@ -2863,6 +2863,30 @@ func (e EvpnNetworkType) Valid() bool {
 	}
 }
 
+// Defines values for FlowDirection.
+const (
+	FlowDirectionBetween  FlowDirection = "between"
+	FlowDirectionFirewall FlowDirection = "firewall"
+	FlowDirectionIn       FlowDirection = "in"
+	FlowDirectionOut      FlowDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the FlowDirection enum.
+func (e FlowDirection) Valid() bool {
+	switch e {
+	case FlowDirectionBetween:
+		return true
+	case FlowDirectionFirewall:
+		return true
+	case FlowDirectionIn:
+		return true
+	case FlowDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GuestAccessMethods.
 const (
 	GuestAccessMethodsTerms   GuestAccessMethods = "terms"
@@ -12164,6 +12188,53 @@ type EvpnStatus struct {
 	TotalDevices int           `json:"totalDevices"`
 }
 
+// Flow defines model for Flow.
+type Flow struct {
+	App         *string `json:"app,omitempty"`
+	Connections int     `json:"connections"`
+
+	// Country Country of the other side, as two letters
+	Country *string `json:"country,omitempty"`
+
+	// Device Address of the device
+	Device     string        `json:"device"`
+	DeviceName *string       `json:"deviceName,omitempty"`
+	Direction  FlowDirection `json:"direction"`
+
+	// From Zone of the device
+	From *string `json:"from,omitempty"`
+
+	// Host Name of the website or server, if it is known and reports may keep sites
+	Host *string `json:"host,omitempty"`
+
+	// Peer Address on the other side, the busiest when there are several
+	Peer string `json:"peer"`
+
+	// Policy Policy that allowed it, if it is known
+	Policy   *string `json:"policy,omitempty"`
+	Port     *int    `json:"port,omitempty"`
+	Protocol string  `json:"protocol"`
+
+	// ReceiveBitsPerSecond Towards the device
+	ReceiveBitsPerSecond int64 `json:"receiveBitsPerSecond"`
+
+	// ReceivedBytes Since these connections began
+	ReceivedBytes int64 `json:"receivedBytes"`
+
+	// SendBitsPerSecond From the device
+	SendBitsPerSecond int64 `json:"sendBitsPerSecond"`
+
+	// SentBytes Since these connections began
+	SentBytes int64 `json:"sentBytes"`
+
+	// To Zone on the other side, if it is known, or firewall for the firewall itself
+	To   *string `json:"to,omitempty"`
+	User *string `json:"user,omitempty"`
+}
+
+// FlowDirection defines model for Flow.Direction.
+type FlowDirection string
+
 // FlowCollector defines model for FlowCollector.
 type FlowCollector struct {
 	// Description Free text
@@ -12185,6 +12256,28 @@ type FlowCollector struct {
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
 	// Leave it out for a new entry.
 	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// FlowList defines model for FlowList.
+type FlowList struct {
+	// Connections Connections that carry something now, whatever the search asks for
+	Connections int `json:"connections"`
+
+	// Devices Devices with traffic now, whatever the search asks for
+	Devices int    `json:"devices"`
+	Flows   []Flow `json:"flows"`
+
+	// ReceiveBitsPerSecond From the internet to all devices. Traffic between inside networks does not count
+	ReceiveBitsPerSecond int64 `json:"receiveBitsPerSecond"`
+
+	// SendBitsPerSecond From all devices to the internet
+	SendBitsPerSecond int64 `json:"sendBitsPerSecond"`
+
+	// Top What the entries have most in common. Only when asked for with values
+	Top *[]EventTop `json:"top,omitempty"`
+
+	// Total Entries that fit the search, also beyond the 500 in the list
+	Total int `json:"total"`
 }
 
 // ForwardDomain defines model for ForwardDomain.
@@ -20605,6 +20698,21 @@ type DeleteDnsFindParams struct {
 	Domain *string `form:"domain,omitempty" json:"domain,omitempty"`
 }
 
+// GetFlowsParams defines parameters for GetFlows.
+type GetFlowsParams struct {
+	// Search Only entries that fit these words, in the language of the search in the log. The fields are device, user,
+	// app, destination, country, address, port, protocol, policy, from, to, receive, send and speed. Without a
+	// known app, app has the protocol and port, such as `tcp 443`. Speeds are in bits per second and
+	// can be compared, such as `receive:>10M`.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Field to sort by, with - in front for the largest first. The busiest come first unless you say otherwise
+	Sort *string `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Values Count this many values of each field, for choosing a filter
+	Values *int `form:"values,omitempty" json:"values,omitempty"`
+}
+
 // GetHardwareHistoryParams defines parameters for GetHardwareHistory.
 type GetHardwareHistoryParams struct {
 	// Range How far back, an hour unless you say otherwise
@@ -22681,6 +22789,15 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/evpn (the `GetEvpnStatus` operationId).
 	GetEvpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFlows What passes the firewall now, by device, app and destination
+	//
+	// Measuring starts with the first request and stops half a minute after the last, so the first
+	// answer is empty. Connections with the same device, app, destination and policy are one entry,
+	// and those that carry nothing at the moment are not there. What the firewall itself does is left out.
+	//
+	// Corresponds with GET /status/flows (the `GetFlows` operationId).
+	GetFlows(ctx context.Context, params *GetFlowsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetGuests Guest devices that are signed in
 	//
@@ -27257,6 +27374,25 @@ func (c *Client) GetDynamicDns(ctx context.Context, reqEditors ...RequestEditorF
 // Corresponds with GET /status/evpn (the `GetEvpnStatus` operationId).
 func (c *Client) GetEvpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetEvpnStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFlows What passes the firewall now, by device, app and destination
+//
+// Measuring starts with the first request and stops half a minute after the last, so the first
+// answer is empty. Connections with the same device, app, destination and policy are one entry,
+// and those that carry nothing at the moment are not there. What the firewall itself does is left out.
+//
+// Corresponds with GET /status/flows (the `GetFlows` operationId).
+func (c *Client) GetFlows(ctx context.Context, params *GetFlowsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFlowsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -35853,6 +35989,84 @@ func NewGetEvpnStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetFlowsRequest constructs an http.Request for the GetFlows method
+func NewGetFlowsRequest(server string, params *GetFlowsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/flows"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Values != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "values", *params.Values, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetGuestsRequest constructs an http.Request for the GetGuests method
 func NewGetGuestsRequest(server string) (*http.Request, error) {
 	var err error
@@ -41153,6 +41367,17 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/evpn (the `GetEvpnStatus` operationId).
 	GetEvpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetEvpnStatusResponse, error)
+
+	// GetFlowsWithResponse What passes the firewall now, by device, app and destination
+	//
+	// Measuring starts with the first request and stops half a minute after the last, so the first
+	// answer is empty. Connections with the same device, app, destination and policy are one entry,
+	// and those that carry nothing at the moment are not there. What the firewall itself does is left out.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/flows (the `GetFlows` operationId).
+	GetFlowsWithResponse(ctx context.Context, params *GetFlowsParams, reqEditors ...RequestEditorFn) (*GetFlowsResponse, error)
 
 	// GetGuestsWithResponse Guest devices that are signed in
 	//
@@ -49859,6 +50084,54 @@ func (r GetEvpnStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetFlowsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FlowList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFlowsResponse) GetJSON200() *FlowList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetFlowsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFlowsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFlowsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFlowsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFlowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetGuestsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -57269,6 +57542,23 @@ func (c *ClientWithResponses) GetEvpnStatusWithResponse(ctx context.Context, req
 	return ParseGetEvpnStatusResponse(rsp)
 }
 
+// GetFlowsWithResponse What passes the firewall now, by device, app and destination
+//
+// Measuring starts with the first request and stops half a minute after the last, so the first
+// answer is empty. Connections with the same device, app, destination and policy are one entry,
+// and those that carry nothing at the moment are not there. What the firewall itself does is left out.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/flows (the `GetFlows` operationId).
+func (c *ClientWithResponses) GetFlowsWithResponse(ctx context.Context, params *GetFlowsParams, reqEditors ...RequestEditorFn) (*GetFlowsResponse, error) {
+	rsp, err := c.GetFlows(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFlowsResponse(rsp)
+}
+
 // GetGuestsWithResponse Guest devices that are signed in
 //
 // Returns a wrapper object for the known response body format(s).
@@ -64320,6 +64610,39 @@ func ParseGetEvpnStatusResponse(rsp *http.Response) (*GetEvpnStatusResponse, err
 	return response, nil
 }
 
+// ParseGetFlowsResponse parses an HTTP response from a GetFlowsWithResponse call
+func ParseGetFlowsResponse(rsp *http.Response) (*GetFlowsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFlowsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FlowList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetGuestsResponse parses an HTTP response from a GetGuestsWithResponse call
 func ParseGetGuestsResponse(rsp *http.Response) (*GetGuestsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -67800,6 +68123,9 @@ type ServerInterface interface {
 	// GetEvpnStatus Networks shared with other sites over EVPN
 	// (GET /status/evpn)
 	GetEvpnStatus(w http.ResponseWriter, r *http.Request)
+	// GetFlows What passes the firewall now, by device, app and destination
+	// (GET /status/flows)
+	GetFlows(w http.ResponseWriter, r *http.Request, params GetFlowsParams)
 	// GetGuests Guest devices that are signed in
 	// (GET /status/guests)
 	GetGuests(w http.ResponseWriter, r *http.Request)
@@ -71991,6 +72317,65 @@ func (siw *ServerInterfaceWrapper) GetEvpnStatus(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetFlows operation middleware
+func (siw *ServerInterfaceWrapper) GetFlows(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFlowsParams
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "values" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "values", r.URL.Query(), &params.Values, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "values"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "values", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFlows(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetGuests operation middleware
 func (siw *ServerInterfaceWrapper) GetGuests(w http.ResponseWriter, r *http.Request) {
 
@@ -74174,6 +74559,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/connections", wrapper.ClearConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/connections", wrapper.GetConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/traffic", wrapper.GetTraffic)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/flows", wrapper.GetFlows)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/history", wrapper.GetMeasurements)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware", wrapper.GetHardware)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/capabilities", wrapper.GetCapabilities)
@@ -80769,6 +81155,45 @@ func (response GetEvpnStatusdefaultJSONResponse) VisitGetEvpnStatusResponse(w ht
 	return err
 }
 
+type GetFlowsRequestObject struct {
+	Params GetFlowsParams
+}
+
+type GetFlowsResponseObject interface {
+	VisitGetFlowsResponse(w http.ResponseWriter) error
+}
+
+type GetFlows200JSONResponse FlowList
+
+func (response GetFlows200JSONResponse) VisitGetFlowsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFlowsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetFlowsdefaultJSONResponse) VisitGetFlowsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetGuestsRequestObject struct {
 }
 
@@ -84767,6 +85192,9 @@ type StrictServerInterface interface {
 	// GetEvpnStatus Networks shared with other sites over EVPN
 	// (GET /status/evpn)
 	GetEvpnStatus(ctx context.Context, request GetEvpnStatusRequestObject) (GetEvpnStatusResponseObject, error)
+	// GetFlows What passes the firewall now, by device, app and destination
+	// (GET /status/flows)
+	GetFlows(ctx context.Context, request GetFlowsRequestObject) (GetFlowsResponseObject, error)
 	// GetGuests Guest devices that are signed in
 	// (GET /status/guests)
 	GetGuests(ctx context.Context, request GetGuestsRequestObject) (GetGuestsResponseObject, error)
@@ -89566,6 +89994,32 @@ func (sh *strictHandler) GetEvpnStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetEvpnStatusResponseObject); ok {
 		if err := validResponse.VisitGetEvpnStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFlows operation middleware
+func (sh *strictHandler) GetFlows(w http.ResponseWriter, r *http.Request, params GetFlowsParams) {
+	var request GetFlowsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFlows(ctx, request.(GetFlowsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFlows")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFlowsResponseObject); ok {
+		if err := validResponse.VisitGetFlowsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

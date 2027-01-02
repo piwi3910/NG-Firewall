@@ -89,7 +89,8 @@ import { type Kind, Makers, type Place as Setting, Places } from "./making";
 import { type Scope, scope } from "./scope";
 import { SecurityCheck } from "./pages/securitycheck";
 import { Ups } from "./pages/ups";
-import { LiveTraffic, Troubleshoot } from "./pages/tools";
+import { Troubleshoot } from "./pages/tools";
+import { LiveTraffic } from "./pages/traffic";
 import { Vpn } from "./pages/vpn";
 import { LoadBalancerStatus } from "./pages/loadbalancer";
 import { ProxyServer } from "./pages/proxy";
@@ -105,11 +106,12 @@ import { Button, PageHead } from "./ui";
 const items = { "Captive portal": Wifi, "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA, API: Braces, "Load balancer": Server } satisfies Record<string, LucideIcon>;
 
 const menu: { to: string; label: string; /** The page of the documentation about it, and its heading. Every question mark on the page leads there, unless it says a better place. */ doc: string; icon: LucideIcon; page: ReactNode; group?: string; /** The item of the menu that has this page as one of its tabs. The first one that is offered opens. */ item?: keyof typeof items; /** Its name on the tab, when that is shorter. */ tab?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
-  { to: "/live", label: "Live traffic", doc: "monitoring#live-traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Traffic and logs", words: "connections sessions bandwidth who uses the line top talkers" },
+  { to: "/live", label: "Live traffic", doc: "monitoring#live-traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Traffic and logs", words: "connections sessions flows bandwidth who uses the line top talkers apps countries sankey" },
   { to: "/map", label: "Network map", doc: "devices#see-your-network", icon: MapIcon, page: <NetworkMap />, words: "topology devices clients graphical traffic follow flow" },
   { to: "/log", label: "Log", doc: "monitoring#search-the-log", icon: List, page: <Log />, words: "events traffic logs blocked denied search live" },
   { to: "/reports", label: "Reports", doc: "reports", icon: ChartPie, page: <Reports />, share: true, of: ["reporting"], words: "reporting websites visited sites apps usage users devices statistics analytics top countries suggestions advice csv telemetry insight" },
   { to: "/internet-lines", label: "Speedtest", doc: "internet-lines", icon: Gauge, page: <InternetLines />, share: true, of: ["internetLines"], words: "internet lines line speed speed test speedtest bandwidth wan latency ping packet loss outage uptime provider isp history" },
+  { to: "/troubleshoot", label: "Diagnostics", doc: "monitoring#look-closer", icon: Stethoscope, page: <Troubleshoot />, words: "ping traceroute packet capture policy test dns lookup diagnostics" },
   { to: "/audit", label: "Audit log", doc: "monitoring#who-changed-what", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
   { to: "/policies", label: "Policies", doc: "policies#policies", icon: Shield, page: <Policies />, share: true, of: ["policies", "standards", "networkTranslations", "nat64"], group: "Policies and objects", words: "send to servers load balancer change the sender source nat way out policy routing pbr schedule dos protection limit each sender nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
   { to: "/rule-sets", label: "Rule sets", doc: "policies#rule-sets", icon: ListChecks, page: <RuleSets />, share: true, of: ["ruleSets"], words: "groups of policies jump chain baseline template" },
@@ -125,7 +127,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/reverse-proxy", label: "Reverse proxy", doc: "published-services", icon: Globe, page: <ReverseProxy />, share: true, of: ["reverseProxies"], words: "published websites services publish host names virtual host web server haproxy nginx traefik inbound https ssl offloading waf web application firewall load balancer certificate" },
   { to: "/web-firewall", label: "WAF profiles", doc: "web-firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "web firewall waf web application firewall reverse proxy owasp coraza sql injection" },
   { to: "/certificates", label: "Certificates", doc: "certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "authorities", "dnsAccounts"], words: "acme lets encrypt tls ssl dns accounts authority ca signing request csr pfx self-signed" },
-  { to: "/security-check", label: "Security posture", doc: "security-check", icon: ShieldCheck, page: <SecurityCheck />, share: true, of: ["securityCheck"], group: "Protection", words: "score rating audit best practice assessment advice unused policies shadowed hygiene optimizer hardening compliance" },
+  { to: "/security-check", label: "Security posture", doc: "security-check", icon: ShieldCheck, page: <SecurityCheck />, share: true, of: ["securityCheck"], group: "Protection", words: "recommendations suggestions traffic score rating audit best practice assessment advice unused policies shadowed hygiene optimizer hardening compliance" },
   { to: "/ips", label: "Intrusion prevention", doc: "intrusion-prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], needs: "modules", words: "ids suricata signatures attacks threat prevention inspection" },
   { to: "/antivirus", label: "Malware scanning", doc: "malware-scanning", icon: FileSearch, page: <Antivirus />, share: true, of: ["antivirus"], needs: "modules", words: "antivirus gateway virus clamav downloads files" },
   { to: "/dns-filtering", label: "DNS filtering", doc: "dns-filtering", item: "DNS filtering", tab: "Filtering", icon: Funnel, page: <DnsFiltering />, share: true, of: ["dnsFilter"], needs: "modules", words: "nexora pi-hole adguard ads adblock blocklist allowlist whitelist blacklist categories malware phishing adult gambling social safe search suspicious tunnel new domains nrd parental" },
@@ -181,11 +183,10 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/watchdog", label: "Watchdog", doc: "watchdog", icon: LifeBuoy, page: <Watchdog />, of: ["watchdog"], words: "restart reboot hang freeze recover repair self healing failed interface down up container not responding netwatch link monitor automation stitch" },
   { to: "/actions", label: "Actions", doc: "monitoring#monitors", icon: Zap, page: <Actions />, share: true, of: ["actions"], words: "script webhook redial" },
   { to: "/schedules", label: "Schedules", doc: "monitoring#schedules", icon: CalendarClock, page: <Schedules />, share: true, of: ["schedules"], words: "cron time every night" },
-  { to: "/telemetry", label: "Telemetry", doc: "telemetry", icon: Radio, page: <TelemetryPage />, share: true, of: ["telemetry"], words: "syslog netflow ipfix opentelemetry prometheus snmp export" },
-  { to: "/troubleshoot", label: "Diagnostics", doc: "monitoring#look-closer", icon: Stethoscope, page: <Troubleshoot />, words: "ping traceroute packet capture policy test dns lookup diagnostics" },
+  { to: "/telemetry", label: "Telemetry", doc: "telemetry", icon: Radio, page: <TelemetryPage />, share: true, of: ["telemetry"], words: "dns query tracing traces otlp sampling syslog netflow ipfix opentelemetry prometheus snmp export" },
   { to: "/central", label: "Central management", doc: "central-management", icon: Building2, page: <Central />, group: "Multiple firewalls", words: "manage several firewalls" },
   { to: "/cluster", label: "Cluster", doc: "cluster", icon: Layers2, page: <Cluster />, words: "high availability ha failover vrrp active passive" },
-  { to: "/system", label: "System", doc: "configuration", icon: Settings, page: <System />, group: "System", words: "hostname time zone keyboard language restart shut down power backup" },
+  { to: "/system", label: "System", doc: "configuration", icon: Settings, page: <System />, group: "System", words: "external url redirect uri hostname time zone keyboard language restart shut down power backup" },
   { to: "/hardware", label: "Hardware", doc: "hardware", icon: Cpu, page: <HardwarePage />, words: "health monitoring sensors cpu processor cores memory ram temperature heat fans rpm power watts voltage smart disk ssd nvme wear space network cards nic sfp errors driver firmware bios serial number programs processes" },
   { to: "/updates", label: "Updates", doc: "updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
   { to: "/backups", label: "Backups", doc: "configuration#store-copies-somewhere-else-by-itself", icon: Save, page: <Backups />, manage: true, share: true, of: ["backups"], words: "backup copy nas sftp ssh ftp ftps smb cifs samba windows share nfs webdav nextcloud s3 amazon google drive onedrive microsoft dropbox cloud off-site restore" },
@@ -229,7 +230,8 @@ function pageOf(path: string[]): { to?: string; kind?: string; at?: string[]; fr
   }
   // Zones, and the settings of how the filter looks names up, are on pages of their own.
   if (first === "dnsFilter" && name === "hosted") return { to: "/dns-zones" };
-  if (first === "dnsFilter" && name === "options") return { to: "/dns" };
+  if (first === "dnsFilter" && name === "options") return { to: /^resolver\.(otlp|trace)_/.test(inside) ? "/telemetry" : "/dns" };
+  if (first === "signIn" && name === "url") return { to: "/system" };
   return { to: first === "system" && name === "certificate" ? "/system" : (settingsOn[first] ?? menu.find((m) => m.of?.includes(first))?.to) };
 }
 
