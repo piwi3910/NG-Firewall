@@ -174,17 +174,32 @@ func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequest
 	}
 	c, effective := s.engine.View(), s.engine.Effective()
 	l, err := diag.Connections(ctx, diag.Filter{Search: model.Str(r.Params.Search), Sort: model.Str(r.Params.Sort), Values: values, NameOf: s.deviceNames(ctx, c),
+		Own: ownAddresses(), HideOwn: r.Params.Own != nil && !*r.Params.Own,
 		Network: pre, Port: model.Int(r.Params.Port), Protocol: model.Str(r.Params.Protocol), Limit: limit, Tag: model.Str(r.Params.Tag),
 		TagOf:       func(mark uint32) string { return model.TagOfMark(c, mark) },
 		BandwidthOf: func(mark uint32) string { return model.BandwidthOfMark(effective, mark) }})
 	return api.GetConnections200JSONResponse(l), err
 }
 
-// GetTraffic measures the devices in the inside networks.
+// ownAddresses lists the addresses of all interfaces, also those that the
+// firewall made for its own services.
+func ownAddresses() map[netip.Addr]bool {
+	out := map[netip.Addr]bool{}
+	as, _ := net.InterfaceAddrs()
+	for _, a := range as {
+		if p, err := netip.ParsePrefix(a.String()); err == nil {
+			out[p.Addr().Unmap()] = true
+		}
+	}
+	return out
+}
+
+// GetTraffic measures the devices in the inside networks, and those next to the
+// firewall on a network that also leads to the internet.
 func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) (api.GetTrafficResponseObject, error) {
 	c := s.engine.Effective()
 	name := s.deviceNames(ctx, c)
-	out := s.network.devices.Read(inside(c))
+	out := s.network.devices.Read(searched(c))
 	for n := range out {
 		d := &out[n]
 		called, mac := name(d.Address)

@@ -71,6 +71,15 @@ func TestConnections(t *testing.T) {
 	if l.Total != 4 || len(l.Connections) != 2 {
 		t.Fatalf("%+v", l)
 	}
+	self := netip.MustParseAddr("198.18.0.1")
+	own := []flow{{proto: "tcp", src: self, dst: netip.MustParseAddr("10.43.0.1"), rsrc: self, rdst: self},
+		{proto: "tcp", src: netip.MustParseAddr("127.0.0.1"), dst: self, rsrc: self, rdst: netip.MustParseAddr("127.0.0.1")},
+		{proto: "tcp", src: netip.MustParseAddr("192.168.1.10"), dst: self, rsrc: self, rdst: netip.MustParseAddr("192.168.1.10")}}
+	for hide, want := range map[bool]int{true: 1, false: 3} {
+		if l := list(own, Filter{Limit: 9, Own: map[netip.Addr]bool{self: true}, HideOwn: hide}); l.Total != want || *l.Own != 2 || l.Connections[want-1].Own != nil {
+			t.Errorf("own hidden %v: %+v", hide, l)
+		}
+	}
 	c := l.Connections[0]
 	if *c.State != "ESTABLISHED" || c.ReceivedBytes != 90000 || c.FastPath || *c.TranslatedSource != "198.51.100.2" || c.TranslatedDestination != nil || *c.DestinationPort != 443 {
 		t.Errorf("%+v", c)
@@ -96,6 +105,7 @@ func TestDevices(t *testing.T) {
 			a := netip.MustParseAddr
 			each(flow{src: a("192.168.1.10"), rdst: a("192.168.1.10"), dst: a("203.0.113.1"), rsrc: a("203.0.113.1"), sent: n * 250000, received: n * 2500000})
 			each(flow{src: a("192.168.1.1"), rdst: a("192.168.1.1"), dst: a("192.168.1.20"), rsrc: a("192.168.1.20")})
+			each(flow{src: a("192.168.1.1"), rdst: a("192.168.1.1"), dst: a("192.168.1.255"), rsrc: a("192.168.1.255")}) // to everybody
 			return nil
 		}}
 		in := []Inside{{"lan0", netip.MustParsePrefix("192.168.1.0/24"), netip.MustParseAddr("192.168.1.1")}}
