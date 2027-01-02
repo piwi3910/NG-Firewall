@@ -910,6 +910,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.vpnClient(ctx, rest)
 	case "vpn-import":
 		return c.vpnImport(ctx, rest)
+	case "client-certificate":
+		return c.clientCertificate(ctx, rest)
 	case "app":
 		return c.app(ctx, rest)
 	case "rollback":

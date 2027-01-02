@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"unicode"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/certs"
@@ -149,4 +151,33 @@ func (s *Server) DownloadAuthority(_ context.Context, r api.DownloadAuthorityReq
 		return api.DownloadAuthority200ApplicationxX509CaCertResponse{Body: bytes.NewReader(der), Headers: h, ContentLength: int64(len(der))}, nil
 	}
 	return nil, fail(http.StatusBadRequest, "Choose crt, pem or mobileconfig")
+}
+
+// MakeClientCertificate makes a certificate for a device that visits a website.
+func (s *Server) MakeClientCertificate(_ context.Context, r api.MakeClientCertificateRequestObject) (api.MakeClientCertificateResponseObject, error) {
+	a, ok := model.AuthorityNamed(s.engine.RawDraft(), r.Name)
+	if !ok || a.Type != "own" {
+		return nil, fail(http.StatusNotFound, "There is no own authority %q in the draft", r.Name)
+	}
+	name, days := strings.TrimSpace(r.Body.Name), 397
+	if r.Body.Days != nil {
+		days = *r.Body.Days
+	}
+	switch {
+	case name == "" || len(name) > 64 || strings.ContainsFunc(name, unicode.IsControl):
+		return nil, fail(http.StatusBadRequest, "Enter a name of at most 64 characters")
+	case len(r.Body.Password) < 8 || len(r.Body.Password) > 100:
+		return nil, fail(http.StatusBadRequest, "Enter a password of 8 characters or more")
+	case days < 1 || days > 3650:
+		return nil, fail(http.StatusBadRequest, "A certificate is valid for 1 to 3650 days")
+	}
+	p, err := model.Authority(a)
+	if err != nil {
+		return nil, fail(http.StatusConflict, "%s", sentence(err.Error()))
+	}
+	b, err := model.ClientCertificate(p, name, r.Body.Password, days)
+	if err != nil {
+		return nil, fail(http.StatusConflict, "%s", sentence(err.Error()))
+	}
+	return api.MakeClientCertificate200ApplicationxPkcs12Response{Body: bytes.NewReader(b), ContentLength: int64(len(b))}, nil
 }

@@ -242,7 +242,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   `CollectionPage` below something else gets `part`. An empty list is one line.
 - `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input of
   your own gets `className="field"`.
-  Long forms get columns by themselves. Give a rarely needed field `more: true`. A dialog
+  Long forms get columns by themselves. Give a rarely needed field `more: true`, and
+  the fields of a large entry a `tab`. A dialog
   should fit on a screen of 1440 by 780 pixels without scrolling.
 - `help.tsx`: explanations never stand on the page. They stand behind a question mark that shows them on hover and keeps
   them open on a click. Give `help` to a `Field`, and `about` to a `PageHead`, `Panel`, `CollectionPage`, `Feature` mode or

@@ -322,7 +322,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Offsite.Leads = clu.Leads
 	s.Workloads = mods.UseBackups(filepath.Join(o.state, "workload-backups.json"), s.Offsite)
 	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
-	for _, f := range []func([]model.Renamed){s.Offsite.Renamed, s.Lines.Renamed, ssh.Renamed, s.RenamedDesks} {
+	for _, f := range []func([]model.Renamed){s.Offsite.Renamed, s.Lines.Renamed, ssh.Renamed, s.RenamedDesks, s.Controllers.Renamed} {
 		e.OnRename(f)
 	}
 	e.OnMove(mods.Renamed)
@@ -340,7 +340,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	decisions.Keyword, s.Keywords = words.Of, words
 	s.Mobile, s.Ups, s.Clock = mobile.New(mon.Down), ups.New(sys.Services), clock.New(sys.Services)
 	s.Mobile.Active = clu.Active
-	mon.Power, mon.Redial, mon.Change = s.Ups.Power, s.Mobile.Redial, s.Turned
+	mon.Power, mon.Redial, mon.Change, mon.Device = s.Ups.Power, s.Mobile.Redial, s.Turned, s.Controllers.Act
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
@@ -504,7 +504,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go proxy.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	dog.Run(ctx, watchdog.Do{
-		Test: monitor.Test, Monitor: mon.Result, Actions: mon.Act, Switched: func(rule string) bool { return mon.SwitchedBy("watchdog", rule) },
+		Test: monitor.Test, Monitor: mon.Result, Actions: mon.Act, Switched: func(rule string) bool {
+			return mon.SwitchedBy("watchdog", rule) || s.Controllers.SwitchedBy("watchdog", rule)
+		},
 		Container: mods.State, Module: mods.ModuleState, RestartPod: mods.Restart, RestartModule: mods.RestartModule,
 		Interface: func(ctx context.Context, name string) error {
 			for _, i := range e.Here().Interfaces {
