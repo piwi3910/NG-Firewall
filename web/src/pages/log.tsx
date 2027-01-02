@@ -445,7 +445,7 @@ export function Log() {
                 </tbody>
               </table>
               {rows.length === 0 && (
-                <p className="px-4 py-12 text-center text-sm text-soft">{events.pending ? "Loading…" : search || kind || part || back || from ? kind === "connection" ? "No connections. They only show here while reporting is on, which is a switch on the page Reports." : (hintFor(params) ? `Nothing matches yet. ${hintFor(params)}` : "Nothing matches.") : "Nothing has been logged yet. Policies only write here when their log setting is on."}</p>
+                <p className="px-4 py-4 text-center text-sm text-soft">{events.pending ? "Loading…" : search || kind || part || back || from ? kind === "connection" ? "No connections. They only show here while reporting is on, which is a switch on the page Reports." : (hintFor(params) ? `Nothing matches yet. ${hintFor(params)}` : "Nothing matches.") : "Nothing has been logged yet. Policies only write here when their log setting is on."}</p>
               )}
             </div>
           </section>
@@ -526,7 +526,7 @@ function Details({ e, search, onFilter, onClose }: { e: Event; search: string; o
               {passed ? <Ban size={14} /> : <Check size={14} />} {passed ? "Block" : "Allow"}
             </Button>
             <Button onClick={() => setRule({ ...seen, action: passed ? "allow" : "block" })}>
-              <ShieldPlus size={14} /> Make a rule
+              <ShieldPlus size={14} /> Create rule
             </Button>
           </div>
         )}

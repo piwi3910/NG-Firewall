@@ -15,7 +15,7 @@ export function MachineScreen({ name, onClose }: { name: string; onClose: () => 
           <Notice tone="warn">
             <div className="flex flex-wrap items-center gap-3">
               <span className="flex-1">{state}</span>
-              <Button onClick={again}>Connect again</Button>
+              <Button onClick={again}>Reconnect</Button>
             </div>
           </Notice>
         )}

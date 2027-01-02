@@ -563,7 +563,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
   const served = !!way;
   const limited = has(item, "bandwidth") || added.includes("bandwidth");
   const zones = names("zones");
-  const grid = "grid gap-x-5 gap-y-3 md:grid-cols-3";
+  const grid = "grid gap-x-4 gap-y-3 md:grid-cols-3";
   const shown = path.length ? problems.filter((p) => samePath(p.path, path) && !every.some((f) => mine.some((m) => m.fields.includes(f)) && samePath(p.path, [...path, ...f.key.split(".")])) && ![nameField, descriptionField].some((f) => p.path[path.length] === f.key)) : [];
   const general = shown.filter((p) => !["from", "to", "sources", "destinations", "users", "services", "apps", "ruleSet"].includes(p.path[path.length] ?? ""));
   const log = (
@@ -609,7 +609,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
             <div className="md:col-span-2">{input(descriptionField)}</div>
           </div>
           {website && (
-            <fieldset className="grid gap-x-5 gap-y-3 border-t border-line pt-3.5 md:grid-cols-4">
+            <fieldset className="grid gap-x-4 gap-y-3 border-t border-line pt-3.5 md:grid-cols-4">
               <legend className="sr-only">Source</legend>
               {input({ key: "from", label: "From zone", type: "choice", options: zones })}
               {input(sourcesField)}
@@ -674,7 +674,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
                   <X size={16} />
                 </IconButton>}
               </div>
-              <div className={p.key === "reverseProxy" ? "grid gap-x-5 gap-y-3 md:grid-cols-2 lg:grid-cols-4" : grid}>{fields(p.fields)}</div>
+              <div className={p.key === "reverseProxy" ? "grid gap-x-4 gap-y-3 md:grid-cols-2 lg:grid-cols-4" : grid}>{fields(p.fields)}</div>
               {p.about && !website && <p className="mt-2 text-xs text-soft">{p.about}</p>}
               {!p.fits(seen) && <p className="mt-2 text-xs text-warn">This does not go together with the rest of the policy. Remove it, or change what stands above.</p>}
             </section>
@@ -707,7 +707,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
           {children}
           {!isNew && !inSet && <Uses collection="policies" name={String(initial.name)} />}
         </div>
-        <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
+        <div className="sticky bottom-0 z-10 -mx-6 mt-4 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
           {onDelete && (
             <Button look="danger" className="mr-auto" disabled={saving} onClick={() => void erase()}>
               Delete

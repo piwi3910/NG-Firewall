@@ -112,7 +112,7 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
   return (
     <Dialog title="Rule for this traffic" onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           make.mutate(true);

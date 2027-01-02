@@ -48,7 +48,7 @@ function Backup({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Download a backup" onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(undefined, { onSuccess: onClose });
@@ -79,9 +79,9 @@ function Restore({ file, onClose }: { file: { name: string; text: string }; onCl
   const load = useAction(() => take(client.PUT("/config/draft/file", { body: { text: file.text, password: String(item.password ?? "") } })));
   const locked = file.text.includes("\n# Protected with a password, ");
   return (
-    <Dialog title="Load a configuration file" onClose={onClose}>
+    <Dialog title="Import configuration" onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           load.mutate(undefined, { onSuccess: onClose });
@@ -115,12 +115,12 @@ export function History() {
       <PageHead title="History" about="You can go back to any version.">
         {manage && (
           <Button onClick={() => setSaving(true)}>
-            <Download size={16} /> Download a backup
+            <Download size={16} /> Download backup
           </Button>
         )}
         {operate && (
           <Button onClick={() => input.current?.click()}>
-            <Upload size={16} /> Load a file
+            <Upload size={16} /> Import
           </Button>
         )}
         <input

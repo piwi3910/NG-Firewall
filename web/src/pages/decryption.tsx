@@ -94,11 +94,11 @@ function choose(c: Config, way: Way) {
 
 function Step({ number, done, title, children }: { number: number; done?: boolean; title: string; children: ReactNode }) {
   return (
-    <li className="flex gap-4 px-5 py-4">
+    <li className="flex gap-4 px-4 py-2.5">
       <span aria-hidden className={`flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-medium ${done ? "border-accent text-accent" : "border-line text-soft"}`}>
         {done ? <Tick size={16} /> : number}
       </span>
-      <div className="min-w-0 flex-1 space-y-2 text-sm">
+      <div className="min-w-0 flex-1 space-y-1 text-sm">
         <h3 className="font-medium text-ink">
           {title} {done && <span className="sr-only">(done)</span>}
         </h3>
@@ -157,8 +157,8 @@ export function Decryption() {
         )}
       </Feature>
       {!shared && (
-        <Panel title="To open connections: what you need to do" className="mb-6">
-          <p className="border-b border-line px-5 py-3 text-sm text-soft">
+        <Panel title="To open connections: what you need to do" className="mb-4">
+          <p className="border-b border-line px-4 py-3 text-sm text-soft">
             Your devices see a certificate of this firewall instead of the one of the site, so they must trust it.
           </p>
           <ol className="divide-y divide-line">
@@ -174,7 +174,7 @@ export function Decryption() {
                 <>
                   <p>It is made once and stays the same. The private key never leaves the firewall.</p>
                   <Button look="main" disabled={!operate || make.isPending || !live.data} onClick={() => make.mutate()}>
-                    <BadgeCheck size={16} /> Make the certificate
+                    <BadgeCheck size={16} /> Create certificate
                   </Button>
                 </>
               )}
@@ -231,8 +231,8 @@ export function Decryption() {
           onChange={(p, v, c) => set(c, p, v)}
         />
       )}
-      <Panel title="Connections to your own servers" className="mb-6">
-        <div className="space-y-3 p-5 text-sm">
+      <Panel title="Connections to your own servers" className="mb-4">
+        <div className="space-y-3 p-4 text-sm">
           <p>Visitors need no certificate: the firewall uses the one of your server.</p>
           <ul className="list-disc space-y-1.5 pl-5">
             <li>
@@ -264,11 +264,11 @@ export function Decryption() {
             </Table>
           </Panel>
           {!!s?.learned.length && (
-            <Panel title="Left alone after a refusal" className="mt-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3 text-sm text-soft">
+            <Panel title="Left alone after a refusal" className="mt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 text-sm text-soft">
                 These did not accept to be opened, so they stay closed for a day.
                 <Button disabled={!operate || forget.isPending} onClick={() => forget.mutate()}>
-                  <RotateCcw size={16} /> Try them again
+                  <RotateCcw size={16} /> Try again
                 </Button>
               </div>
               <Table head={["Server", "Device", "Why", "Until"]} empty="">
@@ -288,7 +288,7 @@ export function Decryption() {
           )}
         </>
       )}
-      <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
+      <div className="mt-4 space-y-4">
         <Section part={{ key: "decryption", title: "Never open or check", fields: exceptions }} config={config} />
         <Section part={{ key: "decryption", title: "Settings", fields: [authority, ...settings] }} config={config} look="plain" />
       </div>
@@ -388,7 +388,7 @@ function TrustCheck() {
   };
   return (
     <Panel title="Check whether it worked">
-      <div className="space-y-3 p-5 text-sm">
+      <div className="space-y-3 p-4 text-sm">
         <p>This tries a connection that only works in a browser that trusts the certificate.</p>
         <Button look="main" disabled={state === "trying"} onClick={() => void attempt()}>
           <BadgeCheck size={16} /> Check this device
@@ -410,21 +410,21 @@ export function InstallCertificate() {
   const mine = systems.find((s) => (touchMac ? s.name.startsWith("iPhone") : s.is.test(navigator.userAgent)));
   const sorted = mine ? [mine, ...systems.filter((s) => s !== mine)] : systems;
   return (
-    <main className="mx-auto max-w-3xl p-5 md:p-9">
+    <main className="mx-auto max-w-3xl p-4 md:p-9">
       <PageHead title="Certificate of this network" about="The firewall of this network looks for attacks in encrypted connections. For that, your device has to trust its certificate." />
       {authority.error && <Notice tone="warn">{authority.error.message}</Notice>}
       {authority.data && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <Notice tone="warn">With this certificate, the firewall can read what your device sends to most sites. Only install it if you trust who runs this network, and compare the fingerprint with them.</Notice>
           <Panel title="This certificate">
-            <div className="p-5">
+            <div className="p-4">
               <Authority {...authority.data} />
             </div>
           </Panel>
           {sorted.map((s, i) => (
             <Fragment key={s.name}>
               <Panel title={s === mine ? `${s.name}, which you seem to use` : s.name}>
-                <div className="space-y-4 p-5 text-sm">
+                <div className="space-y-4 p-4 text-sm">
                   <a href={`/api/v1/decryption/authority/${s.file}`} className={`az-btn hover:no-underline ${s === mine ? "az-btn--primary" : "az-btn--secondary"}`}>
                     <Download size={16} aria-hidden /> Download for {s.name}
                   </a>

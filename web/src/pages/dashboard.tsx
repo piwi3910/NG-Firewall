@@ -192,7 +192,7 @@ function AddCards({ cards, onAdd, onClose }: { cards: Card[]; onAdd: (kind: stri
           )
         );
       })}
-      {!found.length && <p className="py-8 text-center text-sm text-soft">No card like that.</p>}
+      {!found.length && <p className="py-3 text-center text-sm text-soft">No card like that.</p>}
     </Dialog>
   );
 }
@@ -252,7 +252,7 @@ export function NameDashboard({ title, name = "", onSave, onClose }: { title: st
           Name
           <input autoFocus required maxLength={40} className="field mt-1.5" placeholder="Living room, guests, work" value={text} onChange={(e) => setText(e.target.value)} />
         </label>
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-4 flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="main" type="submit">
             Save
@@ -499,7 +499,7 @@ export function DashboardPage() {
       {leaving && (
         <Dialog title={leaving === "all" ? "Reset all dashboards" : `Delete ${d.name}`} onClose={() => setLeaving("")}>
           <p>{leaving === "all" ? `Your dashboards go, and ${brought.map((b) => b.name).join(", ")} come back as they were at first.` : "Its cards go with it. This cannot be undone."}</p>
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-4 flex justify-end gap-2">
             <Button onClick={() => setLeaving("")}>Cancel</Button>
             <Button
               look="danger"
