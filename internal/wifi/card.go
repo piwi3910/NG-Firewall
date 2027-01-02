@@ -18,7 +18,7 @@ import (
 )
 
 // Dir has the settings, sockets and reports of the services.
-const Dir = "/run/ngfw-wifi"
+const Dir = "/run/kvguard-wifi"
 
 // The bands, as the configuration names them.
 const (

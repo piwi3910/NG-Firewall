@@ -41,6 +41,7 @@ Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
 Depends: $2
+Replaces: ngfw, ngfw-platform, ngfw-ips, ngfw-antivirus, ngfw-dns-filter, ngfw-ai-gateway, ngfw-backup
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: $3
 CONTROL
@@ -50,7 +51,7 @@ CONTROL
 }
 
 module() { # package module version image
-	local dir=$work/$1/usr/share/ngfw/modules
+	local dir=$work/$1/usr/share/kvguard/modules
 	mkdir -p "$dir"
 	docker save "$4" -o "$dir/$2.tar"
 	chmod 644 "$dir/$2.tar"
@@ -58,24 +59,24 @@ module() { # package module version image
 }
 
 changes() { # package module repository; what is new in a program of our own
-	local file=$work/$1/usr/share/ngfw/modules/$2.changes
+	local file=$work/$1/usr/share/kvguard/modules/$2.changes
 	packaging/changes.py "$3" "$commit" >"$file"
 	chmod 644 "$file"
 	[ -s "$file" ] || rm "$file"
 }
 
 # ---- Kubernetes ----
-root=$work/ngfw-platform
-bin=$root/usr/lib/ngfw/platform
+root=$work/kvguard-platform
+bin=$root/usr/lib/kvguard/platform
 mkdir -p "$bin" "$root/DEBIAN"
-image k3s ngfw-k3s
-id=$(docker create --platform "linux/$arch" ngfw-k3s)
+image k3s kvguard-k3s
+id=$(docker create --platform "linux/$arch" kvguard-k3s)
 for f in k3s runc containerd-shim-runc-v2; do docker cp -q "$id:/bin/$f" "$bin/$f"; done
 docker rm "$id" >/dev/null
 for f in containerd ctr kubectl; do ln -s k3s "$bin/$f"; done
 # containerd confines containers with AppArmor, and calls this program.
 ln -s /usr/sbin/apparmor_parser "$bin/apparmor_parser"
-install -m755 packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd "$bin/"
+install -m755 packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd packaging/modules/platform/former-paths "$bin/"
 install -m644 packaging/modules/platform/kubelet.yaml "$bin/"
 install -Dm644 -t "$root/usr/lib/systemd/system" packaging/modules/platform/*.service
 install -Dm644 -t "$root/etc/cni/net.d" packaging/modules/platform/10-ngfw.conflist
@@ -83,67 +84,67 @@ mkdir -p "$root/opt/cni/bin"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/opt/cni/bin/ngfw-cni" ./cmd/ngfw-cni
 ln -s ngfw-cni "$root/opt/cni/bin/loopback"
 image pause ngfw.local/pause:2
-k3s=$(docker run --rm --platform "linux/$arch" ngfw-k3s --version | sed -n 's/^k3s version v\([^ ]*\).*/\1/p')
+k3s=$(docker run --rm --platform "linux/$arch" kvguard-k3s --version | sed -n 's/^k3s version v\([^ ]*\).*/\1/p')
 [ -n "$k3s" ]
-module ngfw-platform platform "$k3s" ngfw.local/pause:2
+module kvguard-platform platform "$k3s" ngfw.local/pause:2
 cat >"$root/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
-if [ "$1" = configure ] && [ -d /run/systemd/system ] && [ -z "$NGFW_LIVE" ]; then
+if [ "$1" = configure ] && [ -d /run/systemd/system ] && [ -z "$KVGUARD_LIVE" ]; then
 	systemctl daemon-reload
 	# Containers go on while Kubernetes itself is replaced.
-	systemctl try-restart ngfw-platform.service || true
+	systemctl try-restart kvguard-platform.service || true
 fi
 POSTINST
 cat >"$root/DEBIAN/prerm" <<'PRERM'
 #!/bin/sh
 set -e
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
-	systemctl stop ngfw-platform.service || true
-	systemctl stop ngfw-containers.service || true
+	systemctl stop kvguard-platform.service || true
+	systemctl stop kvguard-containers.service || true
 fi
 PRERM
 cat >"$root/DEBIAN/postrm" <<'POSTRM'
 #!/bin/sh
 set -e
-if [ "$1" = purge ]; then rm -rf /var/lib/ngfw-platform /etc/rancher/node; fi
+if [ "$1" = purge ]; then rm -rf /var/lib/kvguard-platform /etc/rancher/node; fi
 if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
 POSTRM
 chmod 755 "$root"/DEBIAN/*
-package ngfw-platform "ngfw, iproute2, procps, mount" "Kubernetes for modules and containers of Kuvryn Guard" <<'TEXT'
+package kvguard-platform "kvguard, iproute2, procps, mount" "Kubernetes for modules and containers of Kuvryn Guard" <<'TEXT'
  K3s without any network function of its own: it gets no say in addresses,
  routes or firewall rules. It only runs while a module or a container of the
  user needs it.
 TEXT
 
 # ---- intrusion prevention ----
-image ips ngfw-ips
+image ips kvguard-ips
 # Running it once also shows that no library is missing.
-suricata=$(docker run --rm --platform "linux/$arch" ngfw-ips -V | sed -n 's/.*version \([0-9.]*\).*/\1/p')
+suricata=$(docker run --rm --platform "linux/$arch" kvguard-ips -V | sed -n 's/.*version \([0-9.]*\).*/\1/p')
 case $suricata in 8.*) ;; *) echo "unexpected Suricata version: $suricata" >&2; exit 1 ;; esac
 # Hyperscan, or Vectorscan on arm64, makes inspection about six times as fast.
-build=$(docker run --rm --platform "linux/$arch" ngfw-ips --build-info)
+build=$(docker run --rm --platform "linux/$arch" kvguard-ips --build-info)
 grep -q 'Hyperscan support: *yes' <<<"$build" || { echo "Suricata $suricata for $arch has no fast pattern matcher" >&2; exit 1; }
 echo "Suricata $suricata for $arch has a fast pattern matcher"
-tag=ngfw.local/ips:$suricata-$(content ngfw-ips)
-docker tag ngfw-ips "$tag"
-module ngfw-ips ips "$suricata" "$tag"
-package ngfw-ips "ngfw-platform" "intrusion prevention for Kuvryn Guard" <<'TEXT'
+tag=ngfw.local/ips:$suricata-$(content kvguard-ips)
+docker tag kvguard-ips "$tag"
+module kvguard-ips ips "$suricata" "$tag"
+package kvguard-ips "kvguard-platform" "intrusion prevention for Kuvryn Guard" <<'TEXT'
  Suricata in a container, for policies that look for attacks in the traffic
  they allow. It only runs while a policy uses it.
 TEXT
 
 # ---- malware scanner ----
-image antivirus ngfw-antivirus
+image antivirus kvguard-antivirus
 # Running them once also shows that no library is missing. Both want a
 # configuration, even for that.
-clamav=$(docker run --rm --platform "linux/$arch" ngfw-antivirus --config-file=/dev/null --version | sed -n 's/^ClamAV \([0-9.]*\).*/\1/p')
+clamav=$(docker run --rm --platform "linux/$arch" kvguard-antivirus --config-file=/dev/null --version | sed -n 's/^ClamAV \([0-9.]*\).*/\1/p')
 [ -n "$clamav" ]
-docker run --rm --platform "linux/$arch" --entrypoint /usr/bin/freshclam ngfw-antivirus --config-file=/dev/null --version
-tag=ngfw.local/antivirus:$clamav-$(content ngfw-antivirus)
-docker tag ngfw-antivirus "$tag"
-module ngfw-antivirus antivirus "$clamav" "$tag"
-package ngfw-antivirus "ngfw-platform" "malware scanner for Kuvryn Guard" <<'TEXT'
+docker run --rm --platform "linux/$arch" --entrypoint /usr/bin/freshclam kvguard-antivirus --config-file=/dev/null --version
+tag=ngfw.local/antivirus:$clamav-$(content kvguard-antivirus)
+docker tag kvguard-antivirus "$tag"
+module kvguard-antivirus antivirus "$clamav" "$tag"
+package kvguard-antivirus "kvguard-platform" "malware scanner for Kuvryn Guard" <<'TEXT'
  ClamAV in a container, for policies that scan downloads. It only runs while a
  policy uses it, and downloads its signatures then.
 TEXT
@@ -160,20 +161,20 @@ if [ "$(cat "$nexora/built-from" 2>/dev/null)" != "$from" ]; then
 	chmod 755 "$nexora"/nexora-*
 	echo "$from" >"$nexora/built-from"
 fi
-filter filter -q --build-context "nexora=$nexora" -t ngfw-dns-filter >/dev/null
+filter filter -q --build-context "nexora=$nexora" -t kvguard-dns-filter >/dev/null
 # Running them also shows that no library is missing.
-run() { docker run --rm --platform "linux/$arch" --entrypoint "$1" ngfw-dns-filter "${@:2}"; }
+run() { docker run --rm --platform "linux/$arch" --entrypoint "$1" kvguard-dns-filter "${@:2}"; }
 run /usr/bin/nexora-engine --version
 run /usr/bin/nexora-mgmt version
 postgres=$(run /usr/lib/postgresql/17/bin/postgres --version)
 echo "$postgres"
 commit=$(sed -n 's/.*nexora\.git#\([0-9a-f]\{12\}\).*/\1/p' packaging/modules/dnsfilter/Dockerfile)
 [ -n "$commit" ]
-tag=ngfw.local/dns-filter:$commit-$(content ngfw-dns-filter)
-docker tag ngfw-dns-filter "$tag"
-module ngfw-dns-filter dns-filter "$commit" "$tag"
-changes ngfw-dns-filter dns-filter azrtydxb/nexora
-package ngfw-dns-filter "ngfw-platform" "DNS filtering for Kuvryn Guard" <<'TEXT'
+tag=ngfw.local/dns-filter:$commit-$(content kvguard-dns-filter)
+docker tag kvguard-dns-filter "$tag"
+module kvguard-dns-filter dns-filter "$commit" "$tag"
+changes kvguard-dns-filter dns-filter azrtydxb/nexora
+package kvguard-dns-filter "kvguard-platform" "DNS filtering for Kuvryn Guard" <<'TEXT'
  Nexora in a container, which blocks names of advertising, malware and other
  sites. It only runs while DNS filtering is on.
 TEXT
@@ -189,28 +190,28 @@ if [ "$(cat "$fastllm/built-from" 2>/dev/null)" != "$from" ]; then
 	chmod 755 "$fastllm/fastllm-proxy"
 	echo "$from" >"$fastllm/built-from"
 fi
-gateway gateway -q --build-context "fastllm=$fastllm" -t ngfw-ai-gateway >/dev/null
-docker run --rm --platform "linux/$arch" --entrypoint /usr/bin/fastllm-proxy ngfw-ai-gateway --version
-docker run --rm --platform "linux/$arch" --entrypoint /usr/lib/postgresql/17/bin/postgres ngfw-ai-gateway --version
+gateway gateway -q --build-context "fastllm=$fastllm" -t kvguard-ai-gateway >/dev/null
+docker run --rm --platform "linux/$arch" --entrypoint /usr/bin/fastllm-proxy kvguard-ai-gateway --version
+docker run --rm --platform "linux/$arch" --entrypoint /usr/lib/postgresql/17/bin/postgres kvguard-ai-gateway --version
 commit=$(sed -n 's/.*Fastllm-proxy\.git#\([0-9a-f]\{12\}\).*/\1/p' packaging/modules/aigateway/Dockerfile)
 [ -n "$commit" ]
-tag=ngfw.local/ai-gateway:$commit-$(content ngfw-ai-gateway)
-docker tag ngfw-ai-gateway "$tag"
-module ngfw-ai-gateway ai-gateway "$commit" "$tag"
-changes ngfw-ai-gateway ai-gateway azrtydxb/Fastllm-proxy
-package ngfw-ai-gateway "ngfw-platform" "AI gateway for Kuvryn Guard" <<'TEXT'
+tag=ngfw.local/ai-gateway:$commit-$(content kvguard-ai-gateway)
+docker tag kvguard-ai-gateway "$tag"
+module kvguard-ai-gateway ai-gateway "$commit" "$tag"
+changes kvguard-ai-gateway ai-gateway azrtydxb/Fastllm-proxy
+package kvguard-ai-gateway "kvguard-platform" "AI gateway for Kuvryn Guard" <<'TEXT'
  Fast LLM Proxy in a container: one address for AI services, with limits and
  budgets for each person and device. It only runs while the AI gateway is on.
 TEXT
 
 # ---- backups of containers and virtual machines ----
-image backup ngfw-backup
-velero=$(docker run --rm --platform "linux/$arch" ngfw-backup version --client-only | sed -n 's/.*Version: v\([0-9.]*\).*/\1/p')
+image backup kvguard-backup
+velero=$(docker run --rm --platform "linux/$arch" kvguard-backup version --client-only | sed -n 's/.*Version: v\([0-9.]*\).*/\1/p')
 [ -n "$velero" ]
-tag=ngfw.local/backup:$velero-$(content ngfw-backup)
-docker tag ngfw-backup "$tag"
-module ngfw-backup backup "$velero" "$tag"
-package ngfw-backup "ngfw-platform" "backups of containers and virtual machines for Kuvryn Guard" <<'TEXT'
+tag=ngfw.local/backup:$velero-$(content kvguard-backup)
+docker tag kvguard-backup "$tag"
+module kvguard-backup backup "$velero" "$tag"
+package kvguard-backup "kvguard-platform" "backups of containers and virtual machines for Kuvryn Guard" <<'TEXT'
  Velero in a container, which stores the data of containers and virtual
  machines elsewhere. It only runs while such backups are set up.
 TEXT

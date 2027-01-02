@@ -23,21 +23,21 @@ func TestMessages(t *testing.T) {
 		return `{"__CURSOR":"c","__REALTIME_TIMESTAMP":"1767290000000000","PRIORITY":"` + priority + `","SYSLOG_IDENTIFIER":"` + program + `","_SYSTEMD_UNIT":"` + unit + `","MESSAGE":` + message + "}\n"
 	}
 	for _, x := range []struct{ line, want string }{
-		{line("ngfw-dnsmasq.service", "dnsmasq-dhcp", "6", `"DHCPACK(eth1) 192.168.1.20 02:00:00:00:00:20 laptop"`), "dhcp info dnsmasq-dhcp DHCPACK(eth1) 192.168.1.20 02:00:00:00:00:20 laptop"},
-		{line("ngfw-dnsmasq.service", "dnsmasq", "4", `"no servers found"`), "dns warning dnsmasq no servers found"},
-		{line("ngfw-pppoe@dsl.service", "pppd", "3", `"password hunter22 refused"`), "internet error pppd password *** refused"},
-		{line("ngfwd.service", "ngfwd", "6", `"2027/01/01 18:00:00 INFO dynamic DNS updated name=a.example"`), "dynamic-dns info ngfwd dynamic DNS updated name=a.example"},
-		{line("ngfwd.service", "ngfwd", "6", `"2027/01/01 18:00:00 INFO backup of containers and virtual machines is complete schedule=vpn"`), "workload-backup info ngfwd backup of containers and virtual machines is complete schedule=vpn"},
-		{line("ngfwd.service", "ngfwd", "6", `"2027/01/01 18:00:00 ERROR request failed"`), "firewall error ngfwd request failed"},
-		{line("ngfwd.service", "ngfwd", "6", `"2027/01/01 18:00:00 INFO audit user=ann action=\"Sign in\""`), ""},
-		{line("ngfwd.service", "ngfwd", "6", `"2027/01/01 18:00:00 INFO event kind=link-down"`), ""},
-		{line("ngfwd.service", "ngfwd", "6", `"setup code: ABCD"`), ""},
-		{line("ngfw-platform.service", "k3s", "6", `"time=\"2027-01-01T18:00:00Z\" level=info msg=x"`), ""},
-		{line("ngfw-platform.service", "k3s", "6", `"time=\"2027-01-01T18:00:00Z\" level=error msg=x"`), "modules error k3s msg=x"},
+		{line("kvguard-dnsmasq.service", "dnsmasq-dhcp", "6", `"DHCPACK(eth1) 192.168.1.20 02:00:00:00:00:20 laptop"`), "dhcp info dnsmasq-dhcp DHCPACK(eth1) 192.168.1.20 02:00:00:00:00:20 laptop"},
+		{line("kvguard-dnsmasq.service", "dnsmasq", "4", `"no servers found"`), "dns warning dnsmasq no servers found"},
+		{line("kvguard-pppoe@dsl.service", "pppd", "3", `"password hunter22 refused"`), "internet error pppd password *** refused"},
+		{line("kvguardd.service", "kvguardd", "6", `"2027/01/01 18:00:00 INFO dynamic DNS updated name=a.example"`), "dynamic-dns info kvguardd dynamic DNS updated name=a.example"},
+		{line("kvguardd.service", "kvguardd", "6", `"2027/01/01 18:00:00 INFO backup of containers and virtual machines is complete schedule=vpn"`), "workload-backup info kvguardd backup of containers and virtual machines is complete schedule=vpn"},
+		{line("kvguardd.service", "kvguardd", "6", `"2027/01/01 18:00:00 ERROR request failed"`), "firewall error kvguardd request failed"},
+		{line("kvguardd.service", "kvguardd", "6", `"2027/01/01 18:00:00 INFO audit user=ann action=\"Sign in\""`), ""},
+		{line("kvguardd.service", "kvguardd", "6", `"2027/01/01 18:00:00 INFO event kind=link-down"`), ""},
+		{line("kvguardd.service", "kvguardd", "6", `"setup code: ABCD"`), ""},
+		{line("kvguard-platform.service", "k3s", "6", `"time=\"2027-01-01T18:00:00Z\" level=info msg=x"`), ""},
+		{line("kvguard-platform.service", "k3s", "6", `"time=\"2027-01-01T18:00:00Z\" level=error msg=x"`), "modules error k3s msg=x"},
 		{line("cron.service", "cron", "6", `"hello"`), ""},
-		{line("ngfw-ups.service", "upsd", "6", `[104,105,255]`), "ups info upsd hi"},
-		{line("cron.service\",\"_PID\":\"77\",\"UNIT\":\"ngfw-radius.service", "cron", "6", `"not systemd"`), ""},
-		{line("init.scope\",\"_PID\":\"1\",\"UNIT\":\"ngfw-radius.service", "systemd", "6", `"Started it."`), "wifi-accounts info ngfw-radius Started it."},
+		{line("kvguard-ups.service", "upsd", "6", `[104,105,255]`), "ups info upsd hi"},
+		{line("cron.service\",\"_PID\":\"77\",\"UNIT\":\"kvguard-radius.service", "cron", "6", `"not systemd"`), ""},
+		{line("init.scope\",\"_PID\":\"1\",\"UNIT\":\"kvguard-radius.service", "systemd", "6", `"Started it."`), "wifi-accounts info kvguard-radius Started it."},
 	} {
 		got := ""
 		if err := parse(strings.NewReader(x.line), func(e entry) {

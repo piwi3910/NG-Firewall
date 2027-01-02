@@ -23,7 +23,7 @@ type Report struct {
 
 const maxReports = 4096
 
-// Reports gives what the classifier finds to ngfwd.
+// Reports gives what the classifier finds to kvguardd.
 type Reports chan Report
 
 // NewReports makes a queue. The oldest makes room when nobody listens.

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 type Theme = "dark" | "light";
-const key = "ngfw-theme";
+const key = "kvguard-theme";
 
 const stored = (): Theme => {
   try {

@@ -8,7 +8,7 @@ import (
 )
 
 // WatchdogRun is where the service that notices a hang tells its state.
-const WatchdogRun = "/run/ngfw-watchdog"
+const WatchdogRun = "/run/kvguard-watchdog"
 
 // watchdog runs the service that restarts a machine that hangs. Each member of a
 // cluster has its own.
@@ -19,5 +19,5 @@ func watchdog(r *Rendered, c model.Config, _ objects.Contents) {
 	}
 	file := GeneratedDir + "/watchdog.json"
 	r.Files[file] = File{Mode: 0o644, Content: fmt.Sprintf("{\"seconds\": %d}\n", seconds)}
-	r.Units = append(r.Units, Unit{Name: "ngfw-watchdog.service", Files: []string{file}, Optional: true})
+	r.Units = append(r.Units, Unit{Name: "kvguard-watchdog.service", Files: []string{file}, Optional: true})
 }

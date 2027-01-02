@@ -41,7 +41,7 @@ import (
 
 const (
 	// account is the system user that the bastion runs as.
-	account = "ngfw-bastion"
+	account = "kvguard-bastion"
 	// silence is how long the bastion can be quiet before it counts as down.
 	silence = 20 * time.Second
 	// ticketLife is how long a ticket works that the bastion does not mention.
@@ -581,7 +581,7 @@ func (b *Broker) Status() api.BastionStatus {
 	}
 	// The keys also count for servers on the SSL VPN portal.
 	if k, err := ssh.ParsePrivateKey(b.state.ClientKey); err == nil {
-		out.PublicKey = model.Ptr(line(k.PublicKey()) + " ngfw-bastion")
+		out.PublicKey = model.Ptr(line(k.PublicKey()) + " kvguard-bastion")
 	}
 	if k, err := ssh.ParsePrivateKey(b.state.HostKey); err == nil {
 		out.Fingerprint = model.Ptr(ssh.FingerprintSHA256(k.PublicKey()))

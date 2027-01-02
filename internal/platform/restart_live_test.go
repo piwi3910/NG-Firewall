@@ -8,7 +8,7 @@ import (
 
 // With a real Kubernetes, started by test/watchdog/container.sh.
 func TestRestartLive(t *testing.T) {
-	file := os.Getenv("NGFW_KUBECONFIG")
+	file := os.Getenv("KVGUARD_KUBECONFIG")
 	if file == "" {
 		t.Skip("runs in test/watchdog/container.sh")
 	}

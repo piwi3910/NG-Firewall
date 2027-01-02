@@ -50,12 +50,12 @@ func TestHomeNetwork(t *testing.T) {
 	}
 	r := Render(c, objects.Contents{})
 	file := func(n string) string { return r.Files[n].Content }
-	contains(t, file(NetworkDir+"/10-ngfw-lan.netdev"), "Kind=bond", "Mode=802.3ad")
-	contains(t, file(NetworkDir+"/10-ngfw-eth1.network"), "Bond=lan")
-	contains(t, file(NetworkDir+"/10-ngfw-dsl.network"), "PrefixDelegationHint=::/56", "KeepConfiguration=yes")
-	contains(t, file(NetworkDir+"/10-ngfw-iot.network"), "UplinkInterface=dsl\nSubnetId=0x14")
-	contains(t, file(NetworkDir+"/10-ngfw-lan.network"), "SubnetId=0x0")
-	contains(t, file(NetworkDir+"/10-ngfw-far.network"), "SubnetId=0x1") // VLAN 300 does not fit in a /56
+	contains(t, file(NetworkDir+"/10-kvguard-lan.netdev"), "Kind=bond", "Mode=802.3ad")
+	contains(t, file(NetworkDir+"/10-kvguard-eth1.network"), "Bond=lan")
+	contains(t, file(NetworkDir+"/10-kvguard-dsl.network"), "PrefixDelegationHint=::/56", "KeepConfiguration=yes")
+	contains(t, file(NetworkDir+"/10-kvguard-iot.network"), "UplinkInterface=dsl\nSubnetId=0x14")
+	contains(t, file(NetworkDir+"/10-kvguard-lan.network"), "SubnetId=0x0")
+	contains(t, file(NetworkDir+"/10-kvguard-far.network"), "SubnetId=0x1") // VLAN 300 does not fit in a /56
 	contains(t, file(DnsmasqFile), "server=9.9.9.9\n", "server=/corp.example/192.168.1.8", "rebind-domain-ok=/corp.example/",
 		"dhcp-option=tag:if-lan,66,192.168.1.5\n", "dhcp-option=tag:if-lan,3\n", "dhcp-option-force=tag:if-lan,43,01:04\n",
 		"dhcp-relay=192.168.20.1,192.168.1.9\n", "constructor:lan,ra-stateless", "constructor:iot,ra-stateless", "tag:if6-iot,option6:dns-server\n")
@@ -83,12 +83,12 @@ func TestEncryptedDNSNeverFallsBack(t *testing.T) {
 		}
 		return out
 	}
-	if slices.Contains(units(Render(c, nil)), "ngfw-unbound.service") {
+	if slices.Contains(units(Render(c, nil)), "kvguard-unbound.service") {
 		t.Error("runs without need")
 	}
 	c.Dns.EncryptedForwarders = &[]api.EncryptedForwarder{{Name: "dns.quad9.net", Addresses: &[]string{"9.9.9.9", "2620:fe::fe"}}}
 	r := Render(c, nil)
-	if !slices.Contains(units(r), "ngfw-unbound.service") {
+	if !slices.Contains(units(r), "kvguard-unbound.service") {
 		t.Error("does not run")
 	}
 	s := r.Files[DnsmasqFile].Content

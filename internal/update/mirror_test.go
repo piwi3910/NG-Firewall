@@ -43,8 +43,8 @@ func TestWriteEnv(t *testing.T) {
 }
 
 func TestMirroredFstab(t *testing.T) {
-	const fstab = "# / was on /dev/vda3 during installation\nUUID=ab-cd / ext4 errors=remount-ro 0 1\n# /boot/efi was on /dev/vda1 during installation\nUUID=12-34 /boot/efi vfat umask=0077 0 1\nUUID=c0 /var/lib/ngfw ext4 defaults 0 2\nUUID=da-7a /var/log btrfs subvol=@log 0 0\n"
-	want := "# / was on /dev/vda3 during installation\nUUID=new / ext4 errors=remount-ro 0 1\nUUID=c1 /var/lib/ngfw ext4 defaults 0 2\nUUID=da-7a /var/log btrfs subvol=@log,x-systemd.device-bound=no 0 0\n"
+	const fstab = "# / was on /dev/vda3 during installation\nUUID=ab-cd / ext4 errors=remount-ro 0 1\n# /boot/efi was on /dev/vda1 during installation\nUUID=12-34 /boot/efi vfat umask=0077 0 1\nUUID=c0 /var/lib/kvguard ext4 defaults 0 2\nUUID=da-7a /var/log btrfs subvol=@log 0 0\n"
+	want := "# / was on /dev/vda3 during installation\nUUID=new / ext4 errors=remount-ro 0 1\nUUID=c1 /var/lib/kvguard ext4 defaults 0 2\nUUID=da-7a /var/log btrfs subvol=@log,x-systemd.device-bound=no 0 0\n"
 	if got := mirroredFstab(fstab, map[string]string{"ab-cd": "new", "c0": "c1"}); got != want {
 		t.Error(got)
 	}

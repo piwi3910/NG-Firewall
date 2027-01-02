@@ -63,7 +63,7 @@ func identify(r *Rendered, c model.Config, _ objects.Contents) {
 	r.Files[AppsFile] = File{Content: string(b) + "\n", Mode: 0o644}
 	b, _ = json.MarshalIndent(websites.Filters(c), "", "  ")
 	r.Files[WebFiltersFile] = File{Content: string(b) + "\n", Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: "ngfw-apps.service", Files: []string{AppsFile, WebFiltersFile}, Reload: true, First: true})
+	r.Units = append(r.Units, Unit{Name: "kvguard-apps.service", Files: []string{AppsFile, WebFiltersFile}, Reload: true, First: true})
 }
 
 // webFilter returns the web filter of p and its number, counted from 1.

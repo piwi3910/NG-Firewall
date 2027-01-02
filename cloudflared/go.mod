@@ -1,5 +1,5 @@
 // Cloudflare Tunnel, kept apart so that its many dependencies stay out of
-// ngfwd. The replacements are those of cloudflared itself.
+// kvguardd. The replacements are those of cloudflared itself.
 module github.com/piwi3910/NG-Firewall/cloudflared
 
 go 1.27.5

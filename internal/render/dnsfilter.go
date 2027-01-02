@@ -19,7 +19,7 @@ const (
 	DnsFilterControl = 5303
 	// DnsFilterDir has the state of the filter. It can be deleted: everything
 	// in it is made from the configuration again.
-	DnsFilterDir = "/var/lib/ngfw-dns"
+	DnsFilterDir = "/var/lib/kvguard-dns"
 	// DnsStoppedName is a file there with domains that dnsmasq asks nobody
 	// about, because a device used them in a suspicious way.
 	DnsStoppedName = "stopped.conf"

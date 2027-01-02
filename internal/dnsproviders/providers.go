@@ -1,5 +1,5 @@
 // Package dnsproviders knows the DNS providers that can prove a domain, and what
-// each one needs. The program ngfw-dnsproof has the code that talks to them.
+// each one needs. The program kvguard-dnsproof has the code that talks to them.
 package dnsproviders
 
 import (
@@ -29,7 +29,7 @@ type Setting struct {
 // Provider is a DNS provider.
 type Provider struct {
 	Code    string `json:"code"`
-	Lego    string `json:"lego"` // its name for ngfw-dnsproof, if that is another
+	Lego    string `json:"lego"` // its name for kvguard-dnsproof, if that is another
 	Name    string `json:"name"`
 	URL     string `json:"url"`
 	Popular bool   `json:"popular"`

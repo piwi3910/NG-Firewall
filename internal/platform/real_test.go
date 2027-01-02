@@ -116,16 +116,16 @@ func TestRealMachine(t *testing.T) {
 	// As when the firewall restarts.
 	boot, _ = inside("cat /proc/sys/kernel/random/boot_id")
 	from := time.Now()
-	run(t, "systemctl", "stop", "ngfw-platform")
-	run(t, "systemctl", "stop", "ngfw-containers")
+	run(t, "systemctl", "stop", "kvguard-platform")
+	run(t, "systemctl", "stop", "kvguard-containers")
 	took := time.Since(from)
 	t.Logf("everything stops in %.0f s", took.Seconds())
 	if took > 80*time.Second {
 		t.Error("that is too long")
-		out, _ := exec.Command("journalctl", "-u", "ngfw-containers", "-u", "kubepods.slice", "-n", "40", "--no-pager").CombinedOutput()
+		out, _ := exec.Command("journalctl", "-u", "kvguard-containers", "-u", "kubepods.slice", "-n", "40", "--no-pager").CombinedOutput()
 		t.Log(string(out))
 	}
-	run(t, "systemctl", "start", "ngfw-platform", "ngfw-containers")
+	run(t, "systemctl", "start", "kvguard-platform", "kvguard-containers")
 	wait("it is back after everything stopped", 8*time.Minute, another)
 	clean()
 
@@ -273,7 +273,7 @@ func newLab(t *testing.T, key string) *lab {
 }
 
 func (l *lab) start() {
-	run(l.t, "systemctl", "start", "ngfw-platform", "ngfw-containers")
+	run(l.t, "systemctl", "start", "kvguard-platform", "kvguard-containers")
 	go l.m.Run(context.WithoutCancel(l.t.Context()))
 }
 

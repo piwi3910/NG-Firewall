@@ -1,0 +1,38 @@
+[Unit]
+Description=Driver of a UPS with its own network card of Kuvryn Guard
+ConditionPathExists=/etc/kvguard/generated/ups.conf
+StartLimitIntervalSec=0
+
+[Service]
+Environment=NUT_CONFPATH=/etc/kvguard/generated NUT_STATEPATH=/run/kvguard-ups NUT_ALTPIDPATH=/run/kvguard-ups
+# What it remembers about SNMP version 3 stays out of the way of other programs, and so do their settings.
+Environment=SNMP_PERSISTENT_DIR=/run/kvguard-ups SNMPCONFPATH=/run/kvguard-ups MIBS=
+ExecStart=/usr/lib/nut/snmp-ups -a ups -F
+Restart=always
+# Also while the UPS does not answer.
+RestartSec=15
+User=nut
+Group=nut
+RuntimeDirectory=kvguard-ups
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+ProtectKernelTunables=yes
+ProtectClock=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=~@clock @cpu-emulation @debug @module @obsolete @raw-io @reboot @swap @mount

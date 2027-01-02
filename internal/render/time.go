@@ -15,12 +15,12 @@ import (
 const (
 	ChronyUnit   = "chrony.service"
 	ChronyDir    = "/etc/chrony"
-	ChronyPrefix = "ngfw"
+	ChronyPrefix = "kvguard"
 	ChronyFile   = ChronyDir + "/ngfw.conf"
-	ChronyKeys   = ChronyDir + "/ngfw.keys"
+	ChronyKeys   = ChronyDir + "/kvguard.keys"
 	// ChronyCertificate has the certificate and its key for encrypted requests.
-	ChronyCertificate = ChronyDir + "/ngfw-certificate.pem"
-	// ChronyRun has the sockets through which ngfwd tells what devices say.
+	ChronyCertificate = ChronyDir + "/kvguard-certificate.pem"
+	// ChronyRun has the sockets through which kvguardd tells what devices say.
 	ChronyRun   = "/run/chrony"
 	chronyGroup = "_chrony"
 	// ntsPort is where devices get what they need for encrypted requests.

@@ -1,4 +1,4 @@
-// Command kvguard is the command line of Kuvryn Guard. Its earlier name, ngfw,
+// Command kvguard is the command line of Kuvryn Guard. Its earlier name, kvguard,
 // goes on working.
 package main
 
@@ -41,7 +41,7 @@ func main() {
 	user := flag.String("user", "admin", "user name, with -connect. Set KVGUARD_TOKEN to use an API token instead")
 	firewall := flag.String("firewall", "", "name of a firewall that this one manages, to work on that one")
 	insecure := flag.Bool("insecure", false, "accept any certificate, with -connect")
-	socket := flag.String("socket", "/run/ngfw/api.sock", "local socket of the firewall service")
+	socket := flag.String("socket", "/run/kvguard/api.sock", "local socket of the firewall service")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Usage: kvguard [options] [command]\n\nWithout a command, kvguard reads commands from the terminal or from its input.\n\n")
@@ -88,7 +88,7 @@ func connect(ctx context.Context, remote, user, socket, firewall string, insecur
 		tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return new(net.Dialer).DialContext(ctx, "unix", socket)
 		}}
-		return api.NewClient("http://ngfw"+path, api.WithHTTPClient(&http.Client{Transport: tr}))
+		return api.NewClient("http://kvguard"+path, api.WithHTTPClient(&http.Client{Transport: tr}))
 	}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: insecure}
@@ -181,11 +181,11 @@ func shell(args []string) error {
 	}
 	ctx := context.Background()
 	hc := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return new(net.Dialer).DialContext(ctx, "unix", "/run/ngfw/"+console.Socket)
+		return new(net.Dialer).DialContext(ctx, "unix", "/run/kvguard/"+console.Socket)
 	}}}
 	from, _, _ := strings.Cut(os.Getenv("SSH_CONNECTION"), " ")
 	token := ""
-	client, err := api.NewClient("http://ngfw/api/v1", api.WithHTTPClient(hc), api.WithRequestEditorFn(func(_ context.Context, r *http.Request) error {
+	client, err := api.NewClient("http://kvguard/api/v1", api.WithHTTPClient(hc), api.WithRequestEditorFn(func(_ context.Context, r *http.Request) error {
 		r.Header.Set(console.AddressHeader, from)
 		if token != "" {
 			r.Header.Set("Authorization", "Bearer "+token)

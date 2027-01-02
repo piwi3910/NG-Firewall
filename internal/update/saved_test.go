@@ -9,7 +9,7 @@ import (
 // oldVersion is a system whose control service does not know uuids.
 func oldVersion(t *testing.T) string {
 	root := t.TempDir()
-	put(t, filepath.Join(root, "usr/sbin/ngfwd"), "#!/bin/sh\n[ \"$1 $2\" = '-check -state' ] && ! grep -q uuid \"$3/ngfw.conf\"\n")
+	put(t, filepath.Join(root, "usr/sbin/kvguardd"), "#!/bin/sh\n[ \"$1 $2\" = '-check -state' ] && ! grep -q uuid \"$3/ngfw.conf\"\n")
 	return root
 }
 

@@ -17,9 +17,9 @@ import (
 // sender is still known. For that, sets of IPv4 addresses also hold the IPv6
 // addresses that stand for them. The second time only checks the way out.
 const (
-	Nat64Unit = "ngfw-nat64.service"
+	Nat64Unit = "kvguard-nat64.service"
 	Nat64File = GeneratedDir + "/tayga.conf"
-	Dns64Unit = "ngfw-dns64.service"
+	Dns64Unit = "kvguard-dns64.service"
 	Dns64File = GeneratedDir + "/dns64.conf"
 	// Dns64Port is where questions of devices without IPv4 are answered.
 	Dns64Port = 5364

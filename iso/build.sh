@@ -23,7 +23,7 @@ echo "$sum  $netinst" | sha512sum -c
 
 # Everything our package needs, so installing works without internet.
 debs=()
-for p in ngfw ngfw-platform ngfw-ips ngfw-antivirus ngfw-dns-filter ngfw-ai-gateway ngfw-backup; do debs+=("./build/${p}_${version}_$arch.deb"); done
+for p in kvguard kvguard-platform kvguard-ips kvguard-antivirus kvguard-dns-filter kvguard-ai-gateway kvguard-backup; do debs+=("./build/${p}_${version}_$arch.deb"); done
 cp "${debs[@]}" "$work/packages/"
 touch "$work/status"
 apt-get update -q
@@ -42,9 +42,9 @@ chmod -R a+rX "$work"
 maps=(-map "$work/grub.cfg" /boot/grub/grub.cfg)
 [ "$arch" = amd64 ] && maps+=(-map "$work/isolinux.cfg" /isolinux/isolinux.cfg)
 rm -f "$out"
-xorriso -indev "$netinst" -outdev "$out" -volid "NGFW $arch" -boot_image any replay \
-	-map iso/preseed.cfg /ngfw/preseed.cfg -map iso/early.sh /ngfw/early.sh -map iso/late.sh /ngfw/late.sh -map iso/mirror.sh /ngfw/mirror.sh -map iso/mirror.templates /ngfw/mirror.templates \
-	-map "$work/packages" /ngfw/packages "${maps[@]}" -chown_r 0 /ngfw -- -commit
+xorriso -indev "$netinst" -outdev "$out" -volid "KVGUARD $arch" -boot_image any replay \
+	-map iso/preseed.cfg /kvguard/preseed.cfg -map iso/early.sh /kvguard/early.sh -map iso/late.sh /kvguard/late.sh -map iso/mirror.sh /kvguard/mirror.sh -map iso/mirror.templates /kvguard/mirror.templates \
+	-map "$work/packages" /kvguard/packages "${maps[@]}" -chown_r 0 /kvguard -- -commit
 rm -rf "$work"
 (cd build && sha256sum "${out#build/}" >"${out#build/}.sha256")
 ls -l "$out"

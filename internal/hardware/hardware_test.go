@@ -294,7 +294,7 @@ func TestNoFans(t *testing.T) {
 		"sys/class/dmi/id/product_name": "MS-A2\n",
 		"sys/devices/nvme/hwmon/name":   "nvme\n", "sys/devices/nvme/hwmon/temp1_input": "38000\n", "sys/devices/nvme/hwmon/temp1_label": "Composite\n",
 		"sys/devices/cpu/hwmon/name": "k10temp\n", "sys/devices/cpu/hwmon/temp1_input": "59000\n",
-		"run/ngfw-sensors/it87": "No such device\n", "run/ngfw-sensors/nct6775": "",
+		"run/kvguard-sensors/it87": "No such device\n", "run/kvguard-sensors/nct6775": "",
 	})
 	x.link("sys/devices/nvme/hwmon/device", "sys/devices/nvme/nvme0")
 	x.link("sys/devices/nvme/nvme0/nvme0n1", "sys/devices/nvme/n")

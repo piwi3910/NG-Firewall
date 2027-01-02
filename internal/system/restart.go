@@ -63,7 +63,7 @@ func (s *System) RestartInterface(ctx context.Context, i api.Interface, dial fun
 		}
 	}
 	if i.Type == api.InterfaceTypeWifi {
-		for _, u := range []string{"ngfw-wifi-ap@", "ngfw-wifi-client@"} {
+		for _, u := range []string{"kvguard-wifi-ap@", "kvguard-wifi-client@"} {
 			_, err := run(up, "", "systemctl", "try-restart", u+i.Name+".service")
 			errs = append(errs, err)
 		}

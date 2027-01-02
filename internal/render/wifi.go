@@ -11,7 +11,7 @@ import (
 
 // ownWifiSecret is between our access point and our RADIUS server. The server
 // takes it only from this machine itself, where nobody else can listen.
-const ownWifiSecret = "ngfw-own-access-point"
+const ownWifiSecret = "kvguard-own-access-point"
 
 func init() { features = append(features, wifiCards) }
 
@@ -51,9 +51,9 @@ func wifiCards(r *Rendered, c model.Config, _ objects.Contents) {
 				p.Country = string(*model.Wifi(o).Country)
 			}
 		}
-		service := "ngfw-wifi-client@"
+		service := "kvguard-wifi-client@"
 		if p.AccessPoint {
-			service = "ngfw-wifi-ap@"
+			service = "kvguard-wifi-ap@"
 			band, channel, width := model.WifiChannel(w)
 			p.Band, p.Channel, p.Width = string(band), channel, width
 			for _, o := range c.Interfaces {
@@ -73,7 +73,7 @@ func wifiCards(r *Rendered, c model.Config, _ objects.Contents) {
 		// Without the card, or on a channel that it cannot use, everything else works.
 		r.Units = append(r.Units, Unit{Name: service + i.Name + ".service", Files: []string{file}, Interface: i.Name, Optional: true})
 		if p.Client != "" {
-			r.Units = append(r.Units, Unit{Name: "ngfw-wifi-follow@" + i.Name + ".service", Files: []string{file}, Interface: i.Name, Optional: true})
+			r.Units = append(r.Units, Unit{Name: "kvguard-wifi-follow@" + i.Name + ".service", Files: []string{file}, Interface: i.Name, Optional: true})
 		}
 	}
 }

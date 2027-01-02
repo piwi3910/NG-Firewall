@@ -12,11 +12,11 @@ for unit in networking NetworkManager systemd-resolved nftables dnsmasq unbound 
 	systemctl disable "$unit.service" 2>/dev/null || true
 done
 systemctl disable nut-driver-enumerator.path nut.target 2>/dev/null || true
-systemctl enable usr.mount boot.mount systemd-networkd.service ngfw-boot.service ngfw-trial.service ngfw-rules.service ngfwd.service
+systemctl enable usr.mount boot.mount systemd-networkd.service kvguard-boot.service kvguard-trial.service kvguard-rules.service kvguardd.service
 systemctl disable systemd-networkd-wait-online.service 2>/dev/null || true
 if [ "$1" = "--services" ]; then exit 0; fi
 if [ -f /etc/network/interfaces ]; then
-	mv /etc/network/interfaces /etc/network/interfaces.before-ngfw
+	mv /etc/network/interfaces /etc/network/interfaces.before-kvguard
 	printf '# Kuvryn Guard manages the network.\nauto lo\niface lo inet loopback\n' >/etc/network/interfaces
 fi
 rm -f /etc/resolv.conf

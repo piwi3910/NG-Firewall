@@ -4,7 +4,7 @@
 left() {
 	while read -r p; do
 		if [ "$(cat "/proc/$p/comm" 2>/dev/null)" = containerd ]; then echo "$p"; fi
-	done 2>/dev/null </sys/fs/cgroup/system.slice/ngfw-platform.service/cgroup.procs
+	done 2>/dev/null </sys/fs/cgroup/system.slice/kvguard-platform.service/cgroup.procs
 }
 i=0
 while p=$(left); [ -n "$p" ]; do

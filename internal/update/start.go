@@ -27,13 +27,13 @@ import (
 )
 
 const (
-	apiSocket = "/run/ngfw/api.sock"
+	apiSocket = "/run/kvguard/api.sock"
 	// steady is how long everything has to be in order.
 	steady = 30 * time.Second
 	// trialWord on the kernel command line says that this start is a trial.
 	trialWord = "ngfw.trial="
 	// ConfirmedDir has programs to run once a new system was found good.
-	ConfirmedDir = "/usr/lib/ngfw/update-confirmed.d"
+	ConfirmedDir = "/usr/lib/kvguard/update-confirmed.d"
 )
 
 // Start restarts the machine into another system on the disk, on trial.
@@ -69,13 +69,13 @@ func startOnTrial(r root, s State, t Trial, report, prepare func() error) (err e
 	}
 	// Traffic goes on without the control service. Nobody can change the
 	// configuration after the copy.
-	if _, err := run("systemctl", "stop", "ngfwd.service"); err != nil {
+	if _, err := run("systemctl", "stop", "kvguardd.service"); err != nil {
 		return err
 	}
 	defer func() {
 		if err != nil {
 			s.Trial = nil
-			_, e := run("systemctl", "start", "ngfwd.service")
+			_, e := run("systemctl", "start", "kvguardd.service")
 			err = errors.Join(err, s.save(), grubEnv{envGood: r.system}.save(), e)
 		}
 	}()
@@ -235,7 +235,7 @@ var overSocket = http.Client{Timeout: 10 * time.Second, Transport: &http.Transpo
 }}
 
 func ask(ctx context.Context, path string, v any) error {
-	q, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://ngfw/api/v1"+path, nil)
+	q, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://kvguard/api/v1"+path, nil)
 	if err != nil {
 		return err
 	}
@@ -305,10 +305,10 @@ func look(ctx context.Context) (Before, error) {
 // the system.
 func watched(unit string) bool {
 	switch unit {
-	case "ngfw-platform.service", "ngfw-containers.service", "ngfw-trial.service", "ngfw-cloudflared.service":
+	case "kvguard-platform.service", "kvguard-containers.service", "kvguard-trial.service", "kvguard-cloudflared.service":
 		return false
 	}
-	return strings.HasPrefix(unit, "ngfw") || slices.Contains([]string{"systemd-networkd.service", "chrony.service", "frr.service", "ssh.service"}, unit)
+	return strings.HasPrefix(unit, "kvguard") || slices.Contains([]string{"systemd-networkd.service", "chrony.service", "frr.service", "ssh.service"}, unit)
 }
 
 func failedUnits(ctx context.Context) ([]string, error) {

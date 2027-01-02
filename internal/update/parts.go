@@ -36,7 +36,7 @@ func programOf(module string) string {
 	var x struct {
 		Version string `json:"version"`
 	}
-	b, err := os.ReadFile(filepath.Join("/usr/share/ngfw/modules", module+".json"))
+	b, err := os.ReadFile(filepath.Join("/usr/share/kvguard/modules", module+".json"))
 	if err == nil {
 		_ = json.Unmarshal(b, &x) // without it, the version of the package has to do
 	}

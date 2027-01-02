@@ -53,7 +53,7 @@ const (
 	whole    = 60 // every so many probes ask for a name. That ends up in the log of the filter
 	joinTime = time.Hour
 	patience = 5 * time.Minute // with a manager that does not answer
-	service  = "ngfw"          // the name of the firewall itself in the filter
+	service  = "kvguard"       // the name of the firewall itself in the filter
 )
 
 // Manager looks after the filter. It does nothing while the filter is off.

@@ -1,4 +1,4 @@
-// Tailscale, kept apart so that its many dependencies stay out of ngfwd.
+// Tailscale, kept apart so that its many dependencies stay out of kvguardd.
 module github.com/piwi3910/NG-Firewall/tailscale
 
 go 1.27.4

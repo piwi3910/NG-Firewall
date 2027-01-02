@@ -97,9 +97,9 @@ All of it is listed in [Commands](reference/commands.md) and [Settings](referenc
 
 ## The configuration file
 
-`/etc/ngfw/ngfw.conf` is the real configuration, as readable text in the form that `show
+`/etc/kvguard/kvguard.conf` is the real configuration, as readable text in the form that `show
 configuration` prints. The firewall loads it at every start. Only root can open it, because only root
-has a shell. Passwords in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
+has a shell. Passwords in it are encrypted with `/var/lib/kvguard/secret.key`, which stays on the firewall.
 
 ### Make a copy
 
@@ -234,7 +234,7 @@ you commit. In configuration mode of `kvguard -connect`, `load <file>` and `show
 
 ### Edit it on the firewall
 
-In an emergency, root can change `/etc/ngfw/ngfw.conf` itself and run `systemctl restart ngfwd`. A file
+In an emergency, root can change `/etc/kvguard/kvguard.conf` itself and run `systemctl restart kvguardd`. A file
 with a mistake is set aside as `ngfw.conf.rejected`, and the last good configuration stays in force. A new
 password can be typed into the file as it is, and is encrypted at the start.
 
@@ -272,4 +272,4 @@ The API is described in [API](reference/api.md). Make a token for the program:
 
 The `kvguard` program also works from another Linux machine: `KVGUARD_TOKEN=... kvguard -connect 192.168.1.1
 show status`. Build it with `go build ./cmd/kvguard`.
-Up to version 0.2.13 it was called `ngfw`. That name still works, and so do `NGFW_TOKEN` and tokens that start with `ngfw_`.
+Up to version 0.2.13 it was called `kvguard`. That name still works, and so do `NGFW_TOKEN` and tokens that start with `kvguard_`.

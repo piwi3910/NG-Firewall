@@ -17,26 +17,26 @@ import (
 const (
 	SwanctlDir   = "/etc/swanctl"
 	IPsecDir     = SwanctlDir + "/conf.d"
-	IPsecPrefix  = "ngfw-"
-	IPsecClients = IPsecDir + "/ngfw-clients.conf"
-	IPsecCert    = SwanctlDir + "/x509/ngfw-vpn.pem"
-	IPsecKey     = SwanctlDir + "/private/ngfw-vpn.pem"
+	IPsecPrefix  = "kvguard-"
+	IPsecClients = IPsecDir + "/kvguard-clients.conf"
+	IPsecCert    = SwanctlDir + "/x509/kvguard-vpn.pem"
+	IPsecKey     = SwanctlDir + "/private/kvguard-vpn.pem"
 	// IPsecIssuers has the certificates between that of the VPN and its authority.
 	IPsecIssuers = SwanctlDir + "/x509ca"
-	IPsecUnit    = "ngfw-ipsec.service"
+	IPsecUnit    = "kvguard-ipsec.service"
 )
 
 // Files of the Tailscale service.
 const (
-	TailscaleUnit = "ngfw-tailscale.service"
+	TailscaleUnit = "kvguard-tailscale.service"
 	TailscaleFile = GeneratedDir + "/tailscale.json"
 	TailscaleEnv  = GeneratedDir + "/tailscale.env"
 )
 
 // Files of the Cloudflare Tunnel.
 const (
-	CloudflaredUnit  = "ngfw-cloudflared.service"
-	CloudflaredNet   = "ngfw-cloudflared-net.service"
+	CloudflaredUnit  = "kvguard-cloudflared.service"
+	CloudflaredNet   = "kvguard-cloudflared-net.service"
 	CloudflaredToken = GeneratedDir + "/cloudflared.token"
 	CloudflaredDNS   = GeneratedDir + "/cloudflared.resolv"
 	CloudflaredEnv   = GeneratedDir + "/cloudflared.env"

@@ -4,9 +4,9 @@
 #   test/watchdog/off.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-docker build -q ${DOCKER_BUILD:-} -t ngfw-watchdog-test test/watchdog >/dev/null
+docker build -q ${DOCKER_BUILD:-} -t kvguard-watchdog-test test/watchdog >/dev/null
 CGO_ENABLED=0 go test -c -o build/render.test ./internal/render
-c=$(docker run -d --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp -v "$PWD/build:/build:ro" ngfw-watchdog-test)
+c=$(docker run -d --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp -v "$PWD/build:/build:ro" kvguard-watchdog-test)
 trap 'docker rm -f "$c" >/dev/null' EXIT
 docker exec -i "$c" bash -eu <<'INSIDE'
 for _ in $(seq 30); do systemctl start dbus systemd-networkd 2>/dev/null && break; sleep 1; done
@@ -14,7 +14,7 @@ for p in lan0 bond1 bond2 port; do ip link add $p type veth peer name far-$p; ip
 mkdir -p /run/systemd/network
 turn() {
 	rm -f /run/systemd/network/*
-	NGFW_OFF_DIR=/run/systemd/network NGFW_OFF="$1" /build/render.test -test.run TestInterfaceOffLive >/dev/null
+	KVGUARD_OFF_DIR=/run/systemd/network KVGUARD_OFF="$1" /build/render.test -test.run TestInterfaceOffLive >/dev/null
 	# As internal/system does after a commit.
 	networkctl reload
 }

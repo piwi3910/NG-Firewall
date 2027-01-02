@@ -30,4 +30,4 @@ k rollout status deployment/web --timeout=40s || { k get events | tail -8; k des
 k rollout status deployment/other --timeout=90s
 at=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' "$c")
 docker exec "$c" cat /etc/rancher/k3s/k3s.yaml | sed "s/127.0.0.1/$at/" >build/kube.yaml
-NGFW_KUBECONFIG=$PWD/build/kube.yaml build/platform.test -test.run TestRestartLive -test.v
+KVGUARD_KUBECONFIG=$PWD/build/kube.yaml build/platform.test -test.run TestRestartLive -test.v

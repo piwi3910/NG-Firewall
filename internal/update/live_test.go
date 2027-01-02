@@ -8,13 +8,13 @@ import (
 
 func TestReadPlan(t *testing.T) {
 	p := readPlan(`NOTE: This is only a simulation!
-Inst ngfw [2.1.0] (2.1.1 localhost [amd64]) []
+Inst kvguard [2.1.0] (2.1.1 localhost [amd64]) []
 Inst libnew (1.0-1 localhost [amd64])
 Inst frr [10.3-1] (10.3-2 localhost [amd64])
 Remv old [1.0]
-Conf ngfw (2.1.1 localhost [amd64])
+Conf kvguard (2.1.1 localhost [amd64])
 `)
-	if !slices.Equal(p.upgraded, []string{"ngfw", "frr"}) || !slices.Equal(p.added, []string{"libnew"}) || !slices.Equal(p.removed, []string{"old"}) {
+	if !slices.Equal(p.upgraded, []string{"kvguard", "frr"}) || !slices.Equal(p.added, []string{"libnew"}) || !slices.Equal(p.removed, []string{"old"}) {
 		t.Errorf("%+v", p)
 	}
 }
@@ -28,58 +28,58 @@ func TestDifferences(t *testing.T) {
 
 func TestNeedsRestart(t *testing.T) {
 	all := readServices(`Type=exec
-ExecStart={ path=/usr/sbin/ngfwd ; argv[]=/usr/sbin/ngfwd -cluster ; ignore_errors=no ; start_time=[n/a] ; pid=0 }
+ExecStart={ path=/usr/sbin/kvguardd ; argv[]=/usr/sbin/kvguardd -cluster ; ignore_errors=no ; start_time=[n/a] ; pid=0 }
 ExecMainStartTimestampMonotonic=1000000
-Id=ngfw-cluster.service
+Id=kvguard-cluster.service
 ActiveState=active
-FragmentPath=/usr/lib/systemd/system/ngfw-cluster.service
+FragmentPath=/usr/lib/systemd/system/kvguard-cluster.service
 DropInPaths=
 
 Type=notify
-ExecStart={ path=/usr/sbin/ngfwd ; argv[]=/usr/sbin/ngfwd ; pid=2 }
+ExecStart={ path=/usr/sbin/kvguardd ; argv[]=/usr/sbin/kvguardd ; pid=2 }
 ExecMainStartTimestampMonotonic=1000000
-Id=ngfwd.service
+Id=kvguardd.service
 ActiveState=active
-FragmentPath=/usr/lib/systemd/system/ngfwd.service
+FragmentPath=/usr/lib/systemd/system/kvguardd.service
 
 Type=notify
-ExecStart={ path=/usr/lib/ngfw/ngfw-apps ; argv[]=/usr/lib/ngfw/ngfw-apps ; pid=3 }
+ExecStart={ path=/usr/lib/kvguard/kvguard-apps ; argv[]=/usr/lib/kvguard/kvguard-apps ; pid=3 }
 ExecMainStartTimestampMonotonic=1000000
-Id=ngfw-apps.service
+Id=kvguard-apps.service
 ActiveState=active
-FragmentPath=/usr/lib/systemd/system/ngfw-apps.service
+FragmentPath=/usr/lib/systemd/system/kvguard-apps.service
 
 Type=notify
-ExecStart={ path=/usr/lib/ngfw/ngfw-decrypt ; argv[]=/usr/lib/ngfw/ngfw-decrypt ; pid=3 }
+ExecStart={ path=/usr/lib/kvguard/kvguard-decrypt ; argv[]=/usr/lib/kvguard/kvguard-decrypt ; pid=3 }
 ExecMainStartTimestampMonotonic=9000000
-Id=ngfw-decrypt.service
+Id=kvguard-decrypt.service
 ActiveState=active
-FragmentPath=/usr/lib/systemd/system/ngfw-decrypt.service
+FragmentPath=/usr/lib/systemd/system/kvguard-decrypt.service
 
 Type=notify
-ExecStart={ path=/usr/lib/ngfw/ngfw-webfirewall ; argv[]=/usr/lib/ngfw/ngfw-webfirewall ; pid=0 }
-Id=ngfw-webfirewall.service
+ExecStart={ path=/usr/lib/kvguard/kvguard-webfirewall ; argv[]=/usr/lib/kvguard/kvguard-webfirewall ; pid=0 }
+Id=kvguard-webfirewall.service
 ActiveState=inactive
-FragmentPath=/usr/lib/systemd/system/ngfw-webfirewall.service
+FragmentPath=/usr/lib/systemd/system/kvguard-webfirewall.service
 
 Type=notify
 ExecStart={ path=/usr/sbin/unbound ; argv[]=/usr/sbin/unbound ; pid=9 }
 ExecMainStartTimestampMonotonic=1000000
-Id=ngfw-unbound.service
+Id=kvguard-unbound.service
 ActiveState=active
-FragmentPath=/usr/lib/systemd/system/ngfw-unbound.service
+FragmentPath=/usr/lib/systemd/system/kvguard-unbound.service
 
 Type=simple
-ExecStart={ path=/usr/sbin/pppd ; argv[]=/usr/sbin/pppd call ngfw-wan nodetach ; pid=9 }
+ExecStart={ path=/usr/sbin/pppd ; argv[]=/usr/sbin/pppd call kvguard-wan nodetach ; pid=9 }
 ExecMainStartTimestampMonotonic=1000000
-Id=ngfw-pppoe@wan.service
+Id=kvguard-pppoe@wan.service
 ActiveState=active
-FragmentPath=/usr/lib/systemd/system/ngfw-pppoe@.service
+FragmentPath=/usr/lib/systemd/system/kvguard-pppoe@.service
 `)
-	changed := []string{"/usr/sbin/ngfwd", "/usr/lib/ngfw/ngfw-apps", "/usr/lib/ngfw/ngfw-decrypt", "/usr/lib/ngfw/ngfw-webfirewall", "/usr/lib/systemd/system/ngfw-pppoe@.service"}
+	changed := []string{"/usr/sbin/kvguardd", "/usr/lib/kvguard/kvguard-apps", "/usr/lib/kvguard/kvguard-decrypt", "/usr/lib/kvguard/kvguard-webfirewall", "/usr/lib/systemd/system/kvguard-pppoe@.service"}
 	// The control service is separate, one started again already, one does not
 	// run, one did not change, and the line of the provider stays up.
-	if got := needsRestart(all, changed, 5*time.Second); !slices.Equal(got, []string{"ngfw-apps.service", "ngfw-cluster.service"}) {
+	if got := needsRestart(all, changed, 5*time.Second); !slices.Equal(got, []string{"kvguard-apps.service", "kvguard-cluster.service"}) {
 		t.Error(got)
 	}
 }

@@ -110,7 +110,7 @@ func TestLook(t *testing.T) {
 	}
 	// A module has updates of its own, for one version of the firewall.
 	var b bytes.Buffer
-	x := Manifest{Version: "1.0.0+m20270105", Architecture: runtime.GOARCH, Install: []string{"ngfw-ips"}, Module: "ips", For: "1.0.0", Program: "8.0.10"}
+	x := Manifest{Version: "1.0.0+m20270105", Architecture: runtime.GOARCH, Install: []string{"kvguard-ips"}, Module: "ips", For: "1.0.0", Program: "8.0.10"}
 	if err := Pack(&b, x, dir, private); err != nil {
 		t.Fatal(err)
 	}

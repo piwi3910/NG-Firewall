@@ -27,7 +27,7 @@ import (
 const (
 	defaultURL = "https://github.com/piwi3910/NG-Firewall/releases/download/channels/versions.json"
 	checkEvery = 24 * time.Hour
-	unit       = "ngfw-update.service"
+	unit       = "kvguard-update.service"
 )
 
 var (

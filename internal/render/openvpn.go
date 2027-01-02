@@ -12,13 +12,13 @@ import (
 )
 
 // OpenvpnUnit is the service for the tunnel with the given interface name.
-func OpenvpnUnit(name string) string { return "ngfw-openvpn@" + name + ".service" }
+func OpenvpnUnit(name string) string { return "kvguard-openvpn@" + name + ".service" }
 
 // OpenvpnFile is the configuration for the tunnel with the given interface name.
 func OpenvpnFile(name string) string { return GeneratedDir + "/openvpn-" + name + ".conf" }
 
 // OpenvpnControl is the socket where the service of the interface takes questions.
-func OpenvpnControl(name string) string { return "/run/ngfw-openvpn-" + name + "/control" }
+func OpenvpnControl(name string) string { return "/run/kvguard-openvpn-" + name + "/control" }
 
 func openvpn(r *Rendered, c model.Config, _ objects.Contents) {
 	for _, i := range c.Interfaces {
@@ -61,7 +61,7 @@ func OpenvpnDNS(c model.Config, i api.Interface) []string {
 }
 
 // openvpnServer writes the file of a server. The engine adds the certificates.
-// Who may connect is not in it: ngfwd decides that for each connection.
+// Who may connect is not in it: kvguardd decides that for each connection.
 func openvpnServer(c model.Config, i api.Interface) string {
 	var b strings.Builder
 	p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }

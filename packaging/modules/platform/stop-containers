@@ -25,15 +25,15 @@ if ! timeout 30 systemctl stop kubepods.slice 2>/dev/null; then
 	echo 1 2>/dev/null >/sys/fs/cgroup/kubepods.slice/cgroup.kill
 	timeout 20 systemctl stop kubepods.slice 2>/dev/null
 fi
-pkill -f '^/usr/lib/ngfw/platform/containerd-shim-runc-v2 '
+pkill -f '^/usr/lib/kvguard/platform/containerd-shim-runc-v2 '
 i=0
-while pgrep -f '^/usr/lib/ngfw/platform/containerd-shim-runc-v2 ' >/dev/null; do
+while pgrep -f '^/usr/lib/kvguard/platform/containerd-shim-runc-v2 ' >/dev/null; do
 	i=$((i + 1))
-	[ "$i" -eq 50 ] && pkill -9 -f '^/usr/lib/ngfw/platform/containerd-shim-runc-v2 '
+	[ "$i" -eq 50 ] && pkill -9 -f '^/usr/lib/kvguard/platform/containerd-shim-runc-v2 '
 	[ "$i" -ge 80 ] && break
 	sleep 0.1
 done
-awk '$2 ~ "^(/run/k3s|/var/lib/ngfw-platform|/var/lib/kubelet|/run/netns/cni-)" { print $2 }' /proc/mounts | sort -r | while read -r m; do
+awk '$2 ~ "^(/run/k3s|/var/lib/kvguard-platform|/var/lib/kubelet|/run/netns/cni-)" { print $2 }' /proc/mounts | sort -r | while read -r m; do
 	umount "$m" 2>/dev/null || umount -l "$m"
 done
 rm -f /run/netns/cni-*

@@ -28,7 +28,7 @@ func TestContainersStayInTheirPlace(t *testing.T) {
 	}
 	first := hash()
 	b, _ := json.Marshal(workloads(c, nil))
-	for _, want := range []string{`"hostUsers":false`, `"automountServiceAccountToken":false`, `"path":"/var/lib/ngfw-volumes/one/data"`, `"$$(HOME)"`, `"runAsUser":0`, `"args":["wait","192.168.50.12","5432"]`} {
+	for _, want := range []string{`"hostUsers":false`, `"automountServiceAccountToken":false`, `"path":"/var/lib/kvguard-volumes/one/data"`, `"$$(HOME)"`, `"runAsUser":0`, `"args":["wait","192.168.50.12","5432"]`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("no %s in %s", want, b)
 		}
@@ -68,7 +68,7 @@ func TestCompanionsStartFirst(t *testing.T) {
 		t.Errorf("%+v", s)
 	}
 	// The same directory in both is not the same data.
-	for _, want := range []string{`"path":"/var/lib/ngfw-volumes/wifi/data"`, `"path":"/var/lib/ngfw-volumes/wifi/companion:db/data"`} {
+	for _, want := range []string{`"path":"/var/lib/kvguard-volumes/wifi/data"`, `"path":"/var/lib/kvguard-volumes/wifi/companion:db/data"`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("no %s in %s", want, b)
 		}

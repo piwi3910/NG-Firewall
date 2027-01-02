@@ -92,7 +92,7 @@ func (f *frrText) onInterface(name, format string, args ...any) {
 
 func frrConfig(c model.Config, contents objects.Contents) string {
 	f := &frrText{c: c, contents: contents, ifaces: map[string][]string{}}
-	f.WriteString("! Written by ngfwd. Changes made here are lost.\n")
+	f.WriteString("! Written by kvguardd. Changes made here are lost.\n")
 	if !Dynamic(c) {
 		return f.String()
 	}
@@ -212,7 +212,7 @@ func (f *frrText) table(t model.RoutingIn) {
 		vrf = " vrf " + t.Vrf
 	}
 	f.static(t)
-	profile := named(t, "ngfw")
+	profile := named(t, "kvguard")
 	if t.HasBfd() {
 		f.line("bfd\n profile %s\n  detect-multiplier %d\n  transmit-interval %d\n  receive-interval %d\n exit\nexit",
 			profile, or(t.Bfd.Multiplier, 3), or(t.Bfd.IntervalMs, 300), or(t.Bfd.IntervalMs, 300))
@@ -408,7 +408,7 @@ func (f *frrText) ospf(t model.RoutingIn, vrf, profile string) {
 }
 
 func (f *frrText) isis(t model.RoutingIn, vrf, profile string) {
-	const tag = "ngfw"
+	const tag = "kvguard"
 	byName := map[string]api.Interface{}
 	for _, i := range f.c.Interfaces {
 		byName[i.Name] = i

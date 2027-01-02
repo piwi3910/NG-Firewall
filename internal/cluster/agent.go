@@ -120,7 +120,7 @@ func (a *Agent) Loop(ctx context.Context) error {
 	}
 	defer a.radio.close()
 	a.run, a.began, a.settle, a.self = rand.Text(), time.Now(), settle, -1
-	if s := os.Getenv("NGFW_CLUSTER_SETTLE"); s != "" { // for tests
+	if s := os.Getenv("KVGUARD_CLUSTER_SETTLE"); s != "" { // for tests
 		if a.settle, err = time.ParseDuration(s); err != nil {
 			return err
 		}

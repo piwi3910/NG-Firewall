@@ -84,7 +84,7 @@ func (t terminal) run(conn *websocket.Conn) (websocket.StatusCode, string) {
 	whole := t.c.request.Context()
 	ctx, cancel := context.WithCancelCause(whole)
 	defer cancel(nil)
-	host, base := t.firewall, "http://ngfw/api/v1"
+	host, base := t.firewall, "http://kvguard/api/v1"
 	if host == "" {
 		host = t.s.engine.View().System.Hostname
 	} else {

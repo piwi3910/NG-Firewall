@@ -33,15 +33,15 @@ const (
 
 	// What is only needed for a moment. Programs have to run from there, so it
 	// is not below /run.
-	workDir = "/var/cache/ngfw-update"
-	ours    = "ngfw"
+	workDir = "/var/cache/kvguard-update"
+	ours    = "kvguard"
 )
 
 // startFiles are the files of our package that count when the machine starts. A
 // change of one has to prove itself with a restart, while the old system is there.
 var startFiles = []string{
 	"/usr/share/initramfs-tools/", "/usr/lib/modprobe.d/", "/usr/lib/systemd/networkd.conf.d/",
-	"/usr/lib/systemd/system/ngfw-boot.service", "/usr/lib/systemd/system/ngfw-trial.service", "/usr/lib/systemd/system/ngfw-rules.service",
+	"/usr/lib/systemd/system/kvguard-boot.service", "/usr/lib/systemd/system/kvguard-trial.service", "/usr/lib/systemd/system/kvguard-rules.service",
 	"/usr/lib/systemd/system/usr.mount", "/usr/lib/systemd/system/boot.mount",
 }
 
@@ -58,7 +58,7 @@ type planned struct{ upgraded, added, removed []string }
 func readPlan(out string) planned {
 	var p planned
 	for l := range strings.Lines(out) {
-		// Such as "Inst ngfw [1.0] (1.1 localhost [amd64])", without the first
+		// Such as "Inst kvguard [1.0] (1.1 localhost [amd64])", without the first
 		// brackets for a new package.
 		f := strings.Fields(l)
 		switch {
@@ -73,7 +73,11 @@ func readPlan(out string) planned {
 	return p
 }
 
-func isOurs(name string) bool { return name == ours || strings.HasPrefix(name, ours+"-") }
+// isOurs also knows the packages with the names of before, see packaging/build-former.sh.
+func isOurs(name string) bool {
+	first, _, _ := strings.Cut(name, "-")
+	return first == ours || first == "ngfw"
+}
 
 func simulate(args ...string) (planned, error) {
 	out, err := run("apt-get", append(append([]string{"-s"}, aptOptions(workDir)...), args...)...)
@@ -119,7 +123,7 @@ func planLive(m Manifest) (p plan, err error) {
 	if err := unpackOurs(m, fresh); err != nil {
 		return p, err
 	}
-	if out, err := exec.Command(filepath.Join(fresh, "usr/sbin/ngfwd"), "-check", "-state", configDir).CombinedOutput(); err != nil {
+	if out, err := exec.Command(filepath.Join(fresh, "usr/sbin/kvguardd"), "-check", "-state", configDir).CombinedOutput(); err != nil {
 		return p, fmt.Errorf("the new version cannot use the configuration of this firewall: %w: %s", err, bytes.TrimSpace(out))
 	}
 	changed, err := changesStart(fresh)
@@ -249,7 +253,7 @@ exit $code`
 
 // inRunning runs programs that change the running system.
 func inRunning(progress func(int)) inside {
-	return inside{[]string{"unshare", "--mount", "--propagation", "private", "sh", "-c", onlyHere, "update"}, []string{"NGFW_LIVE=1"}, progress}
+	return inside{[]string{"unshare", "--mount", "--propagation", "private", "sh", "-c", onlyHere, "update"}, []string{"KVGUARD_LIVE=1"}, progress}
 }
 
 // live brings the running system to the version of the update.
@@ -401,7 +405,7 @@ func (r root) undoLive(s *State, reason string, running bool) error {
 	}
 	if running {
 		// Traffic goes on without it, and it must not change the configuration now.
-		if _, err := run("systemctl", "stop", "ngfwd.service"); err != nil {
+		if _, err := run("systemctl", "stop", "kvguardd.service"); err != nil {
 			slog.Error("stopping the control service", "error", err)
 		}
 	}
@@ -605,14 +609,14 @@ func usr(path string) string {
 // cut a line, tunnels or the containers of the user, for a setting that can
 // wait for the next start. None of them runs a program of ours.
 func (s service) stays() bool {
-	return s.kind == "oneshot" || s.name == unit || s.name == "ngfw-trial.service" || s.name == "ngfw-ipsec.service" || strings.HasPrefix(s.name, "ngfw-pppoe@") || strings.HasPrefix(s.name, "ngfw-openvpn@") || strings.HasPrefix(s.name, "ngfw-wifi-")
+	return s.kind == "oneshot" || s.name == unit || s.name == "kvguard-trial.service" || s.name == "kvguard-ipsec.service" || strings.HasPrefix(s.name, "kvguard-pppoe@") || strings.HasPrefix(s.name, "kvguard-openvpn@") || strings.HasPrefix(s.name, "kvguard-wifi-")
 }
 
 // needsRestart says which services still run what was before, in order.
 func needsRestart(all []service, changed []string, since time.Duration) []string {
 	var out []string
 	for _, s := range all {
-		if s.name == "ngfwd.service" || s.stays() || s.started >= since {
+		if s.name == "kvguardd.service" || s.stays() || s.started >= since {
 			continue
 		}
 		if slices.ContainsFunc(s.files, func(f string) bool { return slices.Contains(changed, f) }) {
@@ -623,7 +627,7 @@ func needsRestart(all []service, changed []string, since time.Duration) []string
 	// does has to be complete.
 	slices.SortStableFunc(out, func(a, b string) int {
 		last := func(x string) int {
-			if x == "ngfw-cluster.service" {
+			if x == "kvguard-cluster.service" {
 				return 1
 			}
 			return 0
@@ -663,7 +667,7 @@ func restartChanged(ctx context.Context, old map[string]string) error {
 	since := monotonic()
 	// It comes first: with a new version it may write other settings, and then
 	// it starts the services that use them again itself.
-	if _, err := run("systemctl", "restart", "ngfwd.service"); err != nil {
+	if _, err := run("systemctl", "restart", "kvguardd.service"); err != nil {
 		return errors.Join(append(errs, err)...)
 	}
 	for end := uptime() + 2*time.Minute; uptime() < end && ctx.Err() == nil; {
@@ -673,7 +677,7 @@ func restartChanged(ctx context.Context, old map[string]string) error {
 		}
 		time.Sleep(time.Second)
 	}
-	out, err := run("systemctl", "show", "--property=Id,Type,FragmentPath,DropInPaths,ExecStart,ActiveState,ExecMainStartTimestampMonotonic", "ngfw*.service", "chrony.service")
+	out, err := run("systemctl", "show", "--property=Id,Type,FragmentPath,DropInPaths,ExecStart,ActiveState,ExecMainStartTimestampMonotonic", "kvguard*.service", "chrony.service")
 	if err != nil {
 		return errors.Join(append(errs, err)...)
 	}

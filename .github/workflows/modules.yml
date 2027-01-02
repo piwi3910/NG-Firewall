@@ -59,7 +59,7 @@ jobs:
         run: |
           [ -n "$KEY" ] || { echo "Add the secret UPDATE_KEY first" >&2; exit 1; }
           sudo apt-get update -q && sudo apt-get install -y -q apt-utils
-          CGO_ENABLED=0 go build -o build/ngfw-update ./cmd/ngfw-update
+          CGO_ENABLED=0 go build -o build/kvguard-update ./cmd/kvguard-update
           trap 'rm -f build/update.key' EXIT
           (umask 077; echo "$KEY" >build/update.key)
           iso/build-module-updates.sh "$RELEASE" "$VERSION" ${{ matrix.arch }} versions.json

@@ -1,3 +1,3 @@
 #!/bin/sh
 # Takes the place of the program of Debian, which knows nothing of trials.
-exec /usr/lib/ngfw/ngfw-update entry
+exec /usr/lib/kvguard/kvguard-update entry

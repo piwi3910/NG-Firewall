@@ -41,7 +41,7 @@ def fields(text):
 
 def images(root):
     """Unpacks the container images in root. Returns their packages and files."""
-    for archive in glob.glob(root + "/usr/share/ngfw/modules/*.tar"):
+    for archive in glob.glob(root + "/usr/share/kvguard/modules/*.tar"):
         where = tempfile.mkdtemp(dir=root)
         with tarfile.open(archive) as t:
             layers = json.load(t.extractfile("manifest.json"))[0]["Layers"]
@@ -76,7 +76,7 @@ def main():
         sys.exit("there are no packages in " + a.directory)
     for deb in debs:
         f = fields(run("dpkg-deb", "-f", deb))
-        if f["Package"].startswith("ngfw"):
+        if f["Package"].startswith("kvguard"):
             ours.append(deb)
         else:
             seen.add(("the system", *source(f)))

@@ -17,11 +17,11 @@ import (
 
 // TestRealBackup backs up a running virtual machine and a container with the real Velero,
 // breaks both and brings them back. It needs what test/machines/backup.sh makes, besides
-// what TestRealMachine does. NGFW_PLACE is the destination, as in the configuration.
+// what TestRealMachine does. KVGUARD_PLACE is the destination, as in the configuration.
 func TestRealBackup(t *testing.T) {
-	image, where := os.Getenv("MACHINE_IMAGE"), os.Getenv("NGFW_PLACE")
+	image, where := os.Getenv("MACHINE_IMAGE"), os.Getenv("KVGUARD_PLACE")
 	if image == "" || where == "" {
-		t.Skip("MACHINE_IMAGE or NGFW_PLACE is not set")
+		t.Skip("MACHINE_IMAGE or KVGUARD_PLACE is not set")
 	}
 	must := func(err error) {
 		t.Helper()

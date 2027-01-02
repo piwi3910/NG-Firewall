@@ -5,16 +5,16 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 apt-get update -q >/dev/null && apt-get install -y -q samba btrfs-progs >/dev/null
 docker build --target backup -t ngfw.local/backup:test packaging/modules
-docker save ngfw.local/backup:test -o /usr/share/ngfw/modules/backup.tar
-echo '{ "image": "ngfw.local/backup:test", "version": "test", "archive": "backup.tar" }' >/usr/share/ngfw/modules/backup.json
+docker save ngfw.local/backup:test -o /usr/share/kvguard/modules/backup.tar
+echo '{ "image": "ngfw.local/backup:test", "version": "test", "archive": "backup.tar" }' >/usr/share/kvguard/modules/backup.json
 
 disk=$(mktemp -d)
 truncate -s 30G "$disk.img"
 mkfs.btrfs -q "$disk.img"
 mount -o loop "$disk.img" "$disk"
 btrfs subvolume create "$disk/@volumes" >/dev/null
-mkdir -p /var/lib/ngfw-volumes
-mount -o "subvol=@volumes,nosuid,nodev" "$(findmnt -no SOURCE "$disk")" /var/lib/ngfw-volumes
+mkdir -p /var/lib/kvguard-volumes
+mount -o "subvol=@volumes,nosuid,nodev" "$(findmnt -no SOURCE "$disk")" /var/lib/kvguard-volumes
 
 systemctl stop smbd nmbd 2>/dev/null || true
 useradd -M nas

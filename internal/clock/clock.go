@@ -2,7 +2,7 @@
 // chrony, and tells how the clock of the firewall is doing.
 //
 // chrony stops when a device that it reads itself is missing. A USB receiver
-// that is unplugged would so take the time away from the whole network. So ngfwd
+// that is unplugged would so take the time away from the whole network. So kvguardd
 // reads the devices and hands chrony the samples.
 package clock
 

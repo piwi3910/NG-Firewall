@@ -6,7 +6,7 @@ import sys
 import tarfile
 
 # Every new database has a number of its own. Its version is that of PostgreSQL.
-LEFT_OUT = r"^usr/share/ngfw/database/"
+LEFT_OUT = r"^usr/share/kvguard/database/"
 
 left_out = re.compile("|".join([LEFT_OUT, *sys.argv[1:]]))
 out = []

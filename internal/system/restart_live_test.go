@@ -9,7 +9,7 @@ import (
 
 // With a real systemd-networkd, started by test/watchdog/interface.sh.
 func TestRestartInterfaceLive(t *testing.T) {
-	n := os.Getenv("NGFW_RESTART_INTERFACE")
+	n := os.Getenv("KVGUARD_RESTART_INTERFACE")
 	if n == "" {
 		t.Skip("runs in test/watchdog/interface.sh")
 	}

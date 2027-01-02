@@ -39,7 +39,7 @@ func TestEventsHaveAPart(t *testing.T) {
 		}
 	}
 	for _, x := range [][4]string{
-		{"service-down", "ngfw-pppoe@dsl.service", "", "internet"}, {"module-fault", "dns-filter", "", "dns-filter"}, {"module-fault", "platform", "", "modules"},
+		{"service-down", "kvguard-pppoe@dsl.service", "", "internet"}, {"module-fault", "dns-filter", "", "dns-filter"}, {"module-fault", "platform", "", "modules"},
 		{"attack", "192.0.2.1", "192.0.2.1 connected to the decoy", "decoy"}, {"attack", "x", "sends an attack", "ips"},
 	} {
 		if got := partOf(api.Event{Kind: api.EventKindSystem, Event: &x[0], Name: &x[1], Text: &x[2]}); string(got) != x[3] {

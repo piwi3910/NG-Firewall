@@ -238,8 +238,8 @@ versions. The root password and other changes made by hand in `/etc` belong to o
 version.
 
 A slow machine can get more time: write the seconds for a trial to
-`/etc/ngfw/trial-seconds`. Kernel arguments go in `/etc/ngfw/cmdline`, followed by
-`/usr/lib/ngfw/ngfw-update entry`.
+`/etc/kvguard/trial-seconds`. Kernel arguments go in `/etc/kvguard/cmdline`, followed by
+`/usr/lib/kvguard/kvguard-update entry`.
 
 ## Releases
 
@@ -275,6 +275,6 @@ update itself says about its version and its security fixes.
 
 Install from the newest ISO and then update, which brings everything since. Releases
 and builds from `main` are signed with the repository secret `UPDATE_KEY`, made with
-`ngfw-update key`. A firewall accepts the key of the build it was installed from, so
+`kvguard-update key`. A firewall accepts the key of the build it was installed from, so
 losing that key means installing from an ISO again. Other builds use a key that
 nobody keeps.

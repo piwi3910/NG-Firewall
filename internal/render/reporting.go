@@ -3,7 +3,7 @@ package render
 import "github.com/piwi3910/NG-Firewall/internal/model"
 
 // AppsSocket is where the classifier tells which servers are used.
-const AppsSocket = "/run/ngfw-apps/control.sock"
+const AppsSocket = "/run/kvguard-apps/control.sock"
 
 // StoppedFor is how long the packets of a connection that was ended are refused.
 // Otherwise it would go on as a connection without a known app.

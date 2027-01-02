@@ -16,7 +16,7 @@ const (
 	// PortalFile is there while the SSL VPN portal runs. The service asks the
 	// control service about everything else, so a change ends no session.
 	PortalFile = GeneratedDir + "/portal.env"
-	PortalUnit = "ngfw-portal.service"
+	PortalUnit = "kvguard-portal.service"
 	// PortalToken brings the token of a visitor to the service behind the portal,
 	// which asks the control service whose it is.
 	PortalToken = "X-Portal-Token"

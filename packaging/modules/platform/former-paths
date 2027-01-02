@@ -1,0 +1,11 @@
+#!/bin/sh
+# Kubernetes starts what it ran before, and after the update that renamed the
+# folders its data still says /var/lib/ngfw-volumes and so on. Without these links
+# a container would start with an empty folder, until the control service has told
+# Kubernetes the new names.
+for now in /var/lib/kvguard-*; do
+	before=/var/lib/ngfw-${now#/var/lib/kvguard-}
+	if [ -L "$before" ] || [ ! -d "$before" ] || mountpoint -q "$before"; then continue; fi
+	rmdir "$before" 2>/dev/null || mv -T "$before" "$before.old" || exit 1
+	ln -s "$now" "$before" || exit 1
+done

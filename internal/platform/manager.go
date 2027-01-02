@@ -27,8 +27,8 @@ import (
 
 const (
 	// modulesDir has a description and the image of each installed module.
-	modulesDir = "/usr/share/ngfw/modules"
-	cgroup     = "/sys/fs/cgroup/system.slice/ngfw-platform.service"
+	modulesDir = "/usr/share/kvguard/modules"
+	cgroup     = "/sys/fs/cgroup/system.slice/kvguard-platform.service"
 	tick       = 5 * time.Second
 	// repeat is how often everything is applied again without a change.
 	repeat = 10 * time.Minute
@@ -49,12 +49,12 @@ type module struct {
 }
 
 var packages = []struct{ module, name, purpose string }{
-	{"platform", "ngfw-platform", "Runs the modules and your own containers"},
-	{"ips", "ngfw-ips", "Looks for attacks in the traffic of policies that ask for it"},
-	{"antivirus", "ngfw-antivirus", "Scans downloads for malware, for policies that ask for it"},
-	{"dns-filter", "ngfw-dns-filter", "Blocks unwanted names for the zones with dns access"},
-	{"ai-gateway", "ngfw-ai-gateway", "Gives programs in your network one address for AI services, with limits"},
-	{backupModule, "ngfw-backup", "Backs up containers and virtual machines with Velero"},
+	{"platform", "kvguard-platform", "Runs the modules and your own containers"},
+	{"ips", "kvguard-ips", "Looks for attacks in the traffic of policies that ask for it"},
+	{"antivirus", "kvguard-antivirus", "Scans downloads for malware, for policies that ask for it"},
+	{"dns-filter", "kvguard-dns-filter", "Blocks unwanted names for the zones with dns access"},
+	{"ai-gateway", "kvguard-ai-gateway", "Gives programs in your network one address for AI services, with limits"},
+	{backupModule, "kvguard-backup", "Backs up containers and virtual machines with Velero"},
 	{virtualModule, "", "Runs your virtual machines. It is downloaded when you add the first one"},
 }
 
@@ -562,7 +562,7 @@ func find(pods []pod, app string) (pod, bool) {
 
 // stops reports whether systemd keeps starting Kubernetes in vain.
 func stops(ctx context.Context) bool {
-	out, err := exec.CommandContext(ctx, "systemctl", "show", "-P", "NRestarts", "-P", "ActiveState", "ngfw-platform.service").Output()
+	out, err := exec.CommandContext(ctx, "systemctl", "show", "-P", "NRestarts", "-P", "ActiveState", "kvguard-platform.service").Output()
 	return err == nil && givesUp(string(out))
 }
 
@@ -617,7 +617,7 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 		k.State, k.Message = api.ModuleStateFault, model.Ptr(err.Error())
 		if errors.Is(err, errStarting) {
 			if stops(ctx) {
-				k.Message = model.Ptr("Kubernetes stops right after it starts. See journalctl -u ngfw-platform")
+				k.Message = model.Ptr("Kubernetes stops right after it starts. See journalctl -u kvguard-platform")
 			} else if !slowly {
 				k.State = api.ModuleStateStarting
 			}

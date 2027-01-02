@@ -38,14 +38,14 @@ const (
 	// Socket is in the directory of the local sockets. Everybody can open it.
 	Socket = "console.sock"
 	// Shell is what users get.
-	Shell = "/usr/lib/ngfw/ngfw-shell"
+	Shell = "/usr/lib/kvguard/kvguard-shell"
 	// AddressHeader says where a user comes from. It is only for the record.
 	AddressHeader = "Ngfw-Address"
 	// Local is the address of somebody who sits at the machine.
 	Local = "console"
 
 	recordDir = "/run/userdb"
-	group     = "ngfw-cli"
+	group     = "kvguard-cli"
 	// The numbers of the users. packaging/files/harden has them too.
 	firstID, lastID = 50000, 59999
 	// A command line that starts later has to show the password again.
@@ -232,7 +232,7 @@ func (m *Manager) login(name, addr, code string) (auth.Login, error) {
 	return l, nil
 }
 
-// Question is what ngfw-login asks for sshd and login.
+// Question is what kvguard-login asks for sshd and login.
 type Question struct {
 	User     string `json:"user"`
 	Address  string `json:"address"`

@@ -75,5 +75,5 @@ down, everything stays in force, also after a restart, and each firewall can be
 changed locally except for what the server insists on. `central leave` ends that
 without the server.
 
-The identity of a firewall and of a server is in `/var/lib/ngfw/central.key`.
+The identity of a firewall and of a server is in `/var/lib/kvguard/central.key`.
 Keep a copy of the one of the server: without it every firewall has to join again.

@@ -1,8 +1,8 @@
-// Command ngfw-dnsproof adds the DNS records that prove a domain to a certificate
+// Command kvguard-dnsproof adds the DNS records that prove a domain to a certificate
 // authority, and removes them. The control service starts it for one request, as a
 // user without rights, because it contains the code of over two hundred DNS providers.
 //
-// It is started as: ngfw-dnsproof PROVIDER, with the settings of the provider in the
+// It is started as: kvguard-dnsproof PROVIDER, with the settings of the provider in the
 // environment. It writes a line about itself, and then answers each line it reads.
 package main
 
@@ -37,7 +37,7 @@ type answer struct {
 
 func main() {
 	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: ngfw-dnsproof PROVIDER. The control service starts it.")
+		fmt.Fprintln(os.Stderr, "usage: kvguard-dnsproof PROVIDER. The control service starts it.")
 		os.Exit(2)
 	}
 	// Some providers print. Only answers may go to the control service.

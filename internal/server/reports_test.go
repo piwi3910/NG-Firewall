@@ -90,7 +90,7 @@ func TestProxyLines(t *testing.T) {
 	if !ok || r.Sent != 10 || r.Received != 20 {
 		t.Errorf("%+v", r)
 	}
-	if _, ok := parseProxy("ngfw started"); ok {
+	if _, ok := parseProxy("kvguard started"); ok {
 		t.Error("not a request")
 	}
 }

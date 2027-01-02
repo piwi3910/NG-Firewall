@@ -106,7 +106,7 @@ func velero(c model.Config, image, key string) []object {
 			"hostNetwork":                   true,
 			"serviceAccountName":            veleroAccount,
 			"enableServiceLinks":            false,
-			"priorityClassName":             "ngfw-module",
+			"priorityClassName":             "kvguard-module",
 			"tolerations":                   always,
 			"terminationGracePeriodSeconds": 10,
 			"securityContext":               object{"runAsUser": user},

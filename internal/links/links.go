@@ -40,7 +40,7 @@ func Now() map[string]Live {
 
 // Problems tells what is wrong with the interfaces of c, by name.
 func Problems(ctx context.Context, c model.Config, live map[string]Live) map[string]string {
-	return problems(c, live, func(name string) string { return journal(ctx, "ngfw-pppoe@"+name+".service") })
+	return problems(c, live, func(name string) string { return journal(ctx, "kvguard-pppoe@"+name+".service") })
 }
 
 func problems(c model.Config, live map[string]Live, log func(name string) string) map[string]string {

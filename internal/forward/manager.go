@@ -16,7 +16,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
-// Manager is the part of the proxy in ngfwd. It answers who may use the proxy
+// Manager is the part of the proxy in kvguardd. It answers who may use the proxy
 // and knows who is behind an address.
 type Manager struct {
 	client *http.Client

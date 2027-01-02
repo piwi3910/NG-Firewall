@@ -26,10 +26,10 @@ const (
 )
 
 // Setup prepares a new installation for updates. It runs once, in the new
-// system. That has / and /var/lib/ngfw on ext4 partitions, and the partitions
+// system. That has / and /var/lib/kvguard on ext4 partitions, and the partitions
 // for the other system and for data on freshB and freshData. If those are
 // missing, Disk adds them later. Without grub, the caller installs the boot
-// loader with the boot directory /var/lib/ngfw/boot.
+// loader with the boot directory /var/lib/kvguard/boot.
 func Setup(grub bool) error {
 	for _, dir := range []string{"/", configDir} {
 		if fs, err := run("findmnt", "-nro", "FSTYPE", "--mountpoint", dir); err != nil || fs != "ext4" {
@@ -191,7 +191,7 @@ func takeOverGrub(device string, install bool) error {
 		if _, err := run("dpkg-divert", "--package", "ngfw", "--divert", "/usr/sbin/update-grub.debian", "--rename", "/usr/sbin/update-grub"); err != nil {
 			return err
 		}
-		if err := os.Symlink("/usr/lib/ngfw/update-grub", "/usr/sbin/update-grub"); err != nil {
+		if err := os.Symlink("/usr/lib/kvguard/update-grub", "/usr/sbin/update-grub"); err != nil {
 			return err
 		}
 	}

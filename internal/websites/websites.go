@@ -24,7 +24,7 @@ import (
 
 // Dir has the downloaded lists. The programs that judge connections read them
 // there, as users that may read nothing else.
-const Dir = "/var/cache/ngfw/websites"
+const Dir = "/var/cache/kvguard/websites"
 
 // Filter is a web filter, as the programs that judge connections get it.
 type Filter struct {
@@ -53,7 +53,7 @@ type List struct {
 }
 
 const (
-	magic    = "NGFW websites 1\n"
+	magic    = "KVGUARD websites 1\n"
 	hashSize = 8
 )
 

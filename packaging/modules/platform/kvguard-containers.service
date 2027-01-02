@@ -1,0 +1,12 @@
+[Unit]
+Description=Containers of Kuvryn Guard
+# Kubernetes has to stop first, or it would start them again.
+Before=kvguard-platform.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+# More than the script needs, so it always gets to clean up.
+TimeoutStopSec=240
+ExecStop=/usr/lib/kvguard/platform/stop-containers

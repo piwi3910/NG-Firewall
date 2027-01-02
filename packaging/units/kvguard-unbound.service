@@ -1,0 +1,32 @@
+[Unit]
+Description=Encrypted DNS of Kuvryn Guard
+After=systemd-networkd.service
+ConditionPathExists=/etc/kvguard/generated/unbound.conf
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/sbin/unbound -d -p -c /etc/kvguard/generated/unbound.conf
+Restart=always
+RestartSec=2
+DynamicUser=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+MemoryDenyWriteExecute=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+ProtectKernelTunables=yes
+ProtectProc=invisible
+PrivateTmp=yes
+SystemCallFilter=~@clock @cpu-emulation @debug @module @obsolete @raw-io @reboot @swap @mount

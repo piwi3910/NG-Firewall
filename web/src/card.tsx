@@ -9,7 +9,7 @@ export const ranges: { value: Range; label: string; /** Minutes, for the log. */
   { value: "week", label: "Week", back: "10080" },
   { value: "month", label: "Month", back: "44640" },
 ];
-const rangeKey = "ngfw-overview-range";
+const rangeKey = "kvguard-overview-range";
 export const storedRange = (): Range => {
   try {
     return ranges.find((r) => r.value === localStorage.getItem(rangeKey))?.value ?? "hour";

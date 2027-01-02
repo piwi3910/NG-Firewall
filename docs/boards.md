@@ -16,7 +16,7 @@ on emulated machines, not on the boards themselves.** Please report how yours do
 1. Write the image to a card of 16 GB or more, with Raspberry Pi Imager or balenaEtcher.
    The first start divides the rest of the card and restarts once. A card of 8 GB works
    as well, but has no room for the second system that updates need.
-2. Without a screen on the board, open `ngfw-setup.txt` on the card first and write a
+2. Without a screen on the board, open `kvguard-setup.txt` on the card first and write a
    password for the web interface and for root in it. They are set at the next start
    and removed from the file. This also helps when you forget one. Until you
    set one, root cannot sign in.

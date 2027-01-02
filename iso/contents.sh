@@ -6,10 +6,10 @@
 set -euo pipefail
 dir=$1 arch=$2
 here=$(dirname "$0")
-for f in "$dir"/ngfw-*_"$arch".deb; do
+for f in "$dir"/kvguard-*_"$arch".deb; do
 	name=$(dpkg-deb -f "$f" Package)
 	# Images are saved with times. The description next to each names its content.
 	# The list of changes depends on whether GitHub answered.
 	sum=$(dpkg-deb --fsys-tarfile "$f" | python3 "$here/../packaging/modules/content.py" '\.tar$' '\.changes$' '^usr/share/doc/' | sha256sum | cut -c1-12)
-	jq -n --arg name "${name#ngfw-}" --arg sum "$sum" '{($name): $sum}'
+	jq -n --arg name "${name#kvguard-}" --arg sum "$sum" '{($name): $sum}'
 done | jq -cs 'add // {}'

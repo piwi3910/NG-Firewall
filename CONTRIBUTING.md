@@ -31,7 +31,7 @@ Every entry of a list needs `uuid: { $ref: '#/components/schemas/Uuid' }`. Setti
 which entry is still the same one under a new name: `model.Link` then changes everything that names it, for every
 way a configuration comes in. A test fails when a list lacks it, or a setting lacks its `x-ref`. A reference inside a
 longer text, such as `provider/model`, goes into `eachReference` in `internal/model/link.go`. A feature that keeps
-files or state under a name registers with `engine.OnRename` in `cmd/ngfwd/main.go` and moves them. Leave uuids out
+files or state under a name registers with `engine.OnRename` in `cmd/kvguardd/main.go` and moves them. Leave uuids out
 of generated files and of digests with `schema.TakeIDs`, so a new one does not restart a service.
 
 Run `make generate`. **Never merge `internal/api/api.gen.go` or
@@ -82,7 +82,7 @@ input and forward chains an interface in a VRF shows as `meta sdifname`, not
 `iifname`, so write the match with `from()` in `internal/render/vrf.go`. Traffic
 through the firewall is only ever allowed by a policy between zones. Do not add
 a second nftables table that decides about traffic, and do not let another
-program write to the table `inet ngfw`.
+program write to the table `inet kvguard`.
 
 Connection and packet marks are shared, so always set them with a mask:
 
@@ -129,7 +129,7 @@ that has no work now:
   or a tunnel. Only the member that serves this interface runs it. Set
   `Unit.Leader` when it works for the whole firewall and only one may run, such
   as a routing protocol.
-- What only one firewall in the world may do inside `ngfwd`, such as requesting a
+- What only one firewall in the world may do inside `kvguardd`, such as requesting a
   certificate or reporting to a server, asks `cluster.Manager.Active` first, with
   the interface it is about or without one.
 - What runs in the background with the configuration gets it from `engine.Here`,
@@ -157,12 +157,12 @@ them up from there. Installing must work without internet.
 Most updates go into the running system and must not interrupt traffic, see `internal/update/live.go`:
 
 - Services whose program or unit file changed start again. A daemon that holds connections of
-  others is a program of its own, not a part of `ngfwd`, and does not contain the version, so that it
+  others is a program of its own, not a part of `kvguardd`, and does not contain the version, so that it
   stays the same file while its code does.
-- When `ngfwd` starts, it writes all generated files again. A changed file restarts its service, and a
+- When `kvguardd` starts, it writes all generated files again. A changed file restarts its service, and a
   changed `.netdev` file makes the interface again. So do not change what is written for a
   configuration without a reason.
-- A maintainer script leaves services alone when `NGFW_LIVE` is set.
+- A maintainer script leaves services alone when `KVGUARD_LIVE` is set.
 - Files that count for the start of the machine are in `startFiles`. A change of one needs a restart.
   Add yours there.
 - A directory that each system has for itself goes in `own` in `internal/update/disk.go`. Firewalls that
@@ -172,20 +172,20 @@ Most updates go into the running system and must not interrupt traffic, see `int
 An update with a restart installs the package in a copy of the system that does not run, without
 network and disks. Maintainer scripts must work there: check for
 `/run/systemd/system` before talking to systemd. After an undone update an older
-version runs again, so everything outside `/var/lib/ngfw` goes back too. Data of the
+version runs again, so everything outside `/var/lib/kvguard` goes back too. Data of the
 user that must not go back, such as recordings, gets an entry in `shared` in
 `internal/update/disk.go`. A service with a database, or with many files that change, needs
 an entry in `own` there, because an update copies the rest of the system while it runs.
 
 `/usr` and `/boot` are read-only on a running firewall, so a service writes only below
-`/etc/ngfw`, `/var`, and `/run`. Programs with the setuid bit lose it, and new packages
+`/etc/kvguard`, `/var`, and `/run`. Programs with the setuid bit lose it, and new packages
 that only serve a person at the keyboard are not welcome: see `packaging/files/harden`.
 
 ## 4. State: `api/openapi.yaml` and `internal/server/<feature>.go`
 
 What is happening now, such as connected peers, is a `GET` below `/status`. It is
 never part of the configuration. Add a `show` command in `internal/cli`. The terminal of the web
-interface runs these commands inside `ngfwd`, so they reach the firewall only through the API and open
+interface runs these commands inside `kvguardd`, so they reach the firewall only through the API and open
 files only with `openFile`.
 
 The assistant gets the text of the page that is open. Put `data-private` on an
@@ -330,8 +330,8 @@ feature. A new page goes into `nav` in `mkdocs.yml`, and a new feature into the 
   (`=== "Web interface"`, `=== "Command line"`), with a picture of the form filled in.
   You only name the picture, such as `![A policy](images/gui/policies/policies+guest-web.png)`
   for the dialog that adds the policy `guest-web`. `make docs` types the examples of the
-  section into a real `ngfwd` and takes it, so pictures are never out of date and not in
-  the repository. `cmd/ngfw-docs/screenshots.mjs` explains the names, and
+  section into a real `kvguardd` and takes it, so pictures are never out of date and not in
+  the repository. `cmd/kvguard-docs/screenshots.mjs` explains the names, and
   `example-status.mjs` has what a firewall in use would show.
 - Write where a page is as in the menu, such as `**Network › DHCP**`. `make test` checks that it is there, so
   whoever moves or renames a page finds the texts to change.

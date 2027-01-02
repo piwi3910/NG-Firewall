@@ -75,7 +75,7 @@ func Load(path string) (Settings, error) {
 	return s, err
 }
 
-// Status is what the proxy tells ngfwd.
+// Status is what the proxy tells kvguardd.
 type Status struct {
 	Open  int   `json:"open"`
 	Total int64 `json:"total"`

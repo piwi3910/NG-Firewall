@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	DecryptUnit   = "ngfw-decrypt.service"
+	DecryptUnit   = "kvguard-decrypt.service"
 	DecryptFile   = GeneratedDir + "/decrypt.json"
-	DecryptSocket = "/run/ngfw-decrypt/control.sock"
+	DecryptSocket = "/run/kvguard-decrypt/control.sock"
 )
 
 // clearLeg matches what the two halves of the decrypting proxy send each other.

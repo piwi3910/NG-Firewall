@@ -545,7 +545,7 @@ func (n *newMirror) start(r root, s State, trial bool) error {
 	if trial {
 		env[envTrial] = r.system
 	}
-	err = fill(device, "ngfw-config", n.config, configDir, func(dir string) error {
+	err = fill(device, "kvguard-config", n.config, configDir, func(dir string) error {
 		grub := filepath.Join(dir, "boot/grub")
 		return errors.Join(store.WriteJSON(filepath.Join(dir, "boot/disk.json"), n.layout), writeMenuIn(grub, n.root, s.Systems))
 	})

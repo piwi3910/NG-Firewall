@@ -20,7 +20,7 @@ for word in $(cat /proc/cmdline); do
 		done
 		if [ -z "$armed" ]; then
 			# Nothing would undo a system that hangs, so don't try it.
-			echo "NG Firewall: no watchdog for the trial, going back" >/dev/console
+			echo "Kuvryn Guard: no watchdog for the trial, going back" >/dev/console
 			sleep 5
 			echo b >/proc/sysrq-trigger
 		fi
