@@ -1,6 +1,6 @@
 package cluster
 
-import "github.com/piwi3910/NG-Firewall/internal/render"
+import "github.com/azrtydxb/Kuvryn-Guard/internal/render"
 
 // view is what one member says about itself. Work is split into one share for
 // each member: what that member serves while all of them work.

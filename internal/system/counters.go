@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 // Counters returns the packets of the named counters in the loaded rules.

@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/conf"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/schema"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 )
 
 const controllerUse = "use: controller scan <name>, controller apply <name> all|<changes>, controller port <name> <switch> <port> <vlan>, controller wifi <name> <network> <vlan>"

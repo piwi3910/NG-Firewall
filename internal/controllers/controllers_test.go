@@ -14,8 +14,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 const fwMAC = "02:00:00:00:00:01"

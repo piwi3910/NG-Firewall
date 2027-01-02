@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 func backedUp(change func(w *api.WorkloadBackup, s *api.WorkloadBackupSchedule)) Config {

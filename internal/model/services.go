@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 //go:embed services.txt

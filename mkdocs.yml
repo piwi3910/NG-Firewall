@@ -1,9 +1,9 @@
 # The website of the documentation: make docs. Published by .github/workflows/docs.yml.
 site_name: Kuvryn Guard
 site_description: A next generation firewall for enterprises, homelabs and homes, on Debian, with a web interface, a command line and one API
-site_url: https://piwi3910.github.io/NG-Firewall/
-repo_url: https://github.com/piwi3910/NG-Firewall
-repo_name: piwi3910/NG-Firewall
+site_url: https://azrtydxb.github.io/Kuvryn-Guard/
+repo_url: https://github.com/azrtydxb/Kuvryn-Guard
+repo_name: azrtydxb/Kuvryn-Guard
 edit_uri: edit/main/docs/
 docs_dir: docs
 site_dir: build/docs

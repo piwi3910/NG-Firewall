@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/conf"
-	"github.com/piwi3910/NG-Firewall/internal/engine"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/peer"
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/peer"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 // machine applies nothing, but can cut the connection for some configurations.

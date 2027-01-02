@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/apps"
-	"github.com/piwi3910/NG-Firewall/internal/classify"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/objects"
-	"github.com/piwi3910/NG-Firewall/internal/websites"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/classify"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/objects"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/websites"
 )
 
 // The app of a connection is not known before its first data. Until then:

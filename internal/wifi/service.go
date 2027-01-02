@@ -13,7 +13,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 // Conf is where the settings of the program that drives a card go.

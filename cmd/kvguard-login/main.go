@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/console"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/console"
 )
 
 func main() {

@@ -11,7 +11,7 @@ import (
 
 	"rsc.io/qr"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 var errPhone = errors.New("use: phone <name> [user <user>] [days <number>] [reach home|internet] [address <name or address>]")

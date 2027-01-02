@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // meraki uses the Dashboard API of Cisco Meraki. Its switches know every VLAN.

@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/piwi3910/NG-Firewall/internal/wifi"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/wifi"
 )
 
 func main() {

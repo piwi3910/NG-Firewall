@@ -21,9 +21,9 @@ import (
 
 	"github.com/miekg/dns"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/ddns/services"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ddns/services"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // say answers requests by how they start, and lists those that change something.

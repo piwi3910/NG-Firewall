@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // The page where guests sign in answers on these ports, without and with TLS.

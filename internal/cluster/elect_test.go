@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/peer"
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/peer"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 // pair runs two members that hear each other, and stops when nothing changes.

@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	ddns "github.com/piwi3910/NG-Firewall/internal/ddns/services"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	ddns "github.com/azrtydxb/Kuvryn-Guard/internal/ddns/services"
 )
 
 // Options that the firewall sets itself, or that are part of the protocol.

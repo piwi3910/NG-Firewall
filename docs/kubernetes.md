@@ -38,9 +38,9 @@ The role `updater` reads and changes dynamic objects and nothing else, but it
 covers **every** dynamic object, also those that other things fill.
 
 **2. In the cluster**, build the image or take it from a
-[build](https://github.com/piwi3910/NG-Firewall/actions), put it where the
+[build](https://github.com/azrtydxb/Kuvryn-Guard/actions), put it where the
 cluster can fetch it, and set that place in `operator/deploy/kustomization.yaml` of the
-[repository](https://github.com/piwi3910/NG-Firewall).
+[repository](https://github.com/azrtydxb/Kuvryn-Guard).
 
 ```
 docker build -f operator/Dockerfile -t registry.example.com/kvguard-operator:0.1 .

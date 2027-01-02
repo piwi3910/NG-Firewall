@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/schema"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 )
 
 func offConfig() Config {

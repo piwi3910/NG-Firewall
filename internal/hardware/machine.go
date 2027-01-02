@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // placeholder reports what makers write when they did not fill something in.

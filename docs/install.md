@@ -19,7 +19,7 @@ A Raspberry Pi and similar boards use a [disk image](boards.md) instead.
 
 ## 1. Get the ISO
 
-[Releases](https://github.com/piwi3910/NG-Firewall/releases) have the ISO for `amd64`
+[Releases](https://github.com/azrtydxb/Kuvryn-Guard/releases) have the ISO for `amd64`
 (Intel and AMD) and `arm64`. Not every release has one: take the newest that does, which the files under
 **Assets** show. After the installation, [update](updates.md) to the newest version. ISOs up to 0.2.12 are called
 `ng-firewall-…`, the earlier name.
@@ -27,7 +27,7 @@ A Raspberry Pi and similar boards use a [disk image](boards.md) instead.
 For something newer than that, take a build:
 
 1. Sign in to GitHub and open the
-   [builds of main](https://github.com/piwi3910/NG-Firewall/actions/workflows/build.yml?query=branch%3Amain).
+   [builds of main](https://github.com/azrtydxb/Kuvryn-Guard/actions/workflows/build.yml?query=branch%3Amain).
 2. Open the newest one in which the job `iso (amd64, …)` has a green mark.
 3. Download the file that ends in `-amd64.iso` at the bottom, under Artifacts. If your browser
    gives you a zip, unpack it first. GitHub deletes builds after 14 days.

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // Local ports of the proxy for devices. Each zone has its own, one for each

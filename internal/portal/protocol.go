@@ -11,7 +11,7 @@ package portal
 import (
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/bastion"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/bastion"
 )
 
 // Kind is what an app on the page opens.

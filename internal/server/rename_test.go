@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 func TestRenameThroughTheDraft(t *testing.T) {

@@ -4,12 +4,12 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/controllers"
-	"github.com/piwi3910/NG-Firewall/internal/diag"
-	"github.com/piwi3910/NG-Firewall/internal/discover"
-	"github.com/piwi3910/NG-Firewall/internal/identity"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/controllers"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/diag"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/discover"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/identity"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 func TestDevices(t *testing.T) {

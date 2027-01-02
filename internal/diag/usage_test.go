@@ -5,7 +5,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/history"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/history"
 )
 
 func TestMeter(t *testing.T) {

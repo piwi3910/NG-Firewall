@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 func (c *CLI) showSdwan(ctx context.Context) error {

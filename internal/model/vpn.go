@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // Tunnel reports whether t is a VPN tunnel. Such an interface has no link

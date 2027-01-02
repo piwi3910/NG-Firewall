@@ -29,14 +29,14 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/audit"
-	"github.com/piwi3910/NG-Firewall/internal/auth"
-	"github.com/piwi3910/NG-Firewall/internal/bastion"
-	"github.com/piwi3910/NG-Firewall/internal/events"
-	"github.com/piwi3910/NG-Firewall/internal/identity"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/audit"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/auth"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/bastion"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/identity"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 const (

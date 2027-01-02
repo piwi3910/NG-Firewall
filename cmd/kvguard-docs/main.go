@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/piwi3910/NG-Firewall/internal/cli"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/cli"
 )
 
 func main() {

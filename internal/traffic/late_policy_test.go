@@ -3,9 +3,9 @@ package traffic
 import (
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/decrypt"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 func TestAlertWaitsForThePolicyWhenTheProxyIsFirst(t *testing.T) {

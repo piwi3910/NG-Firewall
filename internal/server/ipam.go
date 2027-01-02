@@ -8,12 +8,12 @@ import (
 	"net/netip"
 	"slices"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/engine"
-	"github.com/piwi3910/NG-Firewall/internal/inuse"
-	"github.com/piwi3910/NG-Firewall/internal/ipam"
-	"github.com/piwi3910/NG-Firewall/internal/ipset"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/inuse"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipam"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 func (s *Server) live(ctx context.Context) ipam.Live {

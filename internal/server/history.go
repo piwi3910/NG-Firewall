@@ -13,10 +13,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/diag"
-	"github.com/piwi3910/NG-Firewall/internal/history"
-	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/diag"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/history"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/traffic"
 )
 
 const (

@@ -14,8 +14,8 @@ import (
 
 	"rsc.io/qr"
 
-	"github.com/piwi3910/NG-Firewall/internal/auth"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/auth"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 const (

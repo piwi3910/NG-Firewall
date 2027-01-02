@@ -24,17 +24,17 @@ import (
 	"github.com/coder/websocket"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/audit"
-	"github.com/piwi3910/NG-Firewall/internal/auth"
-	sshbroker "github.com/piwi3910/NG-Firewall/internal/bastion/broker"
-	"github.com/piwi3910/NG-Firewall/internal/engine"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/passwd"
-	"github.com/piwi3910/NG-Firewall/internal/portal"
-	"github.com/piwi3910/NG-Firewall/internal/portal/broker"
-	"github.com/piwi3910/NG-Firewall/internal/render"
-	"github.com/piwi3910/NG-Firewall/internal/visitors"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/audit"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/auth"
+	sshbroker "github.com/azrtydxb/Kuvryn-Guard/internal/bastion/broker"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/passwd"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/portal"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/portal/broker"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/visitors"
 )
 
 type nothing struct{}

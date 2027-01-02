@@ -19,7 +19,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 // HandshakeTime is the longest that connecting may take.

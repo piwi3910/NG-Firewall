@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 // steer lets the kernel spread received packets over all processor cores

@@ -130,5 +130,5 @@ Each page names the limits of its feature.
 ## Help
 
 [When something is wrong](troubleshooting.md) has the usual problems. For anything else, open an
-[issue](https://github.com/piwi3910/NG-Firewall/issues). Kuvryn Guard is free software under the
-[Apache License 2.0](https://github.com/piwi3910/NG-Firewall/blob/main/LICENSE).
+[issue](https://github.com/azrtydxb/Kuvryn-Guard/issues). Kuvryn Guard is free software under the
+[Apache License 2.0](https://github.com/azrtydxb/Kuvryn-Guard/blob/main/LICENSE).

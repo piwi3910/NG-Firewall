@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // Speed limits per device become bandwidths and policies in front of the others.

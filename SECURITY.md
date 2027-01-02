@@ -3,7 +3,7 @@
 ## Report a problem
 
 Please do not open an issue for a hole in security. Use
-[Report a vulnerability](https://github.com/piwi3910/NG-Firewall/security/advisories/new), which only the
+[Report a vulnerability](https://github.com/azrtydxb/Kuvryn-Guard/security/advisories/new), which only the
 maintainers can read. If that page is not available, open an issue that asks for a private contact, and
 leave out all details.
 
@@ -22,8 +22,8 @@ fixes.
 
 Anything that lets traffic pass against the policies, gives somebody more rights than their role, reveals
 secrets, or lets somebody stop the firewall from outside. Known limits are written in the
-[documentation](https://piwi3910.github.io/NG-Firewall/) of each feature.
+[documentation](https://azrtydxb.github.io/Kuvryn-Guard/) of each feature.
 
 ## How we look for weaknesses ourselves
 
-See [Hardening](https://piwi3910.github.io/NG-Firewall/hardening/).
+See [Hardening](https://azrtydxb.github.io/Kuvryn-Guard/hardening/).

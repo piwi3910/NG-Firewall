@@ -3,7 +3,7 @@ package model
 import (
 	"slices"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // A connection remembers its bandwidth in these bits of its mark, which nothing

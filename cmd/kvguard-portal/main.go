@@ -12,7 +12,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/piwi3910/NG-Firewall/internal/portal"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/portal"
 )
 
 var version = "development"

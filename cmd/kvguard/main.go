@@ -22,9 +22,9 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/cli"
-	"github.com/piwi3910/NG-Firewall/internal/console"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/cli"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/console"
 )
 
 var version = "development"

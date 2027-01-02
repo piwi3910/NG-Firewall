@@ -3,7 +3,7 @@ package model
 import (
 	"slices"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // Threats returns the settings of threat blocking, or false when it is off.

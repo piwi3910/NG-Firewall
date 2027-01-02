@@ -42,7 +42,7 @@ Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
 Depends: $2
 Replaces: ngfw, ngfw-platform, ngfw-ips, ngfw-antivirus, ngfw-dns-filter, ngfw-ai-gateway, ngfw-backup
-Homepage: https://github.com/piwi3910/NG-Firewall
+Homepage: https://github.com/azrtydxb/Kuvryn-Guard
 Description: $3
 CONTROL
 		cat

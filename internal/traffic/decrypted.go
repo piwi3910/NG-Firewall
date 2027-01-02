@@ -5,8 +5,8 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/decrypt"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
 )
 
 // undecidedFor is how long the events of a connection wait for the decrypting

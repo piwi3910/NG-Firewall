@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // trust shows a certificate of the authority to browsers. When a page can load

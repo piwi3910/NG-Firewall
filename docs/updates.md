@@ -58,7 +58,7 @@ gateway, have such a list too. It is shown after an update of the module as well
     ```
 
 GitHub has the same list in
-[CHANGELOG.md](https://github.com/piwi3910/NG-Firewall/blob/main/CHANGELOG.md). Updates of the base OS, of
+[CHANGELOG.md](https://github.com/azrtydxb/Kuvryn-Guard/blob/main/CHANGELOG.md). Updates of the base OS, of
 modules with the programs of others, and of your containers are not in it. Somebody who signs in for the first time
 sees what the last update of the firewall brought.
 
@@ -268,7 +268,7 @@ and updates of modules take the newest patch of K3s, the newest Debian and the n
 Nexora and Fast LLM Proxy whose checks passed (`packaging/newest.py`).
 
 Each night, what changed on `main` is tested and published as a nightly build. The release
-[channels](https://github.com/piwi3910/NG-Firewall/releases/tag/channels) has the last three, and the list
+[channels](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/channels) has the last three, and the list
 `versions.json` in which firewalls look for versions. `set updates url` names another list or a single
 update file, for a server of your own. The list is only a guide: a firewall believes what the signed
 update itself says about its version and its security fixes.

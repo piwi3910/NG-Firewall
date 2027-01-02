@@ -10,7 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/piwi3910/NG-Firewall/internal/watchdog"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/watchdog"
 )
 
 func main() {

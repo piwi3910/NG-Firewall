@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/piwi3910/NG-Firewall/internal/schema"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 )
 
 type token struct {

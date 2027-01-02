@@ -10,11 +10,11 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/review"
-	"github.com/piwi3910/NG-Firewall/internal/telemetry"
-	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/review"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/telemetry"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/traffic"
 )
 
 // UseTelemetry sends the audit record to t, and shows what t does.

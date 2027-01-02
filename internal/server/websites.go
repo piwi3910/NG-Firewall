@@ -3,8 +3,8 @@ package server
 import (
 	"context"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/websites"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/websites"
 )
 
 func (s *Server) GetWebCategories(context.Context, api.GetWebCategoriesRequestObject) (api.GetWebCategoriesResponseObject, error) {

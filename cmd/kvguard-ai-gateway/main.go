@@ -11,8 +11,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/piwi3910/NG-Firewall/internal/aigateway/front"
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/aigateway/front"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 func main() {

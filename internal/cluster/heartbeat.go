@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/net/ipv6"
 
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // beat is what members send each other all the time, on all interfaces.
