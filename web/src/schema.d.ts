@@ -14409,6 +14409,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The controller or switch */
                 name: string;
             };
             cookie?: never;
@@ -14434,6 +14435,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The controller or switch */
                 name: string;
             };
             cookie?: never;

@@ -222,7 +222,7 @@ function Vlan({ of, vlan, label, save }: { of: Status; vlan: number; label: stri
   const cache = useQueryClient();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const networks = [{ name: "No number", vlan: 0 }, ...of.networks.filter((n) => n.vlan > 0).sort((a, b) => a.vlan - b.vlan)];
+  const networks = [{ name: "Untagged", vlan: 0 }, ...of.networks.filter((n) => n.vlan > 0).sort((a, b) => a.vlan - b.vlan)];
   if (!networks.some((n) => n.vlan === vlan)) networks.push({ name: "", vlan });
   return (
     <>

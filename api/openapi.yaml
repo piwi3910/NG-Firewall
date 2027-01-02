@@ -1258,13 +1258,13 @@ paths:
   /controllers/{name}/interface:
     post:
       operationId: switchControllerInterface
-      tags: [network]
+      tags: [Devices]
       summary: Turn an interface of a linked device on or off
       description: |
         Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
         equipment cannot be turned off
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The controller or switch }
       requestBody:
         required: true
         content:
@@ -1276,10 +1276,10 @@ paths:
   /controllers/{name}/reboot:
     post:
       operationId: rebootControllerDevice
-      tags: [network]
+      tags: [Devices]
       summary: Restart a linked device
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The controller or switch }
       requestBody:
         required: true
         content:
