@@ -1,6 +1,7 @@
 package quarantine
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -9,15 +10,22 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 const (
 	// Records that are over stay for a while, so that the other member of a
-	// cluster hears of the end.
-	keepOver = 24 * time.Hour
+	// cluster hears of the end. Those of devices are also their history.
+	keepOver    = 24 * time.Hour
+	keepHistory = 90 * 24 * time.Hour
+	maxPast     = 19 // earlier times of a device
 	// calm is how long nothing puts a device back that a person released.
 	calm = time.Hour
+	// After somebody declined, nothing asks again for so long.
+	calmDeclined = 24 * time.Hour
+	// patience is how long a request for approval waits.
+	patience = 24 * time.Hour
 
 	maxDevices = 10000
 )
@@ -38,13 +46,59 @@ type Device struct {
 	Until    time.Time    `json:"until"`
 	Released bool         `json:"released,omitempty"`
 	Changed  time.Time    `json:"changed"`
+
+	Rule    string               `json:"rule,omitempty"`
+	Action  api.QuarantineAction `json:"action,omitempty"` // empty means isolate
+	Minutes int                  `json:"minutes,omitempty"`
+	EndedBy string               `json:"endedBy,omitempty"`
+	// Waiting means that somebody has to approve it until then. Released is set
+	// as well, so that nothing cuts the device off.
+	Waiting bool `json:"waiting,omitempty"`
+	// Past has the earlier times, the latest first.
+	Past []Device `json:"past,omitempty"`
+}
+
+// in reports whether the device is cut off.
+func (d Device) in(now time.Time) bool { return now.Before(d.Until) && !d.Released }
+
+// asks reports whether somebody has to approve it.
+func (d Device) asks(now time.Time) bool {
+	return d.Waiting && d.EndedBy == "" && now.Before(d.Until)
+}
+
+func (d Device) level() api.QuarantineAction { return cmp.Or(d.Action, api.QuarantineActionIsolate) }
+
+// earlier returns what goes into the history when a new time begins.
+func (d Device) earlier() []Device {
+	past := d.Past
+	d.Past = nil
+	out := append([]Device{d}, past...)
+	return out[:min(len(out), maxPast)]
+}
+
+// repeats counts how often rules put the device there in the last 30 days and
+// nobody called it a mistake.
+func (d Device) repeats(now time.Time) int {
+	n := 0
+	for _, x := range d.earlier() {
+		if x.Reason != "" && x.Reason != Manual && !x.Released && now.Sub(x.Since) < 30*24*time.Hour {
+			n++
+		}
+	}
+	return n
 }
 
 // State has the devices by ID. The members of a cluster share it.
 type State map[string]Device
 
 func (s State) purge(now time.Time) {
-	maps.DeleteFunc(s, func(_ string, d Device) bool { return d.Until.Before(now.Add(-keepOver)) })
+	maps.DeleteFunc(s, func(_ string, d Device) bool {
+		keep := keepHistory
+		if d.Blocked.IsValid() {
+			keep = keepOver
+		}
+		return d.Until.Before(now.Add(-keep))
+	})
 }
 
 // merge takes over what is newer in o, and reports whether anything was.

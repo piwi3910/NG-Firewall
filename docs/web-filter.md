@@ -27,6 +27,7 @@ You name it in a [policy](policies.md), so it holds for the zones, devices, peop
 
 - `block` and `allow` take names of websites. Names below them count too, so `example.com` includes
   `www.example.com`. What is in `allow` is never blocked.
+  Both also take [domain lists](domain-lists.md).
 - `unnamed block` also stops connections that do not say to which website they go, such as those of many games,
   calls and VPNs. Without it they pass.
 - **URL lookup** on the page tells which kinds a website belongs to, and what your filters do with it.

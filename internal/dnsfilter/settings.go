@@ -385,6 +385,43 @@ func rewriteKey(group *string, name, typ, value string) string {
 	return strings.Join([]string{model.Str(group), domain(name), typ, domain(value)}, " ")
 }
 
+// withoutLists returns f with domains in place of the names of domain lists, where
+// the filter gives them back.
+func withoutLists(c model.Config, f api.DnsFilter) api.DnsFilter {
+	plain := func(l *[]string) *[]string {
+		if l == nil {
+			return nil
+		}
+		return model.Ptr(model.Domains(c, *l))
+	}
+	f.Allow = plain(f.Allow)
+	if f.Groups != nil {
+		f.Groups = model.Ptr(slices.Clone(*f.Groups))
+		for i := range *f.Groups {
+			(*f.Groups)[i].Allow = plain((*f.Groups)[i].Allow)
+		}
+	}
+	return f
+}
+
+// keepLists leaves the names of domain lists in f whose domains are all still
+// allowed. The filter only knows the domains.
+func keepLists(c model.Config, f *api.DnsFilter, old api.DnsFilter) {
+	keep := func(now, before *[]string) *[]string {
+		if now == nil || before == nil {
+			return now
+		}
+		return model.Ptr(model.KeepDomains(c, *before, *now))
+	}
+	f.Allow = keep(f.Allow, old.Allow)
+	at := index(old.Groups, func(x api.DnsGroup) string { return x.Name })
+	for i, g := range model.Items(f.Groups) {
+		if n, ok := at[g.Name]; ok {
+			(*f.Groups)[i].Allow = keep(g.Allow, (*old.Groups)[n].Allow)
+		}
+	}
+}
+
 // keepNames leaves address objects in groups whose networks are still theirs.
 // The filter only knows the networks.
 func keepNames(c model.Config, groups, old *[]api.DnsGroup) {

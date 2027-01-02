@@ -73,8 +73,8 @@ func (m *Monitor) Acceleration(c model.Config, early []string) []api.HardwareAcc
 	default:
 		add(api.HardwareAccelerationNameEarlyDrop, "Early drop in the driver (XDP)", missing, nil, "No driver of the network cards here can do it. The firewall rules drop listed senders")
 	}
-	if can, on := with(nic.Gro, nic.Tso, nic.Checksum); len(on) > 0 {
-		add(api.HardwareAccelerationNameSegmentation, "Checksums and segmentation (GRO, TSO)", active, on, "The card checks and splits packets, and Linux handles many of a connection as one")
+	if can, on := with(nic.Gro, nic.Checksum); len(on) > 0 {
+		add(api.HardwareAccelerationNameSegmentation, "Checksums and segmentation (GRO, TSO)", active, on, "The card checks packets, and Linux handles many of a connection as one. The card splits them again, or Linux does where the driver leaves TSO off, as for many Realtek cards")
 	} else if len(can) > 0 {
 		add(api.HardwareAccelerationNameSegmentation, "Checksums and segmentation (GRO, TSO)", off, can, "The driver has it switched off")
 	} else {

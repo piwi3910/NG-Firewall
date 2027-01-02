@@ -67,6 +67,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/sdwan"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/server"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/servicelog"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/storage"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/strong"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/system"
@@ -195,6 +196,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	clu := cluster.New(o.state, o.run, version, certDir)
 	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/kvguard-bastion")
 	mods := platform.New(sys.Services)
+	disks := storage.NewClient(sys.Root + storage.Socket)
+	mods.Stored = disks.States
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	signatures.Cache = func(mode string) string { return sys.Root + render.IpsCacheDir(mode) }
 	scanner := malware.NewEngine(sys.Root + render.AntivirusSocket)
@@ -303,6 +306,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	s.Kube = services
 	s.Hardware = hardware.New(sys.Services)
+	mods.Devices(s.Hardware.HostDevices)
 	e.Lacks = func(c model.Config) []api.Problem {
 		// Without services, ports need not be real. The cards that are there still count.
 		return append(s.Hardware.Lacks(c), wifi.Lacks(c, sys.Services)...)
@@ -333,6 +337,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Alerts().Device = s.DeviceName
 	s.Offsite = offsite.New(filepath.Join(o.state, "backups.json"), e)
 	s.Offsite.Leads = clu.Leads
+	s.Storage = disks
 	s.Workloads = mods.UseBackups(filepath.Join(o.state, "workload-backups.json"), s.Offsite)
 	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
 	for _, f := range []func([]model.Renamed){s.Offsite.Renamed, s.Lines.Renamed, ssh.Renamed, s.RenamedDesks, s.Controllers.Renamed} {
@@ -340,6 +345,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	e.OnMove(mods.Renamed)
 	mods.Gone = s.Discovery.Gone
+	mods.Log = func(kind, name, text string) {
+		decisions.System(events.Event{Time: time.Now(), Kind: kind, Name: name, Text: text})
+	}
 	s.Lines.Active = clu.Active
 	decisions.App = names.Name
 	s.Websites = sites
@@ -509,11 +517,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Controllers.Active = clu.Leads
 	s.Controllers.Quarantined = func() (out []string) {
 		c, _ := s.Controllers.Running()
-		if q, _ := model.Quarantine(c); !model.Bool(q.AtSwitch) {
-			return nil
-		}
+		q, _ := model.Quarantine(c)
 		for _, d := range isolated.Status().Devices {
-			if a := model.Str(d.Mac); a != "" {
+			at := d.Action == api.QuarantineActionDisconnect || d.Action == api.QuarantineActionIsolate && model.Bool(q.AtSwitch)
+			if a := model.Str(d.Mac); a != "" && at {
 				out = append(out, a)
 			}
 		}

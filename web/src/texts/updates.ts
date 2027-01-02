@@ -3,6 +3,14 @@ import type { Topic } from "../help";
 /** Help behind the question marks of pages/updates.tsx. */
 export const texts = {
   updates: { doc: "updates", text: "Signed updates of Kuvryn Guard, the base OS and modules. An update that fails its health check is rolled back automatically." },
+  partitions: { doc: "updates#the-other-partition", text:
+      "Two system partitions, A and B. The firewall runs from one. The other is the standby partition, with an earlier version or a copy of the running one.\n" +
+      "- Updates without a restart change the active partition\n" +
+      "- Updates with a restart are installed on the standby partition, which becomes active\n" +
+      "- Switch to: restarts from the standby partition\n" +
+      "- Synchronize: copies the running version to the standby partition now, and replaces the version there. Traffic goes on\n\n" +
+      "Without Synchronize, the copy is made by the next update once the standby partition is five updates or a week behind. " +
+      "Synchronize is not offered while an installed version waits for a restart, because that version would be lost." },
   channel: { doc: "updates#channels", text: 
       "Versions that this firewall gets:\n" +
       "- Every release: the default\n" +

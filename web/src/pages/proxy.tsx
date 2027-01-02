@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { client, type Config, take, useDraft } from "../api";
 import { Feature, turn } from "../feature";
 import type { Field } from "../form";
-import { fileTypes } from "../known";
+import { domainLists, fileTypes } from "../known";
 import { LogLink } from "../logs";
 import { making } from "../making";
 import { webFilters } from "../policy";
@@ -28,7 +28,7 @@ const settingsWith = (apps: Parameters<typeof appChoices>[0], old: boolean): Fie
   { key: "protocols", label: "Protocols", type: "list", only: true, options: () => protocols, help: texts.protocols },
   { key: "signIn", label: "Require authentication", type: "check", help: texts.signIn },
   { key: "announce", label: "Auto-configuration (WPAD and PAC)", type: "check", help: texts.announce },
-  { key: "blockSites", label: "Blocked domains", type: "list", placeholder: "example.com", help: texts.blockSites },
+  { key: "blockSites", label: "Blocked domains", type: "list", placeholder: "example.com", options: domainLists, help: texts.blockSites },
   { key: "webFilter", label: "Web filter", type: "choice", none: "None", options: webFilters, help: texts.webFilter },
   { key: "blockApps", label: "Blocked applications", type: "list", only: true, any: "None", options: making((c) => appChoices(apps, c), "apps"), help: texts.blockApps },
   { key: "blockFileTypes", label: "Blocked file types", type: "list", only: true, any: "None", options: fileTypes, help: texts.blockFileTypes },

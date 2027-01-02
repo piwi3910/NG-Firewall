@@ -1,6 +1,6 @@
 import {
   Activity, Ban, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarRange, CircleCheck, Clock4, Cloud, Container, CornerDownRight, DatabaseBackup, FileBadge, FileKey, Filter, Fingerprint, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers2, Link2,
-  ListChecks, ListOrdered, LockOpen, type LucideIcon, Map as MapIcon, Network, OctagonX, PanelsTopLeft, Radar, RotateCcw, Route, Satellite, Server, Share2, Shield, ShieldAlert, ShieldBan, ShieldCheck, Smartphone, Split, SquareTerminal, Store, Tag, Tags, TriangleAlert, UserCheck, Users, Waypoints, Wifi, Workflow, Wrench, Zap,
+  HardDrive, ListChecks, ListOrdered, LockOpen, type LucideIcon, Map as MapIcon, Network, OctagonX, PanelsTopLeft, Radar, RotateCcw, Route, Satellite, Server, Share2, Shield, ShieldAlert, ShieldBan, ShieldCheck, Smartphone, Split, SquareTerminal, Store, Tag, Tags, TriangleAlert, UserCheck, Users, Waypoints, Wifi, Workflow, Wrench, Zap,
 } from "lucide-react";
 import type { Config } from "./api";
 import type { components } from "./schema";
@@ -31,6 +31,7 @@ export type Live = Partial<{
   sdwan: Schemas["SdwanStatus"];
   time: Schemas["TimeStatus"];
   vpn: Schemas["VpnStatus"][];
+  storage: Schemas["StorageStatus"][];
   workloads: Schemas["WorkloadBackupStatus"];
 }>;
 
@@ -101,7 +102,7 @@ function tunnels(c: Config, live: Live, side: "servers" | "clients", sideOf: Sid
 const count = (name: string, n: number, to?: string): Part => ({ name, to, value: n || undefined, off: n === 0 });
 const few = (names: string[], any: string) => (names.length === 0 ? any : names.length > 2 ? `${names.length} zones` : names.join(", "));
 
-const reasons = { attack: ["Intrusion prevention", "/ips"], threat: ["Threat blocking", "/threats"], decoy: ["Honeypot", "/decoy"], dns: ["DNS filtering", "/dns-filtering"], behaviour: ["Behaviour analytics", "/behaviour"], flood: ["DoS protection", "/policies"] } as const;
+const reasons = { attack: ["IPS", "/ips"], malware: ["Malware", "/antivirus"], threat: ["Threat feeds", "/threats"], decoy: ["Honeypot", "/decoy"], dns: ["DNS", "/dns-filtering"], behaviour: ["Behaviour", "/behaviour"], flood: ["DoS", "/policies"] } as const;
 
 /**
  * How the features work together, each for the pages it is about. A diagram says with technical terms what comes
@@ -131,7 +132,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
   },
   {
     title: "What policies match and apply",
-    pages: ["/addresses", "/address-plan", "/services", "/apps", "/time-ranges", "/web-filters", "/company-accounts", "/file-types"],
+    pages: ["/addresses", "/address-plan", "/services", "/apps", "/time-ranges", "/web-filters", "/company-accounts", "/file-types", "/domain-lists"],
     draw: (c) => [
       {
         icon: Tags, name: "Match",
@@ -152,6 +153,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         parts: [
           count("Web filters", using(c, (p) => p.webFilter), "/web-filters"),
           count("File blocking", using(c, (p) => p.blockFileTypes?.length), "/file-types"),
+          count("Domain lists", c.domainLists?.length ?? 0, "/domain-lists"),
           count("Tenants", using(c, (p) => p.tenantRestriction), "/company-accounts"),
           count("Intrusion prevention", using(c, (p) => p.ips && p.ips !== "off"), "/ips"),
           count("SSL inspection", using(c, (p) => p.tls), "/decryption"),
@@ -369,15 +371,17 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
     needs: ["quarantine"],
     draw(c, live) {
       const q = c.quarantine;
-      const asked: string[] = q?.reasons?.length ? q.reasons : ["attack"];
+      const rules = on(q?.rules);
+      const asked = rules.flatMap((r): string[] => r.triggers);
+      const cuts = q?.enabled && !q.monitor;
       const counts = (k: keyof typeof reasons) => Boolean(q?.enabled) && (k === "behaviour" ? ["country", "volume", "scan"].some((r) => asked.includes(r)) : asked.includes(k));
       const now = live.quarantine?.devices.length;
       return [
         { icon: Radar, name: "Triggers", parts: (Object.keys(reasons) as (keyof typeof reasons)[]).map((k) => ({ name: reasons[k][0], to: reasons[k][1], off: !counts(k) })) },
         then("Detected"),
-        { icon: OctagonX, name: "Quarantine", to: "/quarantine", ...(q?.enabled && now ? { value: `${now} isolated`, tone: "warn" } : service(q?.enabled, undefined)), parts: [{ name: "Duration", value: `${q?.minutes || 60} min` }] },
-        then("Isolate"),
-        { icon: Ban, name: "Enforcement", parts: [{ name: "Firewall", off: !q?.enabled }, { name: "Switches and access points", to: "/switches", off: !(q?.enabled && q.atSwitch) }] },
+        { icon: OctagonX, name: "Quarantine rules", to: "/quarantine", ...(q?.enabled && now ? { value: `${now} in quarantine`, tone: "warn" } : service(q?.enabled, undefined)), parts: [count("Rules", rules.length), count("Overrides", on(q?.overrides).length)] },
+        then(q?.monitor ? "Monitor only" : "Action"),
+        { icon: Ban, name: "Enforcement", parts: [{ name: "Alert", to: "/notifications", off: !q?.enabled }, { name: "Firewall", off: !cuts }, { name: "Switches and access points", to: "/switches", off: !(cuts && (q.atSwitch || rules.some((r) => r.action === "disconnect"))) }] },
       ];
     },
   },
@@ -706,6 +710,23 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         { icon: Network, name: "Shared addresses", to: "/cluster", parts: [{ name: "Interfaces", to: "/interfaces", value: on(c.interfaces).length }, { name: "Connections" }] },
         then("Failover", true),
         member(b, "Second member"),
+      ];
+    },
+  },
+  {
+    title: "How disks get to a storage system",
+    pages: ["/storage"],
+    needs: ["storage"],
+    draw(c, live) {
+      const s = live.storage?.filter((x) => x.state !== "off");
+      const disks = live.storage?.flatMap((x) => x.disks);
+      const used = disks?.filter((d) => d.inUse);
+      return [
+        { icon: Container, name: "Workloads", parts: [count("Virtual machines", on(c.virtualMachines).length, "/virtual-machines"), count("Containers", on(c.containers).length, "/containers")] },
+        then("Mount"),
+        { icon: HardDrive, name: "Disks", ...working(used?.filter((d) => d.ready).length, used?.length ?? 0) },
+        then("NFS, SMB, iSCSI, NVMe/TCP", true),
+        { icon: Server, name: "Storage profiles", to: "/storage", ...working(s?.filter((x) => x.state === "running").length, s?.length ?? on(c.storageProfiles).length) },
       ];
     },
   },

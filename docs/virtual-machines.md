@@ -55,7 +55,7 @@ and policies for the machine follow:
 ## Ready-made systems
 
 The [app catalogue](containers.md#app-catalogue) has Ubuntu, Debian, Fedora, AlmaLinux and Rocky Linux, so you need no
-address of an image. It also has Home Assistant OS, and UniFi OS Server, Ubiquiti's newer controller, which only
+address of an image. It also has Home Assistant OS, and UniFi OS Server, Ubiquiti's current controller, which only
 runs on a whole system.
 
 === "Web interface"
@@ -81,10 +81,10 @@ runs on a whole system.
 - **UniFi OS Server** installs itself at the first start, which takes a few minutes, and then opens at
   `https://` and its address, as a UniFi console does. Port 11443, which Ubiquiti gives the server, works as well. Its
   virtual machine has Ubuntu in it. Put it into the network of your UniFi devices, so that they find it. It takes 4 GB of memory, which Ubiquiti advises for up to 100 UniFi devices. By
-  installing it you agree to Ubiquiti's terms. **UniFi Network**, also in the catalogue, is the older one and needs less
-  memory. To move, make a backup there and restore it in the new one.
+  installing it you agree to Ubiquiti's terms. **UniFi Network (legacy)**, also in the catalogue, is the older one and stays
+  at version 10.6. To move, make a backup there and restore it in the new one.
 - **Home Assistant OS** has the add-ons that the smaller app **Home Assistant** lacks. It asks for no user here: open
-  port 8123 after some minutes and make one. USB sticks in the firewall do not reach it.
+  port 8123 after some minutes and make one. It can have [USB sticks of the firewall](host-devices.md#virtual-machines).
 
 ## What the firewall needs
 
@@ -151,6 +151,7 @@ for disk and network card. We have not tried Windows.
 - **Powered off** turns it off. A system that shuts itself down starts again, like a
   server after a power cut.
 - **When the firewall restarts**, it asks all machines to shut down first and waits up to 90 seconds.
+- **A disk on a NAS** has a `profile`. See [Storage profiles](storage.md#add-a-disk).
 - **A disk that you take out** of a machine stays as an orphaned volume, until you delete it there.
 
 ## Delete one
@@ -189,6 +190,7 @@ you made yourself. What serves something else as well stays. Nothing is gone bef
   a [destination](vm-backup.md) stay, and can restore it.
 - Downloaded images that no container or machine uses any more, and KubeVirt after the last machine, are deleted once the commit is
   confirmed. An earlier version downloads them again.
+- The log says what was deleted and how much space that freed, under **Containers** or with `show log system`.
 - In a [cluster](cluster.md), the other member deletes its own copy when it gets the configuration.
 - A certificate that you made for an app stays, because others can use it.
 
@@ -234,4 +236,4 @@ In the web interface these are in the same form, rarely used ones under **More s
   [configuration](configuration.md) only hold their settings.
 - In a [cluster](cluster.md), the other member starts the machine with disks of its own.
 - Settings that UEFI keeps, and the keys of the security chip, are gone after a restart.
-- Cards and USB devices of the firewall can't be given to a machine.
+- A machine can have [USB devices of the firewall](host-devices.md#virtual-machines), but not its PCI cards.

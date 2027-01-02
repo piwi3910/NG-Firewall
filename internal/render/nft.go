@@ -115,7 +115,8 @@ func usedObjects(c model.Config) map[string]bool {
 // FastPathPorts returns the ports whose traffic can use the kernel flow table:
 // physical ports, and bonds in place of their members. VLANs, bridges and PPPoE
 // on top of them are found by the kernel. A port with a shaped connection stays
-// out, because the flow table takes packets before they reach the shaper.
+// out, because the flow table takes packets before they reach the shaper, and so
+// do the ports of a bridge with a spanning tree.
 func FastPathPorts(c model.Config) []string {
 	member := map[string]bool{}
 	for _, i := range c.Interfaces {
@@ -142,6 +143,13 @@ func FastPathPorts(c model.Config) []string {
 	}
 	for _, s := range ActiveShaping(c) {
 		mark(s.Interface)
+	}
+	// The flow table remembers the port below a bridge where a connection went out. When the
+	// spanning tree chooses another way, packets would go on to a port that forwards no more.
+	for _, i := range c.Interfaces {
+		if len(model.List(i.Members)) > 1 && model.SpanningProtocol(c, i) != api.SpanningTreeProtocolOff {
+			mark(i.Name)
+		}
 	}
 	var out []string
 	for _, i := range c.Interfaces {
@@ -860,6 +868,7 @@ func (n *nft) seenAs(interfaces []string) []string {
 func (n *nft) nat(zones map[string]api.Zone) {
 	n.line("  chain dstnat {")
 	n.line("    type nat hook prerouting priority dstnat; policy accept;")
+	n.quarantineNotice()
 	n.decoyRedirect()
 	for _, r := range n.c.DestinationNat {
 		z, ok := zones[r.From]

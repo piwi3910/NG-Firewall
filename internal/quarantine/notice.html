@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Device isolated</title>
+<style>
+{{style}}</style>
+</head>
+<body>
+<main>
+<h1>This device is isolated from the network</h1>
+<p>The firewall detected suspicious activity of this device, or an administrator isolated it. It has no connection until {{.Until}}.</p>
+{{if .Text}}<p>{{.Text}}</p>{{end}}
+<p class="note">Device {{.Device}}</p>
+</main>
+</body>
+</html>

@@ -28,7 +28,7 @@ var ofEvent = map[string]api.LogPart{
 	"commit": api.LogPartConfiguration, "fault": api.LogPartConfiguration, "access": api.LogPartConfiguration, "api-key": api.LogPartConfiguration, "change-request": api.LogPartConfiguration,
 	"update": api.LogPartUpdates, "backup": api.LogPartBackups, "workload-backup-failed": api.LogPartWorkloadBackup, "workload-backup-works": api.LogPartWorkloadBackup,
 	"workload-backup-restored": api.LogPartWorkloadBackup, "workload-backup-restore-failed": api.LogPartWorkloadBackup, "certificate": api.LogPartCertificates, "ssh-host-key": api.LogPartBastion, "ssh-request": api.LogPartBastion,
-	"module": api.LogPartModules, "container": api.LogPartContainers, "machine": api.LogPartContainers,
+	"module": api.LogPartModules, "container": api.LogPartContainers, "machine": api.LogPartContainers, "cleanup": api.LogPartContainers,
 	"cluster": api.LogPartCluster, "firewall": api.LogPartCentral, "shared": api.LogPartCentral, "assistant": api.LogPartAssistant,
 }
 
@@ -39,7 +39,7 @@ var ofModule = map[string]api.LogPart{"dns-filter": api.LogPartDnsFilter, "ai-ga
 var ofUnit = map[string]api.LogPart{
 	"kvguard-dnsmasq": api.LogPartDns, "kvguard-own-dns": api.LogPartDns, "kvguard-unbound": api.LogPartDns,
 	"kvguard-pppoe": api.LogPartInternet, "ModemManager": api.LogPartInternet, "kvguard-accelerate": api.LogPartSdwan,
-	"systemd-networkd": api.LogPartInterfaces, "frr": api.LogPartRouting,
+	"systemd-networkd": api.LogPartInterfaces, "kvguard-stp": api.LogPartInterfaces, "frr": api.LogPartRouting,
 	"kvguard-nat64": api.LogPartIpv6, "kvguard-dns64": api.LogPartIpv6, "kvguard-map-t": api.LogPartIpv6, "kvguard-igmpproxy": api.LogPartMulticast,
 	"kvguard-wifi-ap": api.LogPartWifi, "kvguard-wifi-client": api.LogPartWifi, "kvguard-wifi-follow": api.LogPartWifi, "kvguard-radius": api.LogPartWifiAccounts,
 	"kvguard-ipsec": api.LogPartVpn, "kvguard-openvpn": api.LogPartVpn, "kvguard-tailscale": api.LogPartVpn, "kvguard-cloudflared": api.LogPartVpn, "kvguard-cloudflared-net": api.LogPartVpn, "kvguard-zerotier": api.LogPartVpn,
@@ -47,6 +47,7 @@ var ofUnit = map[string]api.LogPart{
 	"kvguard-bastion": api.LogPartBastion, "kvguard-portal": api.LogPartPortal, "kvguard-proxy": api.LogPartReverseProxy, "kvguard-webfirewall": api.LogPartWebFirewall,
 	"kvguard-forward": api.LogPartProxy, "kvguard-decrypt": api.LogPartDecryption, "kvguard-apps": api.LogPartApps, "kvguard-ai-gateway": api.LogPartAiGateway,
 	"kvguard-platform": api.LogPartModules, "kvguard-containers": api.LogPartContainers,
+	"kvguard-storage": api.LogPartContainers, "kvguard-bluetooth": api.LogPartContainers, "kvguard-bluetooth-bus": api.LogPartContainers, "kvguard-bluetooth-proxy": api.LogPartContainers,
 	"chrony": api.LogPartTime, "kvguard-ptp": api.LogPartTime, "kvguard-ups": api.LogPartUps, "kvguard-ups-driver": api.LogPartUps, "kvguard-ups-snmp": api.LogPartUps,
 	"kvguard-sensors": api.LogPartHardware, "kvguard-drive-health": api.LogPartHardware,
 	"kvguard-watchdog": api.LogPartWatchdog, "kvguard-cluster": api.LogPartCluster, "kvguard-snmp": api.LogPartTelemetry,

@@ -1790,6 +1790,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/spanning-tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Root bridge, and role and state of each port, of the bridges with spanning tree */
+        get: operations["getSpanningTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/central": {
         parameters: {
             query?: never;
@@ -3217,6 +3234,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/updates/synchronize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy the running version to the other partition
+         * @description Replaces the version on the other partition, so the firewall can no longer go back to that one. Traffic goes on.
+         *     The copy can be started once it is complete and checked. Refused while an update is being installed, while the
+         *     running version is on trial, while a commit waits for its confirmation, and while a version on the other
+         *     partition waits for a restart. The job in the status of updates shows the progress
+         */
+        post: operations["synchronizeSystem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -3441,6 +3481,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/host-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devices of the firewall for containers and virtual machines
+         * @description Devices that are connected, with those in the configuration that are not. Devices that the firewall needs itself
+         *     are listed with the reason why nothing else can have them.
+         */
+        get: operations["getHostDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/virtual-machines/{name}/restart": {
         parameters: {
             query?: never;
@@ -3518,6 +3579,69 @@ export interface paths {
          * @description This cannot be undone. Refused for what is in use, and while a commit that waits for confirmation can bring it back.
          */
         delete: operations["deleteContainerData"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * State of the storage profiles and their disks
+         * @description A disk with inUse false is orphaned. The firewall never deletes a disk on a storage profile together with its
+         *     container or virtual machine.
+         */
+        get: operations["getStorage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/storage/{profile}/disks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an orphaned disk on a storage profile
+         * @description Deletes its data on the storage system. This cannot be undone. Refused for what is in use, and while a commit that
+         *     waits for confirmation can bring it back.
+         */
+        delete: operations["deleteStorageDisk"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storage-profiles/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the connection of a storage profile
+         * @description Connects and disconnects again. Changes nothing on the storage system. Passwords that are masked are those of the
+         *     profile with this name in the draft.
+         */
+        post: operations["testStorageProfile"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4306,6 +4430,71 @@ export interface paths {
          * @description What the firewall finds in the next hour does not put it back. By hand it can go back at any time.
          */
         delete: operations["releaseFromQuarantine"];
+        options?: never;
+        head?: never;
+        /**
+         * Extend or change the quarantine of a device
+         * @description Works at once, without a commit. The time counts from now, so it can also get shorter.
+         */
+        patch: operations["changeQuarantine"];
+        trace?: never;
+    };
+    "/status/quarantine/{device}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the quarantine that a rule asks for
+         * @description The device is cut off at once. To decline, release it.
+         */
+        post: operations["approveQuarantine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/quarantine-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Earlier and current quarantines
+         * @description The last 90 days, up to 20 for each device, the latest first.
+         */
+        get: operations["getQuarantineHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/quarantine-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the rules in the draft would have done
+         * @description Plays the detections of the last 7 days through the rules, zones and overrides of the draft, also while
+         *     quarantine is off.
+         */
+        get: operations["previewQuarantine"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6783,6 +6972,33 @@ export interface components {
             /** @description Why it is not available */
             reason?: string;
         };
+        HostDeviceStatus: {
+            /** @description Its name in the configuration. Left out when it is not there */
+            name?: string;
+            /** @description What to enter as device of a host device, such as usb:10c4:ea60:0001 */
+            device: string;
+            /** @description Maker and model, such as Silicon Labs CP2102N USB to UART Bridge */
+            title: string;
+            /** @enum {string} */
+            kind: "serial" | "bluetooth" | "camera" | "audio" | "tuner" | "accelerator" | "printer" | "smart-card" | "input" | "storage" | "network" | "other";
+            /** @description Serial number */
+            serial?: string;
+            /** @description Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1 */
+            port?: string;
+            connected: boolean;
+            /** @description Several containers can use it at the same time */
+            shared: boolean;
+            /** @description Containers can use it */
+            forContainers: boolean;
+            /** @description Virtual machines can use it */
+            forVirtualMachines: boolean;
+            /** @description Containers and virtual machines that have it in the running configuration. A companion is such as unifi/db */
+            usedBy: string[];
+            /** @description Where a program in a container finds it, such as /dev/ttyUSB0 */
+            files: string[];
+            /** @description Why it cannot be used or does not work */
+            message?: string;
+        };
         HardwareAcceleration: {
             /** @enum {string} */
             name: "fast-path" | "fast-path-hardware" | "early-drop" | "segmentation" | "queues" | "udp-gro" | "crypto" | "ipsec-offload" | "pattern-matching" | "virtualization" | "trim" | "idle";
@@ -7667,6 +7883,46 @@ export interface components {
             message?: string;
             restarts?: number;
         };
+        StorageStatus: {
+            /** @description Name of the storage profile */
+            name: string;
+            /** @description Its type, such as `nfs` */
+            type: string;
+            state: components["schemas"]["ModuleState"];
+            /** @description What it waits for, or what is wrong */
+            message?: string;
+            /**
+             * Format: int64
+             * @description Size of the file system. Missing for truenas and while it is not connected
+             */
+            sizeBytes?: number;
+            /**
+             * Format: int64
+             * @description What is free there
+             */
+            freeBytes?: number;
+            /** @description Name of this firewall for the storage system: its IQN or NQN */
+            initiator?: string;
+            disks: components["schemas"]["StorageDisk"][];
+        };
+        StorageDisk: {
+            /** @description What to delete it by */
+            id: string;
+            /** @description Name of the container or virtual machine */
+            workload: string;
+            /** @description Directory in the container, such as `/downloads`, or the name of the disk of a virtual machine */
+            path: string;
+            /** @description Where it is on the storage system: a folder, or a volume of TrueNAS */
+            place?: string;
+            /** @description It is a disk of a virtual machine */
+            machine: boolean;
+            /** @description The running configuration, the draft or the version that an unconfirmed commit returns to has it. Otherwise it is orphaned */
+            inUse: boolean;
+            /** @description It can be used now */
+            ready: boolean;
+            /** @description What is wrong with it */
+            message?: string;
+        };
         ContainerData: {
             /** @description Name of the container or virtual machine */
             name: string;
@@ -7706,6 +7962,8 @@ export interface components {
             /** @description Ports that its users and devices need, such as tcp/443 */
             ports: string[];
             settings: components["schemas"]["AppSetting"][];
+            /** @description Directories that it keeps. Those for bulk data come first */
+            volumes: components["schemas"]["AppVolume"][];
             /** @description Web address of its documentation */
             docs?: string;
             /** @description Web address of its source code */
@@ -7722,6 +7980,16 @@ export interface components {
             problem?: string;
             /** @description What could go wrong on this firewall */
             warning?: string;
+        };
+        AppVolume: {
+            /** @description Directory in the container, such as /downloads */
+            path: string;
+            /** @description Container of the app that has it, if that is not the main one */
+            part?: string;
+            /** @description What is in it */
+            title?: string;
+            /** @description It holds large files and works on a network share. The others can have databases, which break there */
+            bulk: boolean;
         };
         AppVersion: {
             version: string;
@@ -7760,6 +8028,18 @@ export interface components {
             required: boolean;
             secret: boolean;
         };
+        InstallDisk: {
+            /** @description The `path` in `volumes` of the app */
+            path: string;
+            /** @description The `part` in `volumes` of the app, if it has one */
+            part?: string;
+            /** @description Storage profile */
+            profile: string;
+            /** @description Nfs and smb - folder in the share that exists already. Empty means a new one */
+            folder?: string;
+            /** @description Truenas - size of the disk */
+            sizeGb?: number;
+        };
         InstallRequest: {
             /** @description Name of the container. Empty means the name of the app */
             name?: string;
@@ -7778,6 +8058,8 @@ export interface components {
             /** @description Zones whose devices may open it. A policy is added for each. Empty means the zone of the interface where the firewall forwards */
             from?: string[];
             settings?: components["schemas"]["ContainerSetting"][];
+            /** @description Volumes of the app that go on a storage profile. The others stay on the firewall */
+            disks?: components["schemas"]["InstallDisk"][];
             publish?: components["schemas"]["PublishRequest"];
             /** @description The person accepts the terms that the app lists */
             acceptTerms?: boolean;
@@ -8779,7 +9061,7 @@ export interface components {
             checkError?: string;
             job?: {
                 /** @enum {string} */
-                step: "downloading" | "backing-up" | "installing" | "checking" | "restarting";
+                step: "downloading" | "backing-up" | "installing" | "checking" | "restarting" | "synchronizing";
                 percent: number;
                 /** @description The work ended with this error */
                 error?: string;
@@ -8956,10 +9238,16 @@ export interface components {
             webFilters?: components["schemas"]["WebFilter"][];
             /** @description Your own file type objects, next to those that every firewall has. The proxy, policies, malware scanning and reverse proxies name them */
             fileTypes?: components["schemas"]["FileType"][];
+            /** @description Domain list objects. The proxy, web filters, the DNS filter, SSL inspection and malware scanning take their names next to typed domains */
+            domainLists?: components["schemas"]["DomainList"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             containers?: components["schemas"]["Container"][];
             /** @description Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             virtualMachines?: components["schemas"]["VirtualMachine"][];
+            /** @description Storage outside the firewall, such as a NAS, for disks of containers and virtual machines */
+            storageProfiles?: components["schemas"]["StorageProfile"][];
+            /** @description Devices of this machine that containers and virtual machines may use, such as USB sticks and Bluetooth adapters */
+            hostDevices?: components["schemas"]["HostDevice"][];
             acme?: components["schemas"]["Acme"];
             /** @description Access to the DNS provider of your domains */
             dnsAccounts?: components["schemas"]["DnsAccount"][];
@@ -9419,7 +9707,7 @@ export interface components {
             announce?: boolean;
             /** @description Tag for connections through the proxy, so that policies can tell them from direct ones */
             tag?: string;
-            /** @description Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and *\/ads/ a part of all sites. Parts only work without encryption */
+            /** @description Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and *\/ads/ a part of all sites. Parts only work without encryption. The name of a domain list object works too */
             blockSites?: string[];
             /** @description Endings of files that the proxy does not fetch, such as exe. Earlier way to write block-file-type, which also looks at the content. Works for FTP and for web pages without encryption */
             blockFiles?: string[];
@@ -10172,6 +10460,7 @@ export interface components {
             vlanId?: number;
             /** @description Interfaces joined by this bridge or bond */
             members?: string[];
+            spanningTree?: components["schemas"]["SpanningTree"];
             /** @description User name from the provider for PPPoE or mobile */
             username?: string;
             /**
@@ -10234,6 +10523,22 @@ export interface components {
             pangolin?: components["schemas"]["PangolinSettings"];
             ngrok?: components["schemas"]["NgrokSettings"];
             openvpn?: components["schemas"]["OpenvpnSettings"];
+        };
+        /** @description Loop protection of a bridge with the Spanning Tree Protocol */
+        SpanningTree: {
+            /**
+             * @description Rstp (IEEE 802.1w) also works with switches that run STP or MSTP. Stp (IEEE 802.1D-1998) is for old switches that cannot cope with RSTP. Empty means off, or rstp for a bridge with two or more members in a cluster of two firewalls
+             * @enum {string}
+             */
+            protocol?: "rstp" | "stp" | "off";
+            /** @description Bridge priority, a multiple of 4096. The bridge with the lowest becomes the root. 61440 unless set, so that a switch is the root and not the firewall */
+            priority?: number;
+            /** @description Members that lead to devices and not to switches. They forward as soon as they have a link. Others do after 3 seconds without a BPDU */
+            edgePorts?: string[];
+            /** @description Members that are shut down for 5 minutes when a BPDU arrives there, so nobody can connect a switch */
+            bpduGuard?: string[];
+            /** @description Members that never lead to the root bridge. A port where a better root shows up does not forward as long as that lasts */
+            rootGuard?: string[];
         };
         /** @description Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface */
         Tunnel: {
@@ -13057,6 +13362,70 @@ export interface components {
             /** @description Why the UPS does not answer */
             error?: string;
         };
+        SpanningTreeStatus: {
+            /** @description Name of the bridge */
+            bridge: string;
+            /**
+             * @description The protocol it speaks. Each port falls back to STP when its neighbor needs that
+             * @enum {string}
+             */
+            protocol: "rstp" | "stp";
+            /** @description Priority and hardware address of this bridge, such as 61440/00:11:22:33:44:55 */
+            bridgeId?: string;
+            /** @description Priority and hardware address of the root bridge */
+            rootId?: string;
+            /** @description Whether this bridge is the root */
+            root: boolean;
+            /** @description Member that leads to the root bridge */
+            rootPort?: string;
+            /** @description Cost of the path to the root bridge */
+            rootCost?: number;
+            /** @description How often the tree changed since the protocol started here */
+            topologyChanges?: number;
+            /**
+             * Format: date-time
+             * @description When it changed last
+             */
+            lastChange?: string;
+            /** @description Member where that change came from */
+            lastChangePort?: string;
+            /** @description What does not work */
+            error?: string;
+            ports: components["schemas"]["SpanningTreePort"][];
+        };
+        SpanningTreePort: {
+            name: string;
+            /**
+             * @description Root leads to the root bridge, and designated away from it. Alternate and backup are spare paths, which do not forward
+             * @enum {string}
+             */
+            role: "root" | "designated" | "alternate" | "backup" | "disabled";
+            /**
+             * @description Discarding keeps a loop open. Disabled has no link. Guarded was shut down by BPDU guard
+             * @enum {string}
+             */
+            state: "forwarding" | "learning" | "discarding" | "disabled" | "guarded";
+            /** @description Whether no other bridge is there */
+            edge: boolean;
+            /** @description Path cost */
+            cost?: number;
+            /**
+             * @description What the port speaks with the bridge at the other end
+             * @enum {string}
+             */
+            neighbor?: "rstp" | "stp";
+            /** @description Priority and hardware address of the bridge that serves this cable or network */
+            designatedBridge?: string;
+            /** Format: int64 */
+            bpdusReceived?: number;
+            /** Format: int64 */
+            bpdusSent?: number;
+            /**
+             * Format: date-time
+             * @description When a port that BPDU guard shut down gets another try
+             */
+            until?: string;
+        };
         LinkNeighbor: {
             /** @description Port of this firewall */
             interface: string;
@@ -13151,7 +13520,8 @@ export interface components {
          *     power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
          *     threat is a device inside that tries to reach a dangerous address, malware is a file with malware that a device downloads, attack is one that intrusion
          *     prevention found in what a device inside sends or could not stop from outside, or a connection
-         *     to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is cut off or released,
+         *     to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is isolated or released, or one
+         *     for which a quarantine rule alerts or waits for approval,
          *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
          *     module is an optional feature that stops working, container is one of your containers that does,
          *     certificate is one that was received or could not be, signatures is a failed download for
@@ -13717,46 +14087,134 @@ export interface components {
              * @enum {string}
              */
             onFailure: "allow" | "deny";
-            /** @description Sites whose files are not scanned. example.com includes every name below it */
+            /** @description Sites whose files are not scanned. example.com includes every name below it. The name of a domain list object works too */
             exceptHosts?: string[];
             /** @description File type objects that are not scanned, such as large disk images. The content decides where it is known, and otherwise the name */
             exceptFileTypes?: string[];
-            /** @description Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080 */
+            /** @description Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080. The name of a service object with TCP ports works too */
             ports?: string[];
         };
         /**
-         * @description Cuts a device inside off for a while when it attacks others. It keeps its address, but reaches
-         *     nothing through the firewall, and nobody reaches it
+         * @description Cuts a device inside off for a while when rules find signs that it is compromised. It keeps its
+         *     address, but reaches nothing through the firewall, or only the internet
          */
         Quarantine: {
-            /** @description Put devices in quarantine */
+            /** @description Put devices in quarantine. Turning it on without rules adds the starter rules, and the internal zones if none are chosen */
             enabled?: boolean;
-            /** @description Zones whose devices can go into quarantine, such as the network of the staff */
+            /** @description Monitor only: the rules log and alert what they would do, and cut nobody off. Devices put there by hand are still cut off */
+            monitor?: boolean;
+            /** @description Zones whose devices can go into quarantine, such as the network of the staff. Leave out those with the internet */
             zones?: string[];
+            /** @description What puts a device in quarantine, and how. The first rule that matches and has reached its threshold decides */
+            rules?: components["schemas"]["QuarantineRule"][];
+            /** @description Devices for which rules do less, for a time or for good */
+            overrides?: components["schemas"]["QuarantineOverride"][];
             /**
-             * @description What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
-             *     device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
-             *     connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
-             *     volume are unusual behaviour, scan is contact with many devices or ports, and flood is going over
-             *     the limits of a policy. Empty means attack
+             * @description Only alert for what the network depends on: connected switches and access points, and the DNS, DHCP,
+             *     time, sign-in, log and backup servers that this configuration names. Empty means yes
              */
+            protectInfrastructure?: boolean;
+            /** @description Setting of earlier versions. It becomes a rule with these triggers */
             reasons?: ("attack" | "threat" | "decoy" | "dns" | "country" | "volume" | "scan" | "flood")[];
+            /**
+             * @description Setting of earlier versions. It becomes the severity of a rule
+             * @enum {string}
+             */
+            severity?: "critical" | "major" | "minor";
+            /** @description How long it lasts after the last detection */
+            minutes?: number;
+            /** @description Setting of earlier versions. It becomes an override for these address objects */
+            exceptions?: string[];
+            /** @description Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too */
+            allow?: string[];
+            /**
+             * @description Block every isolated device at your switches and access points too, so that it reaches nobody on its own
+             *     network either. It then can't reach what allow names or the web interface of the firewall
+             */
+            atSwitch?: boolean;
+            /** @description Show a page that says so in the browser of an isolated device, for addresses without TLS. Its DNS queries then get the address of this page */
+            notice?: boolean;
+            /** @description What the page says besides, such as whom to call */
+            noticeText?: string;
+        };
+        /**
+         * @description What was detected. Attack is an event of intrusion prevention in what the device sends, threat an
+         *     attempt to reach an address of a threat feed, malware an infected file that it transferred, decoy a connection to a
+         *     honeypot, dns a tunnel or generated names, scan contact with many devices or ports, flood going over
+         *     the limits of a policy, country and volume unusual behaviour, sign-in repeated failed sign-ins to the
+         *     firewall, and new-device a device that was never seen before
+         * @enum {string}
+         */
+        QuarantineTrigger: "attack" | "threat" | "malware" | "decoy" | "dns" | "scan" | "flood" | "country" | "volume" | "sign-in" | "new-device";
+        /**
+         * @description Alert only logs and alerts, restrict leaves the device the internet and nothing inside, isolate cuts it off at
+         *     the firewall, and disconnect also blocks it at connected switches and access points
+         * @enum {string}
+         */
+        QuarantineAction: "alert" | "restrict" | "isolate" | "disconnect";
+        QuarantineRule: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this rule without deleting it */
+            disabled?: boolean;
+            /** @description What counts for this rule. One of them is enough */
+            triggers: components["schemas"]["QuarantineTrigger"][];
             /**
              * @description Least severity of an attack that counts. Empty means major
              * @enum {string}
              */
             severity?: "critical" | "major" | "minor";
-            /** @description How long it lasts after the last attack. Empty means 60 */
+            /** @description Attacks only count in these categories of signatures, as the log shows them, such as "A Network Trojan was detected". A part of the name is enough. Empty means all */
+            categories?: string[];
+            /** @description Only devices in these zones. Empty means all zones of quarantine */
+            zones?: string[];
+            /** @description Only devices in these address objects. Empty means all */
+            devices?: string[];
+            /** @description Only devices of these users and groups. Empty means all */
+            users?: string[];
+            /** @description So many detections by one device are needed. Empty means 1 */
+            count?: number;
+            /** @description The time in which they have to happen. Empty means 60 */
+            withinMinutes?: number;
+            action: components["schemas"]["QuarantineAction"];
+            /** @description Ask an administrator first. The device goes on as usual until somebody approves */
+            approval?: boolean;
+            /** @description How long it lasts after the last detection. Empty means the time in the settings */
             minutes?: number;
-            /** @description Address objects with devices that never go into quarantine, such as servers you cannot miss */
-            exceptions?: string[];
-            /** @description Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too */
-            allow?: string[];
+            /** @description Double the time for each earlier quarantine in the last 30 days, up to a week. What somebody released does not count */
+            escalate?: boolean;
+        };
+        QuarantineOverride: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Skip this override without deleting it */
+            disabled?: boolean;
+            /** @description Address objects, IP addresses, networks or hardware addresses */
+            devices: string[];
+            /** @description Only for these rules. Empty means all */
+            rules?: string[];
             /**
-             * @description Block the device at your switches and access points too, so that it reaches nobody on its own
-             *     network either. It then can't reach what allow names or the web interface of the firewall
+             * @description Exempt means that the rules do not apply to the device, and nobody can put it in quarantine by hand if the override is for all rules. Alert means that they only alert
+             * @default exempt
+             * @enum {string}
              */
-            atSwitch?: boolean;
+            action: "exempt" | "alert";
+            /** @description Why */
+            reason?: string;
+            /**
+             * Format: date-time
+             * @description When it ends, such as 2027-03-01T00:00:00Z. Empty means never
+             */
+            until?: string;
+            /** @description Who added it. The firewall fills it in */
+            by?: string;
+            /**
+             * Format: date-time
+             * @description When it was added. The firewall fills it in
+             */
+            added?: string;
         };
         /**
          * @description Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
@@ -14071,8 +14529,36 @@ export interface components {
         };
         QuarantineStatus: {
             enabled: boolean;
+            /** @description The rules only log and alert */
+            monitor: boolean;
             /** @description Devices in quarantine, the latest first */
             devices: components["schemas"]["QuarantinedDevice"][];
+            /** @description Devices that a rule wants in quarantine, which need approval. A request ends after a day */
+            waiting: components["schemas"]["QuarantinedDevice"][];
+            /** @description What each rule in force did in the last 7 days */
+            rules: components["schemas"]["QuarantineRuleStatus"][];
+            /** @description Infrastructure for which rules only alert */
+            protected: components["schemas"]["ProtectedDevice"][];
+            /** @description The rules that quarantine begins with, to add them again */
+            starter: components["schemas"]["QuarantineRule"][];
+        };
+        QuarantineRuleStatus: {
+            name: string;
+            /** @description Detections that count for it */
+            matches: number;
+            /** @description Devices behind them */
+            devices: number;
+            /** Format: date-time */
+            last?: string;
+            /** @description Triggers that cannot happen now, because the feature behind them is off */
+            unavailable: components["schemas"]["QuarantineTrigger"][];
+        };
+        ProtectedDevice: {
+            /** @description IP address or hardware address */
+            address: string;
+            name: string;
+            /** @description What it does, such as DNS server */
+            role: string;
         };
         QuarantinedDevice: {
             /** @description Hardware address, or the IP address of a device behind another router */
@@ -14082,16 +14568,81 @@ export interface components {
             addresses: string[];
             interface?: string;
             hostname?: string;
-            /** @description What put it there: attack, threat, manual for a person, or another part of the firewall */
+            /** @description What put it there: a trigger of a rule, or manual for a person */
             reason: string;
+            /** @description The rule that put it there */
+            rule?: string;
+            action: components["schemas"]["QuarantineAction"];
             /** @description What happened */
             text: string;
-            /** @description Who put it there by hand */
+            /** @description Who put it there by hand or approved it */
             by?: string;
+            /** @description How often it was in quarantine before */
+            earlier?: number;
             /** Format: date-time */
             since: string;
             /** Format: date-time */
             until: string;
+        };
+        QuarantinePeriod: {
+            /** @description Hardware address, or the IP address of a device behind another router */
+            device: string;
+            hostname?: string;
+            addresses: string[];
+            /** @description A trigger of a rule, or manual for a person */
+            reason: string;
+            rule?: string;
+            action: components["schemas"]["QuarantineAction"];
+            /** @description What happened */
+            text: string;
+            /** @description Who put it there by hand or approved it */
+            by?: string;
+            /** Format: date-time */
+            since: string;
+            /**
+             * Format: date-time
+             * @description When it ended or will end
+             */
+            until: string;
+            /**
+             * @description How it ended. Declined and unanswered are requests for approval
+             * @enum {string}
+             */
+            outcome: "active" | "waiting" | "expired" | "released" | "declined" | "unanswered";
+            /** @description Who released it or declined */
+            endedBy?: string;
+        };
+        QuarantinePreview: {
+            /** @description What each rule in the draft matches, and which of its triggers are unavailable */
+            rules: components["schemas"]["QuarantineRuleStatus"][];
+            /**
+             * Format: date-time
+             * @description The detections that were looked at begin here
+             */
+            since: string;
+            /** @description Detections of devices in the zones of quarantine */
+            detections: number;
+            /** @description What the rules would have done, one entry for each device and rule */
+            devices: components["schemas"]["QuarantinePreviewDevice"][];
+        };
+        QuarantinePreviewDevice: {
+            /** @description Hardware address, or the IP address of a device behind another router */
+            device: string;
+            hostname?: string;
+            address: string;
+            rule: string;
+            action: components["schemas"]["QuarantineAction"];
+            /** @description Somebody would have been asked first */
+            approval: boolean;
+            /** @description Why it is only an alert although the rule does more: the override, or the role in the infrastructure */
+            limitedBy?: string;
+            reason: string;
+            /** @description The latest detection */
+            text: string;
+            /** Format: date-time */
+            first: string;
+            /** @description How often the rule would have acted */
+            times: number;
         };
         QuarantineRequest: {
             /** @description IP address or hardware address of the device */
@@ -14100,6 +14651,20 @@ export interface components {
             minutes?: number;
             /** @description Why */
             text?: string;
+            /**
+             * @description For a device inside. Restrict leaves it the internet, isolate cuts it off at the firewall, disconnect also blocks it at switches and access points. Empty means isolate
+             * @enum {string}
+             */
+            action?: "restrict" | "isolate" | "disconnect";
+        };
+        QuarantineChange: {
+            /** @description How long it lasts from now on. Empty leaves the time as it is */
+            minutes?: number;
+            /**
+             * @description Empty leaves it as it is
+             * @enum {string}
+             */
+            action?: "restrict" | "isolate" | "disconnect";
         };
         /**
          * @description Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
@@ -14113,9 +14678,9 @@ export interface components {
             description?: string;
             /** @description Kinds of websites to block. The firewall downloads the lists and keeps them up to date */
             categories?: components["schemas"]["WebCategoryName"][];
-            /** @description Websites to block, such as example.com. Names below them count too */
+            /** @description Websites to block, such as example.com. Names below them count too. The name of a domain list object works too */
             block?: string[];
-            /** @description Websites that are never blocked, also when a category or a name in block has them. Names below them count too */
+            /** @description Websites that are never blocked, also when a category or a name in block has them. Names below them count too. The name of a domain list object works too */
             allow?: string[];
             /** @description Block every website that is not in allow */
             onlyAllowed?: boolean;
@@ -14133,6 +14698,16 @@ export interface components {
             /** @description File extensions without the dot, such as exe or tar.gz. Where the content can be read, a file counts by what it really is, whatever its name says */
             extensions?: string[];
             /** @description Other file type objects that belong to this one, for a group */
+            members?: string[];
+        };
+        DomainList: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Domains such as example.com. Each includes every name below it */
+            domains?: string[];
+            /** @description Other domain list objects that belong to this one, for a group */
             members?: string[];
         };
         /** @enum {string} */
@@ -14212,7 +14787,7 @@ export interface components {
             enabled?: boolean;
             /** @description Own authority that signs for opened connections, such as one of your company that devices trust already. Empty means one that the firewall makes */
             authority?: string;
-            /** @description Sites that are never decrypted or checked. example.com includes every name below it */
+            /** @description Sites that are never decrypted or checked. example.com includes every name below it. The name of a domain list object works too */
             exceptHosts?: string[];
             /** @description Address objects whose traffic is never decrypted or checked, as sender or receiver. For devices that cannot trust the certificate of this firewall */
             exceptAddresses?: string[];
@@ -14224,7 +14799,7 @@ export interface components {
              * @enum {string}
              */
             onFailure: "allow" | "deny";
-            /** @description Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443 */
+            /** @description Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443. The name of a service object with TCP ports works too */
             ports?: string[];
         };
         IpsSource: {
@@ -14501,7 +15076,7 @@ export interface components {
              * @enum {string}
              */
             answer: "no-address" | "no-such-name" | "refused";
-            /** @description Domains that are never blocked */
+            /** @description Domains that are never blocked. The name of a domain list object works too */
             allow?: string[];
             safeSearch?: components["schemas"]["SafeSearch"];
             /** @description Kinds of sites to block */
@@ -14604,7 +15179,7 @@ export interface components {
              * @default 24
              */
             hours: number;
-            /** @description Domains whose questions are never suspicious */
+            /** @description Domains whose questions are never suspicious. The name of a domain list object works too */
             ignore?: string[];
         };
         /** @description Make search engines leave out explicit results */
@@ -14666,7 +15241,7 @@ export interface components {
             categories?: string[];
             /** @description Your own lists that count for it. Only these count for its devices */
             lists?: string[];
-            /** @description Domains that are not blocked for it, besides those for everyone */
+            /** @description Domains that are not blocked for it, besides those for everyone. The name of a domain list object works too */
             allow?: string[];
             safeSearch?: components["schemas"]["SafeSearch"];
         };
@@ -14750,8 +15325,12 @@ export interface components {
             files?: components["schemas"]["ContainerFile"][];
             /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
             sharedDirectories?: components["schemas"]["ContainerShare"][];
+            /** @description Directories on a storage profile, such as a NAS, in place of a volume on the firewall */
+            disks?: components["schemas"]["ContainerDisk"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
+            /** @description Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little */
+            hostDevices?: components["schemas"]["ContainerDevice"][];
         };
         ContainerCompanion: {
             uuid?: components["schemas"]["Uuid"];
@@ -14784,8 +15363,33 @@ export interface components {
             files?: components["schemas"]["ContainerFile"][];
             /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
             sharedDirectories?: components["schemas"]["ContainerShare"][];
+            /** @description Directories on a storage profile, such as a NAS, in place of a volume on the firewall */
+            disks?: components["schemas"]["ContainerDisk"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
+            /** @description Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little */
+            hostDevices?: components["schemas"]["ContainerDevice"][];
+        };
+        ContainerDevice: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Name of the host device, such as zigbee */
+            device: string;
+            /** @description Another path in the container for it, such as /dev/ttyACM0. The program also finds it where Linux has it, such as /dev/ttyUSB0 and below /dev/serial/by-id */
+            path?: string;
+        };
+        HostDevice: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Small letters, digits and dashes, such as zigbee */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001 or bluetooth:0a12:0001.
+             *     It has the vendor, the product and the serial number, so it is found at any port. Without a serial number
+             *     of its own, @ and the port tell it from others of the same kind, such as usb:10c4:ea60@1-2
+             * @default
+             */
+            device: string;
         };
         ContainerFile: {
             uuid?: components["schemas"]["Uuid"];
@@ -14797,6 +15401,22 @@ export interface components {
              * @default
              */
             text: string;
+        };
+        ContainerDisk: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Where the program finds it, such as /downloads */
+            path: string;
+            /**
+             * @description Storage profile that the disk is on
+             * @default
+             */
+            profile: string;
+            /** @description Nfs and smb - folder in the share to use, such as media/films, which has to exist. Empty means a directory of its own in the folder of the profile */
+            folder?: string;
+            /** @description Truenas - size of the disk, 20 GB if empty. It can become larger later, but not smaller. Other profiles have no limit for each disk */
+            sizeGb?: number;
+            /** @description The program may not change the files */
+            readOnly?: boolean;
         };
         ContainerShare: {
             uuid?: components["schemas"]["Uuid"];
@@ -14891,6 +15511,8 @@ export interface components {
              * @enum {string}
              */
             devices: "fast" | "common";
+            /** @description Devices of the firewall that the machine gets for itself, such as a USB stick. What is plugged in later is there after a restart of the machine */
+            hostDevices?: string[];
             /** @description User to make at the first start, who may use sudo. This and the next settings work with images that have cloud-init, as those for clouds do */
             login?: string;
             /**
@@ -14906,6 +15528,80 @@ export interface components {
              */
             setup?: string;
         };
+        StorageProfile: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Disconnect without deleting. Containers and virtual machines with a disk on it do not start */
+            disabled?: boolean;
+            /**
+             * @description How to reach the storage. Nfs and smb use a share, and iscsi and nvme-tcp a LUN or namespace, that exists already on
+             *     any system. All disks of the profile are in it, each in a directory of its own. Truenas makes a dataset or zvol for each
+             *     disk through the API of TrueNAS 25.10 or newer, and shares it with the protocol in protocol
+             * @enum {string}
+             */
+            type: "nfs" | "smb" | "iscsi" | "nvme-tcp" | "truenas";
+            /** @description Name or address of the storage system. Iscsi, nvme-tcp and truenas can have a port, such as nas.example.com:3260. Without one it is 3260, 4420 and 443 */
+            server?: string;
+            /** @description Nfs - the exported path, such as /volume1/apps. Smb - the name of the share, such as apps */
+            share?: string;
+            /** @description Nfs and smb - folder in the share for the disks, which is made if it is missing. Give each firewall one of its own. Empty means kuvryn-guard */
+            folder?: string;
+            /**
+             * @description Nfs - version of the protocol. With 3, locks only count on this firewall
+             * @default 4
+             * @enum {string}
+             */
+            nfsVersion: "4" | "3";
+            /** @description Iscsi - name of the target, such as iqn.2005-10.org.freenas.ctl:apps. Nvme-tcp - name of the subsystem, such as nqn.2011-06.com.truenas:apps */
+            target?: string;
+            /** @description Iscsi - number of the LUN, 0 if empty. Nvme-tcp - number of the namespace, 1 if empty. It is formatted with ext4 when it is empty. One that has anything else on it is refused, and nothing on it is changed */
+            lun?: number;
+            /** @description Smb - user, in a Windows domain DOMAIN\user. Iscsi - user for CHAP, or empty. Truenas - user that the API key belongs to */
+            username?: string;
+            /**
+             * Format: password
+             * @description Smb - password of the user. Iscsi - secret for CHAP
+             */
+            password?: string;
+            /**
+             * @description Smb - whether the connection must be encrypted, which needs SMB 3
+             * @default required
+             * @enum {string}
+             */
+            encryption: "required" | "off";
+            /**
+             * Format: password
+             * @description Truenas - API key of the user
+             */
+            apiKey?: string;
+            /**
+             * @description Truenas - how the firewall reaches the disks. Smb also needs smbUsername and smbPassword. The service for it must run on TrueNAS
+             * @default nfs
+             * @enum {string}
+             */
+            protocol: "nfs" | "iscsi" | "nvme-tcp" | "smb";
+            /** @description Truenas with smb - user for the shares */
+            smbUsername?: string;
+            /**
+             * Format: password
+             * @description Truenas with smb - password of that user
+             */
+            smbPassword?: string;
+            /** @description Truenas - pool for the disks, such as tank */
+            pool?: string;
+            /** @description Truenas - dataset in the pool that holds the disks. It must exist already, directly below the pool. Give each firewall one of its own, such as kuvryn-guard */
+            dataset?: string;
+            /**
+             * @description Truenas - whether the certificate of the API must be valid. With no-verify, somebody on the way can read the API key
+             * @default verify
+             * @enum {string}
+             */
+            serverTls: "verify" | "no-verify";
+            /** @description Truenas - certificate in PEM format of the authority that signed the one of the API, or that one itself if it made its own. Empty means the public authorities */
+            certificate?: string;
+        };
         VirtualDisk: {
             uuid?: components["schemas"]["Uuid"];
             /** @description Small letters, digits and dashes, such as data */
@@ -14915,6 +15611,8 @@ export interface components {
              * @default 20
              */
             sizeGb: number;
+            /** @description Storage profile that the disk is on. Empty means the firewall itself. Changing it begins with an empty disk, and the earlier one stays where it is */
+            profile?: string;
         };
         /** @description Account at the authority that issues certificates which name no other */
         Acme: {
@@ -17916,6 +18614,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getSpanningTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bridges */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpanningTreeStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getCentralStatus: {
         parameters: {
             query?: never;
@@ -19769,6 +20488,25 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    synchronizeSystem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getEvents: {
         parameters: {
             query?: {
@@ -20093,6 +20831,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getHostDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostDeviceStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     restartVirtualMachine: {
         parameters: {
             query?: {
@@ -20182,6 +20941,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteStorageDisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the storage profile */
+                profile: string;
+                /** @description The `id` of a disk in `/status/storage` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    testStorageProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageProfile"];
+            };
+        };
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description It works */
+                        ok: boolean;
+                        /** @description What was found */
+                        message: string;
+                    };
+                };
             };
             default: components["responses"]["Error"];
         };
@@ -21267,6 +22101,103 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id in the list, or an address of the device */
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuarantineChange"];
+            };
+        };
+        responses: {
+            /** @description The device */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantinedDevice"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    approveQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id in the list of waiting devices */
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The device */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantinedDevice"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getQuarantineHistory: {
+        parameters: {
+            query?: {
+                /** @description Only this device, by its id or an address. Empty means all */
+                device?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantinePeriod"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantinePreview"];
+                };
             };
             default: components["responses"]["Error"];
         };

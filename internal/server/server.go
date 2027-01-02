@@ -155,6 +155,8 @@ type Server struct {
 	Helm string
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
+	// Storage has the disks that are on a NAS.
+	Storage StorageProfiles
 	// Workloads backs up containers and virtual machines.
 	Workloads *platform.Backups
 	// Updates brings new versions of the software.
@@ -460,6 +462,7 @@ func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api
 	if err := s.assign(ctx, &r.Body.Config); err != nil {
 		return nil, err
 	}
+	s.startQuarantine(ctx, &r.Body.Config)
 	erase := r.Body.DeleteData
 	if erase != nil {
 		// An app can have more than one container.

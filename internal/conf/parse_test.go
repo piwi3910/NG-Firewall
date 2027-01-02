@@ -107,3 +107,27 @@ func TestLinesInsideAWord(t *testing.T) {
 		t.Errorf("tokens: %+v, %v", ts, err)
 	}
 }
+
+func TestMoveInside(t *testing.T) {
+	tree := Tree{}
+	for _, s := range []string{"quarantine rule a trigger dns action alert", "quarantine rule b trigger dns action alert", "quarantine rule c trigger dns action alert"} {
+		if err := Set(tree, strings.Fields(s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Move(tree, strings.Fields("quarantine rule c before a")); err != nil {
+		t.Fatal(err)
+	}
+	got := ""
+	for _, r := range tree["quarantine"].(Tree)["rules"].([]any) {
+		got += r.(Tree)["name"].(string)
+	}
+	if got != "cab" {
+		t.Error(got)
+	}
+	for _, s := range []string{"quarantine", "quarantine rule a before", "quarantine rule a before x", "quarantine override a before b", "quarantine nothing a before b", "policy x rule a before b"} {
+		if Move(tree, strings.Fields(s)) == nil {
+			t.Errorf("moved %s", s)
+		}
+	}
+}

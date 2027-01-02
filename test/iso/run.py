@@ -884,6 +884,51 @@ def patches(con, token, first):
     assert "+b.live" in out and re.search(r"\bro\b", out) and "No such file" in out, out
 
 
+def synchronize(con, token):
+    """The other partition becomes a copy of the running version, without a
+    restart. One that was interrupted is not there. Returns a session in the copy."""
+    boot = lambda: con.run("cat /proc/sys/kernel/random/boot_id")[1].split()[-1]
+    status = lambda: api("GET", "/status/updates", token=token)
+    begun = boot()
+    running = next(x for x in status()["systems"] if x["state"] == "running")
+    other = {"a": "b", "b": "a"}[running["name"]]
+    api("POST", "/updates/synchronize", None, token)
+    wait("the copy to begin", lambda: ((status().get("job") or {}).get("percent") or 0) > 5, 300)
+    try:
+        api("POST", "/updates/synchronize", None, token)
+        raise AssertionError("two copies at once")
+    except RuntimeError as e:
+        assert "busy" in str(e), e
+    con.run("systemctl kill -s KILL kvguard-update.service")
+    # For a moment systemd still cleans up after it.
+    wait("the end of it", lambda: "interrupted" in ((status().get("job") or {}).get("error") or ""), 60)
+    s = status()
+    assert [x["name"] for x in s["systems"]] == [running["name"]], s
+    code, out = con.run(f"grep -c \"id '{other}'\" /var/lib/kvguard/boot/grub/grub.cfg")
+    assert code != 0, "the boot menu has an incomplete copy"
+    traffic, start = Traffic(), time.time()
+    api("POST", "/updates/synchronize", None, token)
+
+    def done():
+        s = status()
+        job = s.get("job") or {}
+        assert not job.get("error"), job
+        return None if job else s
+    s = wait("the copy", done, 900)
+    print(f"synchronized after {time.time() - start:.0f} seconds", flush=True)
+    traffic.end()
+    assert boot() == begun, "the firewall restarted"
+    copy = next(x for x in s["systems"] if x["name"] == other)
+    assert copy["version"] == running["version"] and copy["state"] == "previous", s
+    api("POST", "/updates/start", {"system": other}, token)
+    token, s = settled(s.get("last"))
+    assert not s["last"]["undone"] and next(x["name"] for x in s["systems"] if x["state"] == "running") == other, s
+    con.login()
+    code, out = con.run("dpkg --audit; systemctl --failed --no-legend --plain")
+    assert not re.search(r"\.(service|mount|timer)\s", out), out
+    return token
+
+
 def part(token, name):
     return next(p for p in api("GET", "/status/updates", token=token)["parts"] if p["name"] == name)
 
@@ -965,6 +1010,7 @@ def updates(con, token):
     if SLOW == 1:
         change(token, lambda c: c["zones"].append({"name": "before-update"}))
         patches(con, token, first)
+        token = synchronize(con, token)
         running = first + "+b.live"
         # This one changes how the firewall starts, so it goes to the other partition.
         token, s = install_update("c.hanging", token)
@@ -981,9 +1027,10 @@ def updates(con, token):
     assert "subvol=/@log" in out, out
     root = re.search(r"root=UUID=(\S+)", out)[1]
     code, out = con.run("findmnt -no SOURCE /var/lib/kvguard-platform | cat")
-    assert "@platform-b" in out, out
+    name = next(x["name"] for x in s["systems"] if x["state"] == "running")
+    assert f"@platform-{name}" in out, out
     code, out = con.run("cat /var/lib/kvguard/boot/disk.json")
-    assert json.loads(out[out.index("{"):out.rindex("}") + 1])["systems"]["b"]["fileSystem"] == root, f"{root} is not the second system: {out}"
+    assert json.loads(out[out.index("{"):out.rindex("}") + 1])["systems"][name]["fileSystem"] == root, f"{root} is not the system {name}: {out}"
     if SLOW > 1:
         return token
     # The watchdog of the trial must have stopped.
@@ -1229,6 +1276,7 @@ def upgrade(con, token, vm):
         trust(con, os.path.join(args.patches, "test.pub"))
         patches(con, token, new)
         one_module(con, token)
+        token = synchronize(con, token)
         token = base_os(con, token)
     if args.modules:
         before = real_modules(con, token)
