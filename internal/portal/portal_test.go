@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
@@ -101,6 +102,13 @@ func shell(t *testing.T) int {
 							_, _ = io.Copy(ch, ch)
 							_ = ch.Close()
 						}()
+					case "subsystem":
+						go func() {
+							if s, err := sftp.NewServer(ch); err == nil {
+								_ = s.Serve()
+							}
+							_ = ch.Close()
+						}()
 					}
 					_ = r.Reply(true, nil)
 				}
@@ -149,9 +157,14 @@ func start(t *testing.T, own func(netip.Addr) bool) *world {
 	first.PortalApps = &[]api.PortalApp{
 		{Name: "nas", Label: model.Ptr("Files"), Address: "192.168.77.2", Path: model.Ptr("/home"), Users: &[]string{"anna"}},
 		{Name: "desk", Address: at, Port: &vnc, Kind: model.Ptr(api.PortalAppKindVnc), Users: &[]string{"anna"}},
+		{Name: "office", Address: at, Port: model.Ptr(windows(t, 2)), Kind: model.Ptr(api.PortalAppKindRdp), Users: &[]string{"anna"}},
+		{Name: "linux", Address: at, Port: model.Ptr(windows(t, 1)), Kind: model.Ptr(api.PortalAppKindRdp), Users: &[]string{"anna"}},
+		{Name: "linux-too", Address: at, Port: model.Ptr(windows(t, 1)), Kind: model.Ptr(api.PortalAppKindRdp), WithoutNla: model.Ptr(true), Users: &[]string{"anna"}},
+		{Name: "ancient", Address: at, Port: model.Ptr(windows(t, 0)), Kind: model.Ptr(api.PortalAppKindRdp), WithoutNla: model.Ptr(true), Users: &[]string{"anna"}},
 	}
 	first.SshServers = &[]api.SshServer{
-		{Name: "web", Address: at, Port: model.Ptr(shell(t)), Password: model.Ptr("x"), Users: &[]string{"anna"}, Portal: model.Ptr(true), Record: model.Ptr(true)},
+		{Name: "web", Address: at, Port: model.Ptr(shell(t)), Password: model.Ptr("x"), Users: &[]string{"anna"}, Portal: model.Ptr(true), Record: model.Ptr(true), PortalFiles: model.Ptr(true)},
+		{Name: "plain", Address: at, Password: model.Ptr("x"), Users: &[]string{"bert"}, Portal: model.Ptr(true)},
 		{Name: "hidden", Address: at, Users: &[]string{"anna"}},
 	}
 	if ps := model.Validate(first); len(ps) > 0 {
@@ -301,7 +314,7 @@ func TestThePageShowsWhatIsYours(t *testing.T) {
 	for _, a := range p.Apps {
 		got = append(got, string(a.Kind)+" "+a.Label+" "+a.Link)
 	}
-	if want := []string{"vnc desk ", "website Files https://nas.vpn.example.com/home", "ssh web "}; p.Title != "Example" || p.User != "anna" || !slices.Equal(got, want) {
+	if want := []string{"rdp ancient ", "vnc desk ", "website Files https://nas.vpn.example.com/home", "rdp linux ", "rdp linux-too ", "rdp office ", "ssh web "}; p.Title != "Example" || p.User != "anna" || !slices.Equal(got, want) {
 		t.Errorf("%+v", p)
 	}
 	if strings.Contains(body, "192.168.77.2") {
@@ -310,7 +323,10 @@ func TestThePageShowsWhatIsYours(t *testing.T) {
 	if !strings.Contains(head.Get("Content-Security-Policy"), "default-src 'none'") || head.Get("Cache-Control") != "no-store" {
 		t.Errorf("headers: %v", head)
 	}
-	for _, token := range []string{bert, "", "made up"} {
+	if status, body, _ := w.get("/api/page", bert); status != 200 || strings.Contains(body, "web") {
+		t.Errorf("bert: %d %s", status, body)
+	}
+	for _, token := range []string{"", "made up"} {
 		if status, body, _ := w.get("/api/page", token); status != 403 || strings.Contains(body, "apps") {
 			t.Errorf("%q: %d %s", token, status, body)
 		}
@@ -320,7 +336,7 @@ func TestThePageShowsWhatIsYours(t *testing.T) {
 			t.Errorf("%s: %d", path, status)
 		}
 	}
-	if s := w.b.Status(); !s.Enabled || len(s.Users) != 1 || s.Users[0].User != "anna" || s.Users[0].Apps != 3 || *s.Address != "https://vpn.example.com" {
+	if s := w.b.Status(); !s.Enabled || len(s.Users) != 2 || s.Users[1].User != "anna" || s.Users[1].Apps != 7 || *s.Address != "https://vpn.example.com" {
 		t.Errorf("status: %+v", s)
 	}
 }
@@ -333,7 +349,7 @@ func TestTerminalsAndScreens(t *testing.T) {
 	if _, err := w.dial("/api/ssh?name=web", anna, "https://nas.vpn.example.com"); err == nil {
 		t.Error("a page of another site opens a terminal")
 	}
-	for path, token := range map[string]string{"/api/ssh?name=web": bert, "/api/ssh?name=hidden": anna, "/api/vnc?name=nas": anna, "/api/vnc?name=desk": "made up"} {
+	for path, token := range map[string]string{"/api/ssh?name=web": bert, "/api/ssh?name=hidden": anna, "/api/vnc?name=nas": anna, "/api/files?name=nas": anna, "/api/files?name=plain": bert, "/api/rdp?name=desk": anna, "/api/vnc?name=office": anna, "/api/vnc?name=desk": "made up"} {
 		c, err := w.dial(path, token, "")
 		if err != nil {
 			t.Fatal(err)

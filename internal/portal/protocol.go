@@ -20,7 +20,10 @@ type Kind string
 const (
 	Website Kind = "website"
 	VNC     Kind = "vnc"
+	RDP     Kind = "rdp"
 	SSH     Kind = "ssh"
+	// Files are those of a server with SSH. It is not an app of its own on the page.
+	Files Kind = "files"
 )
 
 // Visitor asks /page what somebody sees.
@@ -42,10 +45,11 @@ type App struct {
 	Name        string `json:"name"`
 	Label       string `json:"label"`
 	Description string `json:"description,omitempty"`
-	Link        string `json:"link,omitempty"` // of a website
+	Link        string `json:"link,omitempty"`  // of a website
+	Files       bool   `json:"files,omitempty"` // whether files can be copied too
 }
 
-// Open asks /open to let somebody use a terminal or screen.
+// Open asks /open to let somebody use a terminal, files or a screen.
 type Open struct {
 	Token string `json:"token"`
 	Kind  Kind   `json:"kind"`
@@ -58,6 +62,8 @@ type Way struct {
 	User    string          `json:"user"`
 	SSH     bastion.Welcome `json:"ssh"`
 	To      string          `json:"to,omitempty"` // host and port of a screen
+	// WithoutNLA lets RDP go on with a computer that has no network level authentication.
+	WithoutNLA bool `json:"withoutNla,omitempty"`
 }
 
 // Session is an open terminal or screen.

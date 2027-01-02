@@ -4413,6 +4413,7 @@ func (e PortKind) Valid() bool {
 
 // Defines values for PortalAppKind.
 const (
+	PortalAppKindRdp     PortalAppKind = "rdp"
 	PortalAppKindVnc     PortalAppKind = "vnc"
 	PortalAppKindWebsite PortalAppKind = "website"
 )
@@ -4420,6 +4421,8 @@ const (
 // Valid indicates whether the value is a known member of the PortalAppKind enum.
 func (e PortalAppKind) Valid() bool {
 	switch e {
+	case PortalAppKindRdp:
+		return true
 	case PortalAppKindVnc:
 		return true
 	case PortalAppKindWebsite:
@@ -4452,13 +4455,19 @@ func (e PortalAppServerTls) Valid() bool {
 
 // Defines values for PortalSessionKind.
 const (
-	PortalSessionKindSsh PortalSessionKind = "ssh"
-	PortalSessionKindVnc PortalSessionKind = "vnc"
+	PortalSessionKindFiles PortalSessionKind = "files"
+	PortalSessionKindRdp   PortalSessionKind = "rdp"
+	PortalSessionKindSsh   PortalSessionKind = "ssh"
+	PortalSessionKindVnc   PortalSessionKind = "vnc"
 )
 
 // Valid indicates whether the value is a known member of the PortalSessionKind enum.
 func (e PortalSessionKind) Valid() bool {
 	switch e {
+	case PortalSessionKindFiles:
+		return true
+	case PortalSessionKindRdp:
+		return true
 	case PortalSessionKindSsh:
 		return true
 	case PortalSessionKindVnc:
@@ -14628,10 +14637,13 @@ type PortalApp struct {
 	// Disabled Take it off the portal without deleting it
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// Files RDP - offer to copy files between the computer and the browser of the user
+	Files *bool `json:"files,omitempty"`
+
 	// HostName Website - name it has on the portal. Empty means its own name in front of that of the portal, such as nas.vpn.example.com
 	HostName *string `json:"hostName,omitempty"`
 
-	// Kind Website opens a web server under a name of its own. VNC shows the screen of a computer. Empty means website
+	// Kind Website opens a web server under a name of its own. VNC and RDP show the screen of a computer, and RDP is the one of Windows. Empty means website
 	Kind *PortalAppKind `json:"kind,omitempty"`
 
 	// Label What users see. Empty means the name
@@ -14643,7 +14655,7 @@ type PortalApp struct {
 	// Path Website - page to open first, such as /admin. Users can go to the other pages too
 	Path *string `json:"path,omitempty"`
 
-	// Port Port of the server. Empty means 80 for a website, 443 for one with https and 5900 for VNC
+	// Port Port of the server. Empty means 80 for a website, 443 for one with https, 5900 for VNC and 3389 for RDP
 	Port *int `json:"port,omitempty"`
 
 	// ServerTls Website - whether the server itself uses https. Verify only accepts a certificate of a public authority for its host name, no-verify accepts any. Empty means none
@@ -14656,9 +14668,13 @@ type PortalApp struct {
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
 	// Leave it out for a new entry.
 	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// WithoutNla RDP - also connect to a computer without network level authentication, such as xrdp on Linux. Such a
+	// computer cannot prove who it is before it gets the password
+	WithoutNla *bool `json:"withoutNla,omitempty"`
 }
 
-// PortalAppKind Website opens a web server under a name of its own. VNC shows the screen of a computer. Empty means website
+// PortalAppKind Website opens a web server under a name of its own. VNC and RDP show the screen of a computer, and RDP is the one of Windows. Empty means website
 type PortalAppKind string
 
 // PortalAppServerTls Website - whether the server itself uses https. Verify only accepts a certificate of a public authority for its host name, no-verify accepts any. Empty means none
@@ -17130,6 +17146,9 @@ type SshServer struct {
 
 	// Portal Also offer this server on the SSL VPN portal, as a terminal in the browser. This works without the bastion
 	Portal *bool `json:"portal,omitempty"`
+
+	// PortalFiles On the SSL VPN portal, also let these users upload, download, rename and delete files of this server with SFTP
+	PortalFiles *bool `json:"portalFiles,omitempty"`
 
 	// Record Record what appears on the screen. Commands without a screen are recorded up to 1 MB. The contents of files are not
 	Record *bool `json:"record,omitempty"`

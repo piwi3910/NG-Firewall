@@ -5574,7 +5574,7 @@ export interface components {
             user: string;
             app: string;
             /** @enum {string} */
-            kind: "ssh" | "vnc";
+            kind: "ssh" | "files" | "vnc" | "rdp";
             /** Format: date-time */
             started: string;
         };
@@ -8522,16 +8522,16 @@ export interface components {
             /** @description Take it off the portal without deleting it */
             disabled?: boolean;
             /**
-             * @description Website opens a web server under a name of its own. VNC shows the screen of a computer. Empty means website
+             * @description Website opens a web server under a name of its own. VNC and RDP show the screen of a computer, and RDP is the one of Windows. Empty means website
              * @enum {string}
              */
-            kind?: "website" | "vnc";
+            kind?: "website" | "vnc" | "rdp";
             /**
              * @description Host name or IP address of the inside server
              * @default
              */
             address: string;
-            /** @description Port of the server. Empty means 80 for a website, 443 for one with https and 5900 for VNC */
+            /** @description Port of the server. Empty means 80 for a website, 443 for one with https, 5900 for VNC and 3389 for RDP */
             port?: number;
             /** @description Users and groups that see and open it. Empty means nobody */
             users?: string[];
@@ -8544,6 +8544,13 @@ export interface components {
             serverTls?: "none" | "verify" | "no-verify";
             /** @description Website - page to open first, such as /admin. Users can go to the other pages too */
             path?: string;
+            /** @description RDP - offer to copy files between the computer and the browser of the user */
+            files?: boolean;
+            /**
+             * @description RDP - also connect to a computer without network level authentication, such as xrdp on Linux. Such a
+             *     computer cannot prove who it is before it gets the password
+             */
+            withoutNla?: boolean;
         };
         /**
          * @description One address on this firewall for programs that use AI services, such as Claude Code or your
@@ -8902,6 +8909,8 @@ export interface components {
             record?: boolean;
             /** @description Also offer this server on the SSL VPN portal, as a terminal in the browser. This works without the bastion */
             portal?: boolean;
+            /** @description On the SSL VPN portal, also let these users upload, download, rename and delete files of this server with SFTP */
+            portalFiles?: boolean;
             /**
              * @description Sign in to the server with an SSH certificate that is made for each connection, ends after a few
              *     minutes and names the user. The server has to trust the certificate authority of the bastion

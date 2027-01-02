@@ -22,6 +22,7 @@ const settings: Field[] = [
 ];
 
 const website = (i: Record<string, unknown>) => (i.kind ?? "website") === "website";
+const rdp = (i: Record<string, unknown>) => i.kind === "rdp";
 const appFields: Field[] = [
   nameField,
   { key: "label", label: "Label", placeholder: "the name", help: texts.label },
@@ -31,10 +32,13 @@ const appFields: Field[] = [
     label: "Type", help: texts.kind,
     type: "choice",
     none: "Web application",
-    options: () => [{ value: "vnc", label: "Remote desktop (VNC)" }],
+    options: () => [
+      { value: "rdp", label: "Remote desktop (RDP)" },
+      { value: "vnc", label: "Remote desktop (VNC)" },
+    ],
   },
   { key: "address", label: "Address", net: {}, options: fixedObjects, help: texts.address },
-  { key: "port", label: "Port", help: texts.port2, type: "number", placeholder: "80, 443 with https, 5900 for a screen" },
+  { key: "port", label: "Port", help: texts.port2, type: "number", placeholder: "80, 443 with https, 3389 for RDP, 5900 for VNC" },
   { key: "users", label: "Allowed users", type: "list", only: true, options: people, help: texts.users },
   {
     key: "serverTls",
@@ -49,6 +53,8 @@ const appFields: Field[] = [
   },
   { key: "hostName", label: "Portal hostname of the application", placeholder: "nas.vpn.example.com", show: website, more: true, help: texts.hostName2 },
   { key: "path", label: "Start path", help: texts.path, placeholder: "/", show: website, more: true },
+  { key: "files", label: "Allow file transfer", type: "check", show: rdp, help: texts.files },
+  { key: "withoutNla", label: "Allow computers without NLA", type: "check", show: rdp, more: true, help: texts.withoutNla },
   { key: "disabled", label: "Disabled", help: texts.disabled, type: "check" },
 ];
 
@@ -66,7 +72,7 @@ function Live() {
         <p className="px-4 py-4 text-sm text-soft">
           Portal URL: <a className="text-link" href={address} target="_blank" rel="noreferrer">{address}</a>
         </p>
-        <Table sorts head={["User", "From", "Since", "May open", "SSH and VNC sessions", ""]} empty="Nobody is signed in.">
+        <Table sorts head={["User", "From", "Since", "May open", "Terminals, files and screens", ""]} empty="Nobody is signed in.">
           {users.map((u) => (
             <tr key={u.user + u.since}>
               <Cell>
@@ -125,7 +131,7 @@ export function SslVpn() {
         fresh={() => ({ name: "", address: "" })}
         columns={[
           nameColumn,
-          { head: "Type", cell: (i) => (website(i) ? "Website" : "VNC") },
+          { head: "Type", cell: (i) => (website(i) ? "Website" : String(i.kind).toUpperCase()) },
           { head: "Address", cell: (i) => <span className="font-mono">{`${i.address}${i.port ? ` port ${i.port}` : ""}`}</span> },
           { head: "Users", cell: (i) => <Words of={i.users} any="nobody" /> },
         ]}

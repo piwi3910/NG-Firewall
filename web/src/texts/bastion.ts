@@ -38,6 +38,7 @@ export const texts = {
       "\n" +
       "Tell the users about it, as the law may require that. Administrators can watch a session while it goes on, and play recordings later, which the audit log notes.",
   },
+  portalFiles: { doc: "ssl-vpn#files", text: "Users can also browse the server on the portal and upload, download, rename and delete files, with the rights of the remote account. It uses SFTP, and the log names each file." },
   portal: { doc: "ssl-vpn#what-can-be-on-it", text: "Also publishes the server as a terminal on the SSL VPN portal, for the same users. This works while the bastion itself is off." },
   tunnel: { doc: "ssh-bastion", text: "Allows users to pass through to the server with `ssh -J ann@fw:2222 root@nas`. The SSH session is then end-to-end encrypted: they need credentials for the server themselves, and the session cannot be recorded or inspected." },
   during: { doc: "ssh-bastion#only-at-certain-times", text: "Users reach this server only during one of these time ranges. Open sessions end with it. Empty means always." },

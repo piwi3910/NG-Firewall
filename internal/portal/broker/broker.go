@@ -95,15 +95,18 @@ func apps(c model.Config, p visitors.Person) []portal.App {
 		if !model.IsAnyOf(c, model.List(a.Users), p.User, p.Groups) {
 			continue
 		}
-		x := portal.App{Kind: portal.VNC, Name: a.Name, Label: model.Str(a.Label), Description: model.Str(a.Description)}
-		if model.AppKind(a) == api.PortalAppKindWebsite {
+		x := portal.App{Kind: portal.VNC, Name: a.Name, Label: model.Str(a.Label), Description: model.Str(a.Description), Files: model.Bool(a.Files)}
+		switch model.AppKind(a) {
+		case api.PortalAppKindRdp:
+			x.Kind = portal.RDP
+		case api.PortalAppKindWebsite:
 			x.Kind, x.Link = portal.Website, link(model.AppHost(c, a), *set.Port, model.Str(a.Path))
 		}
 		out = append(out, x)
 	}
 	for _, s := range model.PortalSSH(c) {
 		if ssh.MayOnPortal(c, s.Name, p.User, p.Groups) {
-			out = append(out, portal.App{Kind: portal.SSH, Name: s.Name, Description: model.Str(s.Description)})
+			out = append(out, portal.App{Kind: portal.SSH, Name: s.Name, Description: model.Str(s.Description), Files: model.Bool(s.PortalFiles)})
 		}
 	}
 	for _, s := range model.ForVisitors(c) {
@@ -145,7 +148,9 @@ func (b *Broker) page(q portal.Visitor) (portal.Page, error) {
 
 // find returns the app that somebody wants, if they may.
 func find(c model.Config, p visitors.Person, kind portal.Kind, name string) bool {
-	return slices.ContainsFunc(apps(c, p), func(a portal.App) bool { return a.Kind == kind && a.Name == name })
+	return kind != portal.Website && slices.ContainsFunc(apps(c, p), func(a portal.App) bool {
+		return a.Name == name && (a.Kind == kind || kind == portal.Files && a.Kind == portal.SSH && a.Files)
+	})
 }
 
 func (b *Broker) open(q portal.Open) (portal.Way, error) {
@@ -155,19 +160,19 @@ func (b *Broker) open(q portal.Open) (portal.Way, error) {
 	}
 	way := portal.Way{Address: p.Address, User: p.User}
 	// The same answer for what does not exist, so that nobody can find out.
-	if q.Kind != portal.SSH && q.Kind != portal.VNC || !find(c, p, q.Kind, q.Name) {
+	if !find(c, p, q.Kind, q.Name) {
 		err := refuse("there is no such app for you here")
 		b.Record(p.User, p.Address, "Open an app on the SSL VPN portal", bastion.Clean(q.Name), err)
 		return portal.Way{}, err
 	}
-	if q.Kind == portal.SSH {
+	if q.Kind == portal.SSH || q.Kind == portal.Files {
 		// The broker of the bastion writes the record, as soon as it says where to go.
 		way.SSH = b.SSH.Admit(auth.Login{User: p.User, Provider: p.Provider, Groups: p.Groups}, p.Address, q.Name)
 		return way, nil
 	}
 	for _, a := range model.PortalApps(c) {
 		if a.Name == q.Name {
-			way.To = b.address(c, a)
+			way.To, way.WithoutNLA = b.address(c, a), model.Bool(a.WithoutNla)
 		}
 	}
 	var err error
@@ -199,7 +204,7 @@ func (b *Broker) report(q portal.Report) (portal.Orders, error) {
 	b.mu.Lock()
 	var gone []portal.Session
 	for _, s := range b.sessions {
-		if s.Kind == portal.VNC && !slices.ContainsFunc(q.Sessions, func(n portal.Session) bool { return n.ID == s.ID }) {
+		if (s.Kind == portal.VNC || s.Kind == portal.RDP) && !slices.ContainsFunc(q.Sessions, func(n portal.Session) bool { return n.ID == s.ID }) {
 			gone = append(gone, s)
 		}
 	}

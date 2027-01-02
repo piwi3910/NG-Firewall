@@ -182,7 +182,8 @@ const special = {
     const apps = [
       { kind: "website", name: "nas", label: "Files", description: "Documents of all teams", link: "https://nas.vpn.example.com/" },
       { kind: "vnc", name: "office-pc", label: "Office PC", description: "The computer next to the printer" },
-      { kind: "ssh", name: "web", label: "web", description: "Web server" },
+      { kind: "rdp", name: "reception", label: "Reception", description: "Windows computer at the door" },
+      { kind: "ssh", name: "web", label: "web", description: "Web server", files: true },
       { kind: "website", name: "wiki", label: "Wiki", description: "wiki.example.com", link: "https://wiki.example.com/" },
     ];
     await page.route("https://vpn.example.com/**", (route) => {
@@ -194,6 +195,26 @@ const special = {
     await page.goto("https://vpn.example.com/");
     await page.getByText("Office PC").waitFor();
     await page.waitForLoadState("networkidle");
+    await page.screenshot({ path: file });
+  },
+  /** The files of a server on that portal. */
+  async _files(file) {
+    await page.route("https://vpn.example.com/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/page") return route.fulfill({ json: { title: "Example Company", user: "ann", until: new Date(Date.now() + 9 * 3600e3).toISOString(), apps: [{ kind: "ssh", name: "web", label: "web", files: true }] } });
+      const old = (days) => new Date(Date.now() - days * 24 * 3600e3).toISOString();
+      const entries = [
+        { name: "html", folder: true, size: 0, changed: old(2) }, { name: "logs", folder: true, size: 0, changed: old(0) },
+        { name: "backup.tar.gz", size: 48_210_332, changed: old(1) }, { name: "prices.csv", size: 18_420, changed: old(6) }, { name: "readme.txt", size: 812, changed: old(40) },
+      ];
+      if (path.startsWith("/api/files/")) return route.fulfill({ json: { path: "/var/www", entries } });
+      return route.fulfill({ path: join(`${web}-portal`, path === "/" ? "index.html" : path) });
+    });
+    await page.routeWebSocket("wss://vpn.example.com/**", (ws) => ws.url().includes("/api/files") && ws.send(JSON.stringify({ key: "k", home: "/var/www" })));
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await page.goto("https://vpn.example.com/#ssh/web");
+    await page.getByRole("button", { name: "Files" }).click();
+    await page.getByText("prices.csv").waitFor();
     await page.screenshot({ path: file });
   },
   /** A recording of an SSH session, some seconds after it began. */

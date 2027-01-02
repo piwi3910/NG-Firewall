@@ -448,6 +448,11 @@ func find(c model.Config, q bastion.Connect) (api.SshServer, bool) {
 	return api.SshServer{}, false
 }
 
+// onPortal reports whether the SSL VPN portal has this kind of session with a server.
+func onPortal(s api.SshServer, kind api.SshSessionKind) bool {
+	return kind == api.SshSessionKindShell || kind == api.SshSessionKindFiles && model.Bool(s.PortalFiles)
+}
+
 func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 	none := bastion.Target{}
 	t, err := b.visitor(q.Ticket)
@@ -463,7 +468,7 @@ func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 	// The same answer for both, so that nobody can find out what exists.
 	if ok && t.entitled(c, s) && !inTime(c, s) {
 		err = refuse("the server %s is not open to you at this time", s.Name)
-	} else if !ok || !t.may(c, s) || t.server != "" && q.Kind != api.SshSessionKindShell {
+	} else if !ok || !t.may(c, s) || t.server != "" && !onPortal(s, q.Kind) {
 		err = refuse("there is no server %s for you here", strconv.Quote(q.Server))
 	} else if q.Kind == api.SshSessionKindTunnel && !model.Bool(s.Tunnel) {
 		err = refuse("the server %s cannot be reached with ssh -J. Use %s+%s in front of the address of the firewall", s.Name, t.login.User, s.Name)

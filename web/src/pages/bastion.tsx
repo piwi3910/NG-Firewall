@@ -38,6 +38,7 @@ const serverFields: Field[] = [
   { key: "approval", label: "Require session approval", type: "check", show: (i) => !i.tunnel, help: texts.approval },
   { key: "record", label: "Session recording", type: "check", show: (i) => !i.tunnel, help: texts.record },
   { key: "portal", label: "Publish on the SSL VPN portal", type: "check", help: texts.portal },
+  { key: "portalFiles", label: "Allow file transfer on the SSL VPN portal", type: "check", show: (i) => !!i.portal, help: texts.portalFiles },
   { key: "tunnel", label: "Allow ProxyJump (ssh -J)", type: "check", show: (i) => !i.record && !i.approval, help: texts.tunnel },
   { key: "disabled", label: "Disabled", help: texts.disabled, type: "check" },
 ];

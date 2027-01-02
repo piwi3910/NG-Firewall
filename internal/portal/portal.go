@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/pkg/sftp"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/bastion"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
@@ -45,6 +46,10 @@ type Service struct {
 type session struct {
 	Session
 	end context.CancelCauseFunc
+	// key is what the page names files with that it opened. The client is there once
+	// the server is.
+	key   string
+	files *sftp.Client
 }
 
 // New returns a service that asks the control service on two sockets: its own, and
@@ -84,8 +89,9 @@ func (s *Service) Serve(ctx context.Context, l net.Listener) error {
 	return nil
 }
 
-// policy lets the page load only its own files, and show pictures that it makes.
-const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+// policy lets the page load only its own files, and show pictures that it makes. The
+// program for RDP is WebAssembly.
+const policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 
 // Handler answers everything on the name of the portal but the sign-in.
 func (s *Service) Handler() http.Handler {
@@ -93,6 +99,12 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/page", s.page)
 	mux.HandleFunc("GET /api/ssh", s.open(SSH))
 	mux.HandleFunc("GET /api/vnc", s.open(VNC))
+	mux.HandleFunc("GET /api/rdp", s.open(RDP))
+	mux.HandleFunc("GET /api/files", s.open(Files))
+	mux.HandleFunc("GET /api/files/{key}", s.withFiles(list))
+	mux.HandleFunc("POST /api/files/{key}", s.withFiles(change))
+	mux.HandleFunc("GET /api/files/{key}/content", s.withFiles(download))
+	mux.HandleFunc("PUT /api/files/{key}/content", s.withFiles(upload))
 	mux.HandleFunc("/api/", http.NotFound)
 	files := http.FileServerFS(s.web)
 	mux.HandleFunc("GET /assets/", func(w http.ResponseWriter, r *http.Request) {
@@ -193,9 +205,14 @@ func (s *Service) open(kind Kind) http.HandlerFunc {
 		}
 		defer s.finish(x)
 		go alive(ctx, conn, cancel)
-		if kind == SSH {
+		switch kind {
+		case SSH:
 			err = s.terminal(ctx, r.Context(), conn, way, q.Name)
-		} else {
+		case Files:
+			err = s.files(ctx, r.Context(), conn, way, x)
+		case RDP:
+			err = s.desktop(ctx, r.Context(), conn, way)
+		default:
 			err = s.screen(ctx, r.Context(), conn, way)
 		}
 		var why *bastion.Refusal
@@ -382,7 +399,11 @@ func (s *Service) screen(ctx, whole context.Context, conn *websocket.Conn, way W
 	}
 	defer up.Close()
 	context.AfterFunc(ctx, func() { _ = up.Close() })
-	down := websocket.NetConn(whole, conn, websocket.MessageBinary)
+	return pass(ctx, up, websocket.NetConn(whole, conn, websocket.MessageBinary))
+}
+
+// pass connects two sides until one ends.
+func pass(ctx context.Context, up, down net.Conn) error {
 	done := make(chan struct{}, 2)
 	for _, x := range [][2]net.Conn{{up, down}, {down, up}} {
 		go func() {
