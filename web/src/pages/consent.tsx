@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { type Config, home, take, useAction, useSession } from "../api";
-import { type Field, Input, type Item } from "../form";
+import { type Field, Input, type Item, useNaming } from "../form";
 import { Lines } from "../lines";
 import { Button, Notice, PageHead } from "../ui";
 import { careful, limits, limitsOf, useApi } from "./apikeys";
@@ -34,9 +34,11 @@ export function Consent() {
   const allow = useAction(() =>
     take(home.POST("/authorizations", { body: { clientId, redirectUri, codeChallenge, state: get("state"), resource: get("resource"), name: name.trim(), days: (item.days as number | undefined) || undefined, ...limitsOf(item) } })),
   );
-  const proposed = (who.data?.name ?? "").toLowerCase().replace(/[^a-z0-9.-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 40) || "agent";
-  const name = String(item.name || proposed);
-  const fields: Field[] = [{ key: "name", label: "API key name", placeholder: proposed, help: texts.consentName }, ...limits(sections)];
+  const naming = useNaming({ of: "users.tokens", config });
+  const client = who.data?.name ?? "agent";
+  const name = naming.name({ ...item, client });
+  const fields: Field[] = [{ key: "name", label: "API key name", help: texts.consentName }, ...limits(sections)];
+  const input = (f: Field, item: Item) => <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem((i) => ({ ...i, [f.key]: v }))} />;
   const wrong = get("response_type") !== "code" ? "The client has to ask for a code" : get("code_challenge_method") !== "S256" || !codeChallenge ? "The client has to use PKCE with S256" : who.error?.message;
   const c = who.data;
   const deny = () => {
@@ -69,7 +71,7 @@ export function Consent() {
             <dd><code>{c.redirectHost}</code>{c.local && ", a program on this computer"}</dd>
           </dl>
           <Notice tone="warn">Continue only if you just started this from {c.name} yourself.</Notice>
-          <Lines fields={fields}>{(f) => <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem((i) => ({ ...i, [f.key]: v }))} />}</Lines>
+          <Lines fields={fields}>{(f) => (f.key === "name" ? naming.wrap(f, { ...item, client }, input) : input(f, item))}</Lines>
           <div className="flex justify-end gap-2 border-t border-line pt-4">
             <Button onClick={deny}>Deny</Button>
             <Button look="main" type="submit" disabled={allow.isPending}>Allow</Button>

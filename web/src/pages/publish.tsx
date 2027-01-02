@@ -103,7 +103,7 @@ const poolFields = (servicesOf: (i: Item) => { name: string; namespace?: string;
   ] satisfies Field[]),
   ...[
     {
-      key: "servers", label: "Backend servers", type: "items" as const, help: "Servers that share the traffic, each with a weight, connection limit and admin state of its own. An address object or a hostname can stand for several servers.", show: (i: Item) => !i.source, fresh: { name: "", address: "", port: 80 }, entry: "server",
+      key: "servers", label: "Backend servers", type: "items" as const, help: "Servers that share the traffic, each with a weight, connection limit and admin state of its own. An address object or a hostname can stand for several servers.", show: (i: Item) => !i.source, fresh: { name: "", address: "", port: 80 }, of: "serverPools.servers",
       fields: [
         { key: "name", label: "Name", help: "Name of the server in the live status, the logs and the health check alerts, unique within this load balancer. Example: `web1`." },
         {
