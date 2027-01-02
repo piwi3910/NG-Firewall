@@ -121,9 +121,11 @@ func (c *CLI) edit(ctx context.Context, change func(conf.Tree) error) error {
 	if err != nil {
 		return err
 	}
+	before := model.WeakIn(t)
 	if err := change(t); err != nil {
 		return err
 	}
+	after := model.WeakIn(t)
 	cfg, err := conf.FromTree(t)
 	if err != nil {
 		return err
@@ -134,8 +136,17 @@ func (c *CLI) edit(ctx context.Context, change func(conf.Tree) error) error {
 		return err
 	}
 	c.along(model.Diff(cfg, d.Config))
-	before := *c.draft
-	return errors.Join(c.keep(d), c.sayData(ctx, newly(before, d)))
+	for _, w := range after {
+		if !slices.ContainsFunc(before, func(b model.Weakness) bool { return b.ID() == w.ID() && b.Says == w.Says }) {
+			word := "Warning"
+			if w.Note {
+				word = "Note"
+			}
+			fmt.Fprintf(c.Out, "%s: %s. %s\n", word, w.Title(), w.Better)
+		}
+	}
+	earlier := *c.draft
+	return errors.Join(c.keep(d), c.sayData(ctx, newly(earlier, d)))
 }
 
 // along shows what the firewall changed itself, because a container or virtual machine

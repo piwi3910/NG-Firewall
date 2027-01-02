@@ -67,6 +67,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/server"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/servicelog"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/strong"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/system"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/telemetry"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/threats"
@@ -415,7 +416,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
-	https, err := tls.Listen("tcp", o.listen, &tls.Config{
+	https, err := tls.Listen("tcp", o.listen, strong.Server(&tls.Config{
 		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 			if c := certificates.Web(); c != nil {
 				return c, nil
@@ -423,8 +424,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 			return own.Load(), nil
 		},
 		GetConfigForClient: proofs.Config,
-		MinVersion:         tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"},
-	})
+		NextProtos:         []string{"h2", "http/1.1"},
+	}))
 	if err != nil {
 		return err
 	}
