@@ -9,6 +9,7 @@ import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
 import { Button, Cell, Choice, duration, Notice, Panel, Table, Tag, when } from "../ui";
 import { disabledField, names } from "./collections";
+import { texts } from "../texts/lines";
 
 type Test = components["schemas"]["SpeedTest"];
 
@@ -16,9 +17,9 @@ const speed = (v?: number) => (v ? `${v >= 100 ? Math.round(v) : v} Mbit/s` : "�
 const wait = (v?: number) => (v === undefined ? "—" : `${v >= 10 ? Math.round(v) : v} ms`);
 
 const fields: Field[] = [
-  { key: "interface", label: "WAN interface", type: "choice", options: names("interfaces") },
-  { key: "downloadMbit", label: "Contracted download bandwidth (Mbit/s)", type: "number", help: "What the provider promises. Without it, nobody is told when the line is slow" },
-  { key: "uploadMbit", label: "Contracted upload bandwidth (Mbit/s)", type: "number" },
+  { key: "interface", label: "WAN interface", help: texts.interface, type: "choice", options: names("interfaces") },
+  { key: "downloadMbit", label: "Contracted download bandwidth (Mbit/s)", type: "number", help: texts.downloadMbit },
+  { key: "uploadMbit", label: "Contracted upload bandwidth (Mbit/s)", help: texts.uploadMbit, type: "number" },
   {
     key: "test", label: "Test schedule", type: "choice",
     options: () => [
@@ -27,13 +28,13 @@ const fields: Field[] = [
       { value: "hourly", label: "Every hour" },
       { value: "never", label: "Manual only" },
     ],
-    help: "A test fills the line for about 20 seconds. On 1 Gbit/s it moves about 1 GB, so test a mobile connection rarely",
+    help: texts.test,
   },
-  { key: "time", label: "Start time", placeholder: "04:30", help: "Empty means a time in the night", show: (i) => i.test !== "never" && !(i.during as string[] | undefined)?.length },
-  { key: "during", label: "Or schedule", type: "list", only: true, options: timeRanges, any: "None", show: (i) => i.test !== "never" && !i.time, help: "When one begins, and then as often as chosen while it lasts" },
-  { key: "alertBelowPercent", label: "Alert threshold (% of contract)", type: "number", placeholder: "70", more: true, help: "Two tests in a row must be slower" },
-  { key: "server", label: "LibreSpeed server URL", placeholder: "https://speed.example.com", more: true, help: "Empty means Cloudflare" },
-  { key: "ping", label: "Latency target", placeholder: "9.9.9.9", more: true, help: "Asked every 10 seconds. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer" },
+  { key: "time", label: "Start time", placeholder: "04:30", help: texts.time, show: (i) => i.test !== "never" && !(i.during as string[] | undefined)?.length },
+  { key: "during", label: "Or schedule", type: "list", only: true, options: timeRanges, any: "None", show: (i) => i.test !== "never" && !i.time, help: texts.during },
+  { key: "alertBelowPercent", label: "Alert threshold (% of contract)", type: "number", placeholder: "70", more: true, help: texts.alertBelowPercent },
+  { key: "server", label: "LibreSpeed server URL", placeholder: "https://speed.example.com", more: true, help: texts.server },
+  { key: "ping", label: "Latency target", placeholder: "9.9.9.9", more: true, help: texts.ping },
   disabledField,
 ];
 
@@ -141,7 +142,7 @@ const limits = (
     noun="WAN interface"
     keyField="interface"
     title="Bufferbloat control (SQM)"
-    about="Holds the line just below its real speed, so calls stay smooth during downloads. Priorities in policies need this."
+    about={texts.bufferbloatControlSqm}
     empty="No connection is held below its speed."
     fresh={() => ({ interface: "" })}
     columns={[
@@ -150,10 +151,10 @@ const limits = (
       { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
     ]}
     fields={[
-      { key: "interface", label: "WAN interface", type: "choice", options: names("interfaces"), help: "It does not use the fast path then, so a fast line needs more processor power" },
-      { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", help: "Use 90 to 95 percent of what the line reaches" },
-      { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", help: "Use 90 to 95 percent of what the line reaches" },
-      { key: "overhead", label: "Per-packet overhead (bytes)", type: "number", placeholder: "44", help: "What the line adds to each packet. 44 is safe for all common lines" },
+      { key: "interface", label: "WAN interface", type: "choice", options: names("interfaces"), help: texts.interface2 },
+      { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", help: texts.downloadMbit2 },
+      { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", help: texts.uploadMbit2 },
+      { key: "overhead", label: "Per-packet overhead (bytes)", type: "number", placeholder: "44", help: texts.overhead },
       disabledField,
     ]}
   />
@@ -179,7 +180,7 @@ export function InternetLines() {
       noun="WAN interface"
       keyField="interface"
       title="Speedtest"
-      about="Speed, delay and outages of your internet lines."
+      about={texts.speedtest}
       empty="No line is measured yet. Add your internet connection."
       fresh={() => ({ interface: "", test: "daily" })}
       columns={[

@@ -1,0 +1,30 @@
+import type { Topic } from "../help";
+
+/** Help behind the question marks of pages/switches.tsx. */
+export const texts = {
+  networkIntegrations: { doc: "switches", text: "Integrations with switches, access points and controllers of other vendors. The firewall reads ports, neighbors and clients for the network map, and can create VLANs and networks where the vendor allows it." },
+  type: { doc: "switches#connect-a-controller", text: "Vendor and type of the API. UniFi, Omada, Meraki, Nebula, Aruba and RUCKUS are controllers with all their devices. MikroTik, OpenWrt, SONiC and SNMP devices are added one by one. Aruba, RUCKUS and SNMP are read-only." },
+  address: { doc: "switches#connect-a-controller", text: "Hostname or IP address of the management interface, such as `192.168.1.5`. Add the port if it is not the default, such as `192.168.1.5:8443`." },
+  address2: { doc: "switches#connect-a-controller", text: "Hostname of the API, only for regions with a separate one, such as `api.meraki.cn`. Empty uses the default." },
+  address3: { doc: "switches#connect-a-controller", text: "API gateway of your region in HPE Aruba Networking Central, such as `de1.api.central.arubanetworks.com`." },
+  address4: { doc: "switches#connect-a-controller", text: "API host of your region in RUCKUS One: `api.ruckus.cloud` for North America, or for example `api.eu.ruckus.cloud`." },
+  key: { doc: "switches#connect-a-controller", text: "API key from the controller, created by an administrator of the site. It is enough on current UniFi consoles. It is stored encrypted and not shown again." },
+  username: { doc: "switches#connect-a-controller", text: "Local administrator account without MFA. Only if the controller has no API keys, or if the check asks for one." },
+  username2: { doc: "switches#connect-a-controller", text: "Local account with write permission and without MFA. A separate account for the firewall makes its changes visible in the log of the device." },
+  password: { doc: "switches#connect-a-controller", text: "Password of the account. It is stored encrypted and not shown again." },
+  username3: { doc: "switches#connect-a-controller", text: "SNMPv3 user with SHA and AES (authPriv). Read access is enough." },
+  password2: { doc: "switches#connect-a-controller", text: "SNMPv3 password. The same one is used for authentication and privacy." },
+  key2: { doc: "switches#connect-a-controller", text: "SNMPv2c community, only for devices without SNMPv3. It crosses the network in plain text, so use a management VLAN." },
+  key3: { doc: "switches#connect-a-controller", text: "API key of Omada, or the client secret if you enter a client ID." },
+  key4: { doc: "switches#connect-a-controller", text: "API key from the cloud dashboard of the vendor. It needs write permission to create VLANs." },
+  clientId: { doc: "switches#connect-a-controller", text: "Client ID of an Omada application in client credentials mode. Empty if you use an API key." },
+  clientId2: { doc: "switches#connect-a-controller", text: "Client ID of the API credentials that you create in the cloud portal of the vendor." },
+  key5: { doc: "switches#connect-a-controller", text: "Client secret that belongs to the client ID. It is stored encrypted and not shown again." },
+  site: { doc: "switches#connect-a-controller", text: "Tenant ID of RUCKUS One. It is in the URL of the web portal." },
+  site2: { doc: "switches#connect-a-controller", text: "Name of the Meraki network. Empty uses the first one." },
+  site3: { doc: "switches#connect-a-controller", text: "Name of the site on the controller. Empty uses the first one." },
+  certificate: { doc: "switches#connect-a-controller", text: "SHA-256 fingerprint of the TLS certificate (certificate pinning), for a self-signed certificate. The check fills it in once you accept it. Empty requires a valid certificate." },
+  skip: { doc: "switches#what-is-checked", text: "Deviations between the firewall and the controller that you accepted in the check. They stay visible, but are not selected for correction." },
+  onName: { doc: "switches#what-is-checked", text: "Changes on the controller itself. They take effect at once, without a commit, and are not undone by going back to an earlier version." },
+  onThisFirewall: { doc: "switches#what-is-checked", text: "Changes to the configuration of the firewall. They go into the draft and take effect with the next commit." },
+} satisfies Record<string, Topic>;

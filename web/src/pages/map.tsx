@@ -9,6 +9,7 @@ import { arrange, type Branch, plant, type Placed, prune, reached } from "../map
 import { logPage, word } from "../search";
 import { Button, Choice, IconButton, Notice, PageHead, Panel, rate, Tag } from "../ui";
 import { AddToObject, Correct, type Device, keyOf, KindIcon, placeOf, titleOf, useFound, whatOf } from "./found";
+import { texts } from "../texts/map";
 
 type Port = components["schemas"]["MapInterface"];
 type Equipment = components["schemas"]["MapEquipment"];
@@ -490,7 +491,7 @@ export function NetworkMap() {
   const networksOf = (names: string[]) => names.map((i) => networks.find((n) => n.interface === i)).flatMap((n) => (n ? [about(n)] : [])).join(", ");
   return (
     <>
-      <PageHead title="Network map" about="Choose a device to follow its traffic.">
+      <PageHead title="Network map" about={texts.networkMap}>
         <input aria-label="Search the map" type="search" className="field w-64" placeholder="Name, maker or address" value={search} onChange={(e) => setSearch(e.target.value)} />
       </PageHead>
       <div className="mb-3 space-y-2 empty:hidden">

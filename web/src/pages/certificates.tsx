@@ -11,6 +11,7 @@ import { Link } from "react-router";
 import { Button, Cell, Dialog, IconButton, Notice, Panel, Pick, Table, Tag, when } from "../ui";
 import { names } from "./collections";
 import { descriptionField, is, nameColumn, nameField } from "./publish";
+import { texts } from "../texts/certificates";
 
 type Provider = components["schemas"]["DnsProvider"];
 type Account = NonNullable<Config["dnsAccounts"]>[number];
@@ -33,12 +34,12 @@ const authorityOf = (c: Config) => serviceOf(c.acme?.directory);
 type Known = NonNullable<Config["authorities"]>[number];
 const known = (c: Config, type: Known["type"]) => (c.authorities ?? []).filter((a) => a.type === type);
 
-const emailField: Field = { key: "email", label: "Email address", help: "Optional. The authority may write to it about your account" };
-const terms = (directory?: string) => ({
+const emailField: Field = { key: "email", label: "Email address", help: texts.email };
+const terms = () => ({
   key: "acceptTerms",
   label: "I accept the terms of service of the CA",
   type: "check" as const,
-  help: directory ? "They are on its website" : "For Let's Encrypt: letsencrypt.org/repository",
+  help: texts.acceptTerms,
 });
 
 function Authority({ config, onClose }: { config: Config; onClose: () => void }) {
@@ -47,7 +48,7 @@ function Authority({ config, onClose }: { config: Config; onClose: () => void })
   return (
     <Editor
       title="Default CA"
-      fields={acmeFields("After a change, all certificates that name no other authority are requested from there")}
+      fields={acmeFields()}
       initial={acmeIn(now)}
       config={config}
       path={["acme"]}
@@ -60,15 +61,15 @@ function Authority({ config, onClose }: { config: Config; onClose: () => void })
 }
 
 /** The account at an ACME authority. Its address is a choice of its own in the form. */
-function acmeFields(help?: string, show: (i: Item) => boolean = () => true): Field[] {
+function acmeFields(show: (i: Item) => boolean = () => true): Field[] {
   const keys = (i: Item) => show(i) && (i.service === own || Boolean(services.find((a) => a.value === (i.service ?? ""))?.keys));
   return [
-    { key: "service", label: "Certificate authority (CA)", type: "choice", none: "Let's Encrypt", options: () => [...services.slice(1), { value: own, label: "Custom ACME server" }], help, show },
-    { key: "directory", label: "ACME directory URL", placeholder: "https://ca.example.com/acme/directory", show: (i) => show(i) && i.service === own },
-    { key: "externalKeyId", label: "EAB key ID", help: "You find it in your account at the authority, often under ACME or EAB", show: keys },
-    { key: "externalKey", label: "EAB HMAC key", type: "password", help: "The HMAC key that goes with it", show: keys },
+    { key: "service", label: "Certificate authority (CA)", type: "choice", none: "Let's Encrypt", options: () => [...services.slice(1), { value: own, label: "Custom ACME server" }], help: texts.service, show },
+    { key: "directory", label: "ACME directory URL", help: texts.directory, placeholder: "https://ca.example.com/acme/directory", show: (i) => show(i) && i.service === own },
+    { key: "externalKeyId", label: "EAB key ID", help: texts.externalKeyId, show: keys },
+    { key: "externalKey", label: "EAB HMAC key", type: "password", help: texts.externalKey, show: keys },
     { ...emailField, show },
-    { ...terms("x"), help: "For Let's Encrypt: letsencrypt.org/repository. Others have theirs on their website", show },
+    { ...terms(), help: texts.forLetSEncryptLetsencrypt, show },
   ];
 }
 const acmeIn = (i: Item): Item => ({ ...i, service: services.some((a) => a.value === (i.directory ?? "")) ? i.directory : own });
@@ -88,7 +89,7 @@ const keyField: Field = {
     { value: "rsa2048", label: "RSA 2048" },
     { value: "rsa4096", label: "RSA 4096" },
   ],
-  help: "Windows as a VPN client, and old devices, need RSA",
+  help: texts.keyType,
 };
 
 const files = [
@@ -135,7 +136,7 @@ function Authorities() {
       name="authorities"
       noun="CA"
       title="More CAs"
-      about="Another service, a server in your company, or this firewall itself."
+      about={texts.moreCas}
       empty="None yet. An own authority suits names that only exist in your network."
       fresh={() => ({ name: "", type: "own" })}
       convert={{ in: (i) => (i.type === "acme" ? acmeIn(i) : i), out: (i) => (i.type === "acme" ? acmeOut(i) : i) }}
@@ -171,19 +172,19 @@ function Authorities() {
       fields={[
         {
           key: "type",
-          label: "Type",
+          label: "Type", help: texts.type,
           type: "choice",
           options: () => [
             { value: "own", label: "Internal CA" },
             { value: "acme", label: "ACME CA" },
           ],
         },
-        { ...nameField, help: "Devices show it too, for an authority of this firewall" },
+        { ...nameField, help: texts.devicesShowItToo },
         descriptionField,
-        ...acmeFields(undefined, is("type", "acme")),
+        ...acmeFields(is("type", "acme")),
         { ...keyField, show: ours },
-        { key: "chain", label: "CA certificate", type: "file", more: true, show: ours, placeholder: "-----BEGIN CERTIFICATE-----", help: "Such as one that your company made for this firewall. Empty means that the firewall makes one" },
-        { key: "key", label: "CA private key", type: "file", more: true, show: ours, placeholder: "-----BEGIN PRIVATE KEY-----", help: "Without a password. It is stored encrypted" },
+        { key: "chain", label: "CA certificate", type: "file", more: true, show: ours, placeholder: "-----BEGIN CERTIFICATE-----", help: texts.chain },
+        { key: "key", label: "CA private key", type: "file", more: true, show: ours, placeholder: "-----BEGIN PRIVATE KEY-----", help: texts.key },
       ]}
     />
   );
@@ -216,9 +217,9 @@ function accountFields(p: Provider | undefined): Field[] {
   return [
     ...(p.code === "rfc2136"
       ? [
-          { key: "server", label: "DNS server", placeholder: "192.168.1.5", show: only },
-          { key: "keyName", label: "TSIG key name", show: only },
-          { key: "keyAlgorithm", label: "TSIG algorithm", type: "choice" as const, none: "hmac-sha256", options: () => [{ value: "hmac-sha512" }], show: only },
+          { key: "server", label: "DNS server", help: texts.server, placeholder: "192.168.1.5", show: only },
+          { key: "keyName", label: "TSIG key name", help: texts.keyName, show: only },
+          { key: "keyAlgorithm", label: "TSIG algorithm", help: texts.keyAlgorithm, type: "choice" as const, none: "hmac-sha256", options: () => [{ value: "hmac-sha512" }], show: only },
         ]
       : []),
     ...(p.token ? [input(p.token, "token", ["token"])] : []),
@@ -252,7 +253,7 @@ function Accounts() {
       name="dnsAccounts"
       noun="DNS account"
       title="DNS provider accounts"
-      about="Used to prove domains for certificates, and for dynamic DNS."
+      about={texts.dnsProviderAccounts}
       empty="None yet. You can also add one while adding a certificate."
       fresh={() => ({ name: "", provider: "cloudflare" })}
       convert={{ in: accountIn, out: accountOut(providers) }}
@@ -262,7 +263,7 @@ function Accounts() {
         { head: "Used by", cell: (i, c) => <Words of={[...(c.certificates ?? []).filter((x) => x.dnsAccount === i.name).map((x) => x.name), ...(c.dynamicDns ?? []).filter((x) => x.account === i.name).map((x) => x.hostname)]} any="—" /> },
       ]}
       fields={[
-        { key: "provider", label: "Provider", type: "choice", options: providerOptions(providers) },
+        { key: "provider", label: "Provider", help: texts.provider, type: "choice", options: providerOptions(providers) },
         nameField,
         descriptionField,
         ...providers.flatMap(accountFields),
@@ -275,10 +276,10 @@ function Accounts() {
 
 const internet = (c: Config) => (c.zones.find((z) => /^(outside|wan|internet)/i.test(z.name)) ?? (c.zones.length === 1 ? c.zones[0] : undefined))?.name ?? "";
 const accounts = (c: Config) => (c.dnsAccounts ?? []).map((x) => ({ value: x.name }));
-const domainsField: Field = { key: "domains", label: "Subject alternative names (SAN)", type: "list", placeholder: "www.example.com or *.example.com", help: "The first one is the main name. *.example.com covers every name below example.com" };
+const domainsField: Field = { key: "domains", label: "Subject alternative names (SAN)", type: "list", placeholder: "www.example.com or *.example.com", help: texts.domains };
 const uploadFields: Field[] = [
-  { key: "chain", label: "Certificate", type: "file", placeholder: "-----BEGIN CERTIFICATE-----", help: "With the certificates of its issuers, if you got any. The order does not matter" },
-  { key: "key", label: "Private key", type: "file", placeholder: "-----BEGIN PRIVATE KEY-----", help: "Without a password. It is stored encrypted" },
+  { key: "chain", label: "Certificate", type: "file", placeholder: "-----BEGIN CERTIFICATE-----", help: texts.chain2 },
+  { key: "key", label: "Private key", type: "file", placeholder: "-----BEGIN PRIVATE KEY-----", help: texts.key2 },
 ];
 
 /** A free name, from words that may not fit. */
@@ -420,7 +421,7 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
     }
   };
 
-  const nameInput = input({ key: "name", label: "Name", placeholder: wish, help: `Empty means ${wish}` });
+  const nameInput = input({ key: "name", label: "Name", placeholder: wish, help: texts.name });
   const usual = wanted.filter((f) => !f.more);
   const rare = wanted.filter((f) => f.more);
   const more = (
@@ -436,11 +437,11 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
         value={item.source as "request"}
         onChange={(source) => set({ source })}
         options={[
-          { value: "request", label: known(config, "acme").length ? "Public CA (ACME)" : `${authorityOf(config)} (ACME)`, help: "Browsers trust it everywhere. For names on the internet. Automatic renewal" },
-          { value: "own-authority" as "request", label: "Internal CA", help: "For names and addresses in your network. You install one file on your devices, and they trust all of them. Automatic renewal" },
-          { value: "upload" as "request", label: "Import certificate", help: "From your company or another seller. You renew it yourself, and the firewall reminds you" },
-          { value: "company" as "request", label: "Create CSR for an external CA", help: "You download a signing request, and upload what they send back" },
-          { value: "self-signed" as "request", label: "Self-signed", help: "For tests. Every device warns about it. Automatic renewal" },
+          { value: "request", label: known(config, "acme").length ? "Public CA (ACME)" : `${authorityOf(config)} (ACME)`, help: texts.browsersTrustItEverywhere },
+          { value: "own-authority" as "request", label: "Internal CA", help: texts.forNamesAndAddressesIn },
+          { value: "upload" as "request", label: "Import certificate", help: texts.fromYourCompanyOrAnother },
+          { value: "company" as "request", label: "Create CSR for an external CA", help: texts.youDownloadASigningRequest },
+          { value: "self-signed" as "request", label: "Self-signed", help: texts.forTestsEveryDevice },
         ]}
       />
       {upload ? (
@@ -451,10 +452,10 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
         </div>
       ) : (
         <div className="space-y-4">
-          {input(asks ? domainsField : { ...domainsField, label: "Subject alternative names (SAN)", placeholder: "nas.home.arpa or 192.168.1.5", help: "What people type to get there" })}
-          {asks && known(config, "acme").length > 0 && input({ key: "authority", label: "Certificate authority (CA)", type: "choice", none: authorityOf(config), options: (c) => known(c, "acme").map((a) => ({ value: a.name })) })}
-          {item.source === "own-authority" && known(config, "own").length > 0 && input({ key: "by", label: "Issuer", type: "choice", options: (c) => [...known(c, "own").map((a) => ({ value: a.name })), { value: newOwn, label: "New CA" }] }, { by: known(config, "own")[0]!.name, ...item })}
-          {item.source === "own-authority" && known(config, "own").length === 0 && <p className="text-sm text-soft">The firewall makes its authority now. Under More authorities you then find the file for your devices.</p>}
+          {input(asks ? domainsField : { ...domainsField, label: "Subject alternative names (SAN)", placeholder: "nas.home.arpa or 192.168.1.5", help: texts.whatPeopleTypeToGet })}
+          {asks && known(config, "acme").length > 0 && input({ key: "authority", label: "Certificate authority (CA)", help: texts.authority, type: "choice", none: authorityOf(config), options: (c) => known(c, "acme").map((a) => ({ value: a.name })) })}
+          {item.source === "own-authority" && known(config, "own").length > 0 && input({ key: "by", label: "Issuer", help: texts.by, type: "choice", options: (c) => [...known(c, "own").map((a) => ({ value: a.name })), { value: newOwn, label: "New CA" }] }, { by: known(config, "own")[0]!.name, ...item })}
+          {item.source === "own-authority" && known(config, "own").length === 0 && <p className="text-sm text-soft">A CA is created with this certificate. Download it under Certificate authorities and install it on your clients.</p>}
           {!asks && nameInput}
           {!asks && more}
         </div>
@@ -465,18 +466,18 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
       value={item.challenge as "dns" | "http" | "tls-alpn" | ""}
       onChange={(challenge) => set({ challenge })}
       options={[
-        { value: "dns", label: "DNS-01 challenge", help: "The firewall adds it at your DNS provider, such as Cloudflare or Route 53. Works for every name, also when nothing is reachable from the internet" },
-        { value: "http", label: "HTTP-01 challenge", help: "The authority connects to this firewall. The names must lead to its internet address", why: wild ? "Wildcards require DNS-01" : undefined },
-        { value: "tls-alpn", label: "TLS-ALPN-01 challenge", help: "The same, for connections where the provider blocks port 80", why: wild ? "Wildcards require DNS-01" : undefined },
+        { value: "dns", label: "DNS-01 challenge", help: texts.theFirewallAddsItAt },
+        { value: "http", label: "HTTP-01 challenge", help: texts.theAuthorityConnectsToThis, why: wild ? "Wildcards require DNS-01" : undefined },
+        { value: "tls-alpn", label: "TLS-ALPN-01 challenge", help: texts.theSameForConnectionsWhere, why: wild ? "Wildcards require DNS-01" : undefined },
       ]}
     />,
     <>
       {item.challenge === "dns" ? (
         <>
-          {accounts(config).length > 0 && input({ key: "dnsAccount", label: "DNS account", type: "choice", options: () => [...accounts(config), { value: another, label: "Add another account" }] })}
+          {accounts(config).length > 0 && input({ key: "dnsAccount", label: "DNS account", help: texts.dnsAccount, type: "choice", options: () => [...accounts(config), { value: another, label: "Add another account" }] })}
           {adding && (
             <>
-              {forAccount({ key: "provider", label: "DNS provider", type: "choice", options: providerOptions(providers), help: "Where the DNS records of the domain are managed. That can be another company than the one that sold it" })}
+              {forAccount({ key: "provider", label: "DNS provider", type: "choice", options: providerOptions(providers), help: texts.provider2 })}
               {usual.map(forAccount)}
               {rare.length > 0 && (
                 <details>
@@ -488,9 +489,9 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
           )}
         </>
       ) : (
-        input({ key: "zone", label: "External zone", type: "choice", options: names("zones"), help: "Where the authority comes in. No policy is needed" })
+        input({ key: "zone", label: "External zone", type: "choice", options: names("zones"), help: texts.zone })
       )}
-      {!item.authority && !config.acme?.acceptTerms && [terms(config.acme?.directory), emailField].map((f) => input(f, acme, (key, v) => (setError(""), setAcme((a) => ({ ...a, [key]: v })))))}
+      {!item.authority && !config.acme?.acceptTerms && [terms(), emailField].map((f) => input(f, acme, (key, v) => (setError(""), setAcme((a) => ({ ...a, [key]: v })))))}
       {nameInput}
       {more}
     </>,
@@ -548,7 +549,7 @@ function Made() {
   const all = useQuery({ queryKey: ["certificates-made"], queryFn: () => take(client.GET("/certificates/made")), refetchInterval: 15000, enabled: onFirewall, retry: false });
   if (!all.data?.length) return null;
   return (
-    <Panel title="Self-signed" about="For services without a certificate of their own. Open the service to choose another." className="mt-4">
+    <Panel title="Self-signed" about={texts.selfSigned} className="mt-4">
       <Table head={["For", "Subject", "Valid until", ""]} empty="">
         {all.data.map((x) => (
           <tr key={x.use}>
@@ -681,18 +682,18 @@ export function Certificates() {
               { value: "request", label: "External CA (CSR)" },
               { value: "self-signed", label: "Self-signed" },
             ],
-            help: "Names with * need a DNS record when they are requested",
+            help: texts.challenge,
           },
           { ...domainsField, show: (i) => i.challenge !== "upload" },
-          { key: "authority", label: "Certificate authority (CA)", type: "choice", none: draft.data ? `${authorityOf(draft.data.config)} (default)` : "Default", options: making((c: Config) => known(c, "acme").map((a) => ({ value: a.name })), { kind: "authorities", with: { type: "acme" } }), show: requested },
-          { key: "authority", label: "Issuer", type: "choice", options: making((c: Config) => known(c, "own").map((a) => ({ value: a.name })), { kind: "authorities", with: { type: "own" } }), show: is("challenge", "own-authority") },
-          { key: "zone", label: "External zone", type: "choice", options: names("zones"), show: is("challenge", "http", "tls-alpn"), help: "The names must lead to the address of the firewall there" },
-          { key: "dnsAccount", label: "DNS account", type: "choice", options: making(accounts, "dnsAccounts"), show: is("challenge", "dns") },
+          { key: "authority", label: "Certificate authority (CA)", help: texts.authority2, type: "choice", none: draft.data ? `${authorityOf(draft.data.config)} (default)` : "Default", options: making((c: Config) => known(c, "acme").map((a) => ({ value: a.name })), { kind: "authorities", with: { type: "acme" } }), show: requested },
+          { key: "authority", label: "Issuer", help: texts.authority3, type: "choice", options: making((c: Config) => known(c, "own").map((a) => ({ value: a.name })), { kind: "authorities", with: { type: "own" } }), show: is("challenge", "own-authority") },
+          { key: "zone", label: "External zone", type: "choice", options: names("zones"), show: is("challenge", "http", "tls-alpn"), help: texts.zone2 },
+          { key: "dnsAccount", label: "DNS account", help: texts.dnsAccount2, type: "choice", options: making(accounts, "dnsAccounts"), show: is("challenge", "dns") },
           ...uploadFields.map((f) => ({ ...f, show: is("challenge", "upload") })),
-          { ...uploadFields[0]!, label: "Signed certificate (PEM)", help: "The certificate that they made from the signing request, with those of its issuers", show: is("challenge", "request") },
+          { ...uploadFields[0]!, label: "Signed certificate (PEM)", help: texts.theCertificateThatTheyMade, show: is("challenge", "request") },
           { ...keyField, show: (i) => i.challenge !== "upload" },
-          { key: "profile", label: "Profile", more: true, placeholder: "the default", help: "Some authorities offer several, such as shortlived at Let's Encrypt", show: requested },
-          { key: "preferredChain", label: "Root CA common name", more: true, placeholder: "the default", help: "If the authority offers several", show: requested },
+          { key: "profile", label: "Profile", more: true, placeholder: "the default", help: texts.profile, show: requested },
+          { key: "preferredChain", label: "Root CA common name", more: true, placeholder: "the default", help: texts.preferredChain, show: requested },
         ]}
         convert={{ in: (i) => i, out: (i) => ({ domains: [], ...i }) }}
       />

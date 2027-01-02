@@ -12,6 +12,7 @@ import { appChoices, useApps } from "./pages/apps";
 import { sdwanHubs, sdwanLines, sdwanQualities } from "./pages/sdwan";
 import { serviceOptions } from "./services";
 import { Button, Check, Choice, Dialog, IconButton, Notice } from "./ui";
+import { texts } from "./texts/policy";
 
 export type Link = { label: string; to: string };
 /** The address of a page with the dialog of one entry open. */
@@ -42,7 +43,7 @@ export const bandwidths = making((c) => (c.bandwidths ?? []).map((b) => ({ value
 export const senderFields: Field[] = [
   {
     key: "sender.use",
-    label: "Source NAT type",
+    label: "Source NAT type", help: texts.senderUse,
     type: "choice",
     none: "Zone default",
     options: () => [
@@ -51,22 +52,22 @@ export const senderFields: Field[] = [
       { value: "keep", label: "No source NAT" },
     ],
   },
-  { key: "sender.address", label: "Translated source address", net: { take: "own" }, options: fixedObjects, placeholder: "203.0.113.20", show: (i) => i["sender.use"] === "address" },
-  { key: "sender.ipv6", label: "Masquerade IPv6 (NAT66)", type: "check", show: (i) => i["sender.use"] === "outgoing", help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
+  { key: "sender.address", label: "Translated source address", help: texts.senderAddress, net: { take: "own" }, options: fixedObjects, placeholder: "203.0.113.20", show: (i) => i["sender.use"] === "address" },
+  { key: "sender.ipv6", label: "Masquerade IPv6 (NAT66)", type: "check", show: (i) => i["sender.use"] === "outgoing", help: texts.senderIpv6 },
 ];
 export const wayOutFields: Field[] = [
-  { key: "wayOut.normal", label: "Main routing table (exception)", type: "check", show: (i) => !steered(i) && !i["wayOut.gateway"] && !i["wayOut.interface"] },
-  { key: "wayOut.lines", label: "SD-WAN members", type: "list", only: true, options: sdwanLines, show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] },
-  { key: "wayOut.interface", label: "Outgoing interface", type: "choice", none: "None", options: names("interfaces"), show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !steered(i) },
-  { key: "wayOut.gateway", label: "Next hop", net: {}, options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i["wayOut.normal"] && !i["wayOut.interface"] && !steered(i) },
-  { key: "wayOut.site", label: "SD-WAN hub", type: "choice", none: "None (direct)", options: sdwanHubs, show: (i) => steered(i) },
-  { key: "wayOut.prefer", label: "Link selection strategy", type: "choice", none: prefer.order, options: () => Object.entries(prefer).filter(([value]) => value !== "order").map(([value, label]) => ({ value, label })), show: steered },
-  { key: "wayOut.quality", label: "SLA profile", type: "choice", none: "No SLA", options: sdwanQualities, show: steered },
-  { key: "wayOut.strict", label: "Drop if path is down (no fallback)", type: "check", show: (i) => !i["wayOut.normal"] && has(i, "wayOut"), help: "Otherwise it follows the routing table meanwhile" },
+  { key: "wayOut.normal", label: "Main routing table (exception)", help: texts.wayOutNormal, type: "check", show: (i) => !steered(i) && !i["wayOut.gateway"] && !i["wayOut.interface"] },
+  { key: "wayOut.lines", label: "SD-WAN members", help: texts.wayOutLines, type: "list", only: true, options: sdwanLines, show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] },
+  { key: "wayOut.interface", label: "Outgoing interface", help: texts.wayOutInterface, type: "choice", none: "None", options: names("interfaces"), show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !steered(i) },
+  { key: "wayOut.gateway", label: "Next hop", help: texts.wayOutGateway, net: {}, options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i["wayOut.normal"] && !i["wayOut.interface"] && !steered(i) },
+  { key: "wayOut.site", label: "SD-WAN hub", help: texts.wayOutSite, type: "choice", none: "None (direct)", options: sdwanHubs, show: (i) => steered(i) },
+  { key: "wayOut.prefer", label: "Link selection strategy", help: texts.wayOutPrefer, type: "choice", none: prefer.order, options: () => Object.entries(prefer).filter(([value]) => value !== "order").map(([value, label]) => ({ value, label })), show: steered },
+  { key: "wayOut.quality", label: "SLA profile", help: texts.wayOutQuality, type: "choice", none: "No SLA", options: sdwanQualities, show: steered },
+  { key: "wayOut.strict", label: "Drop if path is down (no fallback)", type: "check", show: (i) => !i["wayOut.normal"] && has(i, "wayOut"), help: texts.wayOutStrict },
 ];
 export const ipsField: Field = {
   key: "ips",
-  label: "IPS action",
+  label: "IPS action", help: texts.ips,
   type: "choice",
   none: "Zone default",
   options: () => [
@@ -75,7 +76,7 @@ export const ipsField: Field = {
     { value: "off", label: "Disabled" },
   ],
 };
-export const keywordField: Field = { key: "logKeyword", label: "Log prefix", placeholder: "None", help: "Search the log for keyword:prefix" };
+export const keywordField: Field = { key: "logKeyword", label: "Log prefix", placeholder: "None", help: texts.logKeyword };
 
 const refuses = (i: Item) => i.action === "deny" || i.action === "reject";
 // A reverse proxy of its own can also be for HTTP. What does not fit that, the check of the firewall says.
@@ -95,9 +96,9 @@ const opened = (p: Item): Item => {
   return pooled(i) ? { ...i, "sendTo.mode": poolMode(i) } : i;
 };
 const poolKeys = ["sendTo.mode", "sendTo.certificate", "sendTo.hostNames", "sendTo.path", "sendTo.redirectHttp"];
-const poolField: Field = { key: "sendTo.pool", label: "Load balancer", type: "choice", options: pools };
-const certificateField: Field = { key: "sendTo.certificate", label: "Certificate", type: "choice", none: "None", options: certificates };
-const hostNamesField: Field = { key: "sendTo.hostNames", label: "Hostnames", type: "list", placeholder: "www.example.com" };
+const poolField: Field = { key: "sendTo.pool", label: "Load balancer", help: texts.sendToPool, type: "choice", options: pools };
+const certificateField: Field = { key: "sendTo.certificate", label: "Certificate", help: texts.sendToCertificate, type: "choice", none: "None", options: certificates };
+const hostNamesField: Field = { key: "sendTo.hostNames", label: "Hostnames", help: texts.sendToHostNames, type: "list", placeholder: "www.example.com" };
 /** Without a reverse proxy of its own, the policy has the settings of the website. */
 const alone = (i: Item) => !i["sendTo.reverseProxy"];
 const poolLinks = (i: Item): Link[] => [
@@ -137,12 +138,12 @@ const parts: Part[] = [
     also: ["sendTo.port"],
     way: true,
     title: "Port forward",
-    about: "Destination NAT (DNAT): passes the traffic on to one server inside, at the same or another port. To share it among several servers, or for websites, use a load balancer or the reverse proxy.",
+    about: texts.portForward,
     needs: [["sendTo.address"], "Enter the translated address, or remove the port forward"],
     fits: (i) => forwards(i) && !pooled(i),
     fields: [
-      { key: "sendTo.address", label: "Translated address (DNAT)", net: {}, options: fixedObjects, placeholder: "192.168.1.10" },
-      { key: "sendTo.port", label: "Translated port", placeholder: "Original port" },
+      { key: "sendTo.address", label: "Translated address (DNAT)", help: texts.sendToAddress, net: {}, options: fixedObjects, placeholder: "192.168.1.10" },
+      { key: "sendTo.port", label: "Translated port", help: texts.sendToPort, placeholder: "Original port" },
     ],
   },
   {
@@ -150,7 +151,7 @@ const parts: Part[] = [
     also: poolKeys,
     way: true,
     title: "Load balancer",
-    about: "Shares connections among the servers of a load balancer and leaves out those that do not work. For websites, the reverse proxy does this too.",
+    about: texts.loadBalancer,
     needs: [["sendTo.pool"], "Choose the load balancer, or remove that part"],
     fits: (i) => forwards(i) && i.action === "allow" && !i["sendTo.address"],
     start: { "sendTo.mode": "tcp" },
@@ -158,7 +159,7 @@ const parts: Part[] = [
       poolField,
       {
         key: "sendTo.mode",
-        label: "Type",
+        label: "Type", help: texts.sendToMode,
         type: "choice",
         options: () => [
           { value: "tcp", label: "TCP (layer 4)" },
@@ -176,16 +177,16 @@ const parts: Part[] = [
     also: ["sendTo.reverseProxy", "sendTo.pool", ...poolKeys],
     way: true,
     title: "Reverse proxy",
-    about: "Answers for websites inside: chooses by host name and path, shows the certificate, and shares the work among the servers of a load balancer.",
+    about: texts.reverseProxy,
     needs: [["sendTo.pool", "sendTo.reverseProxy"], "Choose a reverse proxy, or the load balancer with the servers of the website"],
     fits: (i) => forwards(i) && i.action === "allow" && !i["sendTo.address"],
     start: { "sendTo.mode": "https", "sendTo.redirectHttp": true },
     fields: [
-      { key: "sendTo.reverseProxy", label: "Reverse proxy", type: "choice", none: "None (inline)", options: reverseProxies },
+      { key: "sendTo.reverseProxy", label: "Reverse proxy", help: texts.sendToReverseProxy, type: "choice", none: "None (inline)", options: reverseProxies },
       { ...poolField, label: "Backend (load balancer)", show: alone },
       {
         key: "sendTo.mode",
-        label: "Frontend protocol",
+        label: "Frontend protocol", help: texts.sendToMode2,
         type: "choice",
         options: () => [
           { value: "https", label: "HTTPS" },
@@ -195,42 +196,42 @@ const parts: Part[] = [
       },
       { ...certificateField, show: (i) => alone(i) && i["sendTo.mode"] === "https" },
       { ...hostNamesField, show: alone },
-      { key: "sendTo.path", label: "Path prefix", placeholder: "/", show: alone },
-      { key: "sendTo.redirectHttp", label: "Redirect HTTP to HTTPS", type: "check", show: (i) => alone(i) && i["sendTo.mode"] === "https" },
+      { key: "sendTo.path", label: "Path prefix", help: texts.sendToPath, placeholder: "/", show: alone },
+      { key: "sendTo.redirectHttp", label: "Redirect HTTP to HTTPS", help: texts.sendToRedirectHttp, type: "check", show: (i) => alone(i) && i["sendTo.mode"] === "https" },
     ],
     links: poolLinks,
   },
   {
     key: "webFirewall",
     title: "Web application firewall (WAF)",
-    about: "Looks for attacks in the requests to a website, such as SQL injection. It works together with the reverse proxy.",
+    about: texts.webApplicationFirewallWaf,
     // Without a place for the traffic, it brings the reverse proxy along.
     fits: (i) => i.action === "allow" && (sending(i) ? asked(i, "https", "http") : forwards(i)),
     start: { "webFirewall.mode": "detect" },
     fields: [
       {
         key: "webFirewall.mode",
-        label: "WAF mode",
+        label: "WAF mode", help: texts.webFirewallMode,
         type: "choice",
         options: () => [
           { value: "detect", label: "Detect (log)" },
           { value: "block", label: "Prevent (block)" },
         ],
       },
-      { key: "webFirewall.profile", label: "Profile", type: "choice", none: "Default profile", options: profiles },
+      { key: "webFirewall.profile", label: "Profile", help: texts.webFirewallProfile, type: "choice", none: "Default profile", options: profiles },
     ],
     links: (i) => [i["webFirewall.profile"] ? { label: `Open ${String(i["webFirewall.profile"])}`, to: openAt("/web-firewall", "webFirewall.profiles", i["webFirewall.profile"]) } : { label: "Open WAF profiles", to: "/web-firewall" }],
   },
   {
     key: "signIn",
     title: "Pre-authentication",
-    about: "Visitors see a sign-in page of the firewall before they reach the servers. Users and groups, above, say who may enter.",
+    about: texts.preAuthentication,
     fits: (i) => i.action === "allow" && asked(i, "https"),
     start: { "signIn.enabled": true },
     fields: [
-      { key: "signIn.enabled", label: "Require authentication", type: "check" },
-      { key: "signIn.openPaths", label: "Paths without authentication", type: "list", placeholder: "/api/webhook", help: "Paths for apps and services that cannot show a page, with everything below them" },
-      { key: "signIn.portal", label: "Publish on the SSL VPN portal", type: "check", help: "To those who may enter. They then sign in on the portal" },
+      { key: "signIn.enabled", label: "Require authentication", help: texts.signInEnabled, type: "check" },
+      { key: "signIn.openPaths", label: "Paths without authentication", type: "list", placeholder: "/api/webhook", help: texts.signInOpenPaths },
+      { key: "signIn.portal", label: "Publish on the SSL VPN portal", type: "check", help: texts.signInPortal },
     ],
     links: () => [{ label: "Identity providers", to: "/sign-in" }],
   },
@@ -245,13 +246,13 @@ const parts: Part[] = [
   {
     key: "antivirus",
     title: "Malware scanning",
-    about: "Scans downloads. Encrypted ones are only scanned where SSL inspection of this policy opens connections.",
+    about: texts.malwareScanning,
     fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
     start: { antivirus: "block" },
     fields: [
       {
         key: "antivirus",
-        label: "Malware action",
+        label: "Malware action", help: texts.antivirus,
         type: "choice",
         options: () => [
           { value: "detect", label: "Detect (log)" },
@@ -264,15 +265,15 @@ const parts: Part[] = [
   {
     key: "webFilter",
     title: "Web filter",
-    about: "Decides which websites this policy allows, by kind or by name.",
+    about: texts.webFilter,
     fits: (i) => i.action === "allow" && i.to !== "firewall" && !has(i, "sendTo") && !has(i, "wayOut") && !has(i, "sender"),
-    fields: [{ key: "webFilter", label: "Web filter profile", type: "choice", none: "None", options: webFilters }],
+    fields: [{ key: "webFilter", label: "Web filter profile", help: texts.webFilter2, type: "choice", none: "None", options: webFilters }],
     links: (i) => [i.webFilter ? { label: `Open ${String(i.webFilter)}`, to: openAt("/web-filters", "webFilters", i.webFilter) } : { label: "Open web filters", to: "/web-filters" }],
   },
   {
     key: "tls",
     title: "SSL inspection",
-    about: "Checks the certificates of servers, or opens encrypted connections (SSL, TLS) so that intrusion prevention and malware scanning can read them.",
+    about: texts.sslInspection,
     fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
     start: { tls: "check" },
     fields: [
@@ -285,7 +286,7 @@ const parts: Part[] = [
           { value: "open", label: "Full SSL inspection (outbound)" },
           { value: "own-servers", label: "Inbound SSL inspection" },
         ],
-        help: "Full and inbound inspection need intrusion prevention or malware scanning. Outbound: clients must trust the CA of the firewall",
+        help: texts.tls,
       },
     ],
     links: () => [{ label: "Open SSL inspection", to: "/decryption" }],
@@ -293,13 +294,13 @@ const parts: Part[] = [
   {
     key: "ai",
     title: "AI gateway",
-    about: "Takes requests that programs make to AI services, such as Anthropic, OpenAI and Gemini, to the AI gateway. Its profiles decide about them. The firewall opens these connections, so devices need its certificate.",
+    about: texts.aiGateway,
     fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
     start: { ai: "gateway" },
     fields: [
       {
         key: "ai",
-        label: "Mode",
+        label: "Mode", help: texts.ai,
         type: "choice",
         options: () => [
           { value: "gateway", label: "Redirect to AI gateway" },
@@ -312,23 +313,23 @@ const parts: Part[] = [
   {
     key: "companyAccounts",
     title: "Tenant restrictions",
-    about: "People can sign in to services such as Google, Microsoft 365, ChatGPT and Slack only with accounts of your company. The firewall opens these connections, so devices need its certificate.",
+    about: texts.tenantRestrictions,
     fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
     start: { companyAccounts: true },
-    fields: [{ key: "companyAccounts", label: "Enforce tenant restrictions", type: "check" }],
+    fields: [{ key: "companyAccounts", label: "Enforce tenant restrictions", help: texts.companyAccounts, type: "check" }],
     links: () => [{ label: "Open tenant restrictions", to: "/company-accounts" }],
   },
   {
     key: "bandwidth",
     also: ["bandwidthFor"],
     title: "Traffic shaping",
-    about: "Limits the bandwidth and gives priority (QoS). The first matching policy with a bandwidth counts, also when a policy further down makes the decision.",
+    about: texts.trafficShaping,
     fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !pooled(i) && i.tls !== "own-servers",
     fields: [
-      { key: "bandwidth", label: "Traffic shaper", type: "choice", none: "Zone default", options: bandwidths },
+      { key: "bandwidth", label: "Traffic shaper", help: texts.bandwidth, type: "choice", none: "Zone default", options: bandwidths },
       {
         key: "bandwidthFor", label: "Apply limit to", type: "choice", none: "Source", show: (i) => has(i, "bandwidth"),
-        options: () => [{ value: "receiver", label: "Destination" }], help: "Download is towards this side. With a speed for each address, its addresses count",
+        options: () => [{ value: "receiver", label: "Destination" }], help: texts.bandwidthFor,
       },
     ],
     links: (i) => (i.bandwidth ? [{ label: `Open ${String(i.bandwidth)}`, to: openAt("/shaping", "bandwidths", i.bandwidth) }] : []),
@@ -336,7 +337,7 @@ const parts: Part[] = [
   {
     key: "wayOut",
     title: "Policy routing",
-    about: "Chooses the gateway, interface or SD-WAN lines for this traffic, instead of the routing table (policy-based routing, PBR).",
+    about: texts.policyRouting,
     fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "webFilter") && !has(i, "sendTo"),
     fields: wayOutFields,
     links: (i) => (steered(i) ? [{ label: "Open SD-WAN", to: "/sdwan" }] : []),
@@ -344,7 +345,7 @@ const parts: Part[] = [
   {
     key: "sender",
     title: "Source NAT",
-    about: "Changes the source address that the other side sees (SNAT, masquerade).",
+    about: texts.sourceNat,
     fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "webFilter") && !pooled(i),
     start: { "sender.use": "outgoing" },
     fields: senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: undefined } : f)),
@@ -352,64 +353,64 @@ const parts: Part[] = [
   {
     key: "guard",
     title: "DoS protection",
-    about: "Limits what each source address may open, against floods and port scans. With the action Continue, the limits also hold for traffic that no policy allows.",
+    about: texts.doSProtection,
     fits: (i) => (i.action === "allow" || i.action === "continue") && !has(i, "apps"),
     start: { "guard.scans": 30 },
     fields: [
-      { key: "guard.newPerMinute", label: "Connection rate limit (per minute)", type: "number", placeholder: "Unlimited" },
-      { key: "guard.open", label: "Concurrent sessions limit", type: "number", placeholder: "Unlimited" },
-      { key: "guard.scans", label: "Scan threshold (destinations per minute)", type: "number", placeholder: "Unlimited", help: "Each address and port counts once. Whoever tries many is scanning. A web page can open dozens" },
+      { key: "guard.newPerMinute", label: "Connection rate limit (per minute)", help: texts.guardNewPerMinute, type: "number", placeholder: "Unlimited" },
+      { key: "guard.open", label: "Concurrent sessions limit", help: texts.guardOpen, type: "number", placeholder: "Unlimited" },
+      { key: "guard.scans", label: "Scan threshold (destinations per minute)", type: "number", placeholder: "Unlimited", help: texts.guardScans },
       {
         key: "guard.then",
         label: "Action on threshold",
         type: "choice",
         none: "Drop excess",
         options: () => [{ value: "block", label: "Block source IP" }],
-        help: "Block drops all its new connections from this zone",
+        help: texts.guardThen,
       },
-      { key: "guard.minutes", label: "Block duration (minutes)", type: "number", placeholder: "10", show: (i) => i["guard.then"] === "block" },
+      { key: "guard.minutes", label: "Block duration (minutes)", help: texts.guardMinutes, type: "number", placeholder: "10", show: (i) => i["guard.then"] === "block" },
     ],
     links: (i) => (i["guard.then"] === "block" ? [{ label: "Blocked sources", to: "/blocked" }] : []),
   },
   {
     key: "during",
     title: "Schedule",
-    about: "The policy holds only at certain times. Outside them the policy is skipped. When the time of a policy that allows traffic ends, or that of one that refuses it begins, the open connections it is about end too. What another policy allows starts again by itself.",
+    about: texts.schedule,
     fits: (i) => !serves(i),
-    fields: [{ key: "during", label: "Time ranges", type: "list", only: true, options: timeRanges }],
+    fields: [{ key: "during", label: "Time ranges", help: texts.during, type: "list", only: true, options: timeRanges }],
     links: (i) => list(i.during).map((t) => ({ label: `Open ${t}`, to: openAt("/time-ranges", "timeRanges", t) })),
   },
   {
     key: "tags",
     title: "Match tag",
-    about: "The policy holds only for traffic that has a tag.",
+    about: texts.matchTag,
     fits: (i) => !serves(i),
-    fields: [{ key: "tags", label: "Tags", type: "list", only: true, options: tagOptions, help: "One of them is enough. Tagging rules and policies set tags" }],
+    fields: [{ key: "tags", label: "Tags", type: "list", only: true, options: tagOptions, help: texts.tags }],
     links: () => [{ label: "Open traffic tags", to: "/tags" }],
   },
   {
     key: "dscp",
     title: "Match DSCP",
-    about: "The policy holds only for packets with a priority mark. Programs, phones and switches write such a mark (DSCP) into their packets. The first packet of a connection counts.",
+    about: texts.matchDscp,
     fits: (i) => !serves(i),
-    fields: [{ key: "dscp", label: "DSCP values", type: "list", only: true, options: priorities, help: "One of them is enough" }],
+    fields: [{ key: "dscp", label: "DSCP values", type: "list", only: true, options: priorities, help: texts.dscp }],
   },
   {
     key: "setTag",
     title: "Set tag",
     fits: (i) => i.action === "allow" && !serves(i),
-    fields: [{ key: "setTag", label: "Tag", type: "choice", options: tagOptions, help: "For speed limits and the priority of packets. The route is chosen before, so use a tagging rule for that" }],
+    fields: [{ key: "setTag", label: "Tag", type: "choice", options: tagOptions, help: texts.setTag }],
     links: () => [{ label: "Open traffic tags", to: "/tags" }],
   },
   {
     key: "addSourceTo",
     also: ["addSourceMinutes"],
     title: "Add source to address object",
-    about: "Keeps the source address in a dynamic address object for a while, which other policies can use.",
+    about: texts.addSourceToAddressObject,
     fits: (i) => i.action !== "continue" && !serves(i),
     fields: [
-      { key: "addSourceTo", label: "Dynamic address object", type: "choice", options: dynamicObjects, help: "For example to block port scanners for a day with another policy" },
-      { key: "addSourceMinutes", label: "Timeout (minutes)", type: "number", placeholder: "60" },
+      { key: "addSourceTo", label: "Dynamic address object", type: "choice", options: dynamicObjects, help: texts.addSourceTo },
+      { key: "addSourceMinutes", label: "Timeout (minutes)", help: texts.addSourceMinutes, type: "number", placeholder: "60" },
     ],
     links: (i) => (i.addSourceTo ? [{ label: `Open ${String(i.addSourceTo)}`, to: openAt("/addresses", "addresses", i.addSourceTo) }] : []),
   },
@@ -448,11 +449,11 @@ export function place(c: Config, item: Item, old?: string, next?: { to: string; 
 /** A policy as the configuration keeps it. */
 const tidy = (i: Item): Item => ({ from: "", to: "", ...unflatten(Object.fromEntries(Object.entries(fitting(i)).filter(([k, v]) => filled(v) || k === "from" || k === "to")), every) });
 
-const sourcesField: Field = { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), any: "Any address" };
-const usersField = (i: Item): Field => ({ key: "users", label: "Users and groups", type: "list", only: true, options: people, any: signsIn(i) ? "Any authenticated user" : "Any user" });
-const destinationsField = (served: boolean): Field => ({ key: "destinations", label: served ? "Original destination address" : "Destinations", type: "list", only: true, options: names("addresses"), any: served ? "Any address of the firewall" : "Any address" });
-const servicesField = (served: boolean): Field => ({ key: "services", label: "Services", type: "list", only: true, options: serviceOptions, any: served ? "Choose a service" : "Any service" });
-const appsField = (apps: Parameters<typeof appChoices>[0]): Field => ({ key: "apps", label: "Apps", type: "list", only: true, options: making((c) => appChoices(apps, c), "apps"), any: "Any app" });
+const sourcesField: Field = { key: "sources", label: "Sources", help: texts.sources, type: "list", only: true, options: names("addresses"), any: "Any address" };
+const usersField = (i: Item): Field => ({ key: "users", label: "Users and groups", help: texts.users, type: "list", only: true, options: people, any: signsIn(i) ? "Any authenticated user" : "Any user" });
+const destinationsField = (served: boolean): Field => ({ key: "destinations", label: served ? "Original destination address" : "Destinations", help: texts.destinations, type: "list", only: true, options: names("addresses"), any: served ? "Any address of the firewall" : "Any address" });
+const servicesField = (served: boolean): Field => ({ key: "services", label: "Services", help: texts.services, type: "list", only: true, options: serviceOptions, any: served ? "Choose a service" : "Any service" });
+const appsField = (apps: Parameters<typeof appChoices>[0]): Field => ({ key: "apps", label: "Apps", help: texts.apps, type: "list", only: true, options: making((c) => appChoices(apps, c), "apps"), any: "Any app" });
 const takesUsers = (i: Item) => !serves(i) || signsIn(i) || has(i, "users");
 const takesApps = (i: Item, served: boolean, limited: boolean) => has(i, "apps") || (!served && i.to !== "firewall" && (i.action !== "continue" || limited) && !has(i, "wayOut") && !has(i, "sender"));
 const withAction = (i: Item, action: string): Item => ({ ...i, action, ...(action === "continue" && !["bandwidth", "sendTo", "sender", "wayOut"].some((k) => has(i, k)) ? { log: true } : {}) });
@@ -612,25 +613,25 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
           {website && (
             <fieldset className="grid gap-x-4 gap-y-3 border-t border-line pt-3.5 md:grid-cols-4">
               <legend className="sr-only">Source</legend>
-              {input({ key: "from", label: "From zone", type: "choice", options: zones })}
+              {input({ key: "from", label: "From zone", help: texts.from, type: "choice", options: zones })}
               {input(sourcesField)}
               {input(destinationsField(true))}
               {input(servicesField(true))}
-              {has(item, "to") && input({ key: "to", label: "Destination zone", type: "choice", none: "Automatic, by route", options: zones })}
+              {has(item, "to") && input({ key: "to", label: "Destination zone", help: texts.to, type: "choice", none: "Automatic, by route", options: zones })}
               {takesUsers(seen) && input(usersField(seen))}
             </fieldset>
           )}
           {!website && <fieldset className={`${grid} border-t border-line pt-3.5`}>
             <legend className="sr-only">Match</legend>
             <div className="min-w-0 space-y-3">
-              {input({ key: "from", label: "From zone", type: "choice", options: zones, none: anyZone ? none : undefined })}
+              {input({ key: "from", label: "From zone", help: texts.from2, type: "choice", options: zones, none: anyZone ? none : undefined })}
               {!apply && input(sourcesField)}
               {!apply && takesUsers(seen) && input(usersField(seen))}
             </div>
             <div className="min-w-0 space-y-3">
               {input({
                 key: "to",
-                label: served ? "Destination zone" : "To zone",
+                label: served ? "Destination zone" : "To zone", help: texts.to2,
                 type: "choice",
                 none: served ? "Automatic, by route" : anyZone ? none : undefined,
                 options: making((c, i) => [...zones(c, i), ...(served ? [] : [{ value: "firewall", label: "Firewall (local)" }])], "zones"),
@@ -639,7 +640,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
             </div>
             <div className="min-w-0 space-y-3">
               {apply ? (
-                input({ key: "ruleSet", label: "Rule set", type: "choice", options: ruleSets })
+                input({ key: "ruleSet", label: "Rule set", help: texts.ruleSet, type: "choice", options: ruleSets })
               ) : (
                 <>
                   {input(servicesField(served))}

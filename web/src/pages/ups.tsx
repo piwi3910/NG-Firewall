@@ -4,6 +4,7 @@ import type { Item } from "../form";
 import { Notice, PageHead, Panel, Tag } from "../ui";
 import { type Part, Section } from "./system";
 import { fixedObjects } from "../objects";
+import { texts } from "../texts/ups";
 
 const by = (kind: string) => (i: Item) => i.connection === kind;
 const snmp = (...versions: string[]) => (i: Item) => i.connection === "snmp" && versions.includes(String(i.snmpVersion || "v3"));
@@ -23,7 +24,7 @@ const settings = (usb: boolean): Part => ({
         { value: "snmp", label: "SNMP" },
         { value: "network", label: "NUT server (remote)" },
       ],
-      help: usb ? undefined : "For a UPS with a USB cable, connect it to the firewall first. It then shows here",
+      help: texts.connection,
     },
     {
       key: "driver",
@@ -32,13 +33,13 @@ const settings = (usb: boolean): Part => ({
       none: "USB HID (usbhid-ups)",
       options: () => [{ value: "nutdrv_qx", label: "Megatec/Voltronic Q1 (nutdrv_qx)" }],
       show: by("usb"),
-      help: "Try the other one when the UPS does not answer",
+      help: texts.driver,
     },
-    { key: "server", label: "NUT server address", net: {}, options: fixedObjects, placeholder: "192.168.1.5", show: by("network"), help: "It must share the UPS with NUT, which most NAS systems can" },
-    { key: "name", label: "UPS name", placeholder: "ups", show: by("network") },
-    { key: "username", label: "Username", show: by("network"), help: "Only if that machine asks for one" },
-    { key: "password", label: "Password", type: "password", show: by("network") },
-    { key: "server", label: "UPS address", net: {}, options: fixedObjects, placeholder: "192.168.1.6", show: by("snmp"), help: "Its network card must have SNMP turned on" },
+    { key: "server", label: "NUT server address", net: {}, options: fixedObjects, placeholder: "192.168.1.5", show: by("network"), help: texts.server },
+    { key: "name", label: "UPS name", help: texts.name, placeholder: "ups", show: by("network") },
+    { key: "username", label: "Username", show: by("network"), help: texts.username },
+    { key: "password", label: "Password", help: texts.password, type: "password", show: by("network") },
+    { key: "server", label: "UPS address", net: {}, options: fixedObjects, placeholder: "192.168.1.6", show: by("snmp"), help: texts.server2 },
     {
       key: "snmpVersion",
       label: "SNMP version",
@@ -46,14 +47,14 @@ const settings = (usb: boolean): Part => ({
       none: "v3",
       options: () => [{ value: "v1", label: "v1" }, { value: "v2c", label: "2c" }],
       show: by("snmp"),
-      help: "As set up on the network card. Versions 1 and 2c send everything readable",
+      help: texts.snmpVersion,
     },
-    { key: "community", label: "Community", type: "password", show: snmp("v1", "v2c"), help: "Often public. One that can only read is enough" },
-    { key: "username", label: "SNMPv3 username", show: snmp("v3"), help: "The user set up for SNMP version 3 on the network card. One that can only read is enough" },
-    { key: "password", label: "Password", type: "password", show: snmp("v3"), help: "Some call it the authentication passphrase" },
+    { key: "community", label: "Community", type: "password", show: snmp("v1", "v2c"), help: texts.community },
+    { key: "username", label: "SNMPv3 username", show: snmp("v3"), help: texts.username2 },
+    { key: "password", label: "Password", type: "password", show: snmp("v3"), help: texts.password2 },
     {
       key: "authentication",
-      label: "Authentication protocol",
+      label: "Authentication protocol", help: texts.authentication,
       type: "choice",
       none: "SHA",
       options: () => [["sha-256", "SHA-256"], ["sha-384", "SHA-384"], ["sha-512", "SHA-512"], ["md5", "MD5"]].map(([value, label]) => ({ value: value!, label })),
@@ -66,13 +67,13 @@ const settings = (usb: boolean): Part => ({
       none: "AES",
       options: () => [["aes-192", "AES-192"], ["aes-256", "AES-256"], ["des", "DES"], ["none", "None"]].map(([value, label]) => ({ value: value!, label })),
       show: snmp("v3"),
-      help: "Called privacy on some network cards",
+      help: texts.encryption,
     },
-    { key: "encryptionPassword", label: "Privacy password", type: "password", show: (i) => snmp("v3")(i) && i.encryption !== "none", help: "Some call it the privacy passphrase. Leave it empty if it is the same" },
-    { key: "shutdownPercent", label: "Shutdown at battery charge (%)", type: "number", placeholder: "20", show: any, help: "0 ignores the percentage" },
-    { key: "shutdownMinutes", label: "Shutdown at remaining runtime (minutes)", type: "number", placeholder: "5", show: any, help: "0 ignores the time" },
-    { key: "onlyWarn", label: "Alert only, no shutdown", type: "check", show: any },
-    { key: "keepOutlets", label: "Keep UPS output on after shutdown", type: "check", show: by("usb"), help: "Otherwise the UPS switches them off, and on again when the power is back, so that the firewall starts by itself. Other equipment on the UPS goes off too" },
+    { key: "encryptionPassword", label: "Privacy password", type: "password", show: (i) => snmp("v3")(i) && i.encryption !== "none", help: texts.encryptionPassword },
+    { key: "shutdownPercent", label: "Shutdown at battery charge (%)", type: "number", placeholder: "20", show: any, help: texts.shutdownPercent },
+    { key: "shutdownMinutes", label: "Shutdown at remaining runtime (minutes)", type: "number", placeholder: "5", show: any, help: texts.shutdownMinutes },
+    { key: "onlyWarn", label: "Alert only, no shutdown", help: texts.onlyWarn, type: "check", show: any },
+    { key: "keepOutlets", label: "Keep UPS output on after shutdown", type: "check", show: by("usb"), help: texts.keepOutlets },
   ],
 });
 
@@ -114,7 +115,7 @@ export function Ups() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="UPS" about="Shuts the firewall down before the battery is empty." />
+      <PageHead title="UPS" about={texts.ups} />
       <div className="space-y-4">
         <Section part={settings(can("ups"))} config={data.config} />
         <Panel title="State">
