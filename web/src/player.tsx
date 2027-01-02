@@ -154,7 +154,7 @@ export function Player({ id, title, live = false, onClose }: { id: string; title
       <div className="space-y-3 p-4">
         {error && <Notice tone="bad">{error}</Notice>}
         <div className="overflow-auto rounded-md border border-line bg-page p-2">
-          <div ref={box} data-private className="min-h-64 border-0 border-line-strong bg-page font-mono text-ink" />
+          <div ref={box} data-private className="min-h-64 border-line-strong [&_.xterm-viewport]:bg-page! bg-page font-mono text-ink" />
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           {state === "live" ? (
