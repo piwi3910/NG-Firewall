@@ -155,7 +155,7 @@ export function Ips() {
             </Table>
           </Panel>
           {live.data && live.data.sources.length > 0 && (
-            <Panel title="Downloads" className="mt-6">
+            <Panel title="Downloads" className="mt-4">
               <Table head={["Source", "Signatures", "Last update"]} empty="">
                 {live.data.sources.map((s) => (
                   <tr key={s.name}>
@@ -172,7 +172,7 @@ export function Ips() {
           )}
         </>
       )}
-      <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
+      <div className="mt-4 space-y-4">
         <Section part={{ key: "ips", title: "Settings", fields: settings }} config={config} />
         <Section part={{ key: "ips", title: "Signatures", fields: lists }} config={config} look="plain" />
       </div>

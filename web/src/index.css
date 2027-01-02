@@ -78,9 +78,12 @@
   .az-table tbody tr:hover > td { background: color-mix(in oklch, var(--az-hover) 45%, transparent); }
   /* A long list scrolls in its frame, so its heading and the page stay in sight. --rest is what else is on the page. */
   .az-list { max-height: max(340px, calc(100dvh - var(--bar) - var(--rest, 170px))); }
+  .az-alert { padding: 8px 14px; line-height: 1.5; }
   .dense .az-badge { padding: 2px 6px; }
   .log-table td { padding: 4px 12px; white-space: nowrap; font-size: 12px; }
   .az-sidebar__foot, .az-avatar { flex: none; }
+  /* On white, the border of an empty box is too pale to find it. */
+  [data-theme="light"] .az-check__input:not(:checked, :indeterminate) + .az-check__box { border-color: var(--az-muted); }
 
   /* Fingers need more room than a mouse pointer. */
   @media (pointer: coarse) {

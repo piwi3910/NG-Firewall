@@ -8,7 +8,7 @@ networks, and one spare port of each directly to the other with a cable:
 
 === "Web interface"
 
-    1. On the first firewall, **Several firewalls › Cluster**: choose the port with the cable, then **Make the cluster**.
+    1. On the first firewall, **Several firewalls › Cluster**: choose the port with the cable, then **Create cluster**.
     2. Invite the other one there. This makes a code.
     3. On the second firewall, enter the code on the same page.
 
@@ -35,7 +35,7 @@ ones they know.
 
     === "Web interface"
 
-        **Several firewalls › Cluster**: choose **Work** at a member, and then its interfaces and addresses.
+        **Several firewalls › Cluster**: choose **Edit** at a member, and then its interfaces and addresses.
 
     === "Command line"
 

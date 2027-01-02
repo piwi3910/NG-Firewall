@@ -88,7 +88,7 @@ export function ChangelogDialog({ onClose }: { onClose: () => void }) {
       {log.error && <Notice tone="bad">{log.error.message}</Notice>}
       {log.data?.releases.length === 0 && <p className="text-sm text-soft">This version came without a list of changes.</p>}
       {log.data && log.data.modules.length > 0 && (
-        <section className="mb-6">
+        <section className="mb-4">
           <h3 className="mb-3 text-sm font-semibold text-soft">Modules</h3>
           <Modules modules={log.data.modules} open={false} />
         </section>
@@ -148,7 +148,7 @@ export function News() {
           </div>
         )}
       </div>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-soft">You find this again on System › Updates, under What is new.</p>
         <Button look="main" onClick={close}>
           Continue
