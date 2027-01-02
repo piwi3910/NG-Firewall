@@ -324,6 +324,11 @@ const special = {
     await page.getByRole("region", { name: "Answer" }).getByText(/^200( OK)?$/).waitFor(); // the answer itself can have 200 in a UUID
     await whole(file);
   },
+  /** The page 802.1X accounts while remote RADIUS servers are the default. */
+  async _remote(file) {
+    await open("radius");
+    await whole(file);
+  },
   /** The list of firewalls above the menu. */
   async _firewalls(file) {
     await open("overview");

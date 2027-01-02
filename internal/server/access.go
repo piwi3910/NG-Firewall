@@ -114,7 +114,7 @@ var needs = map[string]model.Rights{
 	// Somebody can be signed in on it.
 	"OpenVirtualMachineScreen": model.Operate,
 	"GetVisitors":              0, "EndVisitor": model.Manage,
-	"CapturePackets": model.Manage, "TestPolicy": model.Read, "FindFreeAddress": model.Read,
+	"CapturePackets": model.Manage, "TestRadiusServer": model.Manage, "TestPolicy": model.Read, "FindFreeAddress": model.Read,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects, "ReplaceKubernetesCluster": model.Objects,
 	"ForgetSshHostKey": model.Manage, "DecideSshRequest": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
 }
@@ -290,7 +290,7 @@ func watch(ctx context.Context) engine.Guard {
 			return err
 		}
 		if c.Rights&model.Manage == 0 && model.AccessChanged(changes) {
-			return fail(http.StatusForbidden, "Only an administrator can change users, groups, sign-in, access to the API, the SSH bastion, the assistant and backups elsewhere")
+			return fail(http.StatusForbidden, "Only an administrator can change users, groups, sign-in, access to the API, remote RADIUS servers, the SSH bastion, the assistant and backups elsewhere")
 		}
 		return nil
 	}

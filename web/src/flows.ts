@@ -473,7 +473,13 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
     title: "Path of an 802.1X authentication",
     pages: ["/radius"],
     needs: ["radius"],
-    draw: (c, live) => [
+    draw: (c, live) => c.radius?.use === "remote" && !c.radius.enabled ? [
+      { icon: Smartphone, name: "Supplicants" },
+      then("EAP"),
+      { icon: Wifi, name: "Authenticators", to: "/interfaces", value: on(c.interfaces).filter((i) => i.wifi?.role === "access-point" && i.wifi.security === "accounts" && i.wifi.radius !== "built-in").length, parts: [{ name: "Wi-Fi networks" }] },
+      then("RADIUS"),
+      { icon: KeyRound, name: "Remote RADIUS servers", to: "/radius", parts: on(c.radiusServers).filter((s) => c.radius?.servers?.includes(s.name)).map((s) => ({ name: s.name })) },
+    ] : [
       { icon: Smartphone, name: "Supplicants", value: live.radius?.enabled && c.radius?.enabled ? `${live.radius.connected.length} connected` : undefined },
       then("EAP"),
       { icon: Wifi, name: "Authenticators", value: on(c.radiusClients).length, parts: [{ name: "Access points, switches" }] },

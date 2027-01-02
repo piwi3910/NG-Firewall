@@ -4315,6 +4315,59 @@ def t_radius():
     assert not os.path.exists(f"{tmp}/root/etc/kvguard/generated/radius-accounts") and not status()["enabled"]
 
 
+def remote_radius(ns="lan"):
+    """Runs the server of the distribution elsewhere. It knows bob, for passwords and for PEAP."""
+    d = f"{tmp}/remote-radius"
+    shutil.rmtree(d, ignore_errors=True); shutil.copytree("/etc/freeradius/3.0", d)
+    sh(f"openssl req -x509 -newkey rsa:2048 -nodes -keyout {d}/key.pem -out {d}/cert.pem -subj /CN=radius.example.com -addext subjectAltName=DNS:radius.example.com -days 2")
+    def edit(name, f):
+        s = open(f"{d}/{name}").read(); open(f"{d}/{name}", "w").write(f(s))
+    edit("mods-enabled/eap", lambda s: re.sub(r"(private_key_file|certificate_file) = .*", lambda m: f"{m[1]} = {d}/{'key' if 'key' in m[1] else 'cert'}.pem", re.sub(r"\n\s*ca_file = .*", "", s)))
+    edit("mods-config/files/authorize", lambda s: 'bob Cleartext-Password := "password of bob"\n\tFilter-Id = "it"\n' + s)
+    edit("clients.conf", lambda s: '\nclient firewall {\n\tipaddr = 192.168.1.1\n\tsecret = a-shared-secret\n\trequire_message_authenticator = yes\n}\n')
+    edit("radiusd.conf", lambda s: re.sub(r"\n\s*(user|group) = freerad", "", s))
+    p = spawn(["freeradius", "-X", "-d", d], ns, "remote-radius")
+    wait(lambda: ":1812" in sh("ss -lun", ns).stdout, "the remote RADIUS server", 20)
+    return p
+
+
+def t_remoteradius():
+    "people sign in through a remote RADIUS server, also when the first one is down"
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    test = lambda name, **who: api("POST", f"/radius/servers/{name}/test", who)
+    def sign_in(name, password):
+        who = json.dumps({"username": name, "password": password})
+        return sh(f"curl -sk -m 15 -o /dev/null -w '%{{http_code}}' -H 'Content-Type: application/json' -d '{who}' https://192.168.1.1/api/v1/session", "lan", check=False).stdout
+    def f(c):
+        # Outside sign-in services need an administrator with a password here.
+        next(u for u in c["users"] if u["name"] == "admin")["password"] = "a password of the administrator"
+        c["groups"] = [*c.get("groups", []), {"name": "helpers", "role": "viewer", "external": ["it"]}]
+        c["radiusServers"] = [{"name": "down", "address": "192.168.1.99", "secret": "a-shared-secret", "timeoutSeconds": 1},
+                              {"name": "office", "address": "192.168.1.10", "secret": "a-shared-secret"},
+                              {"name": "mistake", "address": "192.168.1.10", "secret": "another-secret", "timeoutSeconds": 1}]
+        c["radius"] = {"use": "remote", "servers": ["down", "office"]}
+        c["signIn"]["providers"] = [{"name": "office", "type": "radius"}]
+    server = remote_radius()
+    try:
+        commit(f)
+        assert api("GET", "/status/radius") | {"running": False} == {"enabled": False, "running": False, "remote": ["down", "office"], "connected": [], "recent": []}, api("GET", "/status/radius")
+        assert "a-shared-secret" not in json.dumps(api("GET", "/config/running")), "the secret shows"
+        x = test("office")
+        assert x["answered"] and not x["accepted"], x
+        x = test("office", username="bob", password="password of bob")
+        assert x["accepted"] and "it" in x["groups"], x
+        x = test("office", username="bob", password="another")
+        assert x["answered"] and not x["accepted"], x
+        for name in ("down", "mistake"):
+            assert not test(name)["answered"], name
+        # The first server is down, so the second one has to answer.
+        assert sign_in("bob", "password of bob") == "200"
+        assert sign_in("bob", "another") == "401"
+    finally:
+        server.terminate(); server.wait()
+        commit(lambda c: (c.clear(), c.update(keep)))
+
+
 def t_ups():
     "a power cut is noticed through the UPS, and the firewall shuts down before the battery is empty"
     def f(c):
@@ -4618,10 +4671,10 @@ def wifi_cards(channels=1):
         if ok:
             running.append(spawn(["hostapd", "/run/kvguard-wifi/wifi0.conf"] if role == "ap" else ["wpa_supplicant", "-D", "nl80211", "-i", "wifi0", "-c", "/run/kvguard-wifi/wifi0.conf"], "fw", "wifi-fw"))
         return r.stderr
-    def join(ns, network, address=None):
+    def join(ns, network, address=None, seconds=60):
         open(f"{tmp}/{ns}.conf", "w").write(f"ctrl_interface={tmp}/{ns}\nsae_pwe=2\nnetwork={{\n{network}\n}}\n")
         running.append(spawn(["wpa_supplicant", "-D", "nl80211", "-i", "radio", "-c", f"{tmp}/{ns}.conf"], ns, f"wifi-{ns}"))
-        wait(lambda: "Connected to" in sh("iw dev radio link", ns, check=False).stdout and "authorized:\tyes" in sh("iw dev radio station dump", ns).stdout, f"{ns} to join", 60)  # slow without KVM
+        wait(lambda: "Connected to" in sh("iw dev radio link", ns, check=False).stdout and "authorized:\tyes" in sh("iw dev radio station dump", ns).stdout, f"{ns} to join", seconds)  # slow without KVM
         if address:
             sh(f"ip addr replace {address} dev radio", ns)
     def sending():
@@ -4723,6 +4776,18 @@ def t_wifi():
         assert pings("air1", "192.168.77.1") and seen_as("air1", "203.0.113.1", 80) == "203.0.113.2", "through the bridge"
         for p in server:
             p.terminate(); p.wait()
+        stop()
+
+        # The same with a RADIUS server elsewhere, after one that does not answer.
+        def remote(c):
+            c["radius"] = {"use": "remote", "servers": ["down", "office"]}
+            c["radiusServers"] = [{"name": "down", "address": "192.168.1.99", "secret": "x"}, {"name": "office", "address": "192.168.1.10", "secret": "a-shared-secret", "accounting": True}]
+        commit(remote)
+        p = remote_radius()
+        drive("ap"); sending()
+        join("air1", f'ssid={ssid.encode().hex()}\nkey_mgmt=WPA-EAP\neap=PEAP\nidentity="bob"\npassword="password of bob"\nphase2="auth=MSCHAPV2"\nca_cert="{tmp}/remote-radius/cert.pem"\ndomain_match="radius.example.com"', "192.168.77.2/24", 180)  # hostapd takes 45 seconds to leave the first server
+        assert pings("air1", "192.168.77.1"), "through the remote RADIUS server"
+        p.terminate(); p.wait()
         stop()
 
 
