@@ -415,7 +415,9 @@ This publishes services on the cloud of ngrok without an open port:
     fw# run show vpn
     ```
 
-Everybody on the internet reaches an endpoint, unless you set up authentication for it in the dashboard of ngrok.
+Everybody on the internet reaches an endpoint, unless you set up authentication for it in the dashboard of ngrok. For a
+server with a self-signed certificate, choose `protocol https-no-verify`. Plain `https` only accepts a certificate of a
+public authority for the upstream address, so use its host name there.
 
 ## Protection from quantum computers
 

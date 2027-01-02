@@ -88,7 +88,7 @@ func main() {
 				log.Print("the site is gone: ", err)
 				return
 			}
-			log.Print(m.Type, " ", m.Data.Error)
+			log.Printf("%q %q", m.Type, m.Data.Error)
 			switch m.Type {
 			case "newt/ping/request":
 				_ = c.WriteJSON(map[string]any{"type": "newt/ping/exitNodes", "data": map[string]any{"chainId": m.Data.ChainID,

@@ -31,6 +31,7 @@ type config struct {
 		Name     string `json:"name"`
 		URL      string `json:"url"`
 		Upstream string `json:"upstream"`
+		NoVerify bool   `json:"noVerify"` // accepts any certificate of the server
 	} `json:"endpoints"`
 }
 
@@ -43,6 +44,7 @@ type endpoint struct {
 	Rx       int64  `json:"rx"` // what closed connections received
 	Tx       int64  `json:"tx"`
 	wanted   string
+	noVerify bool
 }
 
 type state struct {
@@ -131,8 +133,7 @@ func (s *state) publish(ctx context.Context, agent ngrok.Agent, e *endpoint) {
 		if e.wanted != "" {
 			options = append(options, ngrok.WithURL(e.wanted))
 		}
-		// Servers inside mostly have certificates that they made themselves.
-		f, err := agent.Forward(ctx, ngrok.WithUpstream(e.Upstream, ngrok.WithUpstreamTLSClientConfig(&tls.Config{InsecureSkipVerify: true})), options...)
+		f, err := agent.Forward(ctx, ngrok.WithUpstream(e.Upstream, ngrok.WithUpstreamTLSClientConfig(&tls.Config{InsecureSkipVerify: e.noVerify})), options...)
 		if err != nil {
 			s.set(func() { e.Error = brief(err) })
 			slog.Warn("cannot publish", "endpoint", e.Name, "error", brief(err))
@@ -166,7 +167,7 @@ func run(file, server, ca string) error {
 	defer stop()
 	s := &state{Endpoints: []*endpoint{}}
 	for _, e := range c.Endpoints {
-		s.Endpoints = append(s.Endpoints, &endpoint{Name: e.Name, Upstream: e.Upstream, wanted: e.URL})
+		s.Endpoints = append(s.Endpoints, &endpoint{Name: e.Name, Upstream: e.Upstream, wanted: e.URL, noVerify: e.NoVerify})
 	}
 	l, err := net.Listen("tcp", c.State)
 	if err != nil {

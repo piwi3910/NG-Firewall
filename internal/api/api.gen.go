@@ -4032,10 +4032,11 @@ func (e MonitorType) Valid() bool {
 
 // Defines values for NgrokEndpointProtocol.
 const (
-	NgrokEndpointProtocolHttp  NgrokEndpointProtocol = "http"
-	NgrokEndpointProtocolHttps NgrokEndpointProtocol = "https"
-	NgrokEndpointProtocolTcp   NgrokEndpointProtocol = "tcp"
-	NgrokEndpointProtocolTls   NgrokEndpointProtocol = "tls"
+	NgrokEndpointProtocolHttp          NgrokEndpointProtocol = "http"
+	NgrokEndpointProtocolHttps         NgrokEndpointProtocol = "https"
+	NgrokEndpointProtocolHttpsNoVerify NgrokEndpointProtocol = "https-no-verify"
+	NgrokEndpointProtocolTcp           NgrokEndpointProtocol = "tcp"
+	NgrokEndpointProtocolTls           NgrokEndpointProtocol = "tls"
 )
 
 // Valid indicates whether the value is a known member of the NgrokEndpointProtocol enum.
@@ -4044,6 +4045,8 @@ func (e NgrokEndpointProtocol) Valid() bool {
 	case NgrokEndpointProtocolHttp:
 		return true
 	case NgrokEndpointProtocolHttps:
+		return true
+	case NgrokEndpointProtocolHttpsNoVerify:
 		return true
 	case NgrokEndpointProtocolTcp:
 		return true
@@ -14116,7 +14119,7 @@ type NgrokEndpoint struct {
 	// Port TCP port of the server
 	Port int `json:"port"`
 
-	// Protocol How ngrok passes the traffic on. http and https carry websites, and https does not check the certificate of the server. tcp carries any TCP service. tls leaves the encryption to the server
+	// Protocol How ngrok passes the traffic on. http and https carry websites. With https the server needs a certificate of a public authority for its address, https-no-verify accepts any. tcp carries any TCP service. tls leaves the encryption to the server
 	Protocol *NgrokEndpointProtocol `json:"protocol,omitempty"`
 
 	// Url Public address, such as https://shop.example.com, tcp://1.tcp.ngrok.io:12345 or tls://shop.example.com. With https://shop.internal only other endpoints of the ngrok account reach it. Empty lets ngrok choose one
@@ -14128,7 +14131,7 @@ type NgrokEndpoint struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
-// NgrokEndpointProtocol How ngrok passes the traffic on. http and https carry websites, and https does not check the certificate of the server. tcp carries any TCP service. tls leaves the encryption to the server
+// NgrokEndpointProtocol How ngrok passes the traffic on. http and https carry websites. With https the server needs a certificate of a public authority for its address, https-no-verify accepts any. tcp carries any TCP service. tls leaves the encryption to the server
 type NgrokEndpointProtocol string
 
 // NgrokSettings Settings of an ngrok agent, which publishes services on the cloud of ngrok without an open port. The agent lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface

@@ -305,7 +305,7 @@ export function Interfaces() {
           fields: [
             { key: "name", label: "Name", help: texts.ngrokName },
             { key: "url", label: "Public URL", placeholder: "Assigned by ngrok", help: texts.ngrokUrl },
-            { key: "protocol", label: "Upstream protocol", type: "choice", options: () => [{ value: "http", label: "HTTP" }, { value: "https", label: "HTTPS" }, { value: "tcp", label: "TCP" }, { value: "tls", label: "TLS passthrough" }], help: texts.ngrokProtocol },
+            { key: "protocol", label: "Upstream protocol", type: "choice", options: () => [{ value: "http", label: "HTTP" }, { value: "https", label: "HTTPS, verify certificate" }, { value: "https-no-verify", label: "HTTPS, do not verify" }, { value: "tcp", label: "TCP" }, { value: "tls", label: "TLS passthrough" }], help: texts.ngrokProtocol },
             { key: "address", label: "Upstream address", options: fixedObjects, placeholder: "192.168.1.10", help: texts.ngrokAddress },
             { key: "port", label: "Upstream port", type: "number", placeholder: "80", help: texts.ngrokPort },
           ],

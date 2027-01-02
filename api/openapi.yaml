@@ -8879,9 +8879,9 @@ components:
         url: { type: string, description: 'Public address, such as https://shop.example.com, tcp://1.tcp.ngrok.io:12345 or tls://shop.example.com. With https://shop.internal only other endpoints of the ngrok account reach it. Empty lets ngrok choose one' }
         protocol:
           type: string
-          enum: [http, https, tcp, tls]
+          enum: [http, https, https-no-verify, tcp, tls]
           default: http
-          description: 'How ngrok passes the traffic on. http and https carry websites, and https does not check the certificate of the server. tcp carries any TCP service. tls leaves the encryption to the server'
+          description: 'How ngrok passes the traffic on. http and https carry websites. With https the server needs a certificate of a public authority for its address, https-no-verify accepts any. tcp carries any TCP service. tls leaves the encryption to the server'
         address: { type: string, x-ref: [addresses], x-object: host, default: '', description: Host name or IP address of the server }
         port: { type: integer, minimum: 1, maximum: 65535, description: TCP port of the server }
     ZerotierSettings:

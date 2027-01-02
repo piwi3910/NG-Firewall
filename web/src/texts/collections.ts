@@ -73,7 +73,8 @@ export const texts = {
   ngrokProtocol: { doc: "vpn#ngrok", text:
       "How ngrok passes the traffic on.\n" +
       "- HTTP: to a web server without encryption\n" +
-      "- HTTPS: to a web server with TLS. Its certificate is not verified\n" +
+      "- HTTPS, verify certificate: to a web server with a certificate of a public authority for its upstream address\n" +
+      "- HTTPS, do not verify: accepts any certificate, also a self-signed one\n" +
       "- TCP: any TCP service\n" +
       "- TLS passthrough: the server terminates TLS itself" },
   ngrokAddress: { doc: "vpn#ngrok", text: "Host name, IP address or address object of the server. A policy from this zone must allow the connection." },

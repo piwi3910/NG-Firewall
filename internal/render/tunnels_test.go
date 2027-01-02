@@ -19,6 +19,8 @@ func TestPublishers(t *testing.T) {
 				{Name: "web", Address: "2001:db8::1", Port: 80},
 				{Name: "raw", Address: "192.168.1.11", Port: 22, Protocol: model.Ptr(api.NgrokEndpointProtocolTcp)},
 				{Name: "tls", Address: "192.168.1.11", Port: 443, Protocol: model.Ptr(api.NgrokEndpointProtocolTls), Url: model.Ptr("tls://a.example.com")},
+				{Name: "own", Address: "192.168.1.12", Port: 443, Protocol: model.Ptr(api.NgrokEndpointProtocolHttpsNoVerify)},
+				{Name: "checked", Address: "wiki.example.com", Port: 443, Protocol: model.Ptr(api.NgrokEndpointProtocolHttps)},
 			}}},
 	}})
 	var p map[string]any
@@ -32,7 +34,9 @@ func TestPublishers(t *testing.T) {
 	has(t, "ngrok", r.Files[NgrokFile].Content, `"state": "10.255.79.2:20243"`, `"url": "",
       "upstream": "http://[2001:db8::1]:80"`, `"url": "tcp://",
       "upstream": "tcp://192.168.1.11:22"`, `"url": "tls://a.example.com",
-      "upstream": "tcp://192.168.1.11:443"`)
+      "upstream": "tcp://192.168.1.11:443"`, `"upstream": "https://192.168.1.12:443",
+      "noVerify": true`, `"upstream": "https://wiki.example.com:443"
+`)
 	has(t, "environment", r.Files[NgrokEnv].Content, "INTERFACE=ng0\nOWN=10.255.79.1/30\nPROGRAM=10.255.79.2/30\n")
 	for _, f := range []string{PangolinFile, NgrokFile} {
 		if r.Files[f].Mode != 0o600 {

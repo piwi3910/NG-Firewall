@@ -105,6 +105,7 @@ type ngrokEndpoint struct {
 	Name     string `json:"name"`
 	URL      string `json:"url"`
 	Upstream string `json:"upstream"`
+	NoVerify bool   `json:"noVerify,omitempty"`
 }
 
 // ngrok writes the settings of kvguard-ngrok.
@@ -119,8 +120,11 @@ func ngrok(i api.Interface, state string) string {
 				url = scheme + "://" // any address of that kind
 			}
 			scheme = "tcp"
+		case api.NgrokEndpointProtocolHttpsNoVerify:
+			scheme = "https"
 		}
-		list = append(list, ngrokEndpoint{Name: e.Name, URL: url, Upstream: scheme + "://" + net.JoinHostPort(e.Address, strconv.Itoa(e.Port))})
+		list = append(list, ngrokEndpoint{Name: e.Name, URL: url, Upstream: scheme + "://" + net.JoinHostPort(e.Address, strconv.Itoa(e.Port)),
+			NoVerify: protocol == api.NgrokEndpointProtocolHttpsNoVerify})
 	}
 	return indented(map[string]any{"authtoken": model.Str(model.Ngrok(i).Authtoken), "state": state, "endpoints": list})
 }

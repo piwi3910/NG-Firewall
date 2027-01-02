@@ -9503,11 +9503,11 @@ export interface components {
             /** @description Public address, such as https://shop.example.com, tcp://1.tcp.ngrok.io:12345 or tls://shop.example.com. With https://shop.internal only other endpoints of the ngrok account reach it. Empty lets ngrok choose one */
             url?: string;
             /**
-             * @description How ngrok passes the traffic on. http and https carry websites, and https does not check the certificate of the server. tcp carries any TCP service. tls leaves the encryption to the server
+             * @description How ngrok passes the traffic on. http and https carry websites. With https the server needs a certificate of a public authority for its address, https-no-verify accepts any. tcp carries any TCP service. tls leaves the encryption to the server
              * @default http
              * @enum {string}
              */
-            protocol: "http" | "https" | "tcp" | "tls";
+            protocol: "http" | "https" | "https-no-verify" | "tcp" | "tls";
             /**
              * @description Host name or IP address of the server
              * @default
