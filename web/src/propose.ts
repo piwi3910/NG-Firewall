@@ -339,7 +339,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   /** Files for Docker Compose and charts. */
   projects: (i) => {
     const text = some(i.text);
-    const service = /^services:[^\S\n]*(?:#.*)?\n(?:\s*(?:#.*)?\n)*[^\S\n]+["']?([\w.-]+)["']?:/m.exec(text)?.[1];
+    const service = /^services:[^\S\n]*(?:#.*)?\n(?:[^\S\n]*(?:#.*)?\n)*[^\S\n]+["']?([\w.-]+)["']?:/m.exec(text)?.[1];
     return program(some(i.archive).replace(/-v?\d[\w.+-]*\.tgz$/, "") || i.chart) || word(/^name:\s*["']?([\w.-]+)/m.exec(text)?.[1] ?? service);
   },
   installedApps: (i) => word(i.app),
