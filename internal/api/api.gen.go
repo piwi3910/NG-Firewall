@@ -19060,6 +19060,9 @@ type VirtualMachine struct {
 	// Name Small letters, digits and dashes. It is also the name of the system in it
 	Name string `json:"name"`
 
+	// OtherAddresses Let the machine send from other IP addresses than its own, as a router, a cluster with addresses of its own or a VPN gateway does. It can then also pose as another device in its network, so only allow it for a system that you trust
+	OtherAddresses *bool `json:"otherAddresses,omitempty"`
+
 	// Password Password of this user
 	Password *string `json:"password,omitempty"`
 

@@ -103,6 +103,7 @@ type Manager struct {
 	virtual virtual
 	// plugged is what Wire did at each port, and unplugged why it failed last.
 	plugged   map[string]string
+	fenced    map[string]string // the same for fenceAll
 	unplugged string
 	// velero is also set while it is not known whether it is there.
 	velero bool
@@ -111,7 +112,7 @@ type Manager struct {
 // New creates a manager. When enabled is false, it only remembers what it was
 // told, for tests without systemd.
 func New(enabled bool) *Manager {
-	m := &Manager{enabled: enabled, plugged: map[string]string{}, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
+	m := &Manager{enabled: enabled, plugged: map[string]string{}, fenced: map[string]string{}, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
 		modules: map[string]api.ModuleStatus{}, containers: map[string]api.ContainerStatus{}, images: map[string]bool{},
 		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, machines: map[string]api.VirtualMachineStatus{}, velero: true, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}}
 	m.virtual.disks.Done = m.poke
@@ -275,11 +276,11 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 // again.
 func (m *Manager) reconnect(ctx context.Context, c model.Config) {
 	places := render.Attachments(c)
-	if err := Wire(ctx, places, m.plugged); err == nil {
+	if err := errors.Join(fenceAll(ctx, places, m.fenced), Wire(ctx, places, m.plugged)); err == nil {
 		m.unplugged = ""
 	} else if err.Error() != m.unplugged {
 		m.unplugged = err.Error()
-		slog.Warn("cannot connect virtual machines to a port", "error", err)
+		slog.Warn("cannot connect apps to a port", "error", err)
 	}
 	for p, a := range places {
 		if a.Bridge == "" {

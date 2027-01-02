@@ -13645,6 +13645,8 @@ export interface components {
              * @default
              */
             address: string;
+            /** @description Let the machine send from other IP addresses than its own, as a router, a cluster with addresses of its own or a VPN gateway does. It can then also pose as another device in its network, so only allow it for a system that you trust */
+            otherAddresses?: boolean;
             /**
              * @description Processors
              * @default 2

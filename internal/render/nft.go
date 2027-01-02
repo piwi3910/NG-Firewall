@@ -208,6 +208,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	n.guestChains(guests)
 	n.quarantineChains(isolated)
 	n.guards()
+	n.appSets()
 	n.antiSpoof()
 	n.vrfConnections()
 	n.tagging(zones)
@@ -365,6 +366,7 @@ func (n *nft) input(zones map[string]api.Zone) {
 	n.line("  chain input {")
 	n.line("    type filter hook input priority filter; policy drop;")
 	n.quarantineGate("input")
+	n.onlyHere()
 	n.line("    ct state vmap { established : accept, related : accept, invalid : drop }")
 	n.line(`    iifname "lo" accept`)
 	n.decoyInput()
@@ -402,6 +404,7 @@ func (n *nft) input(zones map[string]api.Zone) {
 			n.line("    %s", l)
 		}
 	}
+	n.appsManageNothing()
 	for _, z := range n.c.Zones {
 		if _, ok := zones[z.Name]; ok && z.Access != nil && len(*z.Access) > 0 {
 			for _, m := range from(n.vrfOf, z.Interfaces) {
@@ -549,6 +552,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("    ct state vmap { established : accept, related : accept, invalid : drop }")
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, nd-redirect } drop")
 	n.fromLink()
+	n.appParts()
 	var decide []string
 	decide = append(decide, n.between(zones, pairs, "")...)
 	decide = append(decide, "limit rate 10/second burst 20 packets "+logTo(true, "", api.EventActionDeny))
