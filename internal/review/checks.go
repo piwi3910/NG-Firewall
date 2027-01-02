@@ -42,6 +42,7 @@ var checks = []check{
 	{"no-attacker-blocking", protection, medium, "Who tries passwords from the internet is blocked", (*reviewer).attackers},
 	{"no-dns-filter", protection, low, "Names of malware and phishing sites are filtered", (*reviewer).dnsFilter},
 	{"plain-dns", protection, low, "Questions of the firewall about names are encrypted", (*reviewer).plainDNS},
+	{"weak-encryption", protection, medium, "Connections of the firewall use strong encryption", (*reviewer).encryption},
 	{"weak-snmp", protection, low, "SNMP is encrypted", (*reviewer).snmp},
 	{"open-routing", protection, medium, "Routers on the internet have to prove who they are", (*reviewer).bgp},
 
@@ -584,6 +585,23 @@ func (r *reviewer) snmp() bool {
 		r.add(found{importance: low, title: "SNMP sends its password in the clear", text: "Version 2c has no encryption. Use a user of version 3 if your monitoring program can.", path: []string{"telemetry", "snmp", "community"}})
 	}
 	return s != nil
+}
+
+// encryption reports what is in the list of weak encryption, as far as no other
+// check does.
+func (r *reviewer) encryption() bool {
+	for _, w := range model.WeakEncryption(r.c) {
+		if w.Check == "" {
+			r.add(found{of: safe(w.ID()), importance: w.Importance, title: w.Title(), text: w.Better, path: w.Path})
+		}
+	}
+	for _, c := range model.List(r.c.Certificates) {
+		if why := model.WeakCertificate(model.Str(c.Chain)); why != "" {
+			r.add(found{of: "certificates.chain." + safe(c.Name), importance: medium, title: "Certificate " + c.Name + " is weak: " + why,
+				text: "Browsers refuse it, and it can be forged. Replace it with one that has an RSA key of at least 2048 bits or an elliptic curve, signed with SHA-256.", path: []string{"certificates", c.Name, "chain"}})
+		}
+	}
+	return true
 }
 
 func (r *reviewer) bgp() bool {

@@ -61,6 +61,7 @@ nav:
       - Zones, objects and policies: policies.md
       - Time ranges: time-ranges.md
       - Security posture: security-check.md
+      - Encryption: encryption.md
       - Traffic and route tags: tags.md
       - Bandwidth and priority: bandwidth.md
       - Policies by app: apps.md

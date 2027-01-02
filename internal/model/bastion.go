@@ -116,6 +116,12 @@ func (v *checker) bastion() {
 		if k := Str(s.HostKey); k != "" {
 			v.publicKey(k, p("hostKey"))
 		}
+		if Bool(s.Certificate) && Str(s.Password) != "" {
+			v.add(p("certificate"), "Use a certificate or a password, not both")
+		}
+		if Bool(s.Approval) && Bool(s.Tunnel) {
+			v.add(p("tunnel"), "SSH programs don't show that a tunnel waits for approval. Choose one of the two")
+		}
 		if Bool(s.Record) && Bool(s.Tunnel) {
 			v.add(p("tunnel"), "What happens in a tunnel cannot be recorded. Choose one of the two")
 		}
