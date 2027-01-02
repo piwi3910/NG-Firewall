@@ -205,7 +205,7 @@ const special = {
     await dialog().screenshot({ path: file });
     calm = true;
   },
-  /** The assistant next to a page, with an example of an answer. */
+  /** The assistant over a page, with an example of an answer. */
   async _panel(file) {
     await open("policies");
     await page.getByRole("button", { name: "Assistant", exact: true }).click();
@@ -215,7 +215,7 @@ const special = {
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
   },
-  /** The terminal below a page, with a few commands. */
+  /** The terminal over a page, with a few commands. */
   async _terminal(file) {
     await open("policies");
     await page.setViewportSize({ width: 1280, height: 800 });

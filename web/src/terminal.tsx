@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, SquareTerminal, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { ExternalLink, Minus, SquareTerminal, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useStatus } from "./api";
 import { Console } from "./console";
+import type { Panel } from "./panels";
 import { scope } from "./scope";
 import { Button, IconButton, Notice } from "./ui";
 
@@ -47,8 +48,9 @@ const useTitle = () => {
   return scope.kind === "firewall" ? scope.name : own;
 };
 
-/** The terminal below every page. */
-export function TerminalPanel({ onClose }: { onClose: () => void }) {
+/** The terminal over the lower part of every page. Minimized it stays connected. beside: the assistant is open and needs its place on the right. */
+export function TerminalPanel({ panel, beside }: { panel: Panel; beside: boolean }) {
+  const box = useRef<HTMLElement>(null);
   const [height, setHeight] = useState(storedHeight);
   const title = useTitle();
   const resize = useCallback((to: number) => {
@@ -60,44 +62,54 @@ export function TerminalPanel({ onClose }: { onClose: () => void }) {
       // It lasts until the page is loaded again.
     }
   }, []);
+  useEffect(() => {
+    // The first time it does so itself, once it is loaded.
+    if (panel.shown) box.current?.querySelector("textarea")?.focus();
+  }, [panel.shown]);
   return (
-    <section aria-label="Terminal" className="sticky bottom-0 z-20 mt-auto flex flex-col border-t border-line-strong bg-panel shadow-2xl" style={{ height, maxHeight: "calc(100dvh - 120px)" }}>
-      <div
-        role="separator"
-        aria-label="Height of the terminal"
-        aria-orientation="horizontal"
-        aria-valuenow={height}
-        aria-valuemin={least}
-        aria-valuemax={tallest()}
-        tabIndex={0}
-        className="absolute inset-x-0 -top-1 h-2 cursor-row-resize touch-none hover:bg-accent focus-visible:bg-accent"
-        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-        onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && resize(window.innerHeight - e.clientY)}
-        onKeyDown={(e) => {
-          const d = e.key === "ArrowUp" ? 20 : e.key === "ArrowDown" ? -20 : 0;
-          if (!d) return;
-          e.preventDefault();
-          resize(height + d);
-        }}
-      />
-      <header className="flex items-center gap-2 border-b border-line px-3 py-1">
-        <SquareTerminal size={15} aria-hidden className="text-link" />
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">Terminal{title && `: ${title}`}</h2>
-        <IconButton
-          label="Open in a window of its own"
-          onClick={() => {
-            // It gets the chosen firewall from this one.
-            if (window.open(terminalPage, "_blank")) onClose();
+    // Without a height of its own, so the page below does not move when it opens or goes.
+    <div data-keeps-panels className="sticky bottom-0 z-20 mt-auto h-0">
+      <section ref={box} aria-label="Terminal" inert={!panel.shown} className={`absolute bottom-0 left-0 flex flex-col border-t border-line-strong bg-panel shadow-2xl ${beside ? "right-0 lg:right-[420px]" : "right-0"} ${panel.shown ? "" : "opacity-0"}`} style={{ height, maxHeight: "calc(100dvh - 120px)" }}>
+        <div
+          role="separator"
+          aria-label="Height of the terminal"
+          aria-orientation="horizontal"
+          aria-valuenow={height}
+          aria-valuemin={least}
+          aria-valuemax={tallest()}
+          tabIndex={0}
+          className="absolute inset-x-0 -top-1 h-2 cursor-row-resize touch-none hover:bg-accent focus-visible:bg-accent"
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && resize(window.innerHeight - e.clientY)}
+          onKeyDown={(e) => {
+            const d = e.key === "ArrowUp" ? 20 : e.key === "ArrowDown" ? -20 : 0;
+            if (!d) return;
+            e.preventDefault();
+            resize(height + d);
           }}
-        >
-          <ExternalLink size={15} />
-        </IconButton>
-        <IconButton label="Close the terminal" onClick={onClose}>
-          <X size={17} />
-        </IconButton>
-      </header>
-      <Screen onExit={onClose} />
-    </section>
+        />
+        <header className="flex items-center gap-2 border-b border-line px-3 py-1">
+          <SquareTerminal size={15} aria-hidden className="text-link" />
+          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">Terminal{title && `: ${title}`}</h2>
+          <IconButton
+            label="Open in a window of its own"
+            onClick={() => {
+              // It gets the chosen firewall from this one.
+              if (window.open(terminalPage, "_blank")) panel.close();
+            }}
+          >
+            <ExternalLink size={15} />
+          </IconButton>
+          <IconButton label="Minimize the terminal" onClick={panel.minimize}>
+            <Minus size={17} />
+          </IconButton>
+          <IconButton label="Close the terminal" onClick={panel.close}>
+            <X size={17} />
+          </IconButton>
+        </header>
+        <Screen onExit={panel.close} />
+      </section>
+    </div>
   );
 }
 
