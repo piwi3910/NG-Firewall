@@ -6,7 +6,7 @@ what is missing.
 
 ## [0.2.18](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.18), 2027-01-02
 
-OpenVPN, as a server for your users and as a client to a provider or another office. The server asks for a password and a second factor and gives each user a file for their device. The client reads the .ovpn file of a provider.
+OpenVPN, as a server for your users and as a client to a provider or another office. The server asks for a password and a second factor and gives each user a file for their device. The client reads the .ovpn file of a provider. The logo is smaller, and in the menu it stands beside the name of the firewall.
 
 - Add OpenVPN as server and client, with .ovpn files ([#208](https://github.com/piwi3910/NG-Firewall/pull/208))
 
