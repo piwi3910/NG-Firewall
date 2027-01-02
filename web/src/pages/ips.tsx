@@ -71,7 +71,7 @@ type Inspection = "off" | "detect" | "block";
 
 const modes: Mode<Inspection>[] = [
   { value: "off", label: "Off", about: "Traffic passes without inspection. Uses no memory." },
-  { value: "detect", label: "Detect only", advised: true, about: "Writes attacks to the log and stops nothing. Use it for some days to see if normal traffic is taken for an attack." },
+  { value: "detect", label: "Detect only", advised: true, about: "Logs attacks and stops nothing. Shows in some days if normal traffic is taken for an attack." },
   { value: "block", label: "Detect and block", about: "Also stops the connections of serious attacks." },
 ];
 
@@ -95,7 +95,7 @@ export function Ips() {
   const mode = !config.ips?.enabled ? "off" : used.some((p) => p.ips === "block") ? "block" : "detect";
   return (
     <>
-      <PageHead title="Intrusion prevention" about="An IPS and IDS: Suricata looks for known attacks in the traffic of the policies you choose, and can stop them.">
+      <PageHead title="Intrusion prevention" about="IPS and IDS with Suricata, for the policies you choose.">
         <Button disabled={engines.length === 0 || update.isPending || scope.kind === "shared"} onClick={() => update.mutate()}>
           <RefreshCw size={16} /> Update signatures
         </Button>
@@ -106,7 +106,7 @@ export function Ips() {
       <Feature title="Look for attacks" part="ips" value={mode} modes={modes} modules={["platform", "ips"]} onChange={choose}>
         {mode === "off" ? (
           <p className="text-sm text-soft">
-            On, it takes about 700 MB of memory, and Kubernetes as much for all modules together. It starts one to two minutes after the commit, and traffic passes meanwhile.
+            Needs about 700 MB of memory, and Kubernetes as much for all modules together. Traffic passes while it starts.
             {used.length > 0 && " Policies ask for inspection now, but their traffic passes without it."}
           </p>
         ) : used.length === 0 ? (
@@ -120,7 +120,7 @@ export function Ips() {
       {mode !== "off" && (
         <PolicyModes
           title="Traffic to inspect"
-          about="Each policy has its own choice, so you can start blocking with one of them. It is the same setting as in the policy itself. As its zones follows the standard between them on the page Policies, and without one the traffic is not inspected."
+          about="“As its zones” follows the standard on the page Policies."
           value={(p) => p.ips ?? "none"}
           modes={[
             { value: "none", label: "As its zones" },

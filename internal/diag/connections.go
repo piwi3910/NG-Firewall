@@ -169,6 +169,9 @@ type Filter struct {
 	Search string // in the language of the package search
 	Sort   string // one of the fields, with a minus in front for the largest first
 	Values int    // how many values of each field to count, none when zero
+	// Own are the addresses of the firewall. Loopback always is.
+	Own     map[netip.Addr]bool
+	HideOwn bool // leaves out what the firewall says to itself
 }
 
 // row is a connection with what a search can ask for. The first value of a
@@ -176,6 +179,14 @@ type Filter struct {
 type row struct {
 	flow
 	tag, bandwidth, name, mac string
+	own                       bool
+}
+
+// itself reports whether both ends are the firewall. Who answers counts, because
+// a service may have an address that leads back to the firewall.
+func (q Filter) itself(f flow) bool {
+	mine := func(a netip.Addr) bool { return a.IsLoopback() || q.Own[a.Unmap()] }
+	return mine(f.src) && mine(f.rsrc)
 }
 
 func some(a netip.Addr) string {
@@ -274,8 +285,9 @@ func list(fs []flow, q Filter) api.ConnectionList {
 		return n[0], n[1]
 	}
 	var rows []row
+	own := 0
 	for _, f := range fs {
-		r := row{flow: f}
+		r := row{flow: f, own: q.itself(f)}
 		if q.TagOf != nil {
 			r.tag = q.TagOf(f.mark)
 		}
@@ -286,7 +298,13 @@ func list(fs []flow, q Filter) api.ConnectionList {
 		if r.name, r.mac = name(f.src); r.name == "" && r.mac == "" {
 			r.name, r.mac = name(f.rsrc)
 		}
-		if words.Match(r.is) {
+		if !words.Match(r.is) {
+			continue
+		}
+		if r.own {
+			own++
+		}
+		if !r.own || !q.HideOwn {
 			rows = append(rows, r)
 		}
 	}
@@ -294,7 +312,7 @@ func list(fs []flow, q Filter) api.ConnectionList {
 	slices.SortStableFunc(rows, func(a, b row) int {
 		return cmp.Or(search.Compare(fields[by](a)[0], fields[by](b)[0], down), cmp.Compare(b.sent+b.received, a.sent+a.received))
 	})
-	out := api.ConnectionList{Total: len(rows), Connections: []api.Connection{}}
+	out := api.ConnectionList{Total: len(rows), Own: &own, Connections: []api.Connection{}}
 	if q.Values > 0 {
 		top := counts(rows, q.Values)
 		out.Top = &top
@@ -316,6 +334,9 @@ func list(fs []flow, q Filter) api.ConnectionList {
 		}
 		if f.rsrc != f.dst {
 			c.TranslatedDestination = optional(f.rsrc.String())
+		}
+		if f.own {
+			c.Own = &f.own
 		}
 		if !f.fast {
 			c.ExpiresSeconds = &f.expires

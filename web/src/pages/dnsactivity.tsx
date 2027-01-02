@@ -184,7 +184,7 @@ export function DnsActivity() {
   ];
   return (
     <>
-      <PageHead title="DNS activity" about="The names that devices on your network ask for, and what the filter did about them.">
+      <PageHead title="DNS activity">
         <FilterState />
         <Choice
           label="Time"
@@ -197,7 +197,7 @@ export function DnsActivity() {
         />
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
-        <FilterNotice off="The firewall answers names without keeping track of them. The filter counts them, also when it blocks nothing." />
+        <FilterNotice off="Only the filter counts names, also when it blocks nothing." />
         {on && a.error && <Notice tone="bad">{a.error.message}</Notice>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

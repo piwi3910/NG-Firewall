@@ -59,7 +59,7 @@ export function Users() {
           name="users"
           noun="user"
           title="Users"
-          about="People and programs that manage the firewall, use its VPN, or appear in policies."
+          about="People and programs that sign in, use the VPN or appear in policies."
           empty="No users yet."
           fresh={() => ({ name: "" })}
           columns={[
@@ -134,7 +134,6 @@ export function Users() {
         minor={onFirewall}
         noun="group"
         title="Groups"
-        about="Users with the same role or the same policies."
         empty="No groups yet."
         fresh={() => ({ name: "" })}
         columns={[nameColumn, roleColumn, accessColumn, { head: "Members", cell: (i) => <Words of={i.members} any="none" /> }, { head: "Outside groups", cell: (i) => <Words of={i.external} /> }]}
@@ -176,7 +175,7 @@ export function Devices() {
       part={onFirewall && !making}
       noun="device"
       title={onFirewall ? "Named devices" : "Devices"}
-      about="Devices that policies, objects and limits can name, and whose they are. This recognises a device and does not prove who uses it, because addresses can be faked."
+      about="Recognised by address, which can be faked, so this does not prove who uses a device."
       empty={onFirewall ? "None yet. Add one from the list above." : "No devices yet."}
       fresh={() => ({ name: "" })}
       columns={[nameColumn, { head: "Counts as", cell: (i) => [i.kind && kinds[i.kind as DeviceKind]?.label, i.system && systems[i.system as keyof typeof systems]].filter(Boolean).join(" · ") || <span className="text-soft">what is found out</span> }, { head: "Belongs to", cell: (i) => String(i.user ?? "—") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
@@ -186,7 +185,7 @@ export function Devices() {
   if (!onFirewall || making) return list;
   return (
     <>
-      <PageHead title="Devices" about="What the firewall found on your networks. Add a device to an object to use it in policies.">
+      <PageHead title="Devices">
         <Link to="/map" className="az-btn az-btn--secondary">
           <MapIcon size={16} /> Network map
         </Link>
@@ -262,10 +261,10 @@ export function SignInSettings() {
   const base = (config.signIn.url ?? "").replace(/\/+$/, "") || "https://…";
   return (
     <>
-      <PageHead title="Sign-in" about="How people sign in to the firewall: with a password here, or with Google, Microsoft 365, OIDC, SAML, LDAP, Active Directory or RADIUS. One administrator with a password here always stays, for when an outside service is down." />
+      <PageHead title="Sign-in" about="One administrator with a password here always stays, for when an outside service is down." />
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       <div className="space-y-5">
-        <Panel title="Settings">
+        <Panel title="Settings" hush>
           <form
             className="max-w-2xl space-y-5 p-5"
             onSubmit={(e) => {
@@ -431,7 +430,7 @@ export function Audit() {
   };
   return (
     <>
-      <PageHead title="Audit record" about="Who signed in and who changed what. Newest first." />
+      <PageHead title="Audit record" about="Sign-ins and changes, newest first." />
       <FilterBar f={filters} first={5} placeholder="Any words, or (user:ann or from:192.168.1.0/24) result:refused">
         <Select label="Time" className="w-auto! max-md:w-full!" value={days} onChange={(v) => set({ days: v })} options={spans} />
       </FilterBar>

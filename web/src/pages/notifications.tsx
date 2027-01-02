@@ -9,7 +9,7 @@ import { making, type Option } from "../making";
 import { timeRanges } from "../policy";
 import { live as onFirewall, scope } from "../scope";
 import { logPage } from "../search";
-import { Button, Cell, CopyButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { Button, Cell, CopyButton, Notice, Panel, Table, Tag, when } from "../ui";
 import { disabledField, nameColumn, nameField } from "./collections";
 
 const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
@@ -257,14 +257,12 @@ export function Notifications() {
   const channels = draft.data?.config.alerts?.length ?? 0;
   return (
     <>
-      <PageHead title="Notifications" about="Tells you by email, phone or chat when something happens. Messages wait while the internet connection is down." />
       <CollectionPage
-        part
         minor={channels === 0}
         name="notificationRules"
         noun="rule"
-        title="Rules"
-        about="If this happens, then tell these channels."
+        title="Notifications"
+        about="Messages wait while the internet connection is down."
         empty={channels ? "No rules. Channels still get the events chosen in them." : "Add a channel below first. It says where messages go."}
         fresh={() => ({ name: "", to: channels === 1 ? [draft.data!.config.alerts![0]!.name] : [] })}
         prefill={log === null ? undefined : { log }}
@@ -283,7 +281,7 @@ export function Notifications() {
         name="alerts"
         noun="channel"
         title="Channels"
-        about="Where messages go. A channel can also get events without a rule."
+        about="A channel can also get events without a rule."
         empty="No channels yet."
         fresh={() => ({ name: "", type: "email", security: "starttls" })}
         columns={[

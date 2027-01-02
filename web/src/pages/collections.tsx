@@ -128,7 +128,6 @@ export function Interfaces() {
       name="interfaces"
       noun="interface"
       title="Interfaces"
-      about="Physical ports and Wi-Fi cards, and the VLANs, bridges, PPPoE connections and tunnels built on them."
       empty="No interfaces yet."
       known={(i) => cardOf(i.name)}
       fresh={() => ({ name: "", type: "vlan", mode: "static", ipv6Mode: "link-local" })}
@@ -363,7 +362,7 @@ export const Zones = () => (
     name="zones"
     noun="zone"
     title="Zones"
-    about="Interfaces with the same level of trust. Traffic between zones is denied unless a policy allows it."
+    about="Traffic between zones is denied unless a policy allows it."
     empty="No zones yet."
     fresh={() => ({ name: "", interfaces: [] })}
     columns={[
@@ -397,10 +396,10 @@ const definedBy: Record<string, string> = { group: "members", zone: "zones", dev
 
 const kind = (type: string, title: string, about: string) => ({ [type]: { title, about, fresh: { type } } });
 const objectKinds = {
-  ...kind("static", "Hosts and networks", "Addresses, networks and ranges that you type"),
-  ...kind("group", "Groups", "Other objects together under one name"),
-  ...kind("dns", "DNS names", "The addresses of host names, looked up again and again"),
-  ...kind("feed", "Lists from the web", "Downloaded regularly, ready-made or your own"),
+  ...kind("static", "Hosts and networks", "Typed by you"),
+  ...kind("group", "Groups", "Other objects under one name"),
+  ...kind("dns", "DNS names", "Looked up regularly"),
+  ...kind("feed", "Lists from the web", "Downloaded regularly"),
   ...kind("dynamic", "Dynamic", "Filled by programs, policies and monitors, without a commit"),
   ...kind("interface", "Interfaces", "The networks of an interface, also when the provider changes them"),
   ...kind("zone", "Zones", "The networks behind the interfaces of a zone"),
@@ -463,9 +462,9 @@ export function Addresses() {
       name="addresses"
       noun="address object"
       title="Address objects"
-      about="Named addresses for policies, NAT and routes. You type the contents of static objects. The firewall fills dynamic ones, and you only say what they follow. Ready-made ones hold well-known networks."
+      about="You fill static objects, and the firewall fills dynamic ones."
       empty="No address objects yet."
-      ready={{ title: "Ready-made", about: "Every firewall has these, and they work in every menu. To change one, add an object of your own with its name", of: (c) => knownAddresses(c) as unknown as Item[] }}
+      ready={{ title: "Ready-made", about: "To change one, add an object with the same name", of: (c) => knownAddresses(c) as unknown as Item[] }}
       note={(i) => {
         // Nobody types in what these stand for, so show it without an input.
         const now = live.data?.find((x) => x.name === i.name);
@@ -595,7 +594,7 @@ export const NetworkTranslation = () => (
       name="networkTranslations"
       noun="translation"
       title="Network translation"
-      about="Swaps whole networks one to one, so that every device keeps an address of its own (NPTv6 and NETMAP)."
+      about="Swaps whole networks one to one (NPTv6 and NETMAP)."
       empty="No translations. Networks keep their addresses."
       fresh={() => ({ name: "", to: "", inside: "", outside: "" })}
       columns={[
@@ -630,7 +629,7 @@ export const Routes = () => (
     noun="route"
     keyField="destination"
     title="Static routes"
-    about="Networks behind other routers. Networks of the firewall itself need no route."
+    about="Networks of the firewall itself need no route."
     empty="No static routes. DHCP and PPPoE set the way to the internet by themselves."
     fresh={() => ({ destination: "", gateway: "" })}
     columns={[
@@ -664,7 +663,6 @@ export function Dhcp() {
       noun="server"
       keyField="interface"
       title="DHCP"
-      about="Gives devices an address, the gateway and a DNS server. Interfaces with a part of the provider's IPv6 prefix announce it by themselves."
       empty="No DHCP servers yet."
       fresh={() => ({ interface: "", start: "", end: "" })}
       columns={[
@@ -765,7 +763,7 @@ export function Dhcp() {
         noun="relay"
         keyField="interface"
         title="Relay"
-        about="Passes requests on to a DHCP server in another network, instead of answering them here."
+        about="Passes requests on to a DHCP server in another network."
         empty="No relays."
         fresh={() => ({ interface: "", servers: [] })}
         columns={[

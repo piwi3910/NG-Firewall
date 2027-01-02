@@ -9253,7 +9253,10 @@ type Connection struct {
 	ExpiresSeconds *int    `json:"expiresSeconds,omitempty"`
 
 	// FastPath Handled by the kernel flow table
-	FastPath      bool   `json:"fastPath"`
+	FastPath bool `json:"fastPath"`
+
+	// Own Both ends are the firewall itself, such as two of its services
+	Own           *bool  `json:"own,omitempty"`
 	Protocol      string `json:"protocol"`
 	ReceivedBytes int64  `json:"receivedBytes"`
 	SentBytes     int64  `json:"sentBytes"`
@@ -9276,6 +9279,9 @@ type Connection struct {
 // ConnectionList defines model for ConnectionList.
 type ConnectionList struct {
 	Connections []Connection `json:"connections"`
+
+	// Own Connections of the firewall with itself that match, also when they are left out
+	Own *int `json:"own,omitempty"`
 
 	// Top What the connections have most in common. Only when asked for with values
 	Top *[]EventTop `json:"top,omitempty"`
@@ -18644,7 +18650,10 @@ type GetConnectionsParams struct {
 
 	// Values Count this many values of each field, for choosing a filter
 	Values *int `form:"values,omitempty" json:"values,omitempty"`
-	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Own Also connections of the firewall with itself, such as between its services
+	Own   *bool `form:"own,omitempty" json:"own,omitempty"`
+	Limit *int  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetDeviceFlowsParams defines parameters for GetDeviceFlows.
@@ -30802,6 +30811,18 @@ func NewGetConnectionsRequest(server string, params *GetConnectionsParams) (*htt
 		if params.Values != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "values", *params.Values, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Own != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "own", *params.Own, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -63170,6 +63191,19 @@ func (siw *ServerInterfaceWrapper) GetConnections(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "values"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "values", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "own" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "own", r.URL.Query(), &params.Own, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "own"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "own", Err: err})
 		}
 		return
 	}
