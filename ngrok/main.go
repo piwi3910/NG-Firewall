@@ -87,13 +87,15 @@ func (s *state) hear(ev ngrok.Event) {
 			s.Connected, s.Error = true, ""
 			slog.Info("connected to ngrok")
 		case *ngrok.EventAgentDisconnected:
+			what := "cannot connect to ngrok"
 			if s.Connected {
 				s.lost = time.Now()
+				what = "the connection to ngrok ended"
 			}
 			s.Connected = false
 			if e.Error != nil {
 				s.Error = brief(e.Error)
-				slog.Warn("the connection to ngrok ended", "error", s.Error)
+				slog.Warn(what, "error", s.Error)
 			}
 		case *ngrok.EventConnectionClosed:
 			x := s.find(e.Endpoint.Name())
@@ -177,7 +179,9 @@ func run(file, server, ca string) error {
 		_ = (&http.Server{Handler: s, ReadHeaderTimeout: 5 * time.Second}).Serve(l)
 	}()
 	options := []ngrok.AgentOption{ngrok.WithAuthtoken(c.Authtoken), ngrok.WithClientInfo("kuvryn-guard", "1"),
-		ngrok.WithAutoConnect(false), ngrok.WithEventHandler(s.hear)}
+		ngrok.WithAutoConnect(false), ngrok.WithEventHandler(s.hear),
+		// Without an end of its own, one that the policies drop says nothing for minutes.
+		ngrok.WithDialer(&net.Dialer{Timeout: 15 * time.Second})}
 	if server != "" {
 		options = append(options, ngrok.WithAgentConnectURL(server))
 	}
