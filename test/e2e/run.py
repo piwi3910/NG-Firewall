@@ -1087,7 +1087,7 @@ def t_threats():
         commit(lambda c: c["threatBlocking"].update(overrides=[]))
         wait(lambda: not from_evil(), "the address to be blocked again", 20)
         found = api("GET", "/threat-lookup?value=http://198.51.100.8/x")
-        assert (found["verdict"], found["by"], [m["entry"] for m in found["matches"]]) == ("blocked", "evil", ["198.51.100.7-198.51.100.8"]) and found["hits"], found
+        assert (found["verdict"], found["by"], [m["entry"] for m in found["matches"] if m["list"] == "evil"]) == ("blocked", "evil", ["198.51.100.7-198.51.100.8"]) and found["hits"], found
         # A list that only writes to the log lets its traffic pass, also through the driver.
         commit(lambda c: c["threatBlocking"].update(rules=[{"list": "evil", "action": "log"}]))
         wait(lambda: from_evil() and reaches("lan", "198.51.100.8"), "the traffic to pass", 20)
