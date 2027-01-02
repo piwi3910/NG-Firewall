@@ -148,7 +148,7 @@ func (s *System) checkProxy(ctx context.Context, r render.Rendered, dir string) 
 	}
 	move := strings.NewReplacer(append(places, render.VisitorFile, visitors)...)
 	for path, f := range r.Files {
-		if path != render.ProxyFile && !strings.HasPrefix(path, render.ProxySources) {
+		if path != render.ProxyFile && !strings.HasPrefix(path, render.ProxyFiles) {
 			continue
 		}
 		if err := os.WriteFile(move.Replace(path), []byte(move.Replace(f.Content)), 0o600); err != nil {
