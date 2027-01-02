@@ -1160,6 +1160,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/load-balancers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health and traffic of the load balancer, with its frontends, backends and servers */
+        get: operations["getLoadBalancers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/load-balancers/{name}/servers/{entry}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Take a server of a load balancer out, or put it back, at once
+         * @description This commits only this change, as a version of its own. Other changes in the draft stay there
+         */
+        put: operations["turnServer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/certificates": {
         parameters: {
             query?: never;
@@ -3434,8 +3471,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Put what a Kubernetes file describes in the draft
-         * @description Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+         * Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+         * @description The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+         *     makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
+         *
+         *     Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
          *     PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
          *     type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
          *     The same file again changes what it made before. Nothing is changed when the file asks for
@@ -3462,6 +3502,7 @@ export interface paths {
          * Take an app out of the draft
          * @description Removes its containers or virtual machine, and the policies, services, addresses and objects that are
          *     only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
+         *     Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
          */
         delete: operations["removeInstalledApp"];
         options?: never;
@@ -6132,6 +6173,19 @@ export interface components {
             interfaces: components["schemas"]["InterfaceMeasurements"][];
             machine: components["schemas"]["MachineMeasurements"];
             log: components["schemas"]["LogMeasurements"];
+            published: components["schemas"]["PublishedMeasurements"][];
+        };
+        /** @description A policy that uses a load balancer */
+        PublishedMeasurements: {
+            name: string;
+            /** @description Requests or connections per second */
+            requests: components["schemas"]["Values"];
+            /** @description Failed connections, and answers with 5xx, per second */
+            errors: components["schemas"]["Values"];
+            /** @description Milliseconds until a server answers */
+            response: components["schemas"]["Values"];
+            /** @description Percent of the servers that work */
+            up: components["schemas"]["Values"];
         };
         /** @description One for each step. It is -1 where nothing was measured */
         Values: number[];
@@ -6954,23 +7008,49 @@ export interface components {
             from: string[];
         };
         KubernetesFile: {
-            /** @description The file, in YAML. It can have several parts with --- between them */
-            text: string;
+            /** @description The file for Docker Compose or Kubernetes, in YAML. One for Kubernetes can have several parts with --- between them */
+            text?: string;
+            /** @description Docker Compose and Helm - what to call it here. The names of its containers begin with it, and the same name again changes what was made before. Empty means the name in the file or that of the chart */
+            name?: string;
+            /** @description Docker Compose - the variables of the file, one NAME=value on each line, as in .env. Helm - the values that differ from those of the chart, in YAML */
+            values?: string;
+            /** @description Docker Compose - the files that the file names */
+            files?: components["schemas"]["NamedFile"][];
+            /** @description Helm - the chart: oci://ghcr.io/owner/chart, the address of a .tgz file, or its name in repository */
+            chart?: string;
+            /** @description Helm - address of the repository, such as https://grafana.github.io/helm-charts */
+            repository?: string;
+            /** @description Helm - version of the chart. Empty means the newest */
+            version?: string;
+            /**
+             * Format: byte
+             * @description Helm - the chart itself as a .tgz file
+             */
+            archive?: string;
             /** @description Bridge for its containers. Empty means the network for apps */
             interface?: string;
-            /** @description Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress */
+            /** @description Offer its services at the addresses that the firewall has. Otherwise each gets an address of its own */
+            firewallAddress?: boolean;
+            /** @description Zones whose devices may use what it offers, which is each port under ports of Docker Compose, each Service of the type LoadBalancer or NodePort and each Ingress */
             from?: string[];
             /** @description Certificate for every Ingress. Empty means the one with its name, if there is one */
             certificate?: string;
             /** @description Take what the file made out of the draft instead. The data of its containers stays */
             remove?: boolean;
         };
+        NamedFile: {
+            /** @description As the file names it, such as ./nginx.conf */
+            name: string;
+            text: string;
+        };
         KubernetesResult: {
             draft: components["schemas"]["Draft"];
+            /** @description What it is called here, to change or remove it later */
+            name?: string;
             containers: string[];
             /** @description Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp) */
             offered: string[];
-            /** @description What is different from other Kubernetes systems, and what to do next */
+            /** @description What is different from Docker or other Kubernetes systems, and what to do next */
             notes: string[];
         };
         InstalledApp: {
@@ -7421,6 +7501,9 @@ export interface components {
         };
         PublishedStatus: {
             name: string;
+            /** @description Load balancer that it uses */
+            pool?: string;
+            mode?: string;
             /** @description At least one server can answer */
             up: boolean;
             /**
@@ -7437,19 +7520,199 @@ export interface components {
             bytesIn: number;
             /** Format: int64 */
             bytesOut: number;
+            /**
+             * Format: int64
+             * @description New connections or requests in the last second
+             */
+            perSecond?: number;
+            /**
+             * Format: int64
+             * @description Visitors that wait for a free server
+             */
+            queued?: number;
+            /**
+             * Format: int64
+             * @description Connections to servers that failed and answers that broke off
+             */
+            errors?: number;
+            /**
+             * Format: int64
+             * @description How often a connection was tried again, or went to another server
+             */
+            retries?: number;
+            answers?: components["schemas"]["HttpAnswers"];
+            times?: components["schemas"]["ProxyTimes"];
+            /**
+             * Format: int64
+             * @description Time since it went up or down
+             */
+            changedSeconds?: number;
+            /**
+             * Format: int64
+             * @description How long no server worked
+             */
+            downSeconds?: number;
             servers: components["schemas"]["PublishedServerStatus"][];
+        };
+        /** @description Answers by the first digit of their status */
+        HttpAnswers: {
+            /**
+             * Format: int64
+             * @description 1xx and 2xx
+             */
+            ok: number;
+            /**
+             * Format: int64
+             * @description 3xx
+             */
+            redirect: number;
+            /**
+             * Format: int64
+             * @description 4xx
+             */
+            clientError: number;
+            /**
+             * Format: int64
+             * @description 5xx
+             */
+            serverError: number;
+        };
+        /** @description Averages over the last 1024 requests or connections, in milliseconds */
+        ProxyTimes: {
+            /** Format: int64 */
+            queue: number;
+            /** Format: int64 */
+            connect: number;
+            /**
+             * Format: int64
+             * @description Until the server begins to answer. 0 for tcp
+             */
+            response: number;
+            /** Format: int64 */
+            total: number;
         };
         PublishedServerStatus: {
             name: string;
+            /** @description Name in the load balancer. An address object adds several servers for one entry */
+            entry?: string;
             address: string;
             /** @enum {string} */
-            state: "up" | "down" | "unchecked" | "disabled";
+            state: "up" | "down" | "unchecked" | "draining" | "disabled";
             /** @description Result of the last health check */
             check?: string;
+            /**
+             * Format: int64
+             * @description Duration of the last health check
+             */
+            checkMilliseconds?: number;
+            /** @description Only works when the others are down */
+            backup?: boolean;
+            /** Format: int64 */
+            weight?: number;
             /** Format: int64 */
             connections: number;
             /** Format: int64 */
+            maxConnections?: number;
+            /** Format: int64 */
+            queued?: number;
+            /** Format: int64 */
+            perSecond?: number;
+            /** Format: int64 */
             totalConnections: number;
+            /** Format: int64 */
+            bytesIn?: number;
+            /** Format: int64 */
+            bytesOut?: number;
+            /** Format: int64 */
+            errors?: number;
+            answers?: components["schemas"]["HttpAnswers"];
+            times?: components["schemas"]["ProxyTimes"];
+            /**
+             * Format: int64
+             * @description How often it went down
+             */
+            failures?: number;
+            /**
+             * Format: int64
+             * @description Time since it went up or down
+             */
+            changedSeconds?: number;
+            /** Format: int64 */
+            downSeconds?: number;
+        };
+        LoadBalancerStatus: {
+            /** @description It only runs while a policy uses it */
+            running: boolean;
+            /**
+             * Format: int64
+             * @description Since the last change of a published service or certificate
+             */
+            uptimeSeconds?: number;
+            /**
+             * Format: int64
+             * @description Of visitors and to servers
+             */
+            connections?: number;
+            /** Format: int64 */
+            maxConnections?: number;
+            frontends: components["schemas"]["FrontendStatus"][];
+            backends: components["schemas"]["PublishedStatus"][];
+        };
+        /** @description A port of the firewall where visitors from one zone come in */
+        FrontendStatus: {
+            zone: string;
+            /** @description Empty means any address of the firewall */
+            address?: string;
+            port: number;
+            mode: string;
+            /** @description Policies that offer something here */
+            services: string[];
+            up: boolean;
+            /**
+             * Format: int64
+             * @description Open now
+             */
+            connections: number;
+            /**
+             * Format: int64
+             * @description The most that were open at the same time
+             */
+            mostConnections?: number;
+            /** Format: int64 */
+            maxConnections?: number;
+            /**
+             * Format: int64
+             * @description New connections in the last second
+             */
+            perSecond: number;
+            /** Format: int64 */
+            requestsPerSecond?: number;
+            /** Format: int64 */
+            totalConnections: number;
+            /** Format: int64 */
+            totalRequests?: number;
+            /** Format: int64 */
+            bytesIn: number;
+            /** Format: int64 */
+            bytesOut: number;
+            /**
+             * Format: int64
+             * @description Requests and connections that were refused
+             */
+            denied: number;
+            /**
+             * Format: int64
+             * @description Requests that made no sense or broke off
+             */
+            errors: number;
+            answers?: components["schemas"]["HttpAnswers"];
+        };
+        ServerTurn: {
+            /**
+             * @description on gives it traffic, drain only lets visitors finish that it has, off ends everything
+             * @enum {string}
+             */
+            state: "on" | "drain" | "off";
         };
         VpnStatus: {
             interface: string;
@@ -9671,16 +9934,97 @@ export interface components {
              */
             serverTls?: "none" | "verify" | "no-verify";
             /**
-             * @description How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+             * @description How to choose a server. source keeps a visitor on one server by address. random takes the less
+             *     busy of two random servers. first fills one server up to its max-connections before the next.
+             *     path, parameter and header send requests with the same one to the same server, such as for a
+             *     cache, for https and http. Empty means round-robin
              * @enum {string}
              */
-            balance?: "round-robin" | "least-connections" | "source";
-            /** @description Keep a visitor on one server with a cookie, for https and http */
+            balance?: "round-robin" | "least-connections" | "source" | "random" | "first" | "path" | "parameter" | "header";
+            /** @description Name of the parameter in the address, or of the header, for balance parameter and header */
+            balanceBy?: string;
+            /** @description Keep a visitor on one server with a cookie, for https and http. The same as persistence cookie */
             sticky?: boolean;
-            /** @description Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections */
+            /**
+             * @description Keep a visitor on the server that answered first. cookie adds one of the firewall. source
+             *     remembers the address, also for tcp. header and application-cookie remember the value of
+             *     persistence-name. Empty means that each request or connection can go to another server
+             * @enum {string}
+             */
+            persistence?: "cookie" | "source" | "header" | "application-cookie";
+            /** @description Name of the header or cookie to remember. For persistence cookie, the name of the cookie that the firewall adds */
+            persistenceName?: string;
+            /** @description How long a visitor who does nothing is remembered. Empty means 30, and for persistence cookie until the browser closes */
+            persistenceMinutes?: number;
+            /**
+             * @description How to check the servers. tcp only connects, http asks for health-path, tls also begins the
+             *     encryption, and the others greet such a server. none always sends traffic. Empty means http with
+             *     a health-path and tcp without
+             * @enum {string}
+             */
+            healthType?: "tcp" | "http" | "tls" | "smtp" | "mysql" | "postgresql" | "redis" | "ldap" | "none";
+            /** @description Path that must answer with 2xx or 3xx, such as /health. Empty only checks if the server accepts connections */
             healthPath?: string;
             /** @description Time between health checks. Empty means 5 */
             healthSeconds?: number;
+            /**
+             * @description Method of the http check. Empty means GET
+             * @enum {string}
+             */
+            healthMethod?: "GET" | "HEAD" | "OPTIONS";
+            /** @description Host name that the http check asks for. Empty means the first name of the website */
+            healthHost?: string;
+            /** @description Answers that are good for the http check, such as 200 or 200-299,401. Empty means 200-399 */
+            healthStatus?: string;
+            /** @description Text that the answer to the http check must contain */
+            healthText?: string;
+            /** @description Port for the checks. Empty means the one of the server */
+            healthPort?: number;
+            /** @description Seconds to wait for the answer to a check. Empty means 5 */
+            healthTimeout?: number;
+            /** @description Failed checks in a row until a server is down. Empty means 3 */
+            healthFall?: number;
+            /** @description Good checks in a row until a server is up again. Empty means 2 */
+            healthRise?: number;
+            /** @description User without a password that the mysql or postgresql check signs in with. Empty for mysql only reads its greeting */
+            healthUser?: string;
+            /** @description Also take a server out after 10 errors in a row with the traffic of visitors, without waiting for a check */
+            passiveChecks?: boolean;
+            /** @description Port where a program on the server answers how busy it is, such as 50%, drain or maint. This is the agent check of HAProxy */
+            agentPort?: number;
+            /** @description End the connections of a server that goes down, so that clients connect again to another one */
+            closeWhenDown?: boolean;
+            /** @description Share the work among all backup servers when the others are down. Otherwise only the first one works */
+            allBackups?: boolean;
+            /** @description Seconds in which a server that is back gets its full share little by little */
+            slowStart?: number;
+            /** @description Seconds to wait until a server accepts a connection. Empty means 5 */
+            connectTimeout?: number;
+            /** @description Seconds to wait for the answer to a request, for https and http. Empty means 60 */
+            responseTimeout?: number;
+            /** @description Seconds until a quiet connection ends, for WebSockets, tls and tcp. Empty means 3600 */
+            idleTimeout?: number;
+            /** @description Seconds that a visitor waits for a free server when all have their max-connections. Empty means 10 */
+            queueTimeout?: number;
+            /** @description How often to try again when a server does not accept a connection. The last time is with another server. Empty means 3 */
+            retries?: number;
+            /** @description Also try again when a server gives no answer, or 502, 503 or 504. Only for GET, HEAD and OPTIONS, which change nothing on the server */
+            retryRequests?: boolean;
+            /** @description Name to ask the servers for with encryption (SNI), which their certificate must have with server-tls verify. Empty means the name that the visitor asks for */
+            serverName?: string;
+            /** @description Certificate of the authority that signed those of the servers, as PEM text, for server-tls verify. Empty means the authorities that Debian trusts */
+            serverAuthority?: string;
+            /** @description Certificate that the firewall shows to the servers (mutual TLS) */
+            clientCertificate?: string;
+            /** @description Speak HTTP/2 with the servers, such as for gRPC, for https and http */
+            http2?: boolean;
+            /**
+             * @description Tell the servers the address of the visitor with the PROXY protocol, also for tcp. The servers must expect it
+             * @enum {string}
+             */
+            proxyProtocol?: "v1" | "v2";
+            /** @description Page that visitors see while no server works, as HTML, for https and http */
+            errorPage?: string;
         };
         KubernetesBackend: {
             /** @description Cluster where the service runs */
@@ -11681,10 +12025,11 @@ export interface components {
          *     that failed or works again, or a restore that ended, device is one that was never seen before, if device
          *     detection reports them, line is an internet line that does not work or is slower than promised,
          *     api-key is an API key that ends soon or may have been copied, change-request is a change of the
-         *     configuration that waits for approval
+         *     configuration that waits for approval,
+         *     load-balancer is a server of a load balancer that goes down or comes back, or the last one that works
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "ssh-request" | "backup" | "workload-backup" | "device" | "line" | "api-key" | "change-request";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "ssh-request" | "backup" | "workload-backup" | "device" | "line" | "api-key" | "change-request" | "load-balancer";
         AlertTarget: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -12865,12 +13210,26 @@ export interface components {
             environment?: components["schemas"]["ContainerSetting"][];
             /** @description Directory in the container that is kept on the firewall, such as /data */
             volumes?: string[];
+            /** @description Program to start, with its first arguments, in place of the one that the image names */
+            command?: string[];
             /** @description Arguments for the program in the image */
             arguments?: string[];
             /** @description Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database */
             waitFor?: string;
+            /** @description Names that only the programs in this pod know, such as db for the database in another container */
+            hosts?: components["schemas"]["ContainerHost"][];
             /** @description More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last */
             companions?: components["schemas"]["ContainerCompanion"][];
+            /** @description Directory to start the program in, such as /app. Empty means what the image says */
+            workingDirectory?: string;
+            /** @description Number of the group that runs the program. Empty means what the image says */
+            group?: number;
+            /** @description The program can only write to its directories, not to the rest of its container */
+            readOnly?: boolean;
+            /** @description Files that the program reads, such as its configuration */
+            files?: components["schemas"]["ContainerFile"][];
+            /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
+            sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
         };
@@ -12878,6 +13237,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Small letters, digits and dashes, such as db */
             name: string;
+            /** @description It prepares something and ends. What comes after it in the list, and the main container, start only then */
+            once?: boolean;
             /**
              * @description Image to run, such as docker.io/library/mongo:8.0.40
              * @default
@@ -12889,10 +13250,57 @@ export interface components {
             environment?: components["schemas"]["ContainerSetting"][];
             /** @description Directory in the container that is kept on the firewall, such as /data/db */
             volumes?: string[];
+            /** @description Program to start, with its first arguments, in place of the one that the image names */
+            command?: string[];
             /** @description Arguments for the program in the image */
             arguments?: string[];
+            /** @description Directory to start the program in, such as /app. Empty means what the image says */
+            workingDirectory?: string;
+            /** @description Number of the group that runs the program. Empty means what the image says */
+            group?: number;
+            /** @description The program can only write to its directories, not to the rest of its container */
+            readOnly?: boolean;
+            /** @description Files that the program reads, such as its configuration */
+            files?: components["schemas"]["ContainerFile"][];
+            /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
+            sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
+        };
+        ContainerFile: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Where the program finds it, such as /etc/nginx/nginx.conf */
+            path: string;
+            /**
+             * Format: password
+             * @description What is in it. It can have passwords, so it is hidden like one
+             * @default
+             */
+            text: string;
+        };
+        ContainerShare: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Where the program finds it, such as /data */
+            path: string;
+            /**
+             * @description Small letters, digits and dashes, such as data. Containers of the pod that use the same name have the same files there
+             * @default
+             */
+            name: string;
+            /** @description Use only this directory in it, such as uploads */
+            directory?: string;
+            /** @description This program may not change the files */
+            readOnly?: boolean;
+        };
+        ContainerHost: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Such as db */
+            name: string;
+            /**
+             * @description IPv4 address, or the name of one in IPAM
+             * @default
+             */
+            address: string;
         };
         ContainerSetting: {
             uuid?: components["schemas"]["Uuid"];
@@ -13183,6 +13591,7 @@ export interface components {
             healthPath?: string;
             /** @description Time between health checks. Empty means 5 */
             healthSeconds?: number;
+            pool?: components["schemas"]["ServerPool"];
             /** @description Write a log entry for each request or connection */
             log?: boolean;
             protection?: components["schemas"]["WebFirewallProtection"];
@@ -13264,6 +13673,12 @@ export interface components {
             weight?: number;
             /** @description Only use it when all others are down */
             backup?: boolean;
+            /** @description Connections, or requests for https and http, that it gets at the same time. More wait for a free server */
+            maxConnections?: number;
+            /** @description How many servers the host name can stand for. Each address that DNS has for the name is a server then. Empty means one */
+            instances?: number;
+            /** @description Send it no new visitors. Those it has can finish, and stay with persistence cookie */
+            draining?: boolean;
             /** @description Send it no traffic */
             disabled?: boolean;
         };
@@ -15141,6 +15556,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublishedStatus"][];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLoadBalancers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadBalancerStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    turnServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the load balancer */
+                name: string;
+                /** @description Name of the server in the load balancer */
+                entry: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerTurn"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -18098,7 +18562,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Name of its main container */
+                /** @description Name of its main container. For a file or chart its name, or the namespace in it */
                 name: string;
             };
             cookie?: never;

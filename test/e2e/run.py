@@ -6742,6 +6742,82 @@ cat ca.pem >>roots.pem""")
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)
 
 
+def t_load_balancer():
+    "a load balancer keeps visitors on their server, drains servers, tells servers who visits, and shows a page when all are down"
+    before = api("GET", "/config/running")
+    one, two = web_server("lan", 8081, "one"), web_server("lan", 8082, "two")
+    # Two servers that answer with their name and the address in the PROXY header.
+    code = ("import socket,struct,sys\n"
+            "s=socket.create_server(('',int(sys.argv[1])))\n"
+            "while True:\n"
+            " c,_=s.accept(); c.settimeout(2)\n"
+            " try:\n"
+            "  b=c.recv(200); n=12\n"
+            "  a=(socket.inet_ntoa(b[16:20]) if b[13]>>4==1 else socket.inet_ntop(socket.AF_INET6,b[16:32])) if b[:12]==b'\\r\\n\\r\\n\\0\\r\\nQUIT\\n' and b[12]&15 else 'check'\n"
+            "  c.sendall((sys.argv[1]+' '+a+'\\n').encode())\n"
+            " except (OSError,IndexError): pass\n"
+            " c.close()\n")
+    plain = [spawn([sys.executable, "-c", code, str(p)], "lan", f"plain{p}") for p in (9001, 9002)]
+    def publish(c):
+        at = lambda name, port, **more: {"name": name, "address": "192.168.1.10", "port": port, **more}
+        c["serverPools"] = (c.get("serverPools") or []) + [
+            {"name": "site", "servers": [at("one", 8081, maxConnections=20), at("two", 8082)], "balance": "least-connections", "persistence": "cookie", "persistenceName": "node",
+             "healthType": "http", "healthPath": "/health", "healthText": "server", "healthSeconds": 1, "healthFall": 1, "healthRise": 1, "retries": 1, "errorPage": "<h1>Back \"soon\"</h1>"},
+            {"name": "plain", "servers": [at("a", 9001), at("b", 9002)], "balance": "round-robin", "persistence": "source", "proxyProtocol": "v2", "healthSeconds": 1}]
+        c["services"] = (c.get("services") or []) + [{"name": "site", "protocol": "tcp", "ports": ["8088"]}, {"name": "plain", "protocol": "tcp", "ports": ["2525"]}]
+        for n, mode in (("site", "http"), ("plain", "tcp")):
+            c["policies"].append({"name": n, "from": "outside", "services": [n], "action": "allow", "sendTo": {"pool": n, "mode": mode}})
+    commit(publish)
+    proxy, _ = start_proxy()
+    def visit(cookie=None):
+        status, headers, body = fetch("wan", "http://8088/", "any", "203.0.113.2", {"Cookie": cookie} if cookie else {})
+        assert status == 200, (status, body)
+        return json.loads(body)["server"], next((v.split(";")[0] for k, v in headers.items() if k.lower() == "set-cookie"), None)
+    status = lambda: api("GET", "/status/load-balancers")
+    backend = lambda n: next(b for b in status()["backends"] if b["name"] == n)
+    states = lambda n="site": {s["name"]: s["state"] for s in backend(n)["servers"]}
+    try:
+        wait(lambda: states() == {"one": "up", "two": "up"}, "the health checks")
+        cookies = dict(visit() for _ in range(6))
+        assert set(cookies) == {"one", "two"} and cookies["one"].startswith("node="), cookies
+        assert {visit(cookies["one"])[0] for _ in range(4)} == {"one"}, "the cookie does not count"
+
+        # Each visitor by address has one server, also after the proxy read a new configuration.
+        ask = lambda: sh("nc -w 2 203.0.113.2 2525", "wan", check=False).stdout.split()
+        first = ask()
+        assert first[1].replace("::ffff:", "") == "203.0.113.1", first
+        proxy.send_signal(signal.SIGUSR2)
+        time.sleep(2)
+        assert {ask()[0] for _ in range(4)} == {first[0]}, "the visitor lost their server"
+
+        # Draining keeps visitors and takes no new ones.
+        turn = lambda state: api("PUT", "/load-balancers/site/servers/one", {"state": state})
+        turn("drain")
+        proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
+        assert states() == {"one": "draining", "two": "up"}, states()
+        assert {visit()[0] for _ in range(4)} == {"two"} and visit(cookies["one"])[0] == "one"
+        turn("off")
+        proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
+        assert states() == {"one": "disabled", "two": "up"} and visit(cookies["one"])[0] == "two", states()
+        api("PUT", "/load-balancers/site/servers/three", {"state": "off"}, want=(404,))
+
+        # Nothing works any more.
+        two.terminate()
+        wait(lambda: states()["two"] == "down", "the failed check")
+        code, _, body = fetch("wan", "http://8088/", "any", "203.0.113.2")
+        assert code == 503 and body == '<h1>Back "soon"</h1>', (code, body)
+        st, b = status(), backend("site")
+        front = next(f for f in st["frontends"] if f["port"] == 8088)
+        assert st["running"] and front["up"] and front["zone"] == "outside" and front["services"] == ["site"] and front["totalConnections"] > 0, front
+        assert b["pool"] == "site" and b["answers"]["serverError"] >= 1 and next(s for s in b["servers"] if s["name"] == "two")["check"], b
+        assert wait(lambda: [p for p in api("GET", "/status/history?range=hour")["published"] if p["name"] == "site" and max(p["up"], default=-1) >= 0], "the measurements", 40)
+    finally:
+        proxy.terminate(); proxy.wait(); one.terminate(); two.terminate()
+        for p in plain:
+            p.terminate()
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_visitors():
     "visitors sign in at the firewall before they reach a published server, and only those who may enter get there"
     web = web_server("lan", 8081, "one")

@@ -925,7 +925,9 @@ func attempt(c *model.Config, change func(*model.Config)) {
 // Remove takes the app called name out of c, with what Install added for it
 // alone.
 func Remove(c *model.Config, name string) error {
-	if _, _, err := parts(*c, name); err != nil {
+	if _, _, err := parts(*c, name); errors.Is(err, ErrNotInstalled) {
+		return removeProject(c, name)
+	} else if err != nil {
 		return err
 	}
 	return Delete(c, name)

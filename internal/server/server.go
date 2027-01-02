@@ -138,6 +138,8 @@ type Server struct {
 	Lines *linetest.Manager
 	// Catalog keeps the app catalogue up to date.
 	Catalog *catalog.Source
+	// Helm is the program that reads Helm charts.
+	Helm string
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Workloads backs up containers and virtual machines.

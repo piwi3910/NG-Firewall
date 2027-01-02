@@ -558,7 +558,7 @@ func (v *checker) published() {
 			}
 		}
 		if !web {
-			for f, set := range map[string]bool{"path": Str(s.Path) != "", "healthPath": Str(s.HealthPath) != "", "sticky": Bool(s.Sticky)} {
+			for f, set := range map[string]bool{"path": Str(s.Path) != "", "healthPath": Str(s.HealthPath) != "" && healthOf(PoolOf(s)) != api.ServerPoolHealthTypeHttp, "sticky": Bool(s.Sticky)} {
 				if set {
 					v.add(p(f), "Only https and http services have this setting")
 				}
@@ -577,7 +577,8 @@ func (v *checker) published() {
 			// Those that policies make can wait for a service in a Kubernetes cluster.
 			v.add(p("servers"), "Add a server")
 		}
-		v.poolOf(poolOf(s), p)
+		v.poolOf(PoolOf(s), p)
+		v.poolFor(s, p)
 	}
 	said := map[string]bool{}
 	for _, l := range Listeners(v.c) {
@@ -706,18 +707,6 @@ func (v *checker) listener(l Listener, add func(s api.PublishedService, field, f
 	}
 }
 
-// poolOf returns the servers of a published service.
-func poolOf(s api.PublishedService) api.ServerPool {
-	pool := api.ServerPool{Name: s.Name, Servers: s.Servers, Sticky: s.Sticky, HealthPath: s.HealthPath, HealthSeconds: s.HealthSeconds}
-	if s.ServerTls != nil {
-		pool.ServerTls = ptr(api.ServerPoolServerTls(*s.ServerTls))
-	}
-	if s.Balance != nil {
-		pool.Balance = ptr(api.ServerPoolBalance(*s.Balance))
-	}
-	return pool
-}
-
 // poolOf checks how a pool shares the work, and its servers.
 func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
 	addrs := byName(v.c.Addresses, func(a api.Address) string { return a.Name })
@@ -729,12 +718,13 @@ func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
 			v.add(p("serverTls"), "%q is not a choice", *t)
 		}
 	}
-	if b := s.Balance; b != nil && *b != "" && !slices.Contains([]api.ServerPoolBalance{"round-robin", "least-connections", "source"}, *b) {
+	if b := s.Balance; b != nil && *b != "" && !b.Valid() {
 		v.add(p("balance"), "%q is not a way to choose", *b)
 	}
 	if n := s.HealthSeconds; n != nil && (*n < 1 || *n > 3600) {
 		v.add(p("healthSeconds"), "Check between every 1 and 3600 seconds")
 	}
+	v.poolSettings(s, p)
 	seen := map[string]bool{}
 	for _, x := range s.Servers {
 		sp := func(f string) []string { return p("servers", x.Name, f) }
@@ -755,6 +745,11 @@ func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
 		}
 		if x.Weight != nil && (*x.Weight < 1 || *x.Weight > 256) {
 			v.add(sp("weight"), "The weight must be between 1 and 256")
+		}
+		between(v, x.MaxConnections, 1, 100000, sp("maxConnections"))
+		between(v, x.Instances, 1, 64, sp("instances"))
+		if x.Instances != nil && (err == nil || object) {
+			v.add(sp("instances"), "Only a host name can stand for several servers this way. An address object adds all of its addresses by itself")
 		}
 	}
 }

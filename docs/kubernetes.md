@@ -35,32 +35,27 @@ The zone in which the cluster is needs the access `api`, or `https` for the web 
 The role `updater` fills dynamic objects and clusters and nothing else. It covers **every** dynamic object, also those
 that other things fill, but only the clusters that name this user or none.
 
-**2. In the cluster**, build the image or take it from a
-[build](https://github.com/azrtydxb/Kuvryn-Guard/actions), put it where the
-cluster can fetch it, and set that place in `operator/deploy/kustomization.yaml` of the
-[repository](https://github.com/azrtydxb/Kuvryn-Guard).
+**2. In the cluster**, run the command that **Connect** shows. It tells the operator where the firewall is and
+which of its clusters this one is, and installs the operator in the version of the firewall. Run its last line again
+with the new version after an update of the firewall.
 
-```
-docker build -f operator/Dockerfile -t registry.example.com/kvguard-operator:0.1 .
-docker push registry.example.com/kvguard-operator:0.1
-```
-
-Then say where the firewall is, and which of its clusters this one is. **Connect** in the web interface shows a command
-that does all of this. By hand, it goes as follows. The firewall starts with a certificate it made itself, for
+By hand, it goes as follows. The firewall starts with a certificate it made itself, for
 the name `kvguard`. Copy it as `ca.crt` with this command on the firewall:
 `openssl x509 -in /var/lib/kvguard/web.pem`. With a certificate that computers
 trust already, leave out `ca.crt` and `server-name`.
 
 ```
-kubectl apply -f operator/deploy/namespace.yaml
+kubectl create namespace kvguard-operator
 kubectl -n kvguard-operator create secret generic firewall \
   --from-literal=url=https://192.168.1.1:4443 \
   --from-literal=token=... --from-literal=cluster=home \
   --from-file=ca.crt=ca.crt --from-literal=server-name=kvguard
-kubectl apply -k operator/deploy
+kubectl apply -f https://github.com/azrtydxb/Kuvryn-Guard/releases/latest/download/kvguard-operator.yaml
 ```
 
 Use the address with the [port of the API](install.md#port-of-the-web-interface-and-api). Port 443 only works while nothing is published on it.
+
+The image is `ghcr.io/azrtydxb/kvguard-operator`, for amd64 and arm64, with a tag for each version of the firewall.
 
 A changed secret is used within a minute or two, without a restart. Then the firewall lists the services:
 
@@ -73,6 +68,22 @@ A changed secret is used within a minute or two, without a restart. Then the fir
     ```
     fw> show kubernetes
     ```
+
+### Build the image yourself
+
+For a cluster without internet, or with changes of your own. Build it from the
+[repository](https://github.com/azrtydxb/Kuvryn-Guard) and put it where the cluster can fetch it:
+
+```
+docker build -f operator/Dockerfile -t registry.example.com/kvguard-operator:1 .
+docker push registry.example.com/kvguard-operator:1
+```
+
+Set that place in `operator/deploy/kustomization.yaml`, and use this in place of `kubectl apply -f`:
+
+```
+kubectl apply -k operator/deploy
+```
 
 ## Services behind a load balancer
 
@@ -164,12 +175,14 @@ spec:
             backend: { service: { name: web, port: { name: http } } }
 ```
 
-For the Gateway API, apply `operator/deploy/gateway-class.yaml` and use the GatewayClass `kuvryn-guard`. The
+For the Gateway API, run `kubectl apply -f https://raw.githubusercontent.com/azrtydxb/Kuvryn-Guard/main/operator/deploy/gateway-class.yaml`
+and use the GatewayClass `kuvryn-guard`. The
 address at which visitors find the firewall is in the status of the Ingress or Gateway, unless the internet provider
 hands it out.
 
 **Certificates.** With `cluster-certificates`, visitors see the certificate that the Ingress or Gateway names, such as
-one of cert-manager. The operator may not read secrets until you also apply `operator/deploy/certificates.yaml`,
+one of cert-manager. The operator may not read secrets until you also run
+`kubectl apply -f https://raw.githubusercontent.com/azrtydxb/Kuvryn-Guard/main/operator/deploy/certificates.yaml`,
 because Kubernetes can't limit that right to certificates. Names without one get the certificate of the reverse proxy.
 
 **What the firewall refuses.** A cluster never gets a host name outside the list, or one that something else
