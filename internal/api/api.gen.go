@@ -3125,6 +3125,7 @@ const (
 	InterfaceTypeMapT        InterfaceType = "map-t"
 	InterfaceTypeMobile      InterfaceType = "mobile"
 	InterfaceTypeN6rd        InterfaceType = "6rd"
+	InterfaceTypeOpenvpn     InterfaceType = "openvpn"
 	InterfaceTypePppoe       InterfaceType = "pppoe"
 	InterfaceTypeSit         InterfaceType = "sit"
 	InterfaceTypeTailscale   InterfaceType = "tailscale"
@@ -3164,6 +3165,8 @@ func (e InterfaceType) Valid() bool {
 	case InterfaceTypeMobile:
 		return true
 	case InterfaceTypeN6rd:
+		return true
+	case InterfaceTypeOpenvpn:
 		return true
 	case InterfaceTypePppoe:
 		return true
@@ -3850,6 +3853,156 @@ func (e NotificationRuleImportance) Valid() bool {
 	case NotificationRuleImportanceLow:
 		return true
 	case NotificationRuleImportanceNormal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OpenvpnSettingsCiphers.
+const (
+	OpenvpnSettingsCiphersAes128Cbc        OpenvpnSettingsCiphers = "aes-128-cbc"
+	OpenvpnSettingsCiphersAes128Gcm        OpenvpnSettingsCiphers = "aes-128-gcm"
+	OpenvpnSettingsCiphersAes192Cbc        OpenvpnSettingsCiphers = "aes-192-cbc"
+	OpenvpnSettingsCiphersAes256Cbc        OpenvpnSettingsCiphers = "aes-256-cbc"
+	OpenvpnSettingsCiphersAes256Gcm        OpenvpnSettingsCiphers = "aes-256-gcm"
+	OpenvpnSettingsCiphersChacha20Poly1305 OpenvpnSettingsCiphers = "chacha20-poly1305"
+)
+
+// Valid indicates whether the value is a known member of the OpenvpnSettingsCiphers enum.
+func (e OpenvpnSettingsCiphers) Valid() bool {
+	switch e {
+	case OpenvpnSettingsCiphersAes128Cbc:
+		return true
+	case OpenvpnSettingsCiphersAes128Gcm:
+		return true
+	case OpenvpnSettingsCiphersAes192Cbc:
+		return true
+	case OpenvpnSettingsCiphersAes256Cbc:
+		return true
+	case OpenvpnSettingsCiphersAes256Gcm:
+		return true
+	case OpenvpnSettingsCiphersChacha20Poly1305:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OpenvpnSettingsDigest.
+const (
+	OpenvpnSettingsDigestSha1   OpenvpnSettingsDigest = "sha1"
+	OpenvpnSettingsDigestSha256 OpenvpnSettingsDigest = "sha256"
+	OpenvpnSettingsDigestSha384 OpenvpnSettingsDigest = "sha384"
+	OpenvpnSettingsDigestSha512 OpenvpnSettingsDigest = "sha512"
+)
+
+// Valid indicates whether the value is a known member of the OpenvpnSettingsDigest enum.
+func (e OpenvpnSettingsDigest) Valid() bool {
+	switch e {
+	case OpenvpnSettingsDigestSha1:
+		return true
+	case OpenvpnSettingsDigestSha256:
+		return true
+	case OpenvpnSettingsDigestSha384:
+		return true
+	case OpenvpnSettingsDigestSha512:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OpenvpnSettingsKeyDirection.
+const (
+	OpenvpnSettingsKeyDirectionN0 OpenvpnSettingsKeyDirection = "0"
+	OpenvpnSettingsKeyDirectionN1 OpenvpnSettingsKeyDirection = "1"
+)
+
+// Valid indicates whether the value is a known member of the OpenvpnSettingsKeyDirection enum.
+func (e OpenvpnSettingsKeyDirection) Valid() bool {
+	switch e {
+	case OpenvpnSettingsKeyDirectionN0:
+		return true
+	case OpenvpnSettingsKeyDirectionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OpenvpnSettingsKeyProtection.
+const (
+	OpenvpnSettingsKeyProtectionOff        OpenvpnSettingsKeyProtection = "off"
+	OpenvpnSettingsKeyProtectionTlsAuth    OpenvpnSettingsKeyProtection = "tls-auth"
+	OpenvpnSettingsKeyProtectionTlsCrypt   OpenvpnSettingsKeyProtection = "tls-crypt"
+	OpenvpnSettingsKeyProtectionTlsCryptV2 OpenvpnSettingsKeyProtection = "tls-crypt-v2"
+)
+
+// Valid indicates whether the value is a known member of the OpenvpnSettingsKeyProtection enum.
+func (e OpenvpnSettingsKeyProtection) Valid() bool {
+	switch e {
+	case OpenvpnSettingsKeyProtectionOff:
+		return true
+	case OpenvpnSettingsKeyProtectionTlsAuth:
+		return true
+	case OpenvpnSettingsKeyProtectionTlsCrypt:
+		return true
+	case OpenvpnSettingsKeyProtectionTlsCryptV2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OpenvpnSettingsProtocol.
+const (
+	OpenvpnSettingsProtocolTcp OpenvpnSettingsProtocol = "tcp"
+	OpenvpnSettingsProtocolUdp OpenvpnSettingsProtocol = "udp"
+)
+
+// Valid indicates whether the value is a known member of the OpenvpnSettingsProtocol enum.
+func (e OpenvpnSettingsProtocol) Valid() bool {
+	switch e {
+	case OpenvpnSettingsProtocolTcp:
+		return true
+	case OpenvpnSettingsProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OpenvpnSettingsRole.
+const (
+	OpenvpnSettingsRoleClient OpenvpnSettingsRole = "client"
+	OpenvpnSettingsRoleServer OpenvpnSettingsRole = "server"
+)
+
+// Valid indicates whether the value is a known member of the OpenvpnSettingsRole enum.
+func (e OpenvpnSettingsRole) Valid() bool {
+	switch e {
+	case OpenvpnSettingsRoleClient:
+		return true
+	case OpenvpnSettingsRoleServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OpenvpnSettingsSignIn.
+const (
+	OpenvpnSettingsSignInCertificate OpenvpnSettingsSignIn = "certificate"
+	OpenvpnSettingsSignInPassword    OpenvpnSettingsSignIn = "password"
+)
+
+// Valid indicates whether the value is a known member of the OpenvpnSettingsSignIn enum.
+func (e OpenvpnSettingsSignIn) Valid() bool {
+	switch e {
+	case OpenvpnSettingsSignInCertificate:
+		return true
+	case OpenvpnSettingsSignInPassword:
 		return true
 	default:
 		return false
@@ -11618,6 +11771,10 @@ type Interface struct {
 	// Name Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface
 	Name string `json:"name"`
 
+	// Openvpn Settings of an OpenVPN tunnel. As a server, the interface address is the address of the
+	// firewall inside the tunnel, and clients get theirs from the same network
+	Openvpn *OpenvpnSettings `json:"openvpn,omitempty"`
+
 	// Parent Interface that carries this VLAN or PPPoE connection. For wifi, the Wi-Fi card that sends this network as well as its own. Empty for the card itself
 	Parent *string `json:"parent,omitempty"`
 
@@ -12783,6 +12940,132 @@ type OpenTelemetry struct {
 	// Url Address for OTLP over HTTP without /v1/metrics, such as https://collector.example.com:4318
 	Url *string `json:"url,omitempty"`
 }
+
+// OpenvpnClient defines model for OpenvpnClient.
+type OpenvpnClient struct {
+	// Addresses Address of this client inside the tunnel, such as 10.10.0.2, and one for IPv6 if the tunnel has it. The firewall chooses it
+	Addresses *[]string `json:"addresses,omitempty"`
+
+	// Certificate Name in the certificate of this client. The firewall makes it together with the file. Another file for the same client has another one
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Refuse this client without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Expires Last moment this client may connect, such as 2027-12-31T00:00:00Z. Empty means no end
+	Expires *string `json:"expires,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Networks Networks behind this client, when it is another firewall or router. The firewall makes routes to them
+	Networks *[]string `json:"networks,omitempty"`
+
+	// User User this client belongs to. A disabled user loses access
+	User *string `json:"user,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// OpenvpnSettings Settings of an OpenVPN tunnel. As a server, the interface address is the address of the
+// firewall inside the tunnel, and clients get theirs from the same network
+type OpenvpnSettings struct {
+	// AnyCertificate Client - also accept a certificate that does not say that it is for a server. Another client of that VPN could then pretend to be the server. Only for old servers
+	AnyCertificate *bool `json:"anyCertificate,omitempty"`
+
+	// Authority Client - certificate of the authority that signed the one of the server, as PEM text
+	Authority *string `json:"authority,omitempty"`
+
+	// Certificate Client - certificate of this firewall for the server, as PEM text
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Ciphers Client - encryption to offer, for servers that only know older ones. Empty means AES-GCM and ChaCha20-Poly1305
+	Ciphers *[]OpenvpnSettingsCiphers `json:"ciphers,omitempty"`
+
+	// ClientDns Server - DNS servers for clients. Empty means this firewall, if the zone may use its DNS
+	ClientDns *[]string `json:"clientDns,omitempty"`
+
+	// ClientNetworks Server - networks that clients reach through the tunnel. Empty means all their traffic
+	ClientNetworks *[]string `json:"clientNetworks,omitempty"`
+
+	// Clients Server - who can connect. Add one with vpn-client, which makes its file
+	Clients *[]OpenvpnClient `json:"clients,omitempty"`
+
+	// Digest Client - checksum for tls-auth and for encryption with CBC. Empty means sha1
+	Digest *OpenvpnSettingsDigest `json:"digest,omitempty"`
+
+	// Framing Client - the server has comp-lzo or compress in its settings. Packets get the extra byte for it, but are never compressed, because compression can leak what is inside
+	Framing *bool `json:"framing,omitempty"`
+
+	// KeyDirection Client - direction of the shared key with tls-auth. Empty means that both sides use all of it
+	KeyDirection *OpenvpnSettingsKeyDirection `json:"keyDirection,omitempty"`
+
+	// KeyProtection Client - how the shared key protects the start of a connection. Empty means off
+	KeyProtection *OpenvpnSettingsKeyProtection `json:"keyProtection,omitempty"`
+
+	// Password Client - password for the server
+	Password *string `json:"password,omitempty"`
+
+	// Port Server - port that clients connect to. It is open in every zone. Empty means 1194
+	Port *int `json:"port,omitempty"`
+
+	// PrivateKey Client - the private key of the certificate, as PEM text without a password
+	PrivateKey *string `json:"privateKey,omitempty"`
+
+	// Protocol Udp is faster and the default. Tcp also gets through networks that only let a few ports through. Its port cannot be 22, 53, 80 or 443, which the firewall uses itself
+	Protocol *OpenvpnSettingsProtocol `json:"protocol,omitempty"`
+
+	// PublicAddress Server - internet name or address of this firewall. Goes into the files of new clients
+	PublicAddress *string `json:"publicAddress,omitempty"`
+
+	// RemoteNetworks Client - networks behind the server. The firewall makes routes to them. What the server offers itself is only shown, never used
+	RemoteNetworks *[]string `json:"remoteNetworks,omitempty"`
+
+	// Role Server lets people, devices and other firewalls connect to this one, and is the default. Client connects to a server elsewhere
+	Role *OpenvpnSettingsRole `json:"role,omitempty"`
+
+	// ServerName Client - name that the certificate of the server must have. Empty accepts each server certificate of the authority
+	ServerName *string `json:"serverName,omitempty"`
+
+	// Servers Client - where to connect to, such as vpn.example.com:1194. With several, the next one is tried when one does not answer
+	Servers *[]string `json:"servers,omitempty"`
+
+	// SharedKey The shared key that keeps strangers out before anybody signs in. Server - made by the firewall when empty. Client - from the file of the server
+	SharedKey *string `json:"sharedKey,omitempty"`
+
+	// SignIn Server - what a client that belongs to a user needs besides the certificate in its file. Password asks for the password of the user, and for the code of the second factor if the user has one. It is the default. Certificate asks for nothing more. Clients without a user only need the certificate
+	SignIn *OpenvpnSettingsSignIn `json:"signIn,omitempty"`
+
+	// Username Client - user name for the server
+	Username *string `json:"username,omitempty"`
+}
+
+// OpenvpnSettingsCiphers defines model for OpenvpnSettings.Ciphers.
+type OpenvpnSettingsCiphers string
+
+// OpenvpnSettingsDigest Client - checksum for tls-auth and for encryption with CBC. Empty means sha1
+type OpenvpnSettingsDigest string
+
+// OpenvpnSettingsKeyDirection Client - direction of the shared key with tls-auth. Empty means that both sides use all of it
+type OpenvpnSettingsKeyDirection string
+
+// OpenvpnSettingsKeyProtection Client - how the shared key protects the start of a connection. Empty means off
+type OpenvpnSettingsKeyProtection string
+
+// OpenvpnSettingsProtocol Udp is faster and the default. Tcp also gets through networks that only let a few ports through. Its port cannot be 22, 53, 80 or 443, which the firewall uses itself
+type OpenvpnSettingsProtocol string
+
+// OpenvpnSettingsRole Server lets people, devices and other firewalls connect to this one, and is the default. Client connects to a server elsewhere
+type OpenvpnSettingsRole string
+
+// OpenvpnSettingsSignIn Server - what a client that belongs to a user needs besides the certificate in its file. Password asks for the password of the user, and for the code of the second factor if the user has one. It is the default. Certificate asks for nothing more. Clients without a user only need the certificate
+type OpenvpnSettingsSignIn string
 
 // Ospf OSPF, on as soon as it has an interface
 type Ospf struct {
@@ -16853,10 +17136,10 @@ type VoucherRequest struct {
 
 // VpnClient defines model for VpnClient.
 type VpnClient struct {
-	// Address Address inside the tunnel
+	// Address Address inside the tunnel, for WireGuard and OpenVPN
 	Address *string `json:"address,omitempty"`
 
-	// Config Configuration file for the WireGuard app. It holds the private key
+	// Config Configuration file for the WireGuard or OpenVPN app. It holds the private key
 	Config   *string `json:"config,omitempty"`
 	Name     string  `json:"name"`
 	Password *string `json:"password,omitempty"`
@@ -16878,6 +17161,32 @@ type VpnClientRequest struct {
 	User *string `json:"user,omitempty"`
 }
 
+// VpnFile defines model for VpnFile.
+type VpnFile struct {
+	// File Text of the .ovpn file
+	File string `json:"file"`
+
+	// Password Password for the server
+	Password *string `json:"password,omitempty"`
+
+	// Username User name for the server
+	Username *string `json:"username,omitempty"`
+
+	// Zone Zone for a new interface. It is made when it is missing
+	Zone *string `json:"zone,omitempty"`
+}
+
+// VpnFileResult defines model for VpnFileResult.
+type VpnFileResult struct {
+	Interface string `json:"interface"`
+
+	// NeedsPassword The server asks for a user name and password, and they are not set yet
+	NeedsPassword bool `json:"needsPassword"`
+
+	// Notes What the firewall left out of the file or does in another way
+	Notes []string `json:"notes"`
+}
+
 // VpnPeerStatus defines model for VpnPeerStatus.
 type VpnPeerStatus struct {
 	// Addresses Networks or addresses inside the tunnel
@@ -16892,7 +17201,7 @@ type VpnPeerStatus struct {
 	PostQuantum *bool `json:"postQuantum,omitempty"`
 	RxBytes     int64 `json:"rxBytes"`
 
-	// Since Last handshake of WireGuard
+	// Since Last handshake of WireGuard, or start of the IPsec or OpenVPN connection
 	Since   *time.Time `json:"since,omitempty"`
 	TxBytes int64      `json:"txBytes"`
 	User    *string    `json:"user,omitempty"`
@@ -16900,7 +17209,7 @@ type VpnPeerStatus struct {
 
 // VpnStatus defines model for VpnStatus.
 type VpnStatus struct {
-	// Addresses Addresses that the Tailscale network gave this firewall
+	// Addresses Addresses that the Tailscale network or the OpenVPN server gave this firewall
 	Addresses *[]string `json:"addresses,omitempty"`
 
 	// Error Why the state is not known
@@ -16908,13 +17217,16 @@ type VpnStatus struct {
 	Interface string  `json:"interface"`
 
 	// LoginUrl Open this address to add the firewall to the Tailscale network
-	LoginUrl *string         `json:"loginUrl,omitempty"`
-	Peers    []VpnPeerStatus `json:"peers"`
+	LoginUrl *string `json:"loginUrl,omitempty"`
+
+	// Offered Networks that the OpenVPN server offers to its clients. They are not used unless they are set as remote networks
+	Offered *[]string       `json:"offered,omitempty"`
+	Peers   []VpnPeerStatus `json:"peers"`
 
 	// PublicKey Key that WireGuard peers need for this firewall
 	PublicKey *string `json:"publicKey,omitempty"`
 
-	// Type wireguard, ipsec, tailscale or cloudflared
+	// Type wireguard, ipsec, openvpn, tailscale or cloudflared
 	Type string `json:"type"`
 }
 
@@ -18309,6 +18621,9 @@ type AddPhoneJSONRequestBody = PhoneRequest
 
 // AddVpnClientJSONRequestBody defines body for AddVpnClient for application/json ContentType.
 type AddVpnClientJSONRequestBody = VpnClientRequest
+
+// ImportVpnFileJSONRequestBody defines body for ImportVpnFile for application/json ContentType.
+type ImportVpnFileJSONRequestBody = VpnFile
 
 // StartWorkloadBackupJSONRequestBody defines body for StartWorkloadBackup for application/json ContentType.
 type StartWorkloadBackupJSONRequestBody StartWorkloadBackupJSONBody
@@ -20357,7 +20672,7 @@ type ClientInterface interface {
 	// AddVpnClientWithBody Add a client to a VPN interface in the draft
 	//
 	// Picks a free address, makes the keys or the password, and returns what the device needs. The
-	// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+	// firewall does not keep the private key of a WireGuard or OpenVPN client, so this answer is the only copy.
 	// The client can connect after the next commit.
 	//
 	// Takes any type of body and a specified content type.
@@ -20368,13 +20683,35 @@ type ClientInterface interface {
 	// AddVpnClient Add a client to a VPN interface in the draft
 	//
 	// Picks a free address, makes the keys or the password, and returns what the device needs. The
-	// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+	// firewall does not keep the private key of a WireGuard or OpenVPN client, so this answer is the only copy.
 	// The client can connect after the next commit.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
 	AddVpnClient(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImportVpnFileWithBody Connect to an OpenVPN server with the .ovpn file it gave you
+	//
+	// Reads the settings from the file and puts them in an interface of the draft, which is made when
+	// it is missing. Only settings that the firewall knows are taken. Commands and scripts in the file
+	// never run. The answer says what was left out.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /vpn/{interface}/file (the `ImportVpnFile` operationId).
+	ImportVpnFileWithBody(ctx context.Context, pInterface string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImportVpnFile Connect to an OpenVPN server with the .ovpn file it gave you
+	//
+	// Reads the settings from the file and puts them in an interface of the draft, which is made when
+	// it is missing. Only settings that the firewall knows are taken. Commands and scripts in the file
+	// never run. The answer says what was left out.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /vpn/{interface}/file (the `ImportVpnFile` operationId).
+	ImportVpnFile(ctx context.Context, pInterface string, body ImportVpnFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWebCategories Kinds of websites that web filters can block
 	//
@@ -25157,7 +25494,7 @@ func (c *Client) AddPhone(ctx context.Context, body AddPhoneJSONRequestBody, req
 // AddVpnClientWithBody Add a client to a VPN interface in the draft
 //
 // Picks a free address, makes the keys or the password, and returns what the device needs. The
-// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+// firewall does not keep the private key of a WireGuard or OpenVPN client, so this answer is the only copy.
 // The client can connect after the next commit.
 //
 // Takes any type of body and a specified content type.
@@ -25178,7 +25515,7 @@ func (c *Client) AddVpnClientWithBody(ctx context.Context, pInterface string, co
 // AddVpnClient Add a client to a VPN interface in the draft
 //
 // Picks a free address, makes the keys or the password, and returns what the device needs. The
-// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+// firewall does not keep the private key of a WireGuard or OpenVPN client, so this answer is the only copy.
 // The client can connect after the next commit.
 //
 // Takes a body of the `application/json` content type.
@@ -25186,6 +25523,48 @@ func (c *Client) AddVpnClientWithBody(ctx context.Context, pInterface string, co
 // Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
 func (c *Client) AddVpnClient(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddVpnClientRequest(c.Server, pInterface, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ImportVpnFileWithBody Connect to an OpenVPN server with the .ovpn file it gave you
+//
+// Reads the settings from the file and puts them in an interface of the draft, which is made when
+// it is missing. Only settings that the firewall knows are taken. Commands and scripts in the file
+// never run. The answer says what was left out.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /vpn/{interface}/file (the `ImportVpnFile` operationId).
+func (c *Client) ImportVpnFileWithBody(ctx context.Context, pInterface string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportVpnFileRequestWithBody(c.Server, pInterface, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ImportVpnFile Connect to an OpenVPN server with the .ovpn file it gave you
+//
+// Reads the settings from the file and puts them in an interface of the draft, which is made when
+// it is missing. Only settings that the firewall knows are taken. Commands and scripts in the file
+// never run. The answer says what was left out.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /vpn/{interface}/file (the `ImportVpnFile` operationId).
+func (c *Client) ImportVpnFile(ctx context.Context, pInterface string, body ImportVpnFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportVpnFileRequest(c.Server, pInterface, body)
 	if err != nil {
 		return nil, err
 	}
@@ -33709,6 +34088,53 @@ func NewAddVpnClientRequestWithBody(server string, pInterface string, contentTyp
 	return req, nil
 }
 
+// NewImportVpnFileRequest calls the generic ImportVpnFile builder with application/json body
+func NewImportVpnFileRequest(server string, pInterface string, body ImportVpnFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewImportVpnFileRequestWithBody(server, pInterface, "application/json", bodyReader)
+}
+
+// NewImportVpnFileRequestWithBody constructs an http.Request for the ImportVpnFile method, with any body, and a specified content type
+func NewImportVpnFileRequestWithBody(server string, pInterface string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "interface", pInterface, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/vpn/" + pathParam0 + "/file"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetWebCategoriesRequest constructs an http.Request for the GetWebCategories method
 func NewGetWebCategoriesRequest(server string) (*http.Request, error) {
 	var err error
@@ -36256,7 +36682,7 @@ type ClientWithResponsesInterface interface {
 	// AddVpnClientWithBodyWithResponse Add a client to a VPN interface in the draft
 	//
 	// Picks a free address, makes the keys or the password, and returns what the device needs. The
-	// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+	// firewall does not keep the private key of a WireGuard or OpenVPN client, so this answer is the only copy.
 	// The client can connect after the next commit.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -36267,13 +36693,35 @@ type ClientWithResponsesInterface interface {
 	// AddVpnClientWithResponse Add a client to a VPN interface in the draft
 	//
 	// Picks a free address, makes the keys or the password, and returns what the device needs. The
-	// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+	// firewall does not keep the private key of a WireGuard or OpenVPN client, so this answer is the only copy.
 	// The client can connect after the next commit.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
 	AddVpnClientWithResponse(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*AddVpnClientResponse, error)
+
+	// ImportVpnFileWithBodyWithResponse Connect to an OpenVPN server with the .ovpn file it gave you
+	//
+	// Reads the settings from the file and puts them in an interface of the draft, which is made when
+	// it is missing. Only settings that the firewall knows are taken. Commands and scripts in the file
+	// never run. The answer says what was left out.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /vpn/{interface}/file (the `ImportVpnFile` operationId).
+	ImportVpnFileWithBodyWithResponse(ctx context.Context, pInterface string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportVpnFileResponse, error)
+
+	// ImportVpnFileWithResponse Connect to an OpenVPN server with the .ovpn file it gave you
+	//
+	// Reads the settings from the file and puts them in an interface of the draft, which is made when
+	// it is missing. Only settings that the firewall knows are taken. Commands and scripts in the file
+	// never run. The answer says what was left out.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /vpn/{interface}/file (the `ImportVpnFile` operationId).
+	ImportVpnFileWithResponse(ctx context.Context, pInterface string, body ImportVpnFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportVpnFileResponse, error)
 
 	// GetWebCategoriesWithResponse Kinds of websites that web filters can block
 	//
@@ -46699,6 +47147,54 @@ func (r AddVpnClientResponse) ContentType() string {
 	return ""
 }
 
+type ImportVpnFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VpnFileResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ImportVpnFileResponse) GetJSON200() *VpnFileResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ImportVpnFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ImportVpnFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ImportVpnFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ImportVpnFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ImportVpnFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetWebCategoriesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -50894,7 +51390,7 @@ func (c *ClientWithResponses) AddPhoneWithResponse(ctx context.Context, body Add
 // AddVpnClientWithBodyWithResponse Add a client to a VPN interface in the draft
 //
 // Picks a free address, makes the keys or the password, and returns what the device needs. The
-// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+// firewall does not keep the private key of a WireGuard or OpenVPN client, so this answer is the only copy.
 // The client can connect after the next commit.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -50911,7 +51407,7 @@ func (c *ClientWithResponses) AddVpnClientWithBodyWithResponse(ctx context.Conte
 // AddVpnClientWithResponse Add a client to a VPN interface in the draft
 //
 // Picks a free address, makes the keys or the password, and returns what the device needs. The
-// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+// firewall does not keep the private key of a WireGuard or OpenVPN client, so this answer is the only copy.
 // The client can connect after the next commit.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -50923,6 +51419,40 @@ func (c *ClientWithResponses) AddVpnClientWithResponse(ctx context.Context, pInt
 		return nil, err
 	}
 	return ParseAddVpnClientResponse(rsp)
+}
+
+// ImportVpnFileWithBodyWithResponse Connect to an OpenVPN server with the .ovpn file it gave you
+//
+// Reads the settings from the file and puts them in an interface of the draft, which is made when
+// it is missing. Only settings that the firewall knows are taken. Commands and scripts in the file
+// never run. The answer says what was left out.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /vpn/{interface}/file (the `ImportVpnFile` operationId).
+func (c *ClientWithResponses) ImportVpnFileWithBodyWithResponse(ctx context.Context, pInterface string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportVpnFileResponse, error) {
+	rsp, err := c.ImportVpnFileWithBody(ctx, pInterface, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportVpnFileResponse(rsp)
+}
+
+// ImportVpnFileWithResponse Connect to an OpenVPN server with the .ovpn file it gave you
+//
+// Reads the settings from the file and puts them in an interface of the draft, which is made when
+// it is missing. Only settings that the firewall knows are taken. Commands and scripts in the file
+// never run. The answer says what was left out.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /vpn/{interface}/file (the `ImportVpnFile` operationId).
+func (c *ClientWithResponses) ImportVpnFileWithResponse(ctx context.Context, pInterface string, body ImportVpnFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportVpnFileResponse, error) {
+	rsp, err := c.ImportVpnFile(ctx, pInterface, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportVpnFileResponse(rsp)
 }
 
 // GetWebCategoriesWithResponse Kinds of websites that web filters can block
@@ -58205,6 +58735,39 @@ func ParseAddVpnClientResponse(rsp *http.Response) (*AddVpnClientResponse, error
 	return response, nil
 }
 
+// ParseImportVpnFileResponse parses an HTTP response from a ImportVpnFileWithResponse call
+func ParseImportVpnFileResponse(rsp *http.Response) (*ImportVpnFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ImportVpnFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VpnFileResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetWebCategoriesResponse parses an HTTP response from a GetWebCategoriesWithResponse call
 func ParseGetWebCategoriesResponse(rsp *http.Response) (*GetWebCategoriesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -59040,6 +59603,9 @@ type ServerInterface interface {
 	// AddVpnClient Add a client to a VPN interface in the draft
 	// (POST /vpn/{interface}/clients)
 	AddVpnClient(w http.ResponseWriter, r *http.Request, pInterface string)
+	// ImportVpnFile Connect to an OpenVPN server with the .ovpn file it gave you
+	// (POST /vpn/{interface}/file)
+	ImportVpnFile(w http.ResponseWriter, r *http.Request, pInterface string)
 	// GetWebCategories Kinds of websites that web filters can block
 	// (GET /web-filter/categories)
 	GetWebCategories(w http.ResponseWriter, r *http.Request)
@@ -63971,6 +64537,32 @@ func (siw *ServerInterfaceWrapper) AddVpnClient(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ImportVpnFile operation middleware
+func (siw *ServerInterfaceWrapper) ImportVpnFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "interface" -------------
+	var pInterface string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "interface", r.PathValue("interface"), &pInterface, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "interface", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportVpnFile(w, r, pInterface)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWebCategories operation middleware
 func (siw *ServerInterfaceWrapper) GetWebCategories(w http.ResponseWriter, r *http.Request) {
 
@@ -64310,6 +64902,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/portal", wrapper.GetPortalStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/vpn", wrapper.GetVpnStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/{interface}/clients", wrapper.AddVpnClient)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/{interface}/file", wrapper.ImportVpnFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn/phones", wrapper.GetPhoneVpn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/phones", wrapper.AddPhone)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/radius", wrapper.GetRadiusStatus)
@@ -72989,6 +73582,46 @@ func (response AddVpnClientdefaultJSONResponse) VisitAddVpnClientResponse(w http
 	return err
 }
 
+type ImportVpnFileRequestObject struct {
+	Interface string `json:"interface"`
+	Body      *ImportVpnFileJSONRequestBody
+}
+
+type ImportVpnFileResponseObject interface {
+	VisitImportVpnFileResponse(w http.ResponseWriter) error
+}
+
+type ImportVpnFile200JSONResponse VpnFileResult
+
+func (response ImportVpnFile200JSONResponse) VisitImportVpnFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportVpnFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ImportVpnFiledefaultJSONResponse) VisitImportVpnFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetWebCategoriesRequestObject struct {
 }
 
@@ -73850,6 +74483,9 @@ type StrictServerInterface interface {
 	// AddVpnClient Add a client to a VPN interface in the draft
 	// (POST /vpn/{interface}/clients)
 	AddVpnClient(ctx context.Context, request AddVpnClientRequestObject) (AddVpnClientResponseObject, error)
+	// ImportVpnFile Connect to an OpenVPN server with the .ovpn file it gave you
+	// (POST /vpn/{interface}/file)
+	ImportVpnFile(ctx context.Context, request ImportVpnFileRequestObject) (ImportVpnFileResponseObject, error)
 	// GetWebCategories Kinds of websites that web filters can block
 	// (GET /web-filter/categories)
 	GetWebCategories(ctx context.Context, request GetWebCategoriesRequestObject) (GetWebCategoriesResponseObject, error)
@@ -79808,6 +80444,39 @@ func (sh *strictHandler) AddVpnClient(w http.ResponseWriter, r *http.Request, pI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AddVpnClientResponseObject); ok {
 		if err := validResponse.VisitAddVpnClientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportVpnFile operation middleware
+func (sh *strictHandler) ImportVpnFile(w http.ResponseWriter, r *http.Request, pInterface string) {
+	var request ImportVpnFileRequestObject
+
+	request.Interface = pInterface
+
+	var body ImportVpnFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportVpnFile(ctx, request.(ImportVpnFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportVpnFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportVpnFileResponseObject); ok {
+		if err := validResponse.VisitImportVpnFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

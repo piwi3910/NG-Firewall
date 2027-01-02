@@ -1,6 +1,6 @@
 # Kuvryn Guard
 
-![](images/logo.webp){ width="260" }
+![](images/logo.webp){ width="140" }
 
 A next generation firewall built for enterprises, homelabs and homes alike. The same system is meant for a pair of
 firewalls in a data center, every branch office, and the line at home. It uses standard Debian 13, for amd64
@@ -75,7 +75,7 @@ where it stands. Every feature is there in all three.
 
 - **VPN and sites**
 
-    WireGuard with a QR code, IPsec, Tailscale, Cloudflare Tunnel, and SD-WAN over several lines.
+    WireGuard with a QR code, OpenVPN, IPsec, Tailscale, Cloudflare Tunnel, and SD-WAN over several lines.
     [VPN](vpn.md), [SD-WAN](sd-wan.md)
 
 - **Routing**

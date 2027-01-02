@@ -331,6 +331,14 @@ func withoutFiles(c Config) map[string]any {
 		}
 		c.DnsFilter = &f
 	}
+	c.Interfaces = slices.Clone(c.Interfaces)
+	for i := range c.Interfaces {
+		if o := c.Interfaces[i].Openvpn; o != nil { // checked in openvpn
+			s := *o
+			s.SharedKey, s.Authority, s.Certificate, s.PrivateKey = nil, nil, nil, nil
+			c.Interfaces[i].Openvpn = &s
+		}
+	}
 	return toMap(c)
 }
 
@@ -462,7 +470,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 					}
 				}
 			}
-		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale, api.InterfaceTypeCloudflared:
+		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale, api.InterfaceTypeCloudflared, api.InterfaceTypeOpenvpn:
 			if i.Mode == api.InterfaceModeDhcp {
 				v.add(p("mode"), "A VPN tunnel has a fixed address or none")
 			}

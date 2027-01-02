@@ -9,10 +9,12 @@ test("who starts the connection decides the page", () => {
     { name: "ike0", type: "ipsec", ipsec: { role: "users" } },
     { name: "site0", type: "ipsec", ipsec: { remoteAddress: "branch.example.com" } },
     { name: "site1", type: "ipsec", ipsec: { remoteId: "branch" } },
+    { name: "ovpn0", type: "openvpn", openvpn: {} },
+    { name: "ovpn1", type: "openvpn", openvpn: { role: "client" } },
     { name: "ts0", type: "tailscale" },
   ];
-  assert.deepEqual(interfaces.map(sideOf), ["servers", "clients", "servers", "clients", "servers", undefined]);
-  assert.deepEqual(interfaces.map((i) => pageOfTunnel({ interfaces }, i.name)), ["/vpn", "/vpn-clients", "/vpn", "/vpn-clients", "/vpn", "/interfaces"]);
+  assert.deepEqual(interfaces.map(sideOf), ["servers", "clients", "servers", "clients", "servers", "servers", "clients", undefined]);
+  assert.deepEqual(interfaces.map((i) => pageOfTunnel({ interfaces }, i.name)), ["/vpn", "/vpn-clients", "/vpn", "/vpn-clients", "/vpn", "/vpn", "/vpn-clients", "/interfaces"]);
 });
 
 const file = `# from the provider

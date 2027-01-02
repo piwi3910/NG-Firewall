@@ -452,6 +452,9 @@ func (v *checker) sdwanSites(s api.Sdwan) {
 		if p := Wireguard(i).ListenPort; p != nil {
 			ports[*p] = true
 		}
+		if OpenvpnServes(i) && !OpenvpnTCP(Openvpn(i)) {
+			ports[OpenvpnListens(Openvpn(i))] = true
+		}
 		if p := TunnelOf(i).Port; p != nil {
 			ports[*p] = true
 		}

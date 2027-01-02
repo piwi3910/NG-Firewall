@@ -38,6 +38,9 @@ func Expired(c Config) []string {
 		for _, cl := range Clients(i) {
 			note("VPN device", cl.Name+" on "+i.Name, cl.Expires)
 		}
+		for _, cl := range OpenvpnClients(i) {
+			note("VPN device", cl.Name+" on "+i.Name, cl.Expires)
+		}
 	}
 	for _, a := range NetworkAccounts(c) {
 		note("network account", a.Name, a.Expires)

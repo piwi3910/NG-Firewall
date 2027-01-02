@@ -352,6 +352,7 @@ var configuration = []command{
 		{word: "fix", help: "Make the proposed change", args: findingNames(func(f api.SecurityFinding) bool { return f.Fix != nil })},
 		{word: "accept", help: "Leave it as it is. A reason can follow", args: findingNames(func(api.SecurityFinding) bool { return true })},
 	}},
+	{word: "vpn-import", help: "Connect to an OpenVPN server with the .ovpn file it gave you", args: vpnImportArgs},
 	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet in IPAM", args: freeAddressArgs},
 	{word: "app", help: "Add, update or remove a ready-made app from the catalogue", next: appCommands},

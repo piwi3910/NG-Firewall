@@ -1623,7 +1623,7 @@ paths:
       summary: Add a client to a VPN interface in the draft
       description: |
         Picks a free address, makes the keys or the password, and returns what the device needs. The
-        firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+        firewall does not keep the private key of a WireGuard or OpenVPN client, so this answer is the only copy.
         The client can connect after the next commit.
       parameters:
         - name: interface
@@ -1641,6 +1641,32 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VpnClient' }
+        default: { $ref: '#/components/responses/Error' }
+  /vpn/{interface}/file:
+    post:
+      operationId: importVpnFile
+      tags: [configuration]
+      summary: Connect to an OpenVPN server with the .ovpn file it gave you
+      description: |
+        Reads the settings from the file and puts them in an interface of the draft, which is made when
+        it is missing. Only settings that the firewall knows are taken. Commands and scripts in the file
+        never run. The answer says what was left out.
+      parameters:
+        - name: interface
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VpnFile' }
+      responses:
+        '200':
+          description: What came out of the file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VpnFileResult' }
         default: { $ref: '#/components/responses/Error' }
   /vpn/phones:
     get:
@@ -5967,10 +5993,14 @@ components:
       required: [interface, type, peers]
       properties:
         interface: { type: string }
-        type: { type: string, description: 'wireguard, ipsec, tailscale or cloudflared' }
+        type: { type: string, description: 'wireguard, ipsec, openvpn, tailscale or cloudflared' }
         addresses:
           type: array
-          description: Addresses that the Tailscale network gave this firewall
+          description: Addresses that the Tailscale network or the OpenVPN server gave this firewall
+          items: { type: string }
+        offered:
+          type: array
+          description: Networks that the OpenVPN server offers to its clients. They are not used unless they are set as remote networks
           items: { type: string }
         loginUrl: { type: string, description: Open this address to add the firewall to the Tailscale network }
         publicKey: { type: string, description: Key that WireGuard peers need for this firewall }
@@ -5990,7 +6020,7 @@ components:
           type: array
           description: Networks or addresses inside the tunnel
           items: { type: string }
-        since: { type: string, format: date-time, description: Last handshake of WireGuard, or start of the IPsec connection }
+        since: { type: string, format: date-time, description: 'Last handshake of WireGuard, or start of the IPsec or OpenVPN connection' }
         postQuantum: { type: boolean, description: The keys of this IPsec connection are safe from quantum computers. Only given while it is connected }
         rxBytes: { type: integer, format: int64 }
         txBytes: { type: integer, format: int64 }
@@ -6001,6 +6031,24 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         user: { type: string, description: User the client belongs to }
         expires: { type: string, description: 'Last moment the client may connect, such as 2027-12-31T00:00:00Z. Empty means no end' }
+    VpnFile:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, maxLength: 262144, description: Text of the .ovpn file }
+        zone: { type: string, description: Zone for a new interface. It is made when it is missing }
+        username: { type: string, description: User name for the server }
+        password: { type: string, format: password, description: Password for the server }
+    VpnFileResult:
+      type: object
+      required: [interface, needsPassword, notes]
+      properties:
+        interface: { type: string }
+        needsPassword: { type: boolean, description: 'The server asks for a user name and password, and they are not set yet' }
+        notes:
+          type: array
+          description: What the firewall left out of the file or does in another way
+          items: { type: string }
     PhoneVpn:
       type: object
       required: [ready, warnings]
@@ -6030,8 +6078,8 @@ components:
       required: [name]
       properties:
         name: { type: string }
-        address: { type: string, description: Address inside the tunnel, for WireGuard }
-        config: { type: string, description: Configuration file for the WireGuard app. It holds the private key }
+        address: { type: string, description: 'Address inside the tunnel, for WireGuard and OpenVPN' }
+        config: { type: string, description: Configuration file for the WireGuard or OpenVPN app. It holds the private key }
         server: { type: string, description: Server name to enter in the VPN client, for IPsec }
         username: { type: string }
         password: { type: string }
@@ -7638,7 +7686,7 @@ components:
         disabled: { type: boolean, description: 'Keep this interface down, with everything that is built on it, without deleting it. Policies, zones and services that name it stay as they are' }
         type:
           type: string
-          enum: [ethernet, vlan, bridge, pppoe, bond, wifi, mobile, gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
+          enum: [ethernet, vlan, bridge, pppoe, bond, wifi, mobile, gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared, openvpn]
           default: ethernet
           description: 'A physical port, an interface built on top of others, a Wi-Fi card (wifi), a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels'
         parent: { type: string, x-ref: [interfaces], description: 'Interface that carries this VLAN or PPPoE connection. For wifi, the Wi-Fi card that sends this network as well as its own. Empty for the card itself' }
@@ -7709,6 +7757,7 @@ components:
         ipsec: { $ref: '#/components/schemas/IpsecSettings' }
         tailscale: { $ref: '#/components/schemas/TailscaleSettings' }
         cloudflared: { $ref: '#/components/schemas/CloudflaredSettings' }
+        openvpn: { $ref: '#/components/schemas/OpenvpnSettings' }
     Tunnel:
       type: object
       description: Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface
@@ -7864,6 +7913,89 @@ components:
         expires: { type: string, description: 'Last moment this client may connect, such as 2027-12-31T00:00:00Z. Empty means no end' }
         user: { type: string, x-ref: [users], description: User this client belongs to. A disabled user loses access }
         password: { type: string, format: password, description: VPN password. Made by the firewall when empty. Not the password for signing in to the firewall }
+    OpenvpnSettings:
+      type: object
+      description: |
+        Settings of an OpenVPN tunnel. As a server, the interface address is the address of the
+        firewall inside the tunnel, and clients get theirs from the same network
+      properties:
+        role: { type: string, enum: [server, client], description: 'Server lets people, devices and other firewalls connect to this one, and is the default. Client connects to a server elsewhere' }
+        protocol: { type: string, enum: [udp, tcp], description: 'Udp is faster and the default. Tcp also gets through networks that only let a few ports through. Its port cannot be 22, 53, 80 or 443, which the firewall uses itself' }
+        port: { type: integer, minimum: 1, maximum: 65535, description: Server - port that clients connect to. It is open in every zone. Empty means 1194 }
+        publicAddress: { type: string, x-cli-name: public-address, description: Server - internet name or address of this firewall. Goes into the files of new clients }
+        signIn: { type: string, enum: [password, certificate], x-cli-name: sign-in, description: 'Server - what a client that belongs to a user needs besides the certificate in its file. Password asks for the password of the user, and for the code of the second factor if the user has one. It is the default. Certificate asks for nothing more. Clients without a user only need the certificate' }
+        clientNetworks:
+          type: array
+          x-cli-name: client-network
+          x-ref: [addresses]
+          x-object: network
+          description: Server - networks that clients reach through the tunnel. Empty means all their traffic
+          items: { type: string }
+        clientDns:
+          type: array
+          x-cli-name: client-dns
+          x-ref: [addresses]
+          x-object: address
+          description: Server - DNS servers for clients. Empty means this firewall, if the zone may use its DNS
+          items: { type: string }
+        clients:
+          type: array
+          x-cli-name: client
+          x-cli-key: name
+          description: Server - who can connect. Add one with vpn-client, which makes its file
+          items: { $ref: '#/components/schemas/OpenvpnClient' }
+        servers:
+          type: array
+          x-cli-name: server
+          description: 'Client - where to connect to, such as vpn.example.com:1194. With several, the next one is tried when one does not answer'
+          items: { type: string }
+        remoteNetworks:
+          type: array
+          x-cli-name: remote-network
+          x-ref: [addresses]
+          x-object: network
+          description: Client - networks behind the server. The firewall makes routes to them. What the server offers itself is only shown, never used
+          items: { type: string }
+        username: { type: string, description: Client - user name for the server, if it asks for one }
+        password: { type: string, format: password, description: Client - password for the server }
+        authority: { type: string, description: 'Client - certificate of the authority that signed the one of the server, as PEM text' }
+        certificate: { type: string, description: 'Client - certificate of this firewall for the server, as PEM text' }
+        privateKey: { type: string, format: password, x-cli-name: private-key, description: 'Client - the private key of the certificate, as PEM text without a password' }
+        serverName: { type: string, x-cli-name: server-name, description: 'Client - name that the certificate of the server must have. Empty accepts each server certificate of the authority' }
+        anyCertificate: { type: boolean, x-cli-name: any-certificate, description: 'Client - also accept a certificate that does not say that it is for a server. Another client of that VPN could then pretend to be the server. Only for old servers' }
+        keyProtection: { type: string, enum: ['off', tls-auth, tls-crypt, tls-crypt-v2], x-cli-name: key-protection, description: Client - how the shared key protects the start of a connection. Empty means off }
+        sharedKey: { type: string, format: password, x-cli-name: shared-key, description: 'The shared key that keeps strangers out before anybody signs in. Server - made by the firewall when empty. Client - from the file of the server' }
+        keyDirection: { type: string, enum: ['0', '1'], x-cli-name: key-direction, description: Client - direction of the shared key with tls-auth. Empty means that both sides use all of it }
+        ciphers:
+          type: array
+          x-cli-name: cipher
+          description: 'Client - encryption to offer, for servers that only know older ones. Empty means AES-GCM and ChaCha20-Poly1305'
+          items: { type: string, enum: [aes-256-gcm, aes-128-gcm, chacha20-poly1305, aes-256-cbc, aes-192-cbc, aes-128-cbc] }
+        digest: { type: string, enum: [sha1, sha256, sha384, sha512], description: Client - checksum for tls-auth and for encryption with CBC. Empty means sha1 }
+        framing: { type: boolean, description: 'Client - the server has comp-lzo or compress in its settings. Packets get the extra byte for it, but are never compressed, because compression can leak what is inside' }
+    OpenvpnClient:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Refuse this client without deleting it }
+        expires: { type: string, description: 'Last moment this client may connect, such as 2027-12-31T00:00:00Z. Empty means no end' }
+        user: { type: string, x-ref: [users], description: User this client belongs to. A disabled user loses access }
+        certificate: { type: string, description: Name in the certificate of this client. The firewall makes it together with the file. Another file for the same client has another one }
+        addresses:
+          type: array
+          x-cli-name: address
+          description: 'Address of this client inside the tunnel, such as 10.10.0.2, and one for IPv6 if the tunnel has it. The firewall chooses it'
+          items: { type: string }
+        networks:
+          type: array
+          x-cli-name: network
+          x-ref: [addresses]
+          x-object: network
+          description: 'Networks behind this client, when it is another firewall or router. The firewall makes routes to them'
+          items: { type: string }
     Zone:
       type: object
       required: [name, interfaces]
