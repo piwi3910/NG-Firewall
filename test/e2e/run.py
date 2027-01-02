@@ -599,8 +599,11 @@ def t_apps_apart():
             sh(f"ip netns add app-{n}")
             sh("ip link set lo up", f"app-{n}")
             plugin("ADD", pod, f"app-{n}")
+            if n == "near":  # KubeVirt gives the machine an address of its own behind this cable
+                sh(f"ip link set eth0 address {places['virt-launcher-near']['mac']}", "app-near")
             mine.append(listen(f"app-{n}", 80, f"listen-app-{n}"))
-        assert seen_as("app-web", "203.0.113.1", 80) == "203.0.113.2", "an app does not reach the internet"
+        for n in ("web", "near"):
+            assert seen_as(f"app-{n}", "203.0.113.1", 80) == "203.0.113.2", f"{n} does not reach the internet"
         assert seen_as("app-web", apps["db"], 80) == apps["web"], "the parts of a project do not reach each other"
         assert seen_as("fw", apps["other"], 80) == "172.30.9.1", "the firewall does not reach it"
         for a, b in (("web", "other"), ("other", "db"), ("other", "near"), ("near", "web")):
