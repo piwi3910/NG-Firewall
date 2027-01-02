@@ -1113,6 +1113,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/authorities/{name}/client-certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a certificate for a device, signed by an own authority
+         * @description For websites that ask visitors for a certificate. The firewall does not keep it, nor its key.
+         */
+        post: operations["makeClientCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/devices": {
         parameters: {
             query?: never;
@@ -6719,6 +6739,20 @@ export interface components {
             /** Format: date-time */
             expires: string;
         };
+        ClientCertificateRequest: {
+            /** @description Name of the device or the person, such as laptop-anna */
+            name: string;
+            /**
+             * Format: password
+             * @description Asked for when the file is installed
+             */
+            password: string;
+            /**
+             * @description How long it is valid
+             * @default 397
+             */
+            days: number;
+        };
         CertificateFile: {
             /**
              * Format: byte
@@ -8819,7 +8853,7 @@ export interface components {
              * @enum {string}
              */
             mode?: "https" | "http" | "tls" | "tls-passthrough" | "tcp";
-            /** @description Certificate to show */
+            /** @description Certificate to show, for https and tls. Empty with the mode https chooses by host name among all certificates */
             certificate?: string;
             /** @description Names it answers to, such as www.example.com or *.example.com. Empty means any */
             hostNames?: string[];
@@ -8989,18 +9023,158 @@ export interface components {
              */
             pool: string;
             /**
-             * @description What visitors use. Empty means https
+             * @description What visitors use. https removes the encryption here (TLS offload), http has none, and
+             *     tls-passthrough chooses by the host name of the connection (SNI) and leaves the encryption to
+             *     the servers. https and tls-passthrough can share a port. Empty means https
              * @enum {string}
              */
-            mode?: "https" | "http";
-            /** @description Certificate to show */
+            mode?: "https" | "http" | "tls-passthrough";
+            /** @description Certificate to show, for https. Empty chooses by host name among all certificates */
             certificate?: string;
+            /** @description More certificates, for other host names or with another kind of key. The name that the visitor asks for (SNI) decides */
+            certificates?: string[];
             /** @description Names it answers to, such as www.example.com or *.example.com. Empty means any */
             hostNames?: string[];
             /** @description Only requests below this path, such as /shop */
             path?: string;
             /** @description Also listen on port 80 and send visitors to https */
             redirectHttp?: boolean;
+            /** @description Also offer HTTP/3 (QUIC), on the same port with UDP. Counts for all websites on that port */
+            http3?: boolean;
+            tls?: components["schemas"]["ProxyTls"];
+            /** @description What to do with some of the requests, by path, method, header and more. The first route that fits counts, and without one the request goes to the pool above */
+            routes?: components["schemas"]["ProxyRoute"][];
+            /** @description Host name that the servers see. Empty keeps the one of the visitor */
+            hostHeader?: string;
+            /** @description Headers to set or remove before a request goes to the servers */
+            requestHeaders?: components["schemas"]["ProxyHeader"][];
+            /** @description Headers to set or remove before an answer goes to the visitor */
+            responseHeaders?: components["schemas"]["ProxyHeader"][];
+            /** @description Add X-Content-Type-Options, X-Frame-Options and Referrer-Policy to answers that lack them */
+            securityHeaders?: boolean;
+            /** @description Compress text in answers with gzip */
+            compression?: boolean;
+            /** @description Memory to keep answers in that the servers allow to keep. Empty means no cache */
+            cacheMegabytes?: number;
+            /** @description How long to keep an answer at most. Empty means 60 */
+            cacheSeconds?: number;
+            limits?: components["schemas"]["ProxyLimits"];
+            visitorAddress?: components["schemas"]["ProxyVisitorAddress"];
+            /** @description Names and passwords that browsers ask for (basic authentication). For users of the firewall, use sign-in in the policy */
+            accounts?: components["schemas"]["ProxyAccount"][];
+        };
+        /** @description Encryption between visitors and the firewall, for https */
+        ProxyTls: {
+            /**
+             * @description Oldest version of TLS. Empty means 1.2
+             * @enum {string}
+             */
+            minimum?: "1.2" | "1.3";
+            /**
+             * @description Whether visitors show a certificate of their own (mutual TLS). Empty does not ask for one
+             * @enum {string}
+             */
+            clientCertificates?: "optional" | "required";
+            /** @description Own authorities of this firewall that sign the certificates of visitors */
+            clientAuthorities?: string[];
+            /** @description Certificates of other authorities that sign those of visitors, as PEM text */
+            clientAuthorityCertificates?: string;
+            /** @description Tell browsers to only use https for this many days (HSTS). Empty says nothing */
+            hstsDays?: number;
+            /** @description HSTS also counts for all names below */
+            hstsSubdomains?: boolean;
+            /** @description Allow browsers to have this name on their built-in HSTS list. Needs 365 days and the names below */
+            hstsPreload?: boolean;
+        };
+        ProxyRoute: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this route */
+            disabled?: boolean;
+            /** @description Only for these host names. Empty means all of the reverse proxy */
+            hostNames?: string[];
+            /**
+             * @description How to compare the path. prefix means it and everything below, regex is a regular expression. Empty means prefix
+             * @enum {string}
+             */
+            match?: "prefix" | "exact" | "regex";
+            /** @description Path to compare with, such as /api. Empty means all */
+            path?: string;
+            /** @description Only requests with these methods, such as POST. Empty means all */
+            methods?: string[];
+            /** @description Only requests with all of these headers */
+            headers?: components["schemas"]["ProxyMatch"][];
+            /** @description Only requests with all of these parameters after the question mark */
+            query?: components["schemas"]["ProxyMatch"][];
+            /** @description Only visitors from these address objects. Empty means any */
+            sources?: string[];
+            /** @description Only this share of the requests that fit, such as to try a new version. Empty means all */
+            percent?: number;
+            /**
+             * @description What to do. proxy sends the request to servers, redirect sends the visitor to another address, and respond answers it here. Empty means proxy
+             * @enum {string}
+             */
+            action?: "proxy" | "redirect" | "respond";
+            /** @description Proxy - servers for these requests. Empty means those of the reverse proxy */
+            pool?: string;
+            /** @description Proxy - path to put in place of the one above, such as / to leave it out. With regex, \1 is the first group */
+            rewrite?: string;
+            /** @description Proxy - host name that the servers see. Empty means that of the reverse proxy */
+            hostHeader?: string;
+            /** @description Redirect - address to send the visitor to. {host}, {path} and {query} stand for those of the request, and {uri} for path and query */
+            location?: string;
+            /** @description Redirect - 301, 302, 303, 307 or 308, empty means 302. Respond - status of the answer, empty means 200 */
+            status?: number;
+            /** @description Respond - what the answer says */
+            text?: string;
+            /** @description Respond - kind of text, such as text/html. Empty means text/plain */
+            contentType?: string;
+            limits?: components["schemas"]["ProxyLimits"];
+        };
+        ProxyMatch: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Name, such as X-Version */
+            name: string;
+            /** @description Value it must have, where * stands for anything. Empty means that it is there */
+            value?: string;
+        };
+        ProxyHeader: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Name of the header, such as X-Tenant */
+            name: string;
+            /** @description What to set it to, in place of what was there. {client}, {host}, {path}, {uri}, {scheme} and {certificate} stand for what the request has, the last for the name in the certificate of the visitor. Empty removes the header */
+            value?: string;
+        };
+        /** @description How much a visitor may ask for. More requests get the status 429 */
+        ProxyLimits: {
+            /** @description Requests of one address. Visitors on the internet count by their /64 network with IPv6 */
+            requests?: number;
+            /** @description Time in which they may ask for that many. Empty means 10 */
+            seconds?: number;
+            /** @description Largest upload. Requests that do not say how much they send are refused then */
+            bodyKilobytes?: number;
+        };
+        /** @description Where the address of the visitor is when another proxy, such as Cloudflare, is in front of this firewall. Logs, limits, the web firewall and the servers then see that one */
+        ProxyVisitorAddress: {
+            /**
+             * @description Header with the address, or the PROXY protocol in front of the connection. That one counts for all websites on the same port
+             * @enum {string}
+             */
+            from?: "x-forwarded-for" | "x-real-ip" | "cf-connecting-ip" | "true-client-ip" | "proxy-protocol";
+            /** @description Address objects of the proxies to believe. Nobody else can claim another address */
+            trusted?: string[];
+        };
+        ProxyAccount: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /**
+             * Format: password
+             * @description Password. Reads return ********
+             * @default
+             */
+            password: string;
         };
         NetworkTranslation: {
             uuid?: components["schemas"]["Uuid"];
@@ -12264,6 +12438,10 @@ export interface components {
             mode: "https" | "http" | "tls" | "tls-passthrough" | "tcp";
             /** @description Certificate to show */
             certificate?: string;
+            /** @description Set by policies */
+            certificates?: string[];
+            /** @description Set by policies */
+            reverseProxy?: string;
             /** @description Names it answers to, such as www.example.com or *.example.com. Empty means any */
             hostNames?: string[];
             /** @description Only requests below this path, such as /shop, for https and http */
@@ -14103,6 +14281,33 @@ export interface operations {
                     "application/x-x509-ca-cert": string;
                     "application/x-pem-file": string;
                     "application/x-apple-aspen-config": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    makeClientCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientCertificateRequest"];
+            };
+        };
+        responses: {
+            /** @description The certificate and its key, as a .p12 file with the password */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-pkcs12": string;
                 };
             };
             default: components["responses"]["Error"];

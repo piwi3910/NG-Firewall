@@ -44,7 +44,7 @@ type Listener struct {
 
 // HTTP says whether requests are looked at without decrypting them.
 func (l Listener) HTTP() bool {
-	return len(l.Services) == 0 || l.Services[0].Mode == "http"
+	return l.Mode() == "http"
 }
 
 func (l Listener) key() string { return fmt.Sprintf("%s %s %d", l.Zone, l.Address, l.Port) }
@@ -532,7 +532,11 @@ func (v *checker) published() {
 			}
 		}
 		if decrypts {
-			ref(v, certs, "certificate", Str(s.Certificate), p("certificate"))
+			if s.Mode == "https" && !OfPortal(s.Name) {
+				v.certified(v.c, certs, Str(s.Certificate), List(s.Certificates), List(s.HostNames), p("certificate"))
+			} else {
+				ref(v, certs, "certificate", Str(s.Certificate), p("certificate"))
+			}
 		} else if Str(s.Certificate) != "" {
 			v.add(p("certificate"), "Only https and tls services use a certificate")
 		}
@@ -545,7 +549,9 @@ func (v *checker) published() {
 				v.add(p("hostNames"), "%q is not a host name", h)
 			} else if slices.ContainsFunc(hosts[:i], func(o string) bool { return strings.EqualFold(o, h) }) {
 				v.add(p("hostNames"), "%q is listed twice", h)
-			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !slices.ContainsFunc(CertificateNames(x), func(d string) bool { return covers(d, h) }) {
+			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !slices.ContainsFunc(ServiceCertificates(s), func(n string) bool {
+				return slices.ContainsFunc(CertificateNames(certs[n]), func(d string) bool { return covers(d, h) })
+			}) {
 				v.add(p("hostNames"), "%q is not in the certificate %s", h, x.Name)
 			}
 		}
@@ -569,6 +575,16 @@ func (v *checker) published() {
 	}
 	said := map[string]bool{}
 	for _, l := range Listeners(v.c) {
+		if l.HTTP3(v.c) {
+			if n := takesUDP(v.c, l); n != "" {
+				for _, s := range l.Services {
+					if w := WebsiteOf(v.c, s); Bool(w.Http3) && !said[w.Name+"http3"] {
+						said[w.Name+"http3"] = true
+						v.add(at("reverseProxies", w.Name, "http3"), "HTTP/3 needs UDP port %d from zone %s, which %s uses", l.Port, l.Zone, n)
+					}
+				}
+			}
+		}
 		v.listener(l, func(s api.PublishedService, f, format string, args ...any) {
 			msg := fmt.Sprintf(format, args...)
 			if k := s.Name + f + msg; !said[k] {
@@ -622,7 +638,9 @@ func (v *checker) listener(l Listener, add func(s api.PublishedService, field, f
 			if len(l.Services) == 0 {
 				firstMode = "http"
 			}
-			if mode != firstMode {
+			// Which of these two it is shows in how the connection begins.
+			named := func(m api.PublishedServiceMode) bool { return m == "https" || m == "tls-passthrough" }
+			if mode != firstMode && !(named(mode) && named(firstMode)) {
 				add(s, "port", "Port %d from zone %s is already used by %s, which has another mode", l.Port, l.Zone, first.Name)
 				continue
 			}

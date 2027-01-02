@@ -1095,6 +1095,28 @@ paths:
             application/x-pem-file: { schema: { type: string, format: binary } }
             application/x-apple-aspen-config: { schema: { type: string, format: binary } }
         default: { $ref: '#/components/responses/Error' }
+  /authorities/{name}/client-certificate:
+    post:
+      operationId: makeClientCertificate
+      tags: [status]
+      summary: Make a certificate for a device, signed by an own authority
+      description: For websites that ask visitors for a certificate. The firewall does not keep it, nor its key.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientCertificateRequest' }
+      responses:
+        '200':
+          description: The certificate and its key, as a .p12 file with the password
+          content:
+            application/x-pkcs12: { schema: { type: string, format: binary } }
+        default: { $ref: '#/components/responses/Error' }
   /status/devices:
     get:
       operationId: getDevices
@@ -5926,6 +5948,13 @@ components:
         use: { type: string, enum: [web, vpn-authority, vpn, radius, inspection] }
         name: { type: string, description: The main name in it }
         expires: { type: string, format: date-time }
+    ClientCertificateRequest:
+      type: object
+      required: [name, password]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 64, description: 'Name of the device or the person, such as laptop-anna' }
+        password: { type: string, format: password, minLength: 8, maxLength: 100, description: Asked for when the file is installed }
+        days: { type: integer, minimum: 1, maximum: 3650, default: 397, description: How long it is valid }
     CertificateFile:
       type: object
       required: [file]
@@ -8308,7 +8337,7 @@ components:
             removes the encryption from any other protocol. tls-passthrough chooses by host name and
             leaves the encryption alone. tcp forwards everything. Empty means https with a
             certificate and tcp without
-        certificate: { type: string, x-ref: [certificates], description: Certificate to show, for https and tls }
+        certificate: { type: string, x-ref: [certificates], description: 'Certificate to show, for https and tls. Empty with the mode https chooses by host name among all certificates' }
         hostNames:
           type: array
           x-cli-name: host-name
@@ -8489,9 +8518,18 @@ components:
         pool: { type: string, x-ref: [serverPools], default: '', description: Servers that share the work }
         mode:
           type: string
-          enum: [https, http]
-          description: What visitors use. Empty means https
-        certificate: { type: string, x-ref: [certificates], description: Certificate to show, for https }
+          enum: [https, http, tls-passthrough]
+          description: |
+            What visitors use. https removes the encryption here (TLS offload), http has none, and
+            tls-passthrough chooses by the host name of the connection (SNI) and leaves the encryption to
+            the servers. https and tls-passthrough can share a port. Empty means https
+        certificate: { type: string, x-ref: [certificates], description: 'Certificate to show, for https. Empty chooses by host name among all certificates' }
+        certificates:
+          type: array
+          x-cli-name: more-certificates
+          x-ref: [certificates]
+          description: 'More certificates, for other host names or with another kind of key. The name that the visitor asks for (SNI) decides'
+          items: { type: string }
         hostNames:
           type: array
           x-cli-name: host-name
@@ -8499,6 +8537,155 @@ components:
           items: { type: string }
         path: { type: string, description: 'Only requests below this path, such as /shop' }
         redirectHttp: { type: boolean, x-cli-name: redirect-http, description: Also listen on port 80 and send visitors to https }
+        http3: { type: boolean, description: 'Also offer HTTP/3 (QUIC), on the same port with UDP. Counts for all websites on that port' }
+        tls: { $ref: '#/components/schemas/ProxyTls' }
+        routes:
+          type: array
+          x-cli-name: route
+          x-cli-key: name
+          x-cli-ordered: true
+          description: 'What to do with some of the requests, by path, method, header and more. The first route that fits counts, and without one the request goes to the pool above'
+          items: { $ref: '#/components/schemas/ProxyRoute' }
+        hostHeader: { type: string, x-cli-name: host-header, description: 'Host name that the servers see. Empty keeps the one of the visitor' }
+        requestHeaders:
+          type: array
+          x-cli-name: request-header
+          x-cli-key: name
+          description: Headers to set or remove before a request goes to the servers
+          items: { $ref: '#/components/schemas/ProxyHeader' }
+        responseHeaders:
+          type: array
+          x-cli-name: response-header
+          x-cli-key: name
+          description: Headers to set or remove before an answer goes to the visitor
+          items: { $ref: '#/components/schemas/ProxyHeader' }
+        securityHeaders: { type: boolean, x-cli-name: security-headers, description: 'Add X-Content-Type-Options, X-Frame-Options and Referrer-Policy to answers that lack them' }
+        compression: { type: boolean, description: Compress text in answers with gzip }
+        cacheMegabytes: { type: integer, minimum: 1, maximum: 1024, x-cli-name: cache-megabytes, description: 'Memory to keep answers in that the servers allow to keep. Empty means no cache' }
+        cacheSeconds: { type: integer, minimum: 1, maximum: 86400, x-cli-name: cache-seconds, description: How long to keep an answer at most. Empty means 60 }
+        limits: { $ref: '#/components/schemas/ProxyLimits' }
+        visitorAddress: { $ref: '#/components/schemas/ProxyVisitorAddress' }
+        accounts:
+          type: array
+          x-cli-name: account
+          x-cli-key: name
+          description: 'Names and passwords that browsers ask for (basic authentication). For users of the firewall, use sign-in in the policy'
+          items: { $ref: '#/components/schemas/ProxyAccount' }
+    ProxyTls:
+      type: object
+      description: Encryption between visitors and the firewall, for https
+      properties:
+        minimum: { type: string, enum: ['1.2', '1.3'], description: 'Oldest version of TLS. Empty means 1.2' }
+        clientCertificates:
+          type: string
+          x-cli-name: client-certificates
+          enum: [optional, required]
+          description: 'Whether visitors show a certificate of their own (mutual TLS). Empty does not ask for one'
+        clientAuthorities:
+          type: array
+          x-cli-name: client-authority
+          x-ref: [authorities]
+          description: Own authorities of this firewall that sign the certificates of visitors
+          items: { type: string }
+        clientAuthorityCertificates: { type: string, x-cli-name: client-authority-certificates, description: 'Certificates of other authorities that sign those of visitors, as PEM text' }
+        hstsDays: { type: integer, minimum: 1, maximum: 3650, x-cli-name: hsts-days, description: 'Tell browsers to only use https for this many days (HSTS). Empty says nothing' }
+        hstsSubdomains: { type: boolean, x-cli-name: hsts-subdomains, description: HSTS also counts for all names below }
+        hstsPreload: { type: boolean, x-cli-name: hsts-preload, description: 'Allow browsers to have this name on their built-in HSTS list. Needs 365 days and the names below' }
+    ProxyRoute:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this route }
+        hostNames:
+          type: array
+          x-cli-name: host-name
+          description: Only for these host names. Empty means all of the reverse proxy
+          items: { type: string }
+        match:
+          type: string
+          enum: [prefix, exact, regex]
+          description: 'How to compare the path. prefix means it and everything below, regex is a regular expression. Empty means prefix'
+        path: { type: string, description: 'Path to compare with, such as /api. Empty means all' }
+        methods:
+          type: array
+          x-cli-name: method
+          description: Only requests with these methods, such as POST. Empty means all
+          items: { type: string }
+        headers:
+          type: array
+          x-cli-name: header
+          x-cli-key: name
+          description: Only requests with all of these headers
+          items: { $ref: '#/components/schemas/ProxyMatch' }
+        query:
+          type: array
+          x-cli-key: name
+          description: Only requests with all of these parameters after the question mark
+          items: { $ref: '#/components/schemas/ProxyMatch' }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Only visitors from these address objects. Empty means any
+          items: { type: string }
+        percent: { type: integer, minimum: 1, maximum: 99, description: 'Only this share of the requests that fit, such as to try a new version. Empty means all' }
+        action:
+          type: string
+          enum: [proxy, redirect, respond]
+          description: 'What to do. proxy sends the request to servers, redirect sends the visitor to another address, and respond answers it here. Empty means proxy'
+        pool: { type: string, x-ref: [serverPools], description: Proxy - servers for these requests. Empty means those of the reverse proxy }
+        rewrite: { type: string, description: 'Proxy - path to put in place of the one above, such as / to leave it out. With regex, \1 is the first group' }
+        hostHeader: { type: string, x-cli-name: host-header, description: 'Proxy - host name that the servers see. Empty means that of the reverse proxy' }
+        location: { type: string, description: 'Redirect - address to send the visitor to. {host}, {path} and {query} stand for those of the request, and {uri} for path and query' }
+        status: { type: integer, minimum: 200, maximum: 599, description: 'Redirect - 301, 302, 303, 307 or 308, empty means 302. Respond - status of the answer, empty means 200' }
+        text: { type: string, description: 'Respond - what the answer says' }
+        contentType: { type: string, x-cli-name: content-type, description: 'Respond - kind of text, such as text/html. Empty means text/plain' }
+        limits: { $ref: '#/components/schemas/ProxyLimits' }
+    ProxyMatch:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Name, such as X-Version' }
+        value: { type: string, description: 'Value it must have, where * stands for anything. Empty means that it is there' }
+    ProxyHeader:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Name of the header, such as X-Tenant' }
+        value: { type: string, description: 'What to set it to, in place of what was there. {client}, {host}, {path}, {uri}, {scheme} and {certificate} stand for what the request has, the last for the name in the certificate of the visitor. Empty removes the header' }
+    ProxyLimits:
+      type: object
+      description: How much a visitor may ask for. More requests get the status 429
+      properties:
+        requests: { type: integer, minimum: 1, maximum: 1000000, description: Requests of one address. Visitors on the internet count by their /64 network with IPv6 }
+        seconds: { type: integer, minimum: 1, maximum: 86400, description: Time in which they may ask for that many. Empty means 10 }
+        bodyKilobytes: { type: integer, minimum: 1, maximum: 104857600, x-cli-name: body-kilobytes, description: 'Largest upload. Requests that do not say how much they send are refused then' }
+    ProxyVisitorAddress:
+      type: object
+      x-cli-name: visitor-address
+      description: 'Where the address of the visitor is when another proxy, such as Cloudflare, is in front of this firewall. Logs, limits, the web firewall and the servers then see that one'
+      properties:
+        from:
+          type: string
+          enum: [x-forwarded-for, x-real-ip, cf-connecting-ip, true-client-ip, proxy-protocol]
+          description: 'Header with the address, or the PROXY protocol in front of the connection. That one counts for all websites on the same port'
+        trusted:
+          type: array
+          x-ref: [addresses]
+          description: Address objects of the proxies to believe. Nobody else can claim another address
+          items: { type: string }
+    ProxyAccount:
+      type: object
+      required: [name, password]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        password: { type: string, format: password, default: '', description: Password. Reads return ******** }
     NetworkTranslation:
       type: object
       required: [name, to, inside, outside]
@@ -11501,6 +11688,8 @@ components:
             encryption from any other protocol. tls-passthrough chooses by host name and leaves the
             encryption alone. tcp forwards everything
         certificate: { type: string, x-ref: [certificates], description: Certificate to show, for https and tls }
+        certificates: { type: array, x-cli-name: more-certificates, x-ref: [certificates], description: Set by policies, items: { type: string } }
+        reverseProxy: { type: string, x-cli-name: reverse-proxy, x-ref: [reverseProxies], description: Set by policies }
         hostNames:
           type: array
           x-cli-name: host-name
