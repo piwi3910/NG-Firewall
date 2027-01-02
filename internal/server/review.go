@@ -175,19 +175,27 @@ func (s *Server) facts(of model.Config, now time.Time) review.Facts {
 	return f
 }
 
+// sameAddresses reports whether an interface gets its addresses in the same way in
+// both. What only concerns the network card changes none.
+func sameAddresses(a, b model.Config, name string) bool {
+	port := func(c model.Config) any {
+		i, ok := model.FindInterface(c, name)
+		if !ok {
+			return nil
+		}
+		i.Description, i.Mtu, i.FlowControl, i.Xdp, i.Lldp = nil, nil, nil, nil, nil
+		return i
+	}
+	return reflect.DeepEqual(port(a), port(b))
+}
+
 // behind lists the zones of c that have private addresses only. Where c has
 // other settings for a zone than what runs, the addresses of now say nothing.
 func (s *Server) behind(c model.Config) map[string]bool {
 	now, _ := s.engine.Running()
-	port := func(c model.Config, name string) any {
-		if i := slices.IndexFunc(c.Interfaces, func(i api.Interface) bool { return i.Name == name }); i >= 0 {
-			return c.Interfaces[i]
-		}
-		return nil
-	}
 	out := map[string]bool{}
 	for _, z := range c.Zones {
-		if slices.ContainsFunc(z.Interfaces, func(i string) bool { return !reflect.DeepEqual(port(c, i), port(now, i)) }) {
+		if slices.ContainsFunc(z.Interfaces, func(i string) bool { return !sameAddresses(c, now, i) }) {
 			continue
 		}
 		var all []netip.Addr
