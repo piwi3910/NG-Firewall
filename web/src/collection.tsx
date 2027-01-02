@@ -271,7 +271,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                     {kinds?.[title] && <Help title={kinds[title].title} about={kinds[title].about} />}
                     </span>
                     {operate && kinds?.[title] && (
-                      <Button look="quiet" className="py-1.5!" aria-label={`Add ${noun}: ${kinds[title].title}`} onClick={() => setOpen({ item: { ...fresh(), ...kinds[title]!.fresh }, at: -1 })}>
+                      <Button look="quiet" aria-label={`Add ${noun}: ${kinds[title].title}`} onClick={() => setOpen({ item: { ...fresh(), ...kinds[title]!.fresh }, at: -1 })}>
                         <Plus size={16} /> Add
                       </Button>
                     )}

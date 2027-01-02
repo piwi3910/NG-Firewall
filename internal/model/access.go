@@ -60,6 +60,17 @@ func RightsOf(r *api.Role) Rights {
 	return 0
 }
 
+// RolesWith lists the roles that have any of these rights.
+func RolesWith(need Rights) []string {
+	var out []string
+	for _, x := range roles {
+		if x.rights&need != 0 {
+			out = append(out, string(x.role))
+		}
+	}
+	return out
+}
+
 // RoleFor names the highest role within rights, or returns nil.
 func RoleFor(r Rights) *api.Role {
 	for _, x := range roles {

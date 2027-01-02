@@ -86,7 +86,7 @@ function Lookup({ table }: { table: string }) {
       >
         <label className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
           Route to
-          <input aria-label="Address to find the route for" className="field w-64! py-1.5! font-mono" spellCheck={false} autoCapitalize="none" placeholder="192.0.2.7" value={text} onChange={(e) => setText(e.target.value)} />
+          <input aria-label="Address to find the route for" className="field w-64! font-mono" spellCheck={false} autoCapitalize="none" placeholder="192.0.2.7" value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <Button type="submit" disabled={!text.trim() || found.isFetching}>
           <Search size={16} /> Find route

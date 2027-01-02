@@ -5,7 +5,7 @@ load balancer. It shows a [certificate](certificates.md), chooses a server by ho
 work, and can [look for attacks](web-firewall.md). It runs only while a policy sends traffic to a load balancer.
 
 In the web interface, a policy has a part for each: **Load balancer** shares any connections among servers, **Reverse proxy**
-does it for websites, and **Web firewall (WAF)** looks for attacks in their requests. What several policies can share is
+does it for websites, and **Web application firewall (WAF)** looks for attacks in their requests. What several policies can share is
 defined under **Policies and objects**: **Load balancer** has the groups of servers, **WAF profiles** how strict to look. **Reverse proxy**
 has the settings of websites. It also lists all policies with a website, so a change in one place is a change in both.
 
