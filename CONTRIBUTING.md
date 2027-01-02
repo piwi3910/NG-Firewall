@@ -191,6 +191,10 @@ files only with `openFile`.
 The assistant gets the text of the page that is open. Put `data-private` on an
 element that shows a key, code or password, and it is left out.
 
+**System › API** documents every operation from `api/openapi.yaml`, and lets people try it. So an operation needs a `summary`,
+one of the `tags` at the top of the file, and a `description` for each parameter: a test checks that. Describe what a
+name alone does not say, such as units. Who may use it comes from `access.go` by itself, see `internal/server/apidoc.go`.
+
 If the assistant should be able to look at it, add it to `UseAssistant` in
 `internal/server/assistant.go`. The assistant may only propose changes to the
 parts listed in `changeable` in `internal/assistant/propose.go`. Leave out what
