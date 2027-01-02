@@ -3,7 +3,7 @@ import type { Topic } from "../help";
 /** Help behind the question marks of pages/switches.tsx. */
 export const texts = {
   networkIntegrations: { doc: "switches", text: "Integrations with switches, access points and controllers of other vendors. The firewall reads ports, neighbors and clients for the network map, and can create VLANs and networks where the vendor allows it." },
-  type: { doc: "switches#connect-a-controller", text: "Vendor and type of the API. UniFi, Omada, Meraki, Nebula, Aruba and RUCKUS are controllers with all their devices. MikroTik, OpenWrt, SONiC and SNMP devices are added one by one. Aruba, RUCKUS and SNMP are read-only." },
+  type: { doc: "switches#connect-a-controller", text: "Vendor and type of the API. UniFi, Omada, Meraki, Nebula, Aruba and RUCKUS are controllers with all their devices. MikroTik, OpenWrt, SONiC and SNMP devices are added one by one. On Aruba, RUCKUS and SNMP, VLANs are read-only." },
   address: { doc: "switches#connect-a-controller", text: "Hostname or IP address of the management interface, such as `192.168.1.5`. Add the port if it is not the default, such as `192.168.1.5:8443`." },
   address2: { doc: "switches#connect-a-controller", text: "Hostname of the API, only for regions with a separate one, such as `api.meraki.cn`. Empty uses the default." },
   address3: { doc: "switches#connect-a-controller", text: "API gateway of your region in HPE Aruba Networking Central, such as `de1.api.central.arubanetworks.com`." },
@@ -12,7 +12,7 @@ export const texts = {
   username: { doc: "switches#connect-a-controller", text: "Local administrator account without MFA. Only if the controller has no API keys, or if the check asks for one." },
   username2: { doc: "switches#connect-a-controller", text: "Local account with write permission and without MFA. A separate account for the firewall makes its changes visible in the log of the device." },
   password: { doc: "switches#connect-a-controller", text: "Password of the account. It is stored encrypted and not shown again." },
-  username3: { doc: "switches#connect-a-controller", text: "SNMPv3 user with SHA and AES (authPriv). Read access is enough." },
+  username3: { doc: "switches#connect-a-controller", text: "SNMPv3 user with SHA and AES (authPriv). Read access is enough, except to enable and disable ports." },
   password2: { doc: "switches#connect-a-controller", text: "SNMPv3 password. The same one is used for authentication and privacy." },
   key2: { doc: "switches#connect-a-controller", text: "SNMPv2c community, only for devices without SNMPv3. It crosses the network in plain text, so use a management VLAN." },
   key3: { doc: "switches#connect-a-controller", text: "API key of Omada, or the client secret if you enter a client ID." },
@@ -27,4 +27,5 @@ export const texts = {
   skip: { doc: "switches#what-is-checked", text: "Deviations between the firewall and the controller that you accepted in the check. They stay visible, but are not selected for correction." },
   onName: { doc: "switches#what-is-checked", text: "Changes on the controller itself. They take effect at once, without a commit, and are not undone by going back to an earlier version." },
   onThisFirewall: { doc: "switches#what-is-checked", text: "Changes to the configuration of the firewall. They go into the draft and take effect with the next commit." },
+  interfaces: { doc: "switches#enable-and-disable-interfaces-and-reboot-devices", text: "Administrative state of each interface, and the untagged VLAN (access or native VLAN) of each port, where the API of the vendor allows it. Changes take effect at once, without a commit. The uplink to this firewall or to other equipment, and the interface with the management address, can't be disabled. Actions do the same for the watchdog, monitors and schedules." },
 } satisfies Record<string, Topic>;

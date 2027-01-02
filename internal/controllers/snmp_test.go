@@ -28,7 +28,7 @@ func TestSnmp(t *testing.T) {
 	_ = l.Close()
 	d := t.TempDir()
 	conf := []string{
-		"createUser firewall SHA example-password AES example-password", "rouser firewall priv", "rocommunity example-community",
+		"createUser firewall SHA example-password AES example-password", "rwuser firewall priv", "rocommunity example-community",
 		"sysName closet", "sysDescr Example Switch 24",
 	}
 	put := func(oid, kind, value string) { conf = append(conf, fmt.Sprintf("override %s %s %s", oid, kind, value)) }
@@ -37,6 +37,7 @@ func TestSnmp(t *testing.T) {
 		put(fmt.Sprintf("%s.%d", oidPortIndex, i+1), "integer", fmt.Sprint(i+101))
 		put(fmt.Sprintf("%s.%d", oidIfName, i+101), "octet_str", `"`+n+`"`)
 		put(fmt.Sprintf("%s.%d", oidIfUp, i+101), "integer", "1")
+		put(fmt.Sprintf("-rw %s.%d", oidIfOn, i+101), "integer", "1")
 		put(fmt.Sprintf("%s.%d", oidPortVlan, i+1), "uinteger", []string{"1", "10"}[i])
 	}
 	put(oidVlanName+".1", "octet_str", `"default"`)
@@ -106,6 +107,18 @@ func TestSnmp(t *testing.T) {
 		if y.Fix != nil {
 			t.Errorf("%s would change the switch", y.ID)
 		}
+	}
+	off := func(x api.Controller) error {
+		return New(filepath.Join(d, "state.json")).Switch(t.Context(), x, needs, "port2", false)
+	}
+	if err := off(api.Controller{Name: "x", Type: x.Type, Address: addr, Key: model.Ptr("example-community")}); err == nil || !strings.Contains(err.Error(), "right to write") {
+		t.Errorf("a community that may only read: %v", err)
+	}
+	if err := off(x); err != nil {
+		t.Errorf("turning a port off: %v", err)
+	}
+	if f, err = link.Facts(t.Context()); err != nil || f.Equipment[0].Ports[1].Enabled || !f.Equipment[0].Ports[0].Enabled {
+		t.Errorf("%v %+v", err, f.Equipment)
 	}
 	x.Password = model.Ptr("another-password")
 	if _, err := Open(t.Context(), x); err == nil || strings.Contains(err.Error(), "another-password") {

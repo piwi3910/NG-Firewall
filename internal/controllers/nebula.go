@@ -15,7 +15,7 @@ import (
 )
 
 // nebula uses the open API of Zyxel Nebula. It offers the ports of switches and
-// blocking, but no way to choose the VLAN of a Wi-Fi network.
+// blocking, and turns Wi-Fi networks on and off, but cannot choose their VLAN.
 type nebula struct {
 	*caller
 	org, site string
@@ -147,7 +147,7 @@ func (n *nebula) Facts(ctx context.Context) (Facts, error) {
 	var used []int
 	var lists []string
 	for _, d := range devices {
-		e := Equipment{MAC: mac(d.MAC), Name: or(d.Name, d.MAC), Model: d.Model, Kind: d.kind(), Up: true}
+		e := Equipment{id: d.ID, CanRestart: true, MAC: mac(d.MAC), Name: or(d.Name, d.MAC), Model: d.Model, Kind: d.kind(), Up: true}
 		if e.Kind != api.ControllerEquipmentKindSwitch {
 			f.Equipment = append(f.Equipment, e)
 			continue
@@ -182,7 +182,7 @@ func (n *nebula) Facts(ctx context.Context) (Facts, error) {
 			}
 		}
 		for _, p := range ports {
-			x := Port{ID: strconv.Itoa(p.Number), Uplink: p.Trunk || leads[p.Number]}
+			x := Port{ID: strconv.Itoa(p.Number), Uplink: p.Trunk || leads[p.Number], Leads: leads[p.Number], CanSwitch: true, Enabled: p.Enabled}
 			if p.VLAN > 1 {
 				x.VLAN = p.VLAN
 			}
@@ -198,6 +198,16 @@ func (n *nebula) Facts(ctx context.Context) (Facts, error) {
 			e.Ports = append(e.Ports, x)
 		}
 		f.Equipment = append(f.Equipment, e)
+	}
+	wifi, err := n.wifi(ctx)
+	if err != nil {
+		return f, err
+	}
+	for _, w := range wifi {
+		if name := text(w, "name"); name != "" {
+			on, _ := w["enabled"].(bool)
+			f.Wifi = append(f.Wifi, Wifi{ID: strconv.Itoa(num(w["id"])), Name: name, Fixed: true, Enabled: on})
+		}
 	}
 	f.Carried = lists
 	f.addVLANs(used...)
@@ -376,4 +386,60 @@ func (n *nebula) Block(ctx context.Context, a string, on bool) error {
 		}
 	}
 	return nil
+}
+
+// wifi reads the eight places for a Wi-Fi network that a site has.
+func (n *nebula) wifi(ctx context.Context) ([]map[string]any, error) {
+	var out []map[string]any
+	err := n.do(ctx, http.MethodGet, n.at("/ap/wlan-settings"), nil, &out)
+	if refused(err, 400, 403, 404, 500, 503, 504) {
+		return nil, nil // a site without access points
+	}
+	for i := range out {
+		if out[i]["id"] == nil {
+			out[i]["id"] = float64(i + 1)
+		}
+	}
+	return out, err
+}
+
+func (n *nebula) Switch(ctx context.Context, f Facts, i Interface, on bool) error {
+	if i.Wifi != "" {
+		all, err := n.wifi(ctx)
+		if err != nil {
+			return err
+		}
+		for _, w := range all {
+			if strconv.Itoa(num(w["id"])) != i.Wifi {
+				continue
+			}
+			// Nebula wants the password with every change, so it has to be right.
+			key, there := w["wpaKey"].(string)
+			if !there || key != "" && strings.Trim(key, "*•") == "" {
+				return errors.New("Nebula does not tell the password of this Wi-Fi network, and a change without it would lose it. Turn it on or off in Nebula")
+			}
+			w["enabled"] = on
+			return n.do(ctx, http.MethodPatch, n.at("/ap/wlan-settings"), []any{w}, nil)
+		}
+		return fmt.Errorf("there is no Wi-Fi network %q", i.Wifi)
+	}
+	e, _, err := f.at(i.Equipment, i.Port)
+	if err != nil {
+		return err
+	}
+	ports, err := n.ports(ctx, e.id)
+	if err != nil {
+		return err
+	}
+	for _, p := range ports {
+		if strconv.Itoa(p.Number) == i.Port {
+			p.Enabled = on
+			return n.set(ctx, e.id, p)
+		}
+	}
+	return fmt.Errorf("there is no port %s on %s", i.Port, e.Name)
+}
+
+func (n *nebula) Restart(ctx context.Context, e Equipment) error {
+	return n.do(ctx, http.MethodPost, n.at("/livetool/"+url.PathEscape(e.id)+"/reboot"), nil, nil)
 }

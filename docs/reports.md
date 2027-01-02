@@ -126,6 +126,27 @@ choose something else:
 To send it on other days, such as every first Monday, choose a [time range](time-ranges.md) under **Or when a time range
 begins** or with `reporting during`.
 
+## All reports on the command line
+
+```
+fw> show report devices
+fw> show report users
+fw> show report countries
+fw> show report ports
+fw> show report services
+fw> show report policies
+fw> show report inspection
+fw> show report attacks
+fw> show report threats
+```
+
+Each takes a period (`hour`, `day`, `week`, `month`, `quarter` or `year`) and a [search](monitoring.md#filter-and-sort).
+`test report` sends the report by email now.
+
+```
+fw> test report
+```
+
 ## Good to know
 
 - Traffic to the firewall itself, such as DNS, is not counted. Its log entries still show.

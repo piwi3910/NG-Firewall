@@ -13,6 +13,7 @@ one = {
     "ip/dns": {"servers": "8.8.8.8", "dynamic-servers": ""},
     "system/ntp/client": {"enabled": "false", "servers": ""},
     "system/clock": {"time-zone-name": "UTC"},
+    "reboots": {"count": 0},
 }
 ports = [f"ether{n}" for n in range(1, 9)]
 many = {
@@ -21,6 +22,8 @@ many = {
     "interface/bridge/vlan": [],
     "interface/bridge/host": [{"mac-address": m.upper(), "on-interface": p, "bridge": "bridge"} for m, p in (s.split("=") for s in seen)],
     "interface/bridge/filter": [],
+    "interface": [{".id": f"*{n + 1}", "name": p, "type": "ether", "disabled": "false", "running": str(n < 4).lower()} for n, p in enumerate(ports)]
+        + [{".id": "*20", "name": "lte1", "type": "lte", "disabled": "false", "running": "true"}],
     "interface/ethernet": [{"name": p, "running": str(n < 4).lower()} for n, p in enumerate(ports)],
     "ip/dhcp-server": [],
     "ip/firewall/nat": [],
@@ -53,6 +56,9 @@ class Switch(http.server.BaseHTTPRequestHandler):
         menu = self.path.removeprefix("/rest/")
         if self.command == "GET" and menu in one | many:
             return self.reply(200, (one | many)[menu])
+        if self.command == "POST" and menu == "system/reboot":
+            one["reboots"]["count"] += 1
+            return self.reply(200, [])
         if self.command == "POST" and menu.removesuffix("/set") in one:
             one[menu.removesuffix("/set")].update(body)
             return self.reply(200, [])

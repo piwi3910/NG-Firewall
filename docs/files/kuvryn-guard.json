@@ -5,6 +5,7 @@
 			"ubus": {
 				"system": ["board"],
 				"network.device": ["status"],
+				"network.interface": ["dump"],
 				"network.wireless": ["status"],
 				"luci-rpc": ["getHostHints"],
 				"rc": ["list"],
@@ -19,6 +20,8 @@
 		},
 		"write": {
 			"ubus": {
+				"system": ["reboot"],
+				"network.interface": ["up"],
 				"rc": ["init"],
 				"uci": ["set", "add", "delete", "revert", "apply", "confirm"]
 			},

@@ -218,9 +218,11 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 	case "test":
 		return c.test(ctx, ws[1:])
 	case "find":
-		return c.findDevices(ctx, ws[1:])
+		return c.find(ctx, ws[1:])
 	case "controller":
 		return c.controller(ctx, ws[1:])
+	case "dns-zone":
+		return c.dnsZone(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, ws[1:])
 	case "capture":
@@ -503,6 +505,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.telemetry(ctx)
 	case "watchdog":
 		return c.showWatchdog(ctx)
+	case "kubernetes":
+		return c.showKubernetes(ctx)
 	case "switched":
 		var s []api.Switched
 		r, err := c.Client.GetSwitched(ctx)
@@ -608,6 +612,9 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 	case "evpn":
 		return c.showEvpn(ctx)
 	case "log":
+		if arg(ws, 1) == "summary" {
+			return c.showLogSummary(ctx, ws[2:])
+		}
 		return c.log(ctx, ws[1:])
 	case "behaviour":
 		return c.showBehaviour(ctx, ws[1:])
@@ -653,7 +660,20 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showServices(ctx, strings.Join(ws[1:], " "))
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[1:], " "))
+	case "measurements":
+		return c.showMeasurements(ctx, arg(ws, 1))
+	case "web-categories":
+		return c.showWebCategories(ctx)
+	case "decryption-certificate":
+		return c.showDecryptionCertificate(ctx, arg(ws, 1))
+	case "ai-models":
+		return c.showAiModels(ctx, arg(ws, 1))
+	case "removal":
+		return c.showRemoval(ctx, arg(ws, 1))
 	case "hardware":
+		if part := arg(ws, 1); part != "" && strings.HasPrefix("history", part) {
+			return c.showHardwareHistory(ctx, arg(ws, 2))
+		}
 		return c.showHardware(ctx, arg(ws, 1))
 	case "capabilities":
 		return c.showCapabilities(ctx)
@@ -903,15 +923,21 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 	case "commit":
 		return c.commit(ctx, rest)
 	case "find":
-		return c.findDevices(ctx, ws[1:])
+		return c.find(ctx, ws[1:])
 	case "controller":
 		return c.controller(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, rest)
 	case "vpn-client":
 		return c.vpnClient(ctx, rest)
+	case "certificate-import":
+		return c.certificateImport(ctx, rest)
+	case "policy-from-traffic":
+		return c.policyFromTraffic(ctx, rest)
 	case "vpn-import":
 		return c.vpnImport(ctx, rest)
+	case "client-certificate":
+		return c.clientCertificate(ctx, rest)
 	case "app":
 		return c.app(ctx, rest)
 	case "rollback":

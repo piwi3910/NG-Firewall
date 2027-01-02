@@ -9,7 +9,8 @@
 //   images/gui/PAGE/MENU.VIEW.png    one of several views of a page, such as reports.websites
 //   images/gui/PAGE/MENU+NAME.png    the dialog that adds the entry NAME
 //   images/gui/PAGE/MENU=NAME.png    the dialog that changes it. In a name, _ stands for /
-//                                     and --WORD at the end tells two pictures of the same apart
+//                                     and --WORD at the end tells two pictures of the same apart,
+//                                     and --tab-NAME shows that tab of the dialog
 //   images/gui/PAGE/MENU!BUTTON.png  the dialog that a button opens
 //   images/gui/PAGE/MENU~TITLE.png   one part of a page, by its heading
 //   images/gui/PAGE/_WHAT.png        one of the special ones below
@@ -372,6 +373,13 @@ const special = {
     await page.getByRole("button", { name: "Add Kitchen speaker to an object" }).click();
     await shoot(dialog(), file);
   },
+  /** What can be turned on and off on a linked router. */
+  async _interfaces(file) {
+    await open("switches");
+    await page.getByRole("button", { name: "Interfaces of 5g-router" }).click();
+    await dialog().getByText("wwan").waitFor();
+    await shoot(dialog(), file);
+  },
   /** What does not fit yet in the settings of a controller. */
   async _check(file) {
     const f = (id, title, now, wanted, why, more = {}) => ({ id, side: "controller", title, now, wanted, why, change: true, advised: true, ...more });
@@ -461,6 +469,8 @@ async function picture(name, file) {
   }
   await page.getByRole("button", { name: `Edit ${rest.replaceAll("_", "/")}`, exact: true }).first().click({ timeout: 5000 });
   await dialog().waitFor();
+  const tab = /--tab-(.*)$/.exec(what)?.[1];
+  if (tab) await dialog().locator("button[aria-pressed]").filter({ hasText: new RegExp(`^${tab}$`, "i") }).click();
   // The form has every field there is. Leave out those that nothing is entered in.
   await page.evaluate(() => {
     for (const f of document.querySelectorAll("dialog[open] [data-field]")) {

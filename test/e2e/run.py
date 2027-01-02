@@ -1131,6 +1131,18 @@ def t_switches():
         assert box["ports"][0].get("uplink"), "the port to the firewall can be changed"
         api("POST", "/controllers/office/port", {"equipment": box["mac"], "port": "ether3", "vlan": 20})
         assert there()["interface/bridge/port"][2]["pvid"] == "20"
+        # Interfaces go on and off, by hand and by an action, which also restarts the switch.
+        off = lambda name: next(i for i in there()["interface"] if i["name"] == name)["disabled"] == "yes"
+        api("POST", "/controllers/office/interface", {"interface": "ether5", "enabled": False})
+        assert off("ether5")
+        api("POST", "/controllers/office/interface", {"interface": "ether1", "enabled": False}, want=(502,))  # the port to the firewall
+        act = {"controller": "office"}
+        commit(lambda c: c.update(actions=c.get("actions", []) + [act | {"name": "lte-off", "type": "device-interface-off", "deviceInterface": "lte1"}, act | {"name": "switch-reboot", "type": "device-reboot"}],
+                                  schedules=c.get("schedules", []) + [{"name": "often", "everyMinutes": 1, "actions": ["lte-off", "switch-reboot"]}]))
+        wait(lambda: off("lte1") and there()["reboots"]["count"] >= 1, "the action on the switch", 100)
+        lte = wait(lambda: next((i for i in state()["interfaces"] if i["name"] == "lte1" and not i["enabled"]), None), "the state of the interface", 40)
+        assert lte["switchedBy"] == "schedule often", lte
+        commit(lambda c: c.update(actions=[a for a in c["actions"] if a.get("controller") != "office"], schedules=[s for s in c["schedules"] if s["name"] != "often"]))
         # The switch cuts off a device in quarantine, until its release.
         cut = lambda: {x["src-mac-address"].split("/")[0].lower() for x in there()["interface/bridge/filter"]}
         commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["guest"]}))
@@ -6643,6 +6655,25 @@ cat ca.pem >>roots.pem""")
         proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
         assert fetch("wan", "https://443/", "app.example.test", "203.0.113.2")[0] == 200
         assert seen_as("wan", "203.0.113.2", 2525) == "192.168.1.1", "tcp is not passed on"
+
+        # A reverse proxy with routes, a certificate that follows from the name, and HTTP/3.
+        def site(c):
+            c["reverseProxies"] = [{"name": "site", "pool": "web", "hostNames": ["tls.example.test"], "http3": True, "responseHeaders": [{"name": "X-Site", "value": "{host}"}], "routes": [
+                {"name": "api", "path": "/api", "pool": "first", "rewrite": "/v1"},
+                {"name": "off", "path": "/off", "action": "respond", "status": 503, "text": "Maintenance"}]}]
+            c["policies"].insert(0, {"name": "site", "from": "outside", "services": ["port-443"], "action": "allow", "sendTo": {"reverseProxy": "site"}})
+        commit(site)
+        proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
+        ask = lambda path: fetch("wan", "https://443" + path, "tls.example.test", "203.0.113.2")
+        got = [ask("/api/x?y") for _ in range(2)]
+        assert [(json.loads(x[2])["server"], json.loads(x[2])["path"]) for x in got] == [("one", "/v1/x?y")] * 2, got
+        assert got[0][1].get("X-Site", got[0][1].get("x-site")) == "tls.example.test", got
+        assert ask("/off")[0] == 503 and ask("/")[0] == 200
+        # A QUIC server answers a version that nobody has with the list of its own.
+        quic = "import socket,os\ns=socket.socket(type=socket.SOCK_DGRAM); s.settimeout(3); s.connect(('203.0.113.2',443))\ns.send(bytes([0xc0,0x1a,0x2a,0x3a,0x4a,8])+os.urandom(8)+bytes([8])+os.urandom(8)+bytes(1200)); b=s.recv(2000); print(b[1:5]==bytes(4) and bytes([0,0,0,1]) in b)"
+        r = subprocess.run(["ip", "netns", "exec", "wan", sys.executable, "-c", quic], capture_output=True, text=True)
+        assert r.stdout.strip() == "True", r
+        assert subprocess.run(["ip", "netns", "exec", "lan", sys.executable, "-c", quic.replace("203.0.113.2", "192.168.1.1")], capture_output=True).returncode, "HTTP/3 in another zone"
 
         # A server that fails is left out.
         seen = lambda: {json.loads(fetch("wan", "https://443/", "www.example.test", "203.0.113.2")[2])["server"] for _ in range(4)}

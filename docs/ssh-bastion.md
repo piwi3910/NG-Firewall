@@ -73,6 +73,7 @@ are in the same list.
 
     ```
     fw> show recordings
+    fw> save-recording 20270102-ann-nas session.cast
     ```
 
 Who watches, plays or copies a recording is in the audit record. What passes through with `ssh -J` is encrypted from the user to
@@ -148,3 +149,15 @@ TrustedUserCAKeys /etc/ssh/kvguard-authority.pub
 
 Whoever has the authority can sign in to every account of these servers. It is a secret of the firewall, is never shown, and is
 the same on both members of a cluster.
+
+## Idle sessions and old recordings
+
+In the web interface these are in the settings of the bastion, rarely used ones under **More settings**.
+
+```
+fw# set bastion idle-minutes 30 recording-days 30
+fw# commit
+```
+
+- `idle-minutes` ends a session without traffic after this time. Empty means never.
+- `recording-days` says how long recordings are kept. Empty means 90 days.

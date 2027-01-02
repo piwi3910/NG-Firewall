@@ -60,6 +60,7 @@ func (h *proxyConf) inspection() {
 	h.line("    http-request set-var(txn.svc) req.hdr(%s)", webfirewall.HeaderService)
 	h.line("    http-request deny status 404 if !{ var(txn.svc) -m str %s }", names(services))
 	h.line("    http-request del-header %s\n    http-request del-header %s", webfirewall.HeaderSource, webfirewall.HeaderService)
+	h.inspectedRoute(services)
 	h.line("    use_backend %s%%[var(txn.svc)]", ProxyBackend)
 }
 
@@ -86,5 +87,11 @@ func (h *proxyConf) inspect(services []api.PublishedService) (cond string) {
 	cond = fmt.Sprintf("if { var(txn.svc) -m str %s }", names(on))
 	h.line("    http-request set-header %s %%[var(txn.svc)] %s", webfirewall.HeaderService, cond)
 	h.line("    http-request set-header %s %%[src] %s", webfirewall.HeaderSource, cond)
+	if len(h.routeBackends(model.Protected(h.c))) > 0 {
+		h.line("    http-request del-header %s", webfirewall.HeaderRoute)
+	}
+	if len(h.routeBackends(on)) > 0 {
+		h.line("    http-request set-header %s %%[var(txn.route)] %s { var(txn.route) -m found }", webfirewall.HeaderRoute, cond)
+	}
 	return cond
 }

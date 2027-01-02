@@ -206,3 +206,19 @@ each one, also with the data of the version before, and publishes those that wor
 - A firewall that does not [look for updates](updates.md) does not fetch the catalogue by itself either.
 
 To add an app, or correct one, open a pull request in that repository. It says what to check first.
+
+## Arguments, and deleting a container
+
+- `argument` of a container or a companion gives the program in the image its arguments, one `argument` for each. Empty
+  uses those of the image.
+- Deleting a container also takes away policies, addresses and objects that are only there for it. `show removal` says
+  which ones, and the web interface shows the same before it deletes.
+- `update app-catalog` fetches the newest app catalogue now, instead of with the next look for updates.
+
+```
+fw# set container web argument nginx-debug argument -g argument "daemon off;"
+fw# commit
+fw# exit
+fw> show removal web
+fw> update app-catalog
+```
