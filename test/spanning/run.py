@@ -157,19 +157,35 @@ def t_unmanaged_switch():
 
 
 def t_restart():
-    """An update restarts the service, and the traffic goes on."""
+    """A live update restarts the service, and no traffic stops. mstpd itself goes on."""
+    def daemon():
+        return sh("pgrep -x mstpd").split()
+    before = daemon()
     def again():
         stop()
+        time.sleep(1)
         start()
     n = lost(again)
+    assert n == 0, f"{n} pings lost"
     wait(one_way, "the loop to stay open")
-    assert n < 160, f"{n} pings lost"  # the ports start from nothing, and the switch says nothing
-    time.sleep(3)
-    stop()
-    assert storm() < 50 and ping(), "without the service, the ports did not stay as they were"
-    start()
+    assert daemon() == before and len(before) == 1, f"mstpd {before}, then {daemon()}"
+    return "0 pings lost"
+
+
+def t_crash():
+    """Without mstpd the ports stay as they are, and a new one starts by itself."""
+    before = sh("pgrep -x mstpd")
+    def crash():
+        sh("pkill -KILL -x mstpd")
+        if not systemd:
+            service.wait(5)
+            start()
+    n = lost(crash, 12)
+    wait(lambda: sh("pgrep -x mstpd", check=False) not in ("", before), "a new mstpd")
     wait(one_way, "the loop to be open again")
-    return f"{n / 20:.1f} s without traffic when the program restarts, none while it is stopped"
+    assert storm() < 50 and ping()
+    assert n < 160, f"{n} pings lost"  # the ports start from nothing, and the switch says nothing
+    return f"{n / 20:.1f} s without traffic"
 
 
 def t_off():
@@ -284,6 +300,28 @@ def t_kernel():
     assert storm() < 50
 
 
+def t_older():
+    """A cluster had STP of the kernel before this service. The update to it stops no traffic."""
+    stop()
+    network(stp="stp_state 1")
+    sh("ip link set fw0 type bridge stp_state 1 forward_delay 400 hello_time 100 max_age 600")
+    wait(ping, "STP of the kernel", 40)
+    n = lost(start)
+    assert n == 0, f"{n} pings lost"
+    assert "until the firewall restarts" in status()["fw0"]["error"], status()
+
+
+def t_last():
+    """Nothing is left when no bridge has a spanning tree any more."""
+    network()
+    write(bridge(f1={}, f2={}))
+    wait(lambda: "forwarding" in states("f1", "f2") and sh("cat /sys/class/net/fw0/bridge/stp_state").strip() == "2", "RSTP")
+    os.remove(plan)
+    stop()
+    assert not sh("pgrep -x mstpd", check=False), "mstpd still runs"
+    assert sh("cat /sys/class/net/fw0/bridge/stp_state").strip() == "0"
+
+
 tests = [f for n, f in list(globals().items()) if n.startswith("t_") and (len(sys.argv) == 1 or n[2:] in sys.argv)]
 if os.path.exists(HELPER) and open(HELPER).read() != open(ROOT + "/packaging/files/bridge-stp").read():
     sys.exit(HELPER + " belongs to something else")
@@ -313,6 +351,7 @@ finally:
         sh(f"systemctl stop {UNIT}; rm /run/systemd/system/{UNIT}; systemctl daemon-reload", check=False)
     elif service and service.poll() is None:
         os.killpg(service.pid, signal.SIGKILL)
+    sh(f"kill -KILL $(cat {RUN}/daemon.pid)", check=False)
     clean()
     shutil.rmtree(RUN, ignore_errors=True)
     shutil.rmtree(DIR)

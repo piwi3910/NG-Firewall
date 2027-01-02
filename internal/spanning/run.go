@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
@@ -79,29 +80,9 @@ func Run(ctx context.Context, file string, again <-chan os.Signal) error {
 	if b, err := os.ReadFile(s.path("shut.json")); err == nil {
 		_ = json.Unmarshal(b, &s.shut)
 	}
-	// Not with ctx, because mstpd shuts all ports when it is asked to end. Killed, it leaves
-	// them as they are, so that an update does not interrupt the traffic.
-	mstpd := exec.Command(filepath.Join(s.programs, "mstpd"), "-d", "-v", "1")
-	var said last
-	mstpd.Stdout, mstpd.Stderr = &said, &said
-	if err := mstpd.Start(); err != nil {
+	mstpd, err := s.daemon()
+	if err != nil {
 		return err
-	}
-	ended := make(chan error, 1)
-	go func() { ended <- mstpd.Wait() }()
-	stop := func() { _ = mstpd.Process.Kill(); <-ended }
-	for n := 0; ; n++ {
-		if _, err := s.mstpctl("debuglevel", "1"); err == nil {
-			break
-		} else if n == 50 {
-			stop()
-			return fmt.Errorf("mstpd does not answer: %w", err)
-		}
-		select {
-		case err := <-ended:
-			return fmt.Errorf("mstpd ended: %v %s", err, said.text)
-		case <-time.After(100 * time.Millisecond):
-		}
 	}
 	s.forget()
 	tick := time.NewTicker(every)
@@ -113,12 +94,11 @@ func Run(ctx context.Context, file string, again <-chan os.Signal) error {
 			if _, err := os.Stat(file); errors.Is(err, os.ErrNotExist) {
 				s.bridges = nil // no bridge has a spanning tree any more
 				s.forget()
+				_ = mstpd.Kill()
+				_ = os.Remove(s.path(pidFile))
 			}
-			stop()
 			_ = os.Remove(s.path("status.json"))
 			return nil
-		case err := <-ended:
-			return fmt.Errorf("mstpd ended: %v %s", err, said.text)
 		case <-again:
 			if err := s.load(file); err != nil {
 				fmt.Println(err)
@@ -127,15 +107,68 @@ func Run(ctx context.Context, file string, again <-chan os.Signal) error {
 			s.forget()
 		case <-tick.C:
 		}
+		if !isMstpd(mstpd.Pid) {
+			return errors.New("mstpd ended")
+		}
 	}
 }
 
-// last keeps the last thing that a program said.
-type last struct{ text string }
+// pidFile has the number of the mstpd that runs.
+const pidFile = "daemon.pid"
 
-func (l *last) Write(b []byte) (int, error) {
-	l.text = strings.TrimSpace(string(b))
-	return len(b), nil
+func isMstpd(pid int) bool {
+	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/comm", pid))
+	return err == nil && strings.TrimSpace(string(b)) == "mstpd"
+}
+
+// daemon returns the mstpd that runs, or starts one. A new one starts all ports from nothing,
+// which stops the traffic for a moment. So it goes on when this program ends, and an update
+// that replaces this program finds it again. A new mstpd itself comes with the next restart.
+func (s *service) daemon() (*os.Process, error) {
+	answers := func() error {
+		_, err := s.mstpctl("debuglevel", "1")
+		return err
+	}
+	if b, err := os.ReadFile(s.path(pidFile)); err == nil {
+		if pid, _ := strconv.Atoi(strings.TrimSpace(string(b))); pid > 0 && isMstpd(pid) {
+			p, err := os.FindProcess(pid)
+			if err != nil {
+				return nil, err
+			}
+			if answers() == nil {
+				return p, nil
+			}
+			// Asked to end, it would shut all ports. Killed, it leaves them as they are.
+			_ = p.Kill()
+		}
+	}
+	cmd := exec.Command(filepath.Join(s.programs, "mstpd"), "-d", "-v", "1")
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	ended := make(chan error, 1)
+	go func() { ended <- cmd.Wait() }()
+	if err := os.WriteFile(s.path(pidFile), []byte(strconv.Itoa(cmd.Process.Pid)), 0o644); err != nil {
+		_ = cmd.Process.Kill()
+		return nil, err
+	}
+	for n := 0; ; n++ {
+		err := answers()
+		if err == nil {
+			return cmd.Process, nil
+		}
+		if n == 50 {
+			_ = cmd.Process.Kill()
+			return nil, fmt.Errorf("mstpd does not answer: %w", err)
+		}
+		select {
+		case err := <-ended:
+			return nil, fmt.Errorf("mstpd ended: %v", err)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 func (s *service) path(name string) string { return filepath.Join(s.run, name) }
@@ -329,6 +362,12 @@ func (s *service) take(b Bridge) error {
 	if s.refused[b.Name] != "" && s.of(b.Name, "bridge/stp_state") == kernelTree {
 		return nil
 	}
+	if s.of(b.Name, "bridge/stp_state") == kernelTree {
+		// From a version before this service, or refused before it started again. Taking it
+		// over now would stop the traffic.
+		s.refused[b.Name] = number
+		return nil
+	}
 	if s.of(b.Name, "bridge/stp_state") != otherTree {
 		if err := os.WriteFile(s.path("bridges/"+b.Name), nil, 0o644); err != nil {
 			return err
@@ -464,7 +503,7 @@ func port(p map[string]string) api.SpanningTreePort {
 // byKernel describes a bridge whose tree the kernel makes itself.
 func (s *service) byKernel(b Bridge) api.SpanningTreeStatus {
 	out := api.SpanningTreeStatus{Bridge: b.Name, Protocol: api.SpanningTreeStatusProtocolStp, Ports: []api.SpanningTreePort{},
-		Error: model.Ptr("The kernel did not leave this bridge to the RSTP service, so it uses STP, which takes seconds for a change and has no guards")}
+		Error: model.Ptr("This bridge uses STP of the kernel until the firewall restarts. STP takes seconds for a change and has no guards")}
 	root := s.of(b.Name, "bridge/root_id")
 	out.Root = root == s.of(b.Name, "bridge/bridge_id")
 	for _, p := range entries(filepath.Join(s.sys, b.Name, "brif")) {

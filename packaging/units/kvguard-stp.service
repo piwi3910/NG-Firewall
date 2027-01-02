@@ -9,8 +9,9 @@ ExecStart=/usr/lib/kvguard/kvguard-stp /etc/kvguard/generated/spanning-tree.json
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=always
 RestartSec=1
-# Asked to end, mstpd would shut all ports. Killed, it leaves them as they are.
-KillMode=mixed
+# mstpd goes on when this starts again, so that an update does not interrupt the traffic.
+# kvguard-stp finds it, and ends it when no bridge has a spanning tree any more.
+KillMode=process
 # A late BPDU looks like a broken cable to the switches.
 Nice=-10
 RuntimeDirectory=kvguard-stp
