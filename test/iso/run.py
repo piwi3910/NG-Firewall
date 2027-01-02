@@ -84,24 +84,30 @@ def wait(what, f, seconds):
     raise RuntimeError("timed out waiting for " + what)
 
 
+port = 4443  # where the last answer came from
+
+
 def web_port():
-    "4443, or 443 in versions before 2027, which some updates start from or go back to"
+    """4443, or 443 in versions before 2027, which some updates start from or go back to."""
+    global port
     try:
-        socket.create_connection(("192.168.1.1", 4443), 3).close()
-        return 4443
+        socket.create_connection(("192.168.1.1", port), 3).close()
     except OSError:
-        return 443
+        # Waiting here each time would miss the moment before a restart.
+        port = 443 if port == 4443 else 4443
+    return port
 
 
 def api(method, path, body=None, token=None):
-    port = web_port()
+    global port
     try:
-        return ask(port, method, path, body, token)
+        return ask(web_port(), method, path, body, token)
     except RuntimeError as e:
-        # It started to answer between the two.
+        # Newer versions lead from 443 to their own port.
         if port != 443 or ": 308 " not in str(e):
             raise
-        return ask(4443, method, path, body, token)
+        port = 4443
+        return ask(port, method, path, body, token)
 
 
 def ask(port, method, path, body, token):
