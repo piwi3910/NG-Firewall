@@ -10,7 +10,7 @@ import { Select } from "../picker";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { mono } from "./live";
-import { learned, RoutingTable } from "./routes";
+import { neighborProtocols, RoutingTable, useNeighbors } from "./routes";
 import { descriptionField, disabledField, nameColumn, nameField, names, offField, routeTunnels, tagOptions, tagWords, text } from "./collections";
 import { fixedObjects, monitors } from "../objects";
 import { live as onFirewall } from "../scope";
@@ -57,9 +57,8 @@ export const Vrfs = () => (
         ],
       },
     ]}
-  >
-    <VrfTables />
-  </CollectionPage>
+    top={<VrfTables />}
+  />
 );
 
 /** One protocol: a few settings, and lists of neighbors or interfaces. */
@@ -351,10 +350,10 @@ export function Protocols() {
       )}
       <div className="space-y-4">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
+        {/* Another table begins with its first page. */}
+        <RoutingTable key={vrf} table={vrf || "main"} />
         {onFirewall && <Neighbors />}
         {onFirewall && <Evpn />}
-        {/* Another table begins with its first page. */}
-        <RoutingTable key={vrf} table={vrf || "main"} start={learned} />
         {parts.map((part) => {
           const now = (routing[part.key] as Item | undefined) ?? {};
           return (
@@ -442,9 +441,8 @@ function Summary({ fields, item }: { fields: Field[]; item: Item }) {
 }
 
 function Neighbors() {
-  const live = useQuery({ queryKey: ["neighbors"], queryFn: () => take(client.GET("/status/routing")), refetchInterval: 5000, enabled: onFirewall });
+  const live = useNeighbors();
   if (!live.error && !live.data?.length) return null;
-  const protocol = { bgp: "BGP", ospf: "OSPF", ospfv3: "OSPFv3", isis: "IS-IS", rip: "RIP", ripng: "RIPng", bfd: "BFD" };
   return (
     <Panel title="Neighbors">
       {live.error && <Notice tone="bad">{live.error.message}</Notice>}
@@ -456,7 +454,7 @@ function Neighbors() {
               {n.description && <p className="text-xs text-soft">{n.description}</p>}
               {n.error && <p className="max-w-sm text-xs text-bad">{n.error}</p>}
             </Cell>
-            <Cell>{protocol[n.protocol]}</Cell>
+            <Cell>{neighborProtocols[n.protocol]}</Cell>
             <Cell>
               <Tag tone={n.up ? "good" : "bad"}>{n.state}</Tag>
             </Cell>

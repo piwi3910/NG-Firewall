@@ -632,7 +632,7 @@ export const Routes = () => (
     keyField="destination"
     title="Static routes"
     about={texts.staticRoutes}
-    empty="No static routes. DHCP and PPPoE set the way to the internet by themselves."
+    empty="No static routes configured."
     fresh={() => ({ destination: "", gateway: "" })}
     columns={[
       { head: "Destination", cell: text("destination") },
@@ -650,9 +650,8 @@ export const Routes = () => (
       { key: "backupGateway", label: "Backup gateway", help: texts.backupGateway, net: {}, options: fixedObjects, show: (i) => Boolean(i.monitor || i.backupGateway) },
       disabledField,
     ]}
-  >
-    <RoutingTable />
-  </CollectionPage>
+    top={<RoutingTable />}
+  />
 );
 
 export function Dhcp() {

@@ -602,7 +602,7 @@ export const status = {
 const routed = [
   ["main", "0.0.0.0/0", "static", "198.51.100.1", "eth0"], ["main", "10.9.0.0/24", "ospf", "192.168.1.2", "eth1", 110, 20, 93000], ["main", "10.20.0.0/24", "bgp", "192.0.2.1", "eth2", 20, 0, 8110],
   ["main", "10.20.1.0/24", "bgp", "192.0.2.1", "eth2", 20, 0, 8110], ["main", "10.20.1.0/24", "ospf", "192.168.1.2", "eth1", 110, 30, 93000, false], ["main", "10.30.0.0/24", "bgp", "192.0.2.1", "eth2", 20, 0, 640],
-  ["main", "192.0.2.0/24", "connected", "", "eth2"], ["main", "192.168.1.0/24", "connected", "", "eth1"], ["main", "198.51.100.0/24", "connected", "", "eth0"], ["main", "2001:db8:1::/64", "connected", "", "eth1"],
+  ["main", "192.0.2.0/24", "connected", "", "eth2"], ["main", "192.0.2.2/32", "local", "", "eth2"], ["main", "192.168.1.0/24", "connected", "", "eth1"], ["main", "198.51.100.0/24", "connected", "", "eth0"], ["main", "2001:db8:1::/64", "connected", "", "eth1"],
   ["lab", "0.0.0.0/0", "static", "10.77.0.1", "eth3"], ["lab", "10.77.0.0/24", "connected", "", "eth3"], ["lab", "10.78.0.0/24", "static", "10.77.0.9", "eth3", , 50],
 ].map(([table, destination, protocol, gateway, name, distance, metric, ageSeconds, used = true]) => ({ table, destination, protocol, used, distance, metric, ageSeconds, hops: [{ ...(gateway && { gateway }), interface: name, active: true }] }));
 function routingTable(query) {

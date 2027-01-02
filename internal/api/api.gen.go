@@ -10402,6 +10402,9 @@ type Desk struct {
 
 	// Favourites Pages, such as /policies
 	Favourites *[]string `json:"favourites,omitempty"`
+
+	// Offered Kinds of cards that a newer version added to these dashboards once, so that it does not add them again after you remove them
+	Offered *[]string `json:"offered,omitempty"`
 }
 
 // DestinationNat defines model for DestinationNat.
@@ -16028,8 +16031,10 @@ type RouteFoundResult string
 // RouteHop defines model for RouteHop.
 type RouteHop struct {
 	// Active The link of the interface is connected
-	Active    bool    `json:"active"`
-	Gateway   *string `json:"gateway,omitempty"`
+	Active  bool    `json:"active"`
+	Gateway *string `json:"gateway,omitempty"`
+
+	// Interface blackhole, unreachable or prohibit for a route that drops or refuses traffic
 	Interface *string `json:"interface,omitempty"`
 }
 
@@ -16048,10 +16053,10 @@ type RouteStatus struct {
 	// Metric Decides between routes to the same network from one source. The lower wins
 	Metric *int `json:"metric,omitempty"`
 
-	// Protocol Where the route comes from: connected, static, dhcp, bgp, ospf, isis, rip or another source
+	// Protocol Where the route comes from: local for an address of the firewall itself, connected, static, dhcp, bgp, ospf, isis, rip or another source
 	Protocol string `json:"protocol"`
 
-	// Table Main, the name of a VRF, or the way out of a policy route
+	// Table main, the name of a VRF, the way out of a policy route, or the number of a table that another program made
 	Table string `json:"table"`
 
 	// Used Traffic takes it. Otherwise it is a candidate, which waits for a better route to go

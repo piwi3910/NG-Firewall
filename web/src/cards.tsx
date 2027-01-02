@@ -13,7 +13,7 @@ import { useFilter } from "./pages/dnsfilter";
 import { kinds as deviceKinds, KindIcon, mapPage, systems, titleOf, useFound } from "./pages/found";
 import { Result } from "./pages/log";
 import { BackendChart, frontendName, type Measure, measures, serverStates, unused, useBalancers, working } from "./pages/loadbalancer";
-import { learned, routesPage, RoutingTableCard, sourceOf, sources, tableOptions, useRoutes } from "./pages/routes";
+import { learned, routesPage, NeighborsCard, RoutingTableCard, sourceOf, sources, tableOptions, useRoutes } from "./pages/routes";
 import { useSecurityCheck } from "./pages/securitycheck";
 import { Select } from "./picker";
 import type { Option } from "./making";
@@ -585,6 +585,9 @@ function RouteRing() {
 }
 
 const learnedFrom = learned.replace("protocol:", "");
+function RouteNeighbors() {
+  return <NeighborsCard empty={why} />;
+}
 function RouteList({ card }: CardProps) {
   return <RoutingTableCard table={card.options?.table} source={card.options?.source} empty={why} />;
 }
@@ -958,6 +961,7 @@ export const kinds: Record<string, Kind> = {
     ],
     Body: RouteList,
   },
+  "routing-neighbors": { title: "Routing neighbors", about: "BGP, OSPF, IS-IS, RIP and BFD sessions, and whether they are up", group: "Network", width: 4, height: 3, to: "/routing", Body: RouteNeighbors },
   routes: { title: "Routes", about: "Where they come from", group: "Network", width: 4, height: 3, to: "/routes", Body: RouteRing },
   subnets: { title: "Addresses in use", about: "How full each network is", group: "Network", width: 4, height: 3, to: "/address-plan", Body: Subnets },
   monitors: { title: "Monitors", about: "What you watch, and whether it answers", group: "Network", width: 4, height: 3, to: "/monitors", Body: Monitors },

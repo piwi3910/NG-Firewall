@@ -203,7 +203,7 @@ const chip = "az-badge az-badge--neutral gap-1.5 text-xs";
  * Filters to choose, in front of a log or a list. Each button adds to the last
  * group. Filters of one group have to fit together, and one group has to fit.
  */
-export function FilterBar({ f, first, placeholder, children }: { f: Filters; /** This many fields have a button of their own. */ first: number; placeholder: string; children?: ReactNode }) {
+export function FilterBar({ f, first, placeholder, children }: { f: Filters; /** This many fields have a button of their own. With 0, one button for all stands next to the search. */ first: number; placeholder: string; children?: ReactNode }) {
   // What is typed searches after a moment. A click counts at once.
   const [text, setText] = useState(f.search);
   const sent = useRef(f.search);
@@ -225,6 +225,13 @@ export function FilterBar({ f, first, placeholder, children }: { f: Filters; /**
   const without = (g: number, w: number) => f.onChange(grouped(filled.map((x, i) => (i === g ? x.filter((_, n) => n !== w) : x))));
   const more = f.fields.slice(first);
   const button = (on: boolean) => `az-btn az-btn--secondary gap-1! px-2.5! compact text-xs! ${on ? "border-link! text-link!" : ""}`;
+  const chosen = more.some((x) => last.some((w) => part(w).field === x.field));
+  const look = first > 0 ? button(false) : "az-btn az-btn--secondary";
+  const moreButton = more.length > 0 && (
+    <FilterButton f={f} fields={more} label="More filters" className={chosen ? `${look} border-link! text-link!` : look}>
+      <ListFilter size={13} aria-hidden /> {first > 0 ? "More" : "Filters"}
+    </FilterButton>
+  );
   return (
     <div className="mb-2.5 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -241,8 +248,9 @@ export function FilterBar({ f, first, placeholder, children }: { f: Filters; /**
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
+        {first === 0 && moreButton}
       </div>
-      <div role="group" aria-label="Filters" className="flex flex-wrap items-center gap-1.5">
+      <div role="group" aria-label="Filters" className="flex empty:hidden flex-wrap items-center gap-1.5">
         {f.fields.slice(0, first).map((x) => {
           const n = values(last, x.field, false).length + values(last, x.field, true).length;
           return (
@@ -253,11 +261,7 @@ export function FilterBar({ f, first, placeholder, children }: { f: Filters; /**
             </FilterButton>
           );
         })}
-        {more.length > 0 && (
-          <FilterButton f={f} fields={more} label="More filters" className={button(more.some((x) => last.some((w) => part(w).field === x.field)))}>
-            <ListFilter size={13} aria-hidden /> More
-          </FilterButton>
-        )}
+        {first > 0 && moreButton}
       </div>
       {!gs && (
         <div aria-label="Chosen filters" role="group" className="flex flex-wrap items-center gap-1.5 text-xs">

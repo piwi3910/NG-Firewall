@@ -4024,6 +4024,10 @@ components:
           type: array
           description: Pages, such as /policies
           items: { type: string }
+        offered:
+          type: array
+          description: 'Kinds of cards that a newer version added to these dashboards once, so that it does not add them again after you remove them'
+          items: { type: string, maxLength: 40 }
     Changelog:
       type: object
       required: [version, releases, modules]
@@ -5053,9 +5057,9 @@ components:
       type: object
       required: [table, destination, protocol, hops, used]
       properties:
-        table: { type: string, description: 'Main, the name of a VRF, or the way out of a policy route' }
+        table: { type: string, description: 'main, the name of a VRF, the way out of a policy route, or the number of a table that another program made' }
         destination: { type: string }
-        protocol: { type: string, description: 'Where the route comes from: connected, static, dhcp, bgp, ospf, isis, rip or another source' }
+        protocol: { type: string, description: 'Where the route comes from: local for an address of the firewall itself, connected, static, dhcp, bgp, ospf, isis, rip or another source' }
         metric: { type: integer, description: 'Decides between routes to the same network from one source. The lower wins' }
         distance: { type: integer, description: 'Decides between routes to the same network from several routing protocols. The lower wins' }
         ageSeconds: { type: integer, format: int64, description: How long a routing protocol has had it. Not known for other routes }
@@ -5069,7 +5073,7 @@ components:
       required: [active]
       properties:
         gateway: { type: string }
-        interface: { type: string }
+        interface: { type: string, description: 'blackhole, unreachable or prohibit for a route that drops or refuses traffic' }
         active: { type: boolean, description: The link of the interface is connected }
     RoutingNeighbor:
       type: object

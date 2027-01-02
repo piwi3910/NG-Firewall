@@ -47,21 +47,23 @@
 
 === "Web interface"
 
-    Three pages show the part **Routing table**, live:
+    Three pages begin with the **Live routing table**, which shows the routes that the firewall uses at this moment.
+    What you configured yourself stands apart below it, such as **Configured static routes**.
 
-    - **Network › Static routes** begins with all routes of the main table.
-    - **Network › Routing protocols** shows what other routers told, for the table chosen above it.
-    - **Network › VRFs** begins with the first VRF. Above the routes is a choice of all tables.
+    - **Network › Static routes** begins with the main table.
+    - **Network › Routing protocols** shows the table chosen above it. Filter by **Source** to see only what other routers told.
+    - **Network › VRFs** begins with the first VRF, or with the main table without one. Above the routes is a choice of all tables.
 
-    ![All routes of the main table](images/gui/routing/routes~routing-table.png)
+    ![All routes of the main table](images/gui/routing/routes~live-routing-table.png)
 
-    ![What routing protocols brought](images/gui/routing/routing~routing-table.png)
+    ![The table and the neighbors of routing protocols](images/gui/routing/routing~live-routing-table.png)
 
-    ![The routes of a VRF](images/gui/routing/vrfs~routing-table.png)
+    ![The routes of a VRF](images/gui/routing/vrfs~live-routing-table.png)
 
     - Filter and sort in the heading of each column, or type a search such as `protocol:bgp destination:10.0.0.0/8`.
-    - **Route to** tells which route an address takes, and which one takes over when it goes.
+    - **Route lookup** tells which route an address takes, and which one takes over when it goes.
     - The card **Routing table** of the [dashboards](dashboards.md) shows one VRF or all, and all sources or one.
+      The card **Routing neighbors** shows the sessions of routing protocols. Both are on the dashboard **Network**.
 
 === "Command line"
 
@@ -75,12 +77,16 @@
 
 | Column | Meaning |
 |---|---|
-| Source | The network of an interface (connected), a static route, DHCP, PPPoE, or the routing protocol |
+| Interface | Where the traffic leaves. Or **blackhole**, **unreachable** or **prohibit**, for a route that drops or refuses it |
+| Source | An address of the firewall itself (local), the network of an interface (connected), a static route, DHCP, PPPoE, or the routing protocol |
 | Distance | Decides between routing protocols. The lower wins: 20 for BGP from other networks, 110 for OSPF, 115 for IS-IS, 120 for RIP, 200 for BGP of the own network |
 | Metric | Decides between routes from the same source. The lower wins |
-| Age | How long a routing protocol has had the route. It is not known for others |
+| Age | How long a routing protocol has had the route |
 | State | **Active**, **Candidate** for a route that takes over when a better one goes, or **Down** without a link or a way to the gateway |
 
+- Distance and age exist only for routes of routing protocols, so the web interface hides both columns while there are none.
+- Tables that other programs made are there too, by their number, such as 52 of Tailscale. Link-local networks and
+  loopback addresses are left out, because every interface has them.
 - The tables of policies with **Policy routing** and of SD-WAN are there too. Which traffic uses them is up to the
   policies, so the route of an address is the answer without them. To include policies, use
   **Alerts and automation › Diagnostics** or `test policy`.

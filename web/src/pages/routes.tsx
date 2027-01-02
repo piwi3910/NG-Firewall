@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { type ReactNode, useContext, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { type Config, client, take, useDraft } from "../api";
@@ -8,7 +8,7 @@ import { Making } from "../making";
 import { Select } from "../picker";
 import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
-import { Button, Cell, Choice, duration, Notice, Panel, SortHead, Table, Tag } from "../ui";
+import { Button, Cell, Choice, duration, IconButton, Notice, Panel, SortHead, Table, Tag } from "../ui";
 import { mono } from "./live";
 import { Help } from "../help";
 
@@ -16,7 +16,7 @@ type Route = components["schemas"]["RouteStatus"];
 
 /** Where routes come from, in words. */
 export const sources: Record<string, string> = {
-  connected: "Connected", static: "Static", dhcp: "DHCP", ppp: "PPPoE", ra: "Router advertisement (RA)", bgp: "BGP", ospf: "OSPF", isis: "IS-IS", rip: "RIP", ripng: "RIPng", sdwan: "SD-WAN", kernel: "Kernel",
+  local: "Local", connected: "Connected", static: "Static", dhcp: "DHCP", ppp: "PPPoE", ra: "Router advertisement (RA)", bgp: "BGP", ospf: "OSPF", isis: "IS-IS", rip: "RIP", ripng: "RIPng", sdwan: "SD-WAN", kernel: "Kernel",
 };
 export const sourceOf = (protocol: string) => sources[protocol] ?? protocol;
 /** The search for what other routers told. */
@@ -29,7 +29,7 @@ const main = "main";
 /** Stands for all tables, and no table can have this name. */
 const every = "*";
 const known = (config?: Config) => [main, ...(config?.vrfs ?? []).map((v) => v.name)];
-const tableName = (t: string, vrfs: string[]) => (t === every ? "All tables" : t === main ? "Main" : vrfs.includes(t) ? t : t === "sdwan" ? "SD-WAN" : `Policy routing ${t}`);
+const tableName = (t: string, vrfs: string[]) => (t === every ? "All tables" : t === main ? "Main" : vrfs.includes(t) ? t : t === "sdwan" ? "SD-WAN" : t === "52" ? "Tailscale" : /^\d+$/.test(t) ? `Table ${t}` : `Policy routing ${t}`);
 /** A way in the choice of tables on cards and pages. */
 export const tableOptions = (config: Config) => [...known(config).slice(1).map((value) => ({ value })), { value: every, label: "All tables" }];
 
@@ -62,83 +62,95 @@ const filterFields: FilterField[] = [
   { field: "age", label: "Age (seconds)", hint: "Such as <3600" },
 ];
 
-/** Which route an address takes, as the firewall answers it. */
-function Lookup({ table }: { table: string }) {
+/** Asks for the address to find the route of, next to the title of the table. */
+function LookupForm({ onAsk }: { onAsk: (to: string) => void }) {
   const [text, setText] = useState("");
-  const [asked, setAsked] = useState("");
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onAsk(text.trim());
+      }}
+    >
+      <input aria-label="Destination address" className="field w-56! font-mono" spellCheck={false} autoCapitalize="none" placeholder="Route to 192.0.2.7" value={text} onChange={(e) => setText(e.target.value)} />
+      <Button type="submit" disabled={!text.trim()}>
+        <Search size={16} /> Route lookup
+      </Button>
+    </form>
+  );
+}
+
+/** Which route an address takes, as the firewall answers it. */
+function Lookup({ asked, again, table, onClose }: { asked: string; /** Counts how often the same address was asked for. */ again: number; table: string; onClose: () => void }) {
   const found = useQuery({
-    queryKey: ["route-to", asked, table],
+    queryKey: ["route-to", asked, table, again],
     queryFn: () => take(client.GET("/status/routes/lookup", { params: { query: { address: asked, table } } })),
-    enabled: asked !== "",
+    placeholderData: keepPreviousData,
     retry: false,
   });
   const r = found.data?.route;
   const others = found.data?.candidates ?? [];
-  const way = (x: Route) => x.hops.map((h) => [h.gateway && `through ${h.gateway}`, h.interface && `on ${h.interface}`].filter(Boolean).join(" ")).join(" and ");
+  const way = (x: Route) => x.hops.map((h) => (h.interface && refusals.includes(h.interface) ? `(${h.interface})` : [h.gateway && `through ${h.gateway}`, h.interface && `on ${h.interface}`].filter(Boolean).join(" "))).join(" and ");
+  if (!found.data && !found.error) return null;
   return (
-    <div className="border-b border-line px-4 py-3">
-      <form
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim() === asked) void found.refetch();
-          else setAsked(text.trim());
-        }}
-      >
-        <label className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
-          Route to
-          <input aria-label="Destination address" className="field w-64! font-mono" spellCheck={false} autoCapitalize="none" placeholder="192.0.2.7" value={text} onChange={(e) => setText(e.target.value)} />
-        </label>
-        <Button type="submit" disabled={!text.trim() || found.isFetching}>
-          <Search size={16} /> Route lookup
-        </Button>
-      </form>
-      {asked && (found.data || found.error) && (
-        <div role="status" className="mt-3 text-sm">
-          {found.error ? (
-            <Notice tone="bad">{found.error.message}</Notice>
-          ) : found.data?.result === "local" ? (
-            <p><span className="font-mono">{asked}</span> is an address of the firewall itself.</p>
-          ) : !r ? (
-            <p><span className="font-mono">{asked}</span>: no route leads there.</p>
-          ) : (
-            <>
-              <p>
-                <span className="font-mono">{asked}</span> takes <strong className="font-mono">{r.destination}</strong> {way(r)} ({sourceOf(r.protocol)}).
-              </p>
-              {r.table !== table && <p>The table {table} has no route for it, so the table {r.table} decides.</p>}
-              {others.map((o, i) => (
-                <p key={i} className="text-soft">
-                  {o.used ? "ECMP" : !o.hops.some((h) => h.active) ? "Down" : i === 0 ? "Backup route" : "After that"}: {way(o) || "no next hop"} ({sourceOf(o.protocol)}
-                  {o.distance !== undefined && `, distance ${o.distance}`}
-                  {o.metric !== undefined && `, metric ${o.metric}`})
-                </p>
-              ))}
-              <p className="mt-1 text-xs text-soft">
-                <Link to="/troubleshoot">Policy lookup</Link> <Help title="Policy lookup" about={{ doc: "routing#routing-table", text: "Policy routing and SD-WAN can override this route for traffic that the firewall forwards. The policy lookup on the page Diagnostics takes them into account." }} />
-              </p>
-            </>
-          )}
-        </div>
+    <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-2.5">
+      <div role="status" className="text-sm">
+      {found.error ? (
+        <Notice tone="bad">{found.error.message}</Notice>
+      ) : found.data?.result === "local" ? (
+        <p><span className="font-mono">{asked}</span> is an address of the firewall itself.</p>
+      ) : !r ? (
+        <p><span className="font-mono">{asked}</span>: no route leads there.</p>
+      ) : (
+        <>
+          <p>
+            <span className="font-mono">{asked}</span> takes <strong className="font-mono">{r.destination}</strong> {way(r)} ({sourceOf(r.protocol)}).
+          </p>
+          {r.table !== table && <p>The table {table} has no route for it, so the table {r.table} decides.</p>}
+          {others.map((o, i) => (
+            <p key={i} className="text-soft">
+              {o.used ? "ECMP" : !o.hops.some((h) => h.active) ? "Down" : i === 0 ? "Backup route" : "After that"}: {way(o) || "no next hop"} ({sourceOf(o.protocol)}
+              {o.distance !== undefined && `, distance ${o.distance}`}
+              {o.metric !== undefined && `, metric ${o.metric}`})
+            </p>
+          ))}
+          <p className="mt-1 text-xs text-soft">
+            <Link to="/troubleshoot">Policy lookup</Link> <Help title="Policy lookup" about={{ doc: "routing#routing-table", text: "Policy routing and SD-WAN can override this route for traffic that the firewall forwards. The policy lookup on the page Diagnostics takes them into account." }} />
+          </p>
+        </>
       )}
+      </div>
+      <IconButton label="Close the result" onClick={onClose}>
+        <X size={16} />
+      </IconButton>
     </div>
   );
 }
 
 const size = 100;
 
+/** What stands in place of the interface where a route drops traffic on purpose. */
+const refusals = ["blackhole", "unreachable", "prohibit"];
+const way = (h: Route["hops"][number]) => (h.interface && refusals.includes(h.interface) ? <Tag>{h.interface}</Tag> : mono(h.interface));
+
+export const neighborProtocols = { bgp: "BGP", ospf: "OSPF", ospfv3: "OSPFv3", isis: "IS-IS", rip: "RIP", ripng: "RIPng", bfd: "BFD" };
+export const useNeighbors = () => useQuery({ queryKey: ["neighbors"], queryFn: () => take(client.GET("/status/routing")), refetchInterval: 5000, enabled: onFirewall });
+
 /**
  * The routes in force and the candidates, from all sources, live. The firewall
  * searches, sorts and counts, because there can be a million.
  */
-export function RoutingTable({ table: fixed, first = main, start = "" }: { /** The page chooses the table. */ table?: string; /** The table to begin with. */ first?: string; /** The search to begin with. */ start?: string }) {
+export function RoutingTable({ table: fixed, first = main }: { /** The page chooses the table. */ table?: string; /** The table to begin with. */ first?: string }) {
   const [params, setParams] = useSearchParams();
   const asked = useContext(Making);
   const config = useDraft().data?.config;
   const [sort, setSort] = useState("destination");
   const [offset, setOffset] = useState(0);
+  const [lookedUp, setLookedUp] = useState("");
+  const [again, setAgain] = useState(0);
   const table = fixed ?? params.get("table") ?? first;
-  const search = params.get("search") ?? start;
+  const search = params.get("search") ?? "";
   const set = (key: string, value: string) => {
     setOffset(0);
     setParams((p) => (p.set(key, value), p), { replace: true });
@@ -165,16 +177,25 @@ export function RoutingTable({ table: fixed, first = main, start = "" }: { /** T
   const routes = live.data?.routes ?? [];
   const total = live.data?.total ?? 0;
   const numbers = "whitespace-nowrap tabular-nums";
+  // Only routing protocols have them, so without one the columns say nothing.
+  const distances = sort.includes("distance") || routes.some((r) => r.distance !== undefined);
+  const ages = sort.includes("age") || routes.some((r) => r.ageSeconds !== undefined);
   return (
-    <Panel title="Routing table" className="mt-4 [--rest:330px]">
+    <Panel
+      title="Live routing table"
+      about={{ doc: "routing#routing-table", text: "The active routes of the kernel (RIB and FIB), live: local addresses, connected networks, static routes, DHCP, and routes of BGP, OSPF, IS-IS and RIP. Candidates take over when a better route goes." }}
+      state={<Tag>{tableName(table, vrfs)}</Tag>}
+      actions={<LookupForm onAsk={(to) => (to === lookedUp ? setAgain((n) => n + 1) : setLookedUp(to))} />}
+      className="mb-4 [--rest:52vh]"
+    >
       {fixed === undefined && tables.length > 1 && (
         <div className="border-b border-line px-4 py-2.5">
           {all.length <= 6 ? <Choice label="Routing table" value={table} options={all} onChange={(v) => set("table", v)} /> : <Select label="Routing table" className="max-w-sm" value={table} options={all.map((t) => ({ value: t.value, label: `${t.label} (${t.count.toLocaleString()})` }))} onChange={(v) => set("table", v)} />}
         </div>
       )}
-      <Lookup table={vrfs.includes(table) ? table : main} />
-      <div className="px-4 pt-3">
-        <FilterBar f={filters} first={5} placeholder="A network or any words, or protocol:bgp not interface:wg0" />
+      {lookedUp && <Lookup asked={lookedUp} again={again} table={vrfs.includes(table) ? table : main} onClose={() => setLookedUp("")} />}
+      <div className="px-4 pt-2.5">
+        <FilterBar f={filters} first={0} placeholder="A network or any words, or protocol:bgp not interface:wg0" />
       </div>
       {live.error && (
         <div className="p-4">
@@ -183,8 +204,8 @@ export function RoutingTable({ table: fixed, first = main, start = "" }: { /** T
       )}
       <Table
         filtered
-        head={[head("Network", "destination"), head("Gateway", "gateway"), head("Interface", "interface"), head("Source", "protocol"), head("Administrative distance", "distance", false), head("Metric", "metric", false), head("Age", "age", false), head("State", "state"), ...(table === every ? [head("Table", "table", false)] : [])]}
-        empty={live.isPending ? "Loading…" : search === learned ? "Other routers told no routes yet. Clear the filter to see all routes." : search ? "No routes match." : "No routes."}
+        head={[head("Network", "destination"), head("Gateway", "gateway"), head("Interface", "interface"), head("Source", "protocol"), ...(distances ? [head("Administrative distance", "distance", false)] : []), head("Metric", "metric", false), ...(ages ? [head("Age", "age", false)] : []), head("State", "state"), ...(table === every ? [head("Table", "table", false)] : [])]}
+        empty={live.isPending ? "Loading…" : search ? "No routes match." : "No routes."}
       >
         {routes.map((r, i) => {
           const state = stateOf(r);
@@ -195,14 +216,14 @@ export function RoutingTable({ table: fixed, first = main, start = "" }: { /** T
               <Cell className="whitespace-nowrap">
                 {hops(r, (h) => (
                   <>
-                    {mono(h.interface)} {!h.active && r.hops.length > 1 && <Tag tone="bad">down</Tag>}
+                    {way(h)} {!h.active && r.hops.length > 1 && <Tag tone="bad">down</Tag>}
                   </>
                 ))}
               </Cell>
               <Cell>{sourceOf(r.protocol)}</Cell>
-              <Cell className={numbers}>{r.distance ?? "—"}</Cell>
+              {distances && <Cell className={numbers}>{r.distance ?? "—"}</Cell>}
               <Cell className={numbers}>{r.metric ?? "—"}</Cell>
-              <Cell className={numbers}>{r.ageSeconds === undefined ? "—" : r.ageSeconds < 60 ? `${r.ageSeconds} s` : duration(r.ageSeconds)}</Cell>
+              {ages && <Cell className={numbers}>{r.ageSeconds === undefined ? "—" : r.ageSeconds < 60 ? `${r.ageSeconds} s` : duration(r.ageSeconds)}</Cell>}
               <Cell>
                 <Tag tone={state.tone}>{state.label}</Tag>
               </Cell>
@@ -243,7 +264,7 @@ export function RoutingTableCard({ table = main, source, empty }: { table?: stri
             <tr key={`${r.table} ${r.destination} ${i}`}>
               <Cell className="font-mono whitespace-nowrap">{r.destination}</Cell>
               <Cell className="whitespace-nowrap">{hops(r, (h) => mono(h.gateway))}</Cell>
-              <Cell className="whitespace-nowrap">{hops(r, (h) => mono(h.interface))}</Cell>
+              <Cell className="whitespace-nowrap">{hops(r, way)}</Cell>
               <Cell>{sourceOf(r.protocol)}</Cell>
               <Cell>
                 <Tag tone={state.tone}>{state.label}</Tag>
@@ -258,6 +279,28 @@ export function RoutingTableCard({ table = main, source, empty }: { table?: stri
           {rest.toLocaleString()} more
         </Link>
       )}
+    </div>
+  );
+}
+
+/** The card of the dashboards with the routers that this firewall exchanges routes with. */
+export function NeighborsCard({ empty }: { empty: (q: { error: Error | null; isPending: boolean }, none: string) => string }) {
+  const live = useNeighbors();
+  return (
+    <div className="h-full overflow-y-auto">
+      <Table filtered sorts head={["Neighbor", "Protocol", "State", "Uptime", "Prefixes received"]} empty={empty(live, "No routing neighbors.")}>
+        {(live.data ?? []).map((n, i) => (
+          <tr key={i}>
+            <Cell>{mono(n.neighbor)}</Cell>
+            <Cell>{neighborProtocols[n.protocol]}</Cell>
+            <Cell>
+              <Tag tone={n.up ? "good" : "bad"}>{n.state}</Tag>
+            </Cell>
+            <Cell className="whitespace-nowrap">{n.uptimeSeconds === undefined ? "—" : duration(n.uptimeSeconds)}</Cell>
+            <Cell className="tabular-nums">{n.received?.toLocaleString() ?? "—"}</Cell>
+          </tr>
+        ))}
+      </Table>
     </div>
   );
 }
