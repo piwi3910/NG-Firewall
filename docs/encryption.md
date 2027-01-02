@@ -84,6 +84,8 @@ something that is disabled give no warning.
 | Portal website | `portalApps.serverTls` | none (a note) | The firewall sends requests to the server without encryption. Use TLS if the server supports it, or keep it in a network that you trust. |
 | Portal website | `portalApps.serverTls` | `no-verify` | The certificate of the server is not verified, so another machine can pretend to be it. Give the server a certificate for its host name and verify it. |
 | Portal remote desktop | `portalApps.withoutNla` | `true`, RDP | Without NLA nothing proves which computer answers, and everybody who takes over its address gets the password. Turn on NLA on the computer, and turn this off. |
+| Portal remote desktop | `portalApps.kind` | `vnc`, to a host on the internet | VNC has no encryption between the firewall and the computer, which is on the internet. Everybody on the way can see the screen and what is typed. Use RDP with NLA, or reach the computer through a VPN. |
+| Portal remote desktop | `portalApps.kind` | `vnc` | VNC has no encryption between the firewall and the computer. Use RDP with NLA, or keep the computer in a network that you trust. |
 | SNMP agent | `telemetry.snmp.community` | any | SNMPv2c sends the community and all data in cleartext. Use SNMPv3 users. |
 | Log server | `telemetry.logServers.protocol` | `tcp`, `udp` | Log entries travel in cleartext. Use TLS. |
 | Flow collector | `telemetry.flowCollectors.host` | a host on the internet | IPFIX has no encryption, and the collector is on the internet. Reach the collector through a VPN. |

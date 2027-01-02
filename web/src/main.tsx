@@ -28,6 +28,7 @@ import { WorkloadBackup } from "./pages/workloadbackup";
 import { Bastion } from "./pages/bastion";
 import { RadiusPage } from "./pages/radius";
 import { SslVpn } from "./pages/portal";
+import { GuestPage } from "./pages/guestpage";
 import { Guests } from "./pages/guests";
 import { Notifications } from "./pages/notifications";
 import { Around } from "./diagram";
@@ -104,7 +105,7 @@ import { Trail, useTrail } from "./trail";
 import { Button, PageHead } from "./ui";
 
 /** Items of the menu with several pages, which show as tabs. */
-const items = { "Threat center": Radio, "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA, API: Braces, "Load balancer": Server } satisfies Record<string, LucideIcon>;
+const items = { "Captive portal": Wifi, "Threat center": Radio, "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA, API: Braces, "Load balancer": Server } satisfies Record<string, LucideIcon>;
 
 const menu: { to: string; label: string; /** The page of the documentation about it, and its heading. Every question mark on the page leads there, unless it says a better place. */ doc: string; icon: LucideIcon; page: ReactNode; group?: string; /** The item of the menu that has this page as one of its tabs. The first one that is offered opens. */ item?: keyof typeof items; /** Its name on the tab, when that is shorter. */ tab?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
   { to: "/live", label: "Live traffic", doc: "monitoring#live-traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Traffic and logs", words: "connections sessions flows bandwidth who uses the line top talkers apps countries sankey" },
@@ -172,7 +173,8 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/users", label: "Users and groups", doc: "users", icon: UsersIcon, page: <Users />, manage: true, share: true, of: ["groups"], group: "Users and devices", words: "accounts roles administrators passwords groups" },
   { to: "/sign-in", label: "Authentication", doc: "users", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google microsoft 365 entra azure two-factor password policy session visitors published zero trust forward authentication portal sso" },
   { to: "/devices", label: "Devices", doc: "devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices", "deviceDetection"], words: "clients mac addresses owners found detected discover inventory unknown new phone printer tv camera" },
-  { to: "/guests", label: "Captive portal", doc: "guest-wifi", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"], words: "captive portal vouchers hotspot" },
+  { to: "/guests", label: "Captive portal", doc: "guest-wifi", item: "Captive portal", tab: "Portal", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"], words: "captive portal vouchers hotspot guest wifi" },
+  { to: "/guest-page", label: "Login page", doc: "guest-wifi#design-the-login-page", item: "Captive portal", icon: PanelsTopLeft, page: <GuestPage />, share: true, words: "captive portal editor designer wysiwyg drag and drop canvas splash page branding logo background template theme guest wifi hotspot" },
   { to: "/radius", label: "802.1X accounts", doc: "wifi-accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusServers", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise remote radius server radsec failover aaa nps" },
   { to: "/catalog", label: "App catalogue", doc: "containers#app-catalogue", icon: Store, page: <Catalog />, needs: "modules", group: "Apps and modules", words: "docker containers install unifi os server home assistant virtual machines ubuntu debian fedora almalinux rocky linux" },
   { to: "/containers", label: "Containers", doc: "containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },

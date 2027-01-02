@@ -185,7 +185,7 @@ export function SslVpn() {
         fresh={() => ({ name: "", address: "" })}
         columns={[
           nameColumn,
-          { head: "Type", cell: (i) => (website(i) ? "Website" : <>{String(i.kind).toUpperCase()} {rdp(i) && i.withoutNla ? <Tag tone="warn">without NLA</Tag> : null}</>) },
+          { head: "Type", cell: (i) => (website(i) ? "Website" : <>{String(i.kind).toUpperCase()} {rdp(i) && i.withoutNla ? <Tag tone="warn">without NLA</Tag> : null}{i.kind === "vnc" ? <Tag tone="warn">not encrypted</Tag> : null}</>) },
           { head: "Address", cell: (i) => <span className="font-mono">{`${i.address}${i.port ? ` port ${i.port}` : ""}`}</span> },
           { head: "Users", cell: (i) => <Words of={i.users} any="nobody" /> },
         ]}
