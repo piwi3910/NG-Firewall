@@ -67,6 +67,7 @@ nav:
       - Bandwidth and priority: bandwidth.md
       - Policies by app: apps.md
       - Web filter: web-filter.md
+      - File types: file-types.md
       - Intrusion prevention: intrusion-prevention.md
       - Malware scanning: malware-scanning.md
       - Proxy: proxy.md

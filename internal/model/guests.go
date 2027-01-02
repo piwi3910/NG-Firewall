@@ -1,7 +1,6 @@
 package model
 
 import (
-	"net/url"
 	"slices"
 	"strings"
 
@@ -104,10 +103,11 @@ func (v *checker) guests() {
 			v.add(p(f), "This is too long. Use up to %d characters", x.most)
 		}
 	}
-	if d := Str(g.Destination); d != "" {
-		if u, err := url.Parse(d); err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Hostname() == "" || u.User != nil {
-			v.add(p("destination"), "%q is not a web address, such as https://example.com", d)
-		}
+	if d := Str(g.Destination); d != "" && !WebAddress(d) {
+		v.add(p("destination"), "%q is not a web address, such as https://example.com", d)
+	}
+	if g.Page != nil {
+		v.guestPage(*g.Page)
 	}
 	if x := Str(g.Certificate); x != "" {
 		ref(v, byName(Items(c.Certificates), func(x api.Certificate) string { return x.Name }), "certificate", x, p("certificate"))

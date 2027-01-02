@@ -84,6 +84,7 @@ var fields = map[string]func(e api.Event) []string{
 	"list":      func(e api.Event) []string { return []string{model.Str(e.List)} },
 	"name":      func(e api.Event) []string { return []string{model.Str(e.Name)} },
 	"event":     func(e api.Event) []string { return []string{model.Str(e.Event)} },
+	"filetype":  func(e api.Event) []string { return []string{model.Str(e.FileType)} },
 	"webfilter": func(e api.Event) []string { return []string{model.Str(e.WebFilter)} },
 	"part":      func(e api.Event) []string { return []string{string(partOf(e))} },
 	"level": func(e api.Event) []string {
@@ -212,7 +213,7 @@ const (
 
 // tops are the fields whose values a summary counts.
 var tops = []string{"action", "keyword", "device", "user", "site", "app", "source", "destination", "port", "protocol", "policy", "kind", "signature",
-	"severity", "category", "country", "from", "to", "in", "out", "server", "service", "list", "webfilter", "decryption", "event", "name", "part", "level"}
+	"severity", "category", "country", "from", "to", "in", "out", "server", "service", "list", "webfilter", "filetype", "decryption", "event", "name", "part", "level"}
 
 // steps are widths of a bar that people can read.
 var steps = []time.Duration{time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second, time.Minute, 5 * time.Minute, 10 * time.Minute, 30 * time.Minute,

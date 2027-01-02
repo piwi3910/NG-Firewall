@@ -49,6 +49,7 @@ var dstnatRules = []func(c model.Config) []string{
 	dns64Redirect,
 	dnsFilterRedirect,
 	timeRedirect,
+	webRedirect,
 }
 
 // objectUsers list the address objects that these rules refer to.

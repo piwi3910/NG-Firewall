@@ -20,13 +20,14 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/console"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 const (
 	// With this prefix, browsers only take the cookie from this very host.
-	cookieName = "__Host-ngfw"
+	cookieName = render.WebCookie
 	flowCookie = "ngfw_signin"
 	rootUser   = "root"
 )
@@ -105,6 +106,7 @@ var needs = map[string]model.Rights{
 	"GetMetrics":     model.Metrics,
 	"InviteFirewall": model.Manage, "JoinCentral": model.Manage, "LeaveCentral": model.Manage,
 	"CreateCluster": model.Manage, "InviteMember": model.Manage, "JoinCluster": model.Manage, "LeaveCluster": model.Manage, "RemoveMember": model.Manage,
+	"UploadPortalImage": model.Configure, "DeletePortalImage": model.Configure, "PreviewPortalPage": model.Read,
 	// Devices run these files when they start.
 	"UploadBootFile": model.Manage, "DeleteBootFile": model.Manage,
 	"UploadUpdate": model.Manage, "InstallUpdate": model.Manage, "StartSystem": model.Manage, "MirrorDrive": model.Manage, "RemoveDrive": model.Manage,

@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { client, take, useDraft, useHardware } from "../api";
+import { Link } from "react-router";
+import { client, take, useDraft } from "../api";
 import { Feature, turn } from "../feature";
 import { Catalogue, toggleFeed, useFeeds } from "../feeds";
 import type { Field } from "../form";
 import { scope, live as onFirewall } from "../scope";
-import { Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { Cell, Notice, PageHead, Panel, Table, when } from "../ui";
 import { addressObjects, names } from "./collections";
+import { FeedList, Lookup, Overrides } from "./threatlists";
 import { Section } from "./system";
 import { texts } from "../texts/threats";
 
@@ -18,16 +20,8 @@ const settings: Field[] = [
     options: names("zones"),
     help: texts.zones,
   },
-  { key: "lists", label: "Custom blocklists (address objects)", type: "list", only: true, options: addressObjects, help: texts.lists },
-  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: addressObjects, help: texts.exceptions },
-  {
-    key: "earlyDrop",
-    label: "Hardware offload (XDP)",
-    type: "choice",
-    none: "Native driver mode, if supported",
-    options: () => [{ value: "off", label: "Disabled, use nftables" }],
-    help: texts.earlyDrop,
-  },
+  { key: "lists", label: "Active feeds and address objects", type: "list", only: true, options: addressObjects, help: texts.lists },
+  { key: "exceptions", label: "Allowlisted address objects", type: "list", only: true, options: addressObjects, help: texts.exceptions },
 ];
 
 function Hours({ hours }: { hours: { time: string; packetsIn: number; packetsOut: number }[] }) {
@@ -56,7 +50,6 @@ function Hours({ hours }: { hours: { time: string; packetsIn: number; packetsOut
 
 export function Threats() {
   const draft = useDraft();
-  const { can } = useHardware();
   const feeds = useFeeds();
   const live = useQuery({ queryKey: ["threats"], queryFn: () => take(client.GET("/status/threats")), refetchInterval: 10000, enabled: onFirewall });
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
@@ -83,39 +76,27 @@ export function Threats() {
         }}
       >
       </Feature>
+      <div className="space-y-4">
+        {scope.kind !== "shared" && <Lookup />}
+        <FeedList />
+        <Overrides />
+        <Catalogue title="Predefined feeds" kind="addresses" fresh />
+      </div>
       {s?.active && (
-        <div className="mb-4 space-y-4">
+        <div className="mt-4 space-y-4">
           <Panel title="Packets dropped, last 24 hours">
             <Hours hours={s.hours} />
             {s.ports.length > 0 && (
               <ul className="space-y-1 border-t border-line px-4 py-4 text-sm text-soft">
                 {s.ports.map((p) => (
                   <li key={p.name}>
-                    <Tag mono>{p.name}</Tag> {p.early ? "The network card drops senders on a list." : `The firewall rules drop senders on a list. ${p.reason ?? ""}`}
+                    <Link className="text-link font-mono" to={`/interfaces?open=${encodeURIComponent(`interfaces:${p.name}`)}`}>{p.name}</Link> {p.early ? "Dropped in the driver (native XDP)." : `Dropped by nftables, not by XDP. ${p.reason ?? ""}`}
                   </li>
                 ))}
               </ul>
             )}
           </Panel>
-          <Panel title="Active feeds">
-            <Table sorts head={["Feed", "Entries", "Packets in 7 days", "Updated"]} empty="">
-              {s.lists.map((l) => (
-                <tr key={l.name}>
-                  <Cell className="font-medium">{l.name}</Cell>
-                  <Cell sort={l.entries} className="tabular-nums">{l.entries.toLocaleString()}</Cell>
-                  <Cell sort={l.packetsIn + l.packetsOut} className="tabular-nums">
-                    {l.packetsIn.toLocaleString()} inbound
-                    <p className="text-xs text-soft">{l.packetsOut.toLocaleString()} outbound</p>
-                  </Cell>
-                  <Cell sort={l.updated}>
-                    {l.updated ? when(l.updated) : "—"}
-                    {l.error && <p className="max-w-xs text-xs text-bad">{l.error}</p>}
-                  </Cell>
-                </tr>
-              ))}
-            </Table>
-          </Panel>
-          <Panel title="Potentially compromised devices" className="xl:col-span-2">
+          <Panel title="Potentially compromised devices">
             <Table sorts head={["Device", "Destination", "Feed", "Attempts", "Last seen"]} empty="No internal device contacted a listed address in the last seven days.">
               {s.devices.map((d) => (
                 <tr key={d.address}>
@@ -130,9 +111,8 @@ export function Threats() {
           </Panel>
         </div>
       )}
-      <Catalogue title="Predefined feeds" kind="addresses" />
       <div className="mt-4">
-        <Section part={{ key: "threatBlocking", title: "Settings", fields: settings.filter((f) => f.key !== "earlyDrop" || can("early-drop") || t?.earlyDrop) }} config={config} />
+        <Section part={{ key: "threatBlocking", title: "Settings", fields: settings }} config={config} />
       </div>
     </>
   );

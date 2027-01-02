@@ -288,7 +288,7 @@ export function TelemetryPage() {
         <Settings name="snmp" title="SNMP" fields={snmp} config={config} />
         <Panel title="Prometheus" about={{ doc: "telemetry", text: "Scrape endpoint in the Prometheus exposition format. It is reachable from zones with `https` in their management access. The scraper needs an API token as a bearer token. Create one on the page Your account with the role metrics, which can read nothing else." }}>
           <div className="space-y-3 p-4 text-sm">
-                        <p className="font-mono break-all">{scope.kind === "own" ? window.location.origin : "https://<firewall>"}/api/v1/metrics</p>
+              <p className="font-mono break-all">{scope.kind === "own" ? window.location.origin : "https://<firewall>:4443"}/api/v1/metrics</p>
           </div>
         </Panel>
       </div>

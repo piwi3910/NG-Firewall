@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowDownToLine, ArrowUpToLine, Ban, Bot, Bug, Building2, CalendarClock, Check as CheckIcon, ChevronDown, Copy, CornerDownRight, EllipsisVertical, Filter, Gauge, Globe, Grid3x3, Hand, KeyRound, Layers, List, LockKeyhole, type LucideIcon, MapPin, MapPinned, Monitor, Network, Pencil, Plus, Power, Replace, Route, ScrollText, Server, ShieldAlert, ShieldCheck, SquareCheck, Stethoscope, Tag as TagIcon, Trash2, Users, X } from "lucide-react";
+import { ArrowDown, ArrowDownToLine, ArrowUpToLine, Ban, Bot, Bug, Building2, CalendarClock, Check as CheckIcon, ChevronDown, Copy, CornerDownRight, EllipsisVertical, Filter, Gauge, Globe, Grid3x3, Hand, KeyRound, Layers, List, LockKeyhole, type LucideIcon, MapPin, MapPinned, Monitor, Network, Pencil, Plus, Power, Replace, Route, ScrollText, Server, ShieldAlert, ShieldCheck, SquareCheck, Stethoscope, Tag as TagIcon, Trash2, Users, X, FileX } from "lucide-react";
 import { Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -230,8 +230,13 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
           web filter: {p.webFilter}
         </Chip>
       )}
+      {(p.blockFileTypes ?? []).map((t) => (
+        <Chip icon={FileX} key={t} to={openAt("/file-types", "fileTypes", t)} state={state} tone="good">
+          no {t}
+        </Chip>
+      ))}
       {p.tls && (
-        <Chip icon={LockKeyhole} to="/decryption" state={state} tone={config.decryption?.enabled && (p.tls === "check" || on || (p.tls === "open" && p.antivirus && config.antivirus?.enabled)) ? "good" : "warn"}>
+        <Chip icon={LockKeyhole} to="/decryption" state={state} tone={config.decryption?.enabled && (p.tls === "check" || on || (p.tls === "open" && (p.blockFileTypes?.length || (p.antivirus && config.antivirus?.enabled)))) ? "good" : "warn"}>
           {config.decryption?.enabled ? `SSL: ${{ check: "certificate inspection", open: "full inspection", "own-servers": "inbound inspection" }[p.tls]}` : "SSL inspection disabled"}
         </Chip>
       )}
@@ -318,7 +323,7 @@ const kinds = {
   servers: (p: Policy) => !!p.sendTo,
   addresses: (p: Policy) => !!p.sender || !!p.sendTo,
   way: (p: Policy) => !!p.wayOut,
-  checks: (p: Policy) => !!(p.ips || p.antivirus || p.webFirewall || p.signIn?.enabled || p.tls || p.webFilter || p.ai || p.tenantRestriction),
+  checks: (p: Policy) => !!(p.ips || p.antivirus || p.webFirewall || p.signIn?.enabled || p.tls || p.webFilter || p.blockFileTypes?.length || p.ai || p.tenantRestriction),
 };
 
 export const standardFields: Field[] = [

@@ -36,6 +36,13 @@ func TestSteer(t *testing.T) {
 	if err := steer(r, sys, 2); err != nil {
 		t.Fatal(err)
 	}
+	port("four", "rx-0", "rx-1", "rx-2", "rx-3")
+	if err := steer(render.Rendered{Physical: []string{"four"}}, sys, 32); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(sys, "four", "queues", "rx-0", "rps_cpus")); string(b) != "0" {
+		t.Errorf("a card with four queues also got %s", b)
+	}
 	for name, want := range map[string]string{"one": "3", "many": "0", "dsl": "3"} {
 		b, _ := os.ReadFile(filepath.Join(sys, name, "queues", "rx-0", "rps_cpus"))
 		if string(b) != want {

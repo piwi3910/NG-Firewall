@@ -33,6 +33,9 @@ func webFirewall(r *Rendered, c model.Config) {
 		for i := range w.Exceptions {
 			w.Exceptions[i].Uuid = nil
 		}
+		if l := model.WebsiteOf(c, x).Limits; l != nil {
+			w.Files = model.Extensions(c, model.List(l.BlockFileTypes))
+		}
 		if p.Level != nil {
 			w.Level = *p.Level
 		}

@@ -198,7 +198,11 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	if w[0] == render.ThreatPrefix {
 		e := event(api.EventKindThreat, api.EventActionBlock, time.Now(), c)
 		e.In, e.List, e.Listed = optional(in), optional(w[1]), model.Ptr(api.EventListedSource)
-		if w[2] == "out" {
+		way, passed := strings.CutSuffix(w[2], render.ThreatPassed)
+		if passed {
+			e.Action = model.Ptr(api.EventActionAlert)
+		}
+		if way == "out" {
 			e.Listed = model.Ptr(api.EventListedDestination)
 		}
 		l.Add(e)

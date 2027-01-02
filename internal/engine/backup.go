@@ -1,9 +1,11 @@
 package engine
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +15,55 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/seal"
 )
+
+// Images stores pictures by a name that tells what is in them.
+type Images interface {
+	ImagesOf(names []string, most int) map[string][]byte
+	ImportImages(map[string][]byte) error
+}
+
+// A file with more could not be loaded again, because of the limit for requests.
+const maxImages = 8 << 20
+
+// Images are comments at the end of a file, so that older software can load it too.
+var imageRE = regexp.MustCompile(`(?m)^# Image (\S+)\n((?:#   \S+\n?)+)`)
+
+func (e *Engine) writeImages(c model.Config) string {
+	if e.Images == nil {
+		return ""
+	}
+	names := model.KeptGuestImages(c)
+	have := e.Images.ImagesOf(names, maxImages)
+	var out strings.Builder
+	for _, n := range names {
+		if have[n] == nil {
+			fmt.Fprintf(&out, "\n# Without the image %s, which is missing or makes the file too large\n", n)
+			continue
+		}
+		fmt.Fprintf(&out, "\n# Image %s\n", n)
+		for l := range slices.Chunk([]byte(base64.StdEncoding.EncodeToString(have[n])), 96) {
+			fmt.Fprintf(&out, "#   %s\n", l)
+		}
+	}
+	return out.String()
+}
+
+// readImages returns the images in text that c shows.
+func readImages(text string, c model.Config) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	names := model.KeptGuestImages(c)
+	for _, m := range imageRE.FindAllStringSubmatch(text, -1) {
+		if !slices.Contains(names, m[1]) {
+			continue
+		}
+		b, err := base64.StdEncoding.DecodeString(strings.NewReplacer("#", "", " ", "", "\n", "").Replace(m[2]))
+		if err != nil {
+			return nil, fmt.Errorf("the image %s is damaged", m[1])
+		}
+		out[m[1]] = b
+	}
+	return out, nil
+}
 
 // Refused says why a backup cannot be made or read.
 type Refused string
@@ -48,7 +99,7 @@ func (e *Engine) Backup(password string) (string, error) {
 		header += "# Protected with a password, salt " + salt + "\n"
 	}
 	text, err := sealed(c, key)
-	return header + "\n" + text, err
+	return header + "\n" + text + e.writeImages(c), err
 }
 
 // A file of which everything is encrypted has one long word after its comments,
@@ -124,8 +175,17 @@ func (e *Engine) LoadFile(text, password string, guards ...Guard) (api.Draft, er
 	if err != nil {
 		return api.Draft{}, Refused("This is not a configuration file: " + err.Error())
 	}
+	images, err := readImages(text, c)
+	if err != nil {
+		return api.Draft{}, Refused("In this file, " + err.Error())
+	}
+	model.KeepWebPort(&c)
 	e.mu.Lock()
 	revision := e.draft.Revision
 	e.mu.Unlock()
-	return e.setDraft(revision, c, true, nil, guards...)
+	d, err := e.setDraft(revision, c, true, nil, guards...)
+	if err == nil && e.Images != nil && len(images) > 0 {
+		err = e.Images.ImportImages(images)
+	}
+	return d, err
 }

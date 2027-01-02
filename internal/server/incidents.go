@@ -8,7 +8,6 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -23,7 +22,7 @@ func (s *Server) UseIncidents(m *incident.Manager) {
 	if s.Past != nil {
 		m.Past = s.Past.History
 	}
-	m.Commit = s.describeCommit
+	m.Commits = s.commitsSince
 	m.Graph = func() incident.Graph {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
@@ -42,35 +41,23 @@ func (s *Server) investigate(user string) incident.Start {
 	}
 }
 
-// describeCommit tells what a version of the configuration changed.
-func (s *Server) describeCommit(version string) (incident.Commit, bool) {
-	n, err := strconv.Atoi(version)
-	if err != nil {
-		return incident.Commit{}, false
-	}
-	v, err := s.engine.Version(n)
-	if err != nil {
-		return incident.Commit{}, false
-	}
-	c := incident.Commit{Version: n, User: v.Info.User, Comment: model.Str(v.Info.Comment), Time: v.Info.Time}
-	for _, x := range v.Changes {
-		// The section and the entry in it say what it is about. Deeper names are words
-		// such as enabled.
-		for _, p := range x.Path[:min(2, len(x.Path))] {
-			if !slices.Contains(c.Touched, p) {
-				c.Touched = append(c.Touched, p)
+// commitsSince tells what the versions of the configuration after version n changed.
+func (s *Server) commitsSince(n int) []incident.Commit {
+	var out []incident.Commit
+	for _, v := range s.engine.Since(n) {
+		c := incident.Commit{Version: v.Info.Version, Previous: v.Base, User: v.Info.User, Comment: model.Str(v.Info.Comment), Time: v.Info.Time}
+		for _, x := range v.Changes {
+			// The section and the entry in it say what it is about. Deeper names are words
+			// such as enabled.
+			for _, p := range x.Path[:min(2, len(x.Path))] {
+				if !slices.Contains(c.Touched, p) {
+					c.Touched = append(c.Touched, p)
+				}
 			}
 		}
+		out = append(out, c)
 	}
-	if all, err := s.engine.History(); err == nil {
-		for _, x := range all { // the newest first
-			if x.Version < n {
-				c.Previous = x.Version
-				break
-			}
-		}
-	}
-	return c, true
+	return out
 }
 
 // dependencies tells what needs what, from the configuration and the network map.

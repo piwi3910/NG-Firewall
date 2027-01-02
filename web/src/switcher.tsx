@@ -5,6 +5,7 @@ import { useCluster, useStatus, useWholeDraft } from "./api";
 import { useServer, useShared } from "./central";
 import { openAt } from "./policy";
 import { enter, type Scope, scope } from "./scope";
+import { webOrigin } from "./webport";
 
 const Dot = ({ up }: { up?: boolean }) => <span aria-hidden className={`size-2 shrink-0 rounded-full ${up === undefined ? "bg-line-strong" : up ? "bg-good" : "bg-bad"}`} />;
 
@@ -107,7 +108,7 @@ export function Switcher({ name, look: mayLook, stays, slim = false }: { name: s
                 return (
                   <li key={m.name}>
                     {at && scope.kind === "own" ? (
-                      <a href={`https://${at.includes(":") ? `[${at}]` : at}${pathname}`} target="_blank" rel="noreferrer" title="Opens in a new tab, with its own sign-in" className={look(false)}>
+                      <a href={webOrigin(at, config?.system.webPort) + pathname} target="_blank" rel="noreferrer" title="Opens in a new tab, with its own sign-in" className={look(false)}>
                         {inner}
                       </a>
                     ) : (

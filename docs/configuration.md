@@ -121,6 +121,8 @@ firewall, also after a new installation. Without a password, only this firewall 
 
 From the command line, `backup <file>` does the same with `kvguard -connect` on your own computer.
 
+The images of the login page for guests stand at the end of the file, as comments, up to 8 MB together.
+
 Not in the file: logs, recordings, API keys, second factors, certificates from Let's Encrypt and the
 data of containers and virtual machines.
 

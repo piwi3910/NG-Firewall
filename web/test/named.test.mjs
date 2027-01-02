@@ -16,6 +16,7 @@ const without = {
   "interfaces.openvpn.clients": "vpnPeers",
   "ruleSets.policies": "policies",
   "timeRanges.periods": "calendar.tsx numbers them, and nobody sees the name",
+  "guestAccess.page.blocks": "portalpage.ts names them after their type, and nobody sees the name",
   "reverseProxies.routes.headers": "the name of an HTTP header",
   "reverseProxies.routes.query": "the name of a parameter",
   "reverseProxies.requestHeaders": "the name of an HTTP header",

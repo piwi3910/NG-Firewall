@@ -9,9 +9,6 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 )
 
-// WebPort is where the firewall answers with its web interface and API.
-func WebPort(Config) int { return 443 }
-
 // ApiZones lists the zones that reach the API there, but not the web interface.
 func ApiZones(c Config) []string {
 	out := []string{}

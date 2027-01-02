@@ -22,6 +22,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ctmark"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/filetype"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/malware"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/websites"
 )
@@ -362,6 +363,7 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 		}
 	}
 	var chosen *Policy
+	var files filetype.List
 	website, isWeb := h.name, err == nil
 	if set.catalog != nil && !visitor {
 		// Only a policy that depends on the app or the website is worth waiting for.
@@ -376,7 +378,7 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 			chosen = choose(set, candidates, report.App)
 			report.Decision = &Decision{Policy: chosen.Name, Action: chosen.Action, Log: chosen.Log}
 			chosen.learn(ctx, from.Addr())
-			mark, mode, scan = chosen.Mark, chosen.Tls, chosen.Scan
+			mark, mode, scan, files = chosen.Mark, chosen.Tls, chosen.Scan, chosen.Files
 		}
 	}
 	_ = c.SetReadDeadline(time.Time{})
@@ -408,7 +410,8 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 		_ = c.SetLinger(0)
 		return
 	}
-	if scan != "" && err != nil {
+	reads := scan != "" || len(files) > 0
+	if reads && err != nil {
 		mode = "" // a web connection that is not encrypted, which is no surprise
 	}
 	change := set.rewrites(chosen, host, m)
@@ -417,12 +420,12 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 		change.source, change.gateway = from.Addr().String(), set.gateway
 	}
 	closed := mode == "" // stays as it is, and nobody asked for more
-	// look scans what a connection brings, if that can be read.
+	// look reads the files that a connection brings, if that can be read.
 	look := func(readable, encrypted bool) *malware.Session {
-		if scan == "" || !readable {
+		if !reads || !readable {
 			return nil
 		}
-		return p.scanner.Session(host, encrypted, scan == api.AntivirusModeBlock, func(f malware.Finding) {
+		return p.scanner.Session(host, encrypted, malware.Look{Scan: scan != "", Block: scan == api.AntivirusModeBlock, Files: files}, func(f malware.Finding) {
 			r := report
 			r.Found, r.Decision, r.Result, r.Reason = &f, nil, "", ""
 			p.report(r)
@@ -510,7 +513,7 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 	var cert *tls.Certificate // of our own server
 	if pass == "" && fail == "" && !closed {
 		var why string
-		if scan != "" && slices.Contains(h.protocols, "http/1.1") {
+		if reads && slices.Contains(h.protocols, "http/1.1") {
 			h.protocols = []string{"http/1.1"} // the scanner reads no other
 		}
 		s, why = p.connect(ctx, up, h)

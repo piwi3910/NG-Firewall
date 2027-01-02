@@ -233,6 +233,7 @@ func (s *ftpServer) send(w http.ResponseWriter, r *http.Request, where string) {
 	if r.Method == http.MethodHead {
 		return
 	}
+	what := "ftp://" + r.URL.Host + "/" + where
 	data, err := s.passive()
 	if err != nil {
 		fail(http.StatusBadGateway, "Not reached", err)
@@ -244,7 +245,21 @@ func (s *ftpServer) send(w http.ResponseWriter, r *http.Request, where string) {
 		fail(http.StatusNotFound, "Not found", errors.New("the server has no such file, or does not give it to you"))
 		return
 	}
-	if _, err := io.Copy(w, data); err != nil {
+	var from io.Reader = data
+	if types := s.p.settings.Load().FileTypes; len(types) > 0 && !list {
+		_ = data.SetReadDeadline(time.Now().Add(ftpReply))
+		ext, rest, err := begin(types, path.Base(where), "", data, true, nil)
+		_ = data.SetReadDeadline(time.Time{})
+		if ext != "" {
+			fail(http.StatusForbidden, "Blocked", s.p.refuse(s.c, what, whyFile(ext)))
+			return
+		} else if err != nil {
+			fail(http.StatusBadGateway, "Not reached", err)
+			return
+		}
+		from = rest
+	}
+	if _, err := io.Copy(w, from); err != nil {
 		panic(http.ErrAbortHandler) // so that half a file does not look whole
 	}
 	_ = data.Close()
@@ -366,7 +381,7 @@ func (f *ftpClient) choose(name string) (*ftpServer, error) {
 		host, port = h, n
 	}
 	host = strings.Trim(host, "[]")
-	if err := f.p.filterHost(f.c, host); err != nil {
+	if err := f.p.filterHost(f.c, host, "ftp"); err != nil {
 		return nil, err
 	}
 	s, err := f.p.openFTP(context.Background(), f.c, host, port)
@@ -533,11 +548,26 @@ func (f *ftpClient) move(s *ftpServer, verb, command string) error {
 	if err = f.say(l...); err != nil || code/100 != 1 {
 		return err
 	}
+	var refused error
 	if here, err := f.data(); err == nil {
+		to, from := here, there
 		if verb == "STOR" || verb == "STOU" || verb == "APPE" {
-			_, err = io.Copy(there, here)
-		} else {
-			_, err = io.Copy(here, there)
+			to, from = there, here
+		}
+		var file io.Reader = from
+		if types := f.p.settings.Load().FileTypes; len(types) > 0 && (to == there || verb == "RETR") {
+			name := strings.TrimSpace(strings.TrimPrefix(command, verb))
+			_ = from.SetReadDeadline(time.Now().Add(ftpReply))
+			var ext string
+			ext, file, err = begin(types, path.Base(name), "", from, true, nil)
+			_ = from.SetReadDeadline(time.Time{})
+			if ext != "" {
+				err = f.p.refuse(f.c, "ftp://"+s.host+"/"+strings.TrimPrefix(name, "/"), whyFile(ext))
+				refused = err
+			}
+		}
+		if err == nil {
+			_, err = io.Copy(to, file)
 		}
 		_ = here.Close()
 		if t, ok := there.(*net.TCPConn); ok && err != nil {
@@ -547,6 +577,9 @@ func (f *ftpClient) move(s *ftpServer, verb, command string) error {
 	_ = there.Close()
 	if _, l, err = s.reply(); err != nil {
 		return err
+	}
+	if refused != nil {
+		return f.say("550 " + sentence(refused))
 	}
 	return f.say(l...)
 }

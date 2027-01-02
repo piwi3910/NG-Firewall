@@ -357,3 +357,41 @@ func TestChangeBeyondTheReport(t *testing.T) {
 		t.Error(same, all, err)
 	}
 }
+
+// An address without a port leads to the port of the API. The token never goes to
+// another host.
+func TestRedirects(t *testing.T) {
+	w := newWall(t)
+	to := ""
+	front := httptest.NewUnstartedServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		http.Redirect(rw, r, to+r.URL.RequestURI(), http.StatusPermanentRedirect)
+	}))
+	front.StartTLS() // with the same certificate, as on the firewall
+	t.Cleanup(front.Close)
+	dir := t.TempDir()
+	for name, text := range map[string]string{"url": front.URL, "token": "good", "ca.crt": string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: w.Certificate().Raw}))} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put := func() int {
+		c, err := (&Firewall{Dir: dir}).connect()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := c.ReplaceObjectWithResponse(t.Context(), "web", api.ObjectContents{Entries: []string{"10.0.0.1"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.StatusCode()
+	}
+	to = w.URL
+	if code := put(); code != 200 || len(w.writes) != 1 || w.writes[0] != "web=10.0.0.1" {
+		t.Errorf("status %d, writes %v", code, w.writes)
+	}
+	to = strings.Replace(w.URL, "127.0.0.1", "localhost", 1)
+	asked := w.asked
+	if code := put(); code != 308 || w.asked != asked {
+		t.Errorf("status %d, %d requests to another host", code, w.asked-asked)
+	}
+}

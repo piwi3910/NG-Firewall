@@ -61,7 +61,7 @@ export const texts = {
       "To send internet traffic through the tunnel, add policy routing with this interface to a policy.",
   },
   protocol: { doc: "vpn#openvpn-for-people-and-devices", text: "Transport protocol. UDP is faster and the default. TCP passes networks that block UDP, but is slow on lines with packet loss, because both layers retransmit." },
-  port: { doc: "vpn#openvpn-for-people-and-devices", text: "Port on which the server listens. The default is 1194. It is open in every zone without a policy. With TCP, ports 22, 53, 80 and 443 are not available, because the firewall uses them itself." },
+  port: { doc: "vpn#openvpn-for-people-and-devices", text: "Port on which the server listens. The default is 1194. It is open in every zone without a policy. With TCP, ports 22, 53, 80 and the port of the web interface are not available, because the firewall uses them itself. Port 443 is available if nothing is published on it." },
   serverName2: { doc: "vpn#connect-to-an-openvpn-server", text: "Common name that the certificate of the server must have (`verify-x509-name`). Empty accepts every server certificate that the CA signed." },
   anyCertificate: { doc: "vpn#connect-to-an-openvpn-server", text: "Skips the check that the certificate is marked for a server (`remote-cert-tls server`). Only for old servers. Without the check, another client of the same VPN can impersonate the server." },
   keyProtection: { doc: "vpn#openvpn-client-settings-from-the-file", text: "How the static key protects the TLS control channel:\n- `tls-auth`: signs the packets\n- `tls-crypt`: signs and encrypts them, with one key for all clients\n- `tls-crypt-v2`: the same, with a key for each client\n\nIt must be the same as in the `.ovpn` file of the server." },

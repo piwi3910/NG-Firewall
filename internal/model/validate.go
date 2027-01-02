@@ -179,10 +179,12 @@ var features = []func(v *checker){
 	(*checker).blockAttackers,
 	(*checker).apps,
 	(*checker).webFilters,
+	(*checker).fileTypes,
 	(*checker).containers,
 	(*checker).kubernetes,
 	(*checker).machines,
 	(*checker).published,
+	(*checker).webInterface,
 	(*checker).assistant,
 	(*checker).webFirewall,
 	(*checker).visitors,
@@ -448,6 +450,12 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		v.addressing(i)
 		if i.Mtu != nil && (*i.Mtu < 1280 || *i.Mtu > 9216) {
 			v.add(p("mtu"), "The MTU must be between 1280 and 9216")
+		}
+		if i.FlowControl != nil && i.Type != api.InterfaceTypeEthernet {
+			v.add(p("flowControl"), "Flow control is negotiated on the cable, so only a physical port has it")
+		}
+		if i.Xdp != nil && i.Type != api.InterfaceTypeEthernet {
+			v.add(p("xdp"), "XDP runs in the driver of a network card, so only a physical port has it")
 		}
 		needParent := i.Type == api.InterfaceTypeVlan || i.Type == api.InterfaceTypePppoe
 		if needParent {

@@ -1,6 +1,7 @@
 // What the pictures show of a firewall in use, because the service that they are
 // taken from has no traffic. The addresses are from networks meant for examples.
 const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
+const offloads = (xdp) => [...["rss", "checksum", "tso", "gro", "udp-gro"].map((name) => ({ name, state: "active" })), { name: "xdp", state: xdp }, { name: "ipsec", state: "unavailable" }, { name: "flow-offload", state: "unavailable" }];
 
 /** What services wrote. */
 const said = [
@@ -216,10 +217,10 @@ export const status = {
     ],
     drives: [{ name: "nvme0n1", kind: "nvme", model: "Example SSD 256GB", serial: "EX256-0001", firmware: "2B1Q", size: 256060514304, readBytesPerSecond: 0, writeBytesPerSecond: 81920, busyPercent: 0.4, health: "good", reasons: [], celsius: 43.9, wearPercent: 3, sparePercent: 100, hours: 4210, starts: 18, writtenBytes: 6.4e12, errors: 0, checked: ago(12) }],
     ports: [
-      { name: "eth0", mac: "02:00:00:00:00:01", up: true, kind: "copper", card: "Intel I226-V", megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 186e6, sendBitsPerSecond: 14e6, receivePacketsPerSecond: 16900, sendPacketsPerSecond: 8200, received: 612e6, sent: 301e6, damaged: 0, missed: 0, dropped: 214, linkLosses: 1 },
-      { name: "eth1", mac: "02:00:00:00:00:02", up: true, kind: "copper", card: "Intel I226-V", megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 14e6, sendBitsPerSecond: 186e6, receivePacketsPerSecond: 8300, sendPacketsPerSecond: 17000, received: 309e6, sent: 618e6, damaged: 3, missed: 0, dropped: 1822, linkLosses: 2 },
-      { name: "eth2", mac: "02:00:00:00:00:03", up: false, kind: "copper", card: "Realtek RTL8125 2.5GbE", vendor: "Realtek", model: "RTL8125 2.5GbE Controller", driver: "r8169", firmware: "rtl8125b-2_0.0.2", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 0, sendBitsPerSecond: 0, receivePacketsPerSecond: 0, sendPacketsPerSecond: 0, received: 0, sent: 0, damaged: 0, missed: 0, dropped: 0, linkLosses: 0 },
-      { name: "eth3", mac: "02:00:00:00:00:04", up: true, kind: "sfp", card: "Intel X710 10GbE SFP+", megabits: 10000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller X710 for 10GbE SFP+", driver: "i40e", firmware: "9.20", slot: "8.0 GT/s x4", slotMax: "8.0 GT/s x8", queues: 4, receiveBitsPerSecond: 2.1e6, sendBitsPerSecond: 1.4e6, receivePacketsPerSecond: 410, sendPacketsPerSecond: 380, received: 18e6, sent: 17e6, damaged: 0, missed: 0, dropped: 12, linkLosses: 0, module: { vendor: "Example Optics", part: "SFP-10G-SR", serial: "EO7731", celsius: 46.2, volts: 3.29, receiveDbm: -2.8, sendDbm: -2.3, receiveLowDbm: -13.9 } },
+      { name: "eth0", mac: "02:00:00:00:00:01", up: true, kind: "copper", card: "Intel I226-V", megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, mtu: 1500, mtuMax: 9216, flowControl: "off", offloads: offloads("available"), receiveBitsPerSecond: 186e6, sendBitsPerSecond: 14e6, receivePacketsPerSecond: 16900, sendPacketsPerSecond: 8200, received: 612e6, sent: 301e6, damaged: 0, missed: 0, dropped: 214, linkLosses: 1 },
+      { name: "eth1", mac: "02:00:00:00:00:02", up: true, kind: "copper", card: "Intel I226-V", megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, mtu: 1500, mtuMax: 9216, flowControl: "off", offloads: offloads("available"), receiveBitsPerSecond: 14e6, sendBitsPerSecond: 186e6, receivePacketsPerSecond: 8300, sendPacketsPerSecond: 17000, received: 309e6, sent: 618e6, damaged: 3, missed: 0, dropped: 1822, linkLosses: 2 },
+      { name: "eth2", mac: "02:00:00:00:00:03", up: false, kind: "copper", card: "Realtek RTL8125 2.5GbE", vendor: "Realtek", model: "RTL8125 2.5GbE Controller", driver: "r8169", firmware: "rtl8125b-2_0.0.2", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, mtu: 1500, mtuMax: 9194, flowControl: "off", offloads: offloads("unavailable"), receiveBitsPerSecond: 0, sendBitsPerSecond: 0, receivePacketsPerSecond: 0, sendPacketsPerSecond: 0, received: 0, sent: 0, damaged: 0, missed: 0, dropped: 0, linkLosses: 0 },
+      { name: "eth3", mac: "02:00:00:00:00:04", up: true, kind: "sfp", card: "Intel X710 10GbE SFP+", megabits: 10000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller X710 for 10GbE SFP+", driver: "i40e", firmware: "9.20", slot: "8.0 GT/s x4", slotMax: "8.0 GT/s x8", queues: 4, mtu: 1500, mtuMax: 9702, flowControl: "off", offloads: offloads("available"), receiveBitsPerSecond: 2.1e6, sendBitsPerSecond: 1.4e6, receivePacketsPerSecond: 410, sendPacketsPerSecond: 380, received: 18e6, sent: 17e6, damaged: 0, missed: 0, dropped: 12, linkLosses: 0, module: { vendor: "Example Optics", part: "SFP-10G-SR", serial: "EO7731", celsius: 46.2, volts: 3.29, receiveDbm: -2.8, sendDbm: -2.3, receiveLowDbm: -13.9 } },
       { name: "wlan0", mac: "02:00:00:00:00:05", up: true, kind: "wifi", card: "MediaTek MT7922 802.11ax", vendor: "MediaTek", model: "MT7922 802.11ax PCI Express Wireless Network Adapter", driver: "mt7921e", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 1, receiveBitsPerSecond: 3.2e6, sendBitsPerSecond: 9.8e6, receivePacketsPerSecond: 620, sendPacketsPerSecond: 1100, received: 8e6, sent: 14e6, damaged: 0, missed: 0, dropped: 31, linkLosses: 1 },
     ],
     processes: [
@@ -785,6 +786,26 @@ export const cast = [
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
 export const inDoc = {
   "threat-center": more,
+  "threat-blocking": {
+    "/status/threats": () => ({
+      active: true, devices: [{ address: "192.168.1.52", destination: "203.0.113.66", list: "attackers", attempts: 4, last: ago(500) }], ports: [{ name: "eth0", early: true }],
+      lists: [], hours: wave(24, 20, 130).map((n, i) => ({ time: ago((23 - i) * 60), packetsIn: Math.round(n), packetsOut: i === 15 ? 4 : 0 })),
+    }),
+    "/status/threat-center/sources": () => [
+      { kind: "addresses", name: "drop", title: "Spamhaus DROP", catalog: "spamhaus-drop", entries: 1580, used: true, updated: ago(200), next: ago(-1240), hits: 1287, unique: 1402, overlap: [{ list: "partners", entries: 178 }] },
+      { kind: "addresses", name: "attackers", title: "DShield", catalog: "dshield", entries: 20, used: true, updated: ago(40), next: ago(-20), hits: 377, unique: 1, overlap: [{ list: "drop", entries: 19 }] },
+      { kind: "addresses", name: "partners", entries: 9312, used: true, updated: ago(35), next: ago(-25), hits: 64, unique: 9120, overlap: [], hints: ["9.9.9.9 is in it, a public DNS server that many devices use"] },
+    ],
+    "/threat-lookup": () => ({
+      value: "198.51.100.23", kind: "address", verdict: "blocked", by: "drop", country: "US", searched: 29,
+      matches: [
+        { kind: "addresses", list: "drop", title: "Spamhaus DROP", entry: "198.51.100.0/24", used: true, action: "block" },
+        { kind: "addresses", list: "partners", entry: "198.51.100.23", since: ago(3 * day), used: true, action: "log" },
+        { kind: "signatures", list: "emerging-threats", title: "emerging-threats", entry: "ET 3CORESec Poor Reputation IP group 12", signature: "2525011", category: "3coresec", used: true, action: "alert" },
+      ],
+      hits: [{ id: "rep-9", time: ago(2), source: "reputation", blocked: true, title: "Address on the list drop", list: "drop", remote: "198.51.100.23", country: "US", outward: false, port: "tcp 23", event: 9 }],
+    }),
+  },
   "intrusion-prevention": { "/status/ips": more["/status/ips"] },
   "virtual-machines": {
     "/status/container-data": () => [
@@ -812,7 +833,7 @@ export const inDoc = {
     ],
   },
   "api-access": {
-    "/status/api": { port: 443, zones: ["lab"], mcp: true, mcpPath: "/mcp", sections: [{ name: "policies", word: "policy" }, { name: "addresses", word: "address" }] },
+    "/status/api": { port: 4443, zones: ["lab"], mcp: true, mcpPath: "/mcp", sections: [{ name: "policies", word: "policy" }, { name: "addresses", word: "address" }] },
     "/users": () => {
       const at = (days) => new Date(Date.now() + days * 864e5).toISOString();
       return [

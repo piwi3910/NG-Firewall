@@ -141,7 +141,11 @@ func Download(ctx context.Context, client *http.Client, f Feed, format api.Addre
 	}
 	urls, parse := f.URLs, f.parse
 	if len(urls) == 0 {
-		urls, parse = []string{a.URL}, firstWord
+		b, _, err := s.ask(ctx, http.MethodGet, a.URL, "", nil)
+		if err != nil {
+			return nil, err
+		}
+		return detect(b)
 	}
 	var out []ipset.Range
 	for _, u := range urls {
