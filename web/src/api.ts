@@ -158,6 +158,21 @@ function useEditWith(apply: (config: Config, change: (config: Config) => void) =
   });
 }
 
+/** Deletes a container or virtual machine from the draft. With erase, its data goes once the commit is confirmed. */
+export function useDeleteWorkload() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ list, name, erase }: { list: "containers" | "virtualMachines"; name: string; erase: boolean }) => {
+      const now = cache.getQueryData<Draft>(["draft"]) ?? (await take(client.GET("/config/draft")));
+      const config = structuredClone(now.config);
+      drop<{ name: string }>(config[list] ?? [], (x) => x.name === name);
+      return take(client.PUT("/config/draft", { body: { revision: now.revision, config, deleteData: [...(now.deleteData ?? []), ...(erase ? [name] : [])] } }));
+    },
+    onSuccess: (draft) => cache.setQueryData(["draft"], draft),
+    onError: () => cache.invalidateQueries({ queryKey: ["draft"] }),
+  });
+}
+
 const sharedName = scope.kind === "shared" ? scope.name : undefined;
 
 /** Gives an entry of the draft another name, also everywhere it is used. */
@@ -211,4 +226,26 @@ export const samePath = (a: string[], b: string[]) => b.every((part, i) => a[i] 
 export function drop<T>(list: T[], is: (x: T) => boolean) {
   const i = list.findIndex(is);
   if (i >= 0) list.splice(i, 1);
+}
+
+/** Sends a large file and tells how far it is, which fetch cannot do. */
+export function send(path: string, file: Blob, progress: (percent: number) => void) {
+  return new Promise<void>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", `${base}${path}`);
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.upload.onprogress = (e) => progress(Math.round((e.loaded / e.total) * 100));
+    x.onerror = () => reject(new ApiError("The upload was interrupted. Check your connection and choose the file again.", 0));
+    x.onload = () => {
+      if (x.status < 300) return resolve();
+      let message = `The firewall answered ${x.status}`;
+      try {
+        message = JSON.parse(x.responseText).message ?? message;
+      } catch {
+        // Not from the firewall itself.
+      }
+      reject(new ApiError(message, x.status));
+    };
+    x.send(file);
+  });
 }

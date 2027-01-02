@@ -153,9 +153,40 @@ export const texts = {
       "Android does not support DHCPv6, so do not use it alone for networks with Android devices.",
   },
   leaseMinutes: { doc: "home-network#fixed-addresses-and-names", text: "How long a client keeps its address, in minutes. The default is 720 (12 hours). Clients renew after half the time. Use a short one, such as 60, for guest networks with many changing devices." },
-  dnsServers: { doc: "home-network#dns", text: "DNS servers that clients get, IPv4 and IPv6. Empty announces this firewall, which DNS filtering and local names need." },
+  dhcpGateway: { doc: "home-network#dhcp-options", text: "Default gateway that clients get (option 3). Empty is the address of this firewall on the interface. Another router has to be in the same subnet, and traffic of the clients to other networks then bypasses the policies of this firewall. `none` sends no gateway, for isolated networks." },
+  dnsServers: { doc: "home-network#dns", text: "DNS servers that clients get, IPv4 and IPv6 (option 6, DHCPv6 option 23). Empty announces this firewall, which DNS filtering and local names need. `firewall` stands for it next to others, and needs `dns` in the management access of the zone." },
+  ntpServers: { doc: "home-network#dhcp-options", text: "NTP servers that clients get (option 42, DHCPv6 options 31 and 56). Empty announces this firewall if the zone has `ntp` in its management access, and nothing otherwise. `firewall` stands for it next to others. Option 42 takes addresses, not names." },
+  dhcpDomain: { doc: "home-network#dhcp-options", text: "Domain that clients append to short names (option 15, DHCPv6 option 24), such as `lab.example.com`. Empty sends the local domain of the DNS settings. Names of DHCP clients stay in the local domain of the firewall." },
   reservations: { doc: "home-network#fixed-addresses-and-names", text: "DHCP reservations: a fixed address for a MAC address. The address may be inside or outside the pool, but has to be in the subnet. Local DNS resolves the name." },
-  options: { doc: "home-network#fixed-addresses-and-names", text: "Additional DHCP options by number, such as 66 (TFTP server) for phones, 42 (NTP server) or 43 (vendor-specific). Values are text, numbers, addresses separated by commas, or bytes such as `01:04:00`. Turn on Always send for clients that do not request the option." },
+  dhcpOptions: { doc: "home-network#dhcp-options", text:
+      "Further options that clients get. Choose a known one by its name or number, or type any other number from 1 to 254. `v6-` and a number, such as `v6-59`, is a DHCPv6 option.\n" +
+      "- TFTP server name (66) takes a name, an address or a URL, which IP phones use for provisioning\n" +
+      "- UniFi Network controller and CAPWAP controllers let access points find their controller\n" +
+      "- Classless static routes (121) get the default gateway added, as clients ignore option 3 next to it\n" +
+      "- `firewall` stands for the address of this firewall in the network, or its time zone\n" +
+      "\n" +
+      "An option without a value is not sent, even if the firewall would do so by itself.",
+  },
+  dhcpDeviceOptions: { doc: "home-network#dhcp-options", text: "Options for this device only. They win over those of the network, such as another default gateway (3), other DNS servers (6) or another boot file (67)." },
+  dhcpCode: { doc: "home-network#dhcp-options", text: "Name of a known option, such as `tftp-server`, or its number, such as `66`. Known options with a DHCPv6 counterpart are sent there too when chosen by name." },
+  dhcpType: { doc: "home-network#dhcp-options", text:
+      "Encoding of the value:\n" +
+      "- Auto: by what the value looks like, so 1.2.3.4 is an address, 300 a number and 01:04 bytes\n" +
+      "- Text, also if it looks like something else\n" +
+      "- Hexadecimal bytes, such as `01:04:c0:a8:01:0a`\n" +
+      "- IP addresses\n" +
+      "- Integer of 8, 16 or 32 bits, unsigned or signed\n" +
+      "- Boolean: `on` or `off`",
+  },
+  dhcpAlways: { doc: "home-network#dhcp-options", text: "Sends the option even if the client does not request it in its parameter request list (option 55). Some phones and access points need this." },
+  bootServer: { doc: "home-network#network-boot", text: "TFTP server with the boot files (next-server). Empty is this firewall, which serves the files under Boot files on this page." },
+  bootBios: { doc: "home-network#network-boot", text: "File for PXE clients with a legacy BIOS (architecture 0), such as `undionly.kpxe` or `pxelinux.0`." },
+  bootUefi: { doc: "home-network#network-boot", text: "File for PXE clients with x86-64 UEFI (architectures 7 and 9), such as `ipxe.efi` or `grubx64.efi`." },
+  bootArm: { doc: "home-network#network-boot", text: "File for PXE clients with ARM64 UEFI (architecture 11), such as `ipxe-arm64.efi`." },
+  bootHttp: { doc: "home-network#network-boot", text: "URL for clients with UEFI HTTP boot (architecture 16), which load the file over HTTP instead of TFTP. This firewall has no HTTP server for boot files, so name another one." },
+  bootHttpArm: { doc: "home-network#network-boot", text: "URL for clients with ARM64 UEFI HTTP boot (architecture 19)." },
+  bootIpxe: { doc: "home-network#network-boot", text: "Script for clients that already run iPXE, as a file on the TFTP server or a URL, such as `http://192.168.1.10/menu.ipxe`. Without one, they get no file, so that iPXE does not load itself in a loop." },
+  bootFiles: { doc: "home-network#network-boot", text: "Files of the built-in TFTP server. It is read-only and answers only on interfaces whose DHCP server sends clients to this firewall. TFTP has no encryption and no sign-in, so do not store secrets in these files. Up to 256 MB per file and 1 GB in total. In a cluster, upload them to both members." },
   dhcpRelay: { doc: "home-network#a-dhcp-server-somewhere-else", text: "DHCP relay: forwards requests of clients to a DHCP server in another network. Do not use it on an interface with a DHCP server of this firewall." },
   interface3: { doc: "home-network#a-dhcp-server-somewhere-else", text: "Interface whose clients need addresses. Its own address tells the DHCP server which scope to use (giaddr)." },
   servers: { doc: "home-network#a-dhcp-server-somewhere-else", text: "IP addresses of the DHCP servers. IPv4 addresses are used for DHCPv4, IPv6 addresses for DHCPv6. With several, each gets the request." },

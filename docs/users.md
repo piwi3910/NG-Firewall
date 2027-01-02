@@ -72,7 +72,8 @@ in through a service you add under Authentication:
   the Authentication page shows.
 - **LDAP and Active Directory.** `ldaps://`, or `ldap://` which switches to TLS.
   A connection without TLS is refused.
-- **RADIUS.** The server must send a Message-Authenticator, because answers
+- **RADIUS.** Add the server under [Remote RADIUS servers](wifi-accounts.md#a-remote-radius-server)
+  first. The server must send a Message-Authenticator, because answers
   without one can be forged (CVE-2024-3596).
 
 Somebody from outside can sign in when the configuration has a user for them

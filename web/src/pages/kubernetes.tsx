@@ -1,6 +1,7 @@
 import { Trash2, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { client, take, useAction, useDraft, useRights } from "../api";
+import { Along } from "../collection";
 import { type Field, Input, type Item } from "../form";
 import { making } from "../making";
 import { certificates, ports } from "../objects";
@@ -229,7 +230,8 @@ export function KubernetesFile() {
   const draft = useDraft();
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
-  const remove = useAction((name: string) => take(client.DELETE("/installed-apps/{name}", { params: { path: { name } } })));
+  const [erase, setErase] = useState(true);
+  const remove = useAction((name: string) => take(client.DELETE("/installed-apps/{name}", { params: { path: { name }, query: { deleteData: erase } } })));
   const made = new Map<string, { kind: string; chart?: string; containers: string[] }>();
   for (const c of draft.data?.config.containers ?? []) {
     const m = madeBy.exec(c.description ?? "");
@@ -255,6 +257,7 @@ export function KubernetesFile() {
                   label={`Remove ${n}`}
                   onClick={() => {
                     remove.reset();
+                    setErase(true);
                     setAsked(n);
                   }}
                 >
@@ -270,10 +273,10 @@ export function KubernetesFile() {
         <Dialog title={`Remove ${asked}`} onClose={() => setAsked(null)}>
           <div className="space-y-4 text-sm">
             {remove.error && <Notice tone="bad">{remove.error.message}</Notice>}
-            <p>Its pods, policies and virtual IPs are removed on commit. Its volumes stay until you delete them.</p>
+            <Along name={asked} installed erase={erase} onErase={setErase} />
             <div className="flex justify-end gap-2 border-t border-line pt-4">
               <Button onClick={() => setAsked(null)}>Cancel</Button>
-              <Button look="main" disabled={remove.isPending} onClick={() => remove.mutate(asked, { onSuccess: () => setAsked(null) })}>
+              <Button look="danger" disabled={remove.isPending} onClick={() => remove.mutate(asked, { onSuccess: () => setAsked(null) })}>
                 Remove
               </Button>
             </div>

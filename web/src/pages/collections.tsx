@@ -22,6 +22,9 @@ import { live as onFirewall } from "../scope";
 import { isVpn, moveToZone, pageOfTunnel } from "../tunnels";
 import type { About } from "../help";
 import { texts } from "../texts/collections";
+import { BootFiles, bootFields, optionsField, orThisFirewall } from "../dhcp";
+import { texts as sqmTexts } from "../texts/sqm";
+import { saveSqm, sqmOf, sqmProblem, withoutSqm } from "../sqm";
 
 /** Controllers of which the firewall only reads. */
 const readOnlyMakers = ["snmp", "aruba", "ruckus"];
@@ -126,12 +129,14 @@ export function Interfaces() {
   const evpn = (i: Item) => i.type === "vxlan" && Boolean(i["tunnel.evpn"] ?? (i.tunnel as Item | undefined)?.evpn);
   const dialsUp = is("pppoe", "mobile", ...carried);
   const hasIpv6 = (i: Item) => !is("mobile", ...carried, "tailscale", "cloudflared")(i);
+  const joins = is("tailscale", "cloudflared");
+  // Like Unaddressed in internal/model/ipmode.go, which says what can be shaped.
+  const addressed = (i: Item) => !joins(i) && (dialsUp(i) || (i.mode ?? "none") !== "none" || !["off", "link-local"].includes(ipv6Mode(i)));
   const socket = (i: Item) => {
     const s = live.data?.find((x) => x.name === i.name);
     return s?.kind && { kind: s.kind, up: s.up };
   };
   const onVpnPage = is("wireguard", "ipsec", "openvpn");
-  const joins = is("tailscale", "cloudflared");
   const inZone = is(...tunnels, "tailscale", "cloudflared");
   return (
     <CollectionPage
@@ -142,15 +147,19 @@ export function Interfaces() {
       known={(i) => cardOf(i.name)}
       fresh={() => ({ name: "", type: "vlan", mode: "static", ipv6Mode: "link-local" })}
       convert={{
-        in: (i, c) => ({ ...i, zone: c.zones.find((z) => z.interfaces.includes(String(i.name)))?.name ?? "" }),
+        in: (i, c) => ({ ...i, ...sqmOf(c, String(i.name)), zone: c.zones.find((z) => z.interfaces.includes(String(i.name)))?.name ?? "" }),
         out: ({ zone: _, ...i }) => ({
-          ...i,
+          ...withoutSqm(i),
           ...(i.type === "tailscale" ? { mode: "none" } : i.type === "cloudflared" ? { mode: "static" } : {}),
           tailscale: i.type === "tailscale" ? (i.tailscale ?? {}) : undefined,
           cloudflared: i.type === "cloudflared" ? (i.cloudflared ?? {}) : undefined,
         }),
       }}
-      also={(c, i) => inZone(i) && moveToZone(c, String(i.name), i.zone)}
+      also={(c, i) => {
+        if (inZone(i)) moveToZone(c, String(i.name), i.zone);
+        saveSqm(c, i);
+      }}
+      problem={sqmProblem}
       note={(i) =>
         isVpn(i as Config["interfaces"][number]) && (
           <p className="text-sm text-soft">
@@ -338,6 +347,10 @@ export function Interfaces() {
         { key: "mtu", label: "MTU", help: texts.mtu, type: "number", placeholder: "Automatic", more: true, show: (i) => !joins(i) },
         { key: "anySource", label: "Disable reverse path filtering (asymmetric routing)", type: "check", more: true, help: texts.anySource },
         { key: "lldp", label: "LLDP", type: "check", show: is("ethernet"), help: texts.lldp },
+        { key: "sqm", label: "Bufferbloat control (SQM)", type: "check", show: addressed, help: sqmTexts.sqm },
+        { key: "sqmDownload", label: "SQM download rate (Mbit/s)", type: "number", show: (i) => addressed(i) && !!i.sqm, help: sqmTexts.download },
+        { key: "sqmUpload", label: "SQM upload rate (Mbit/s)", type: "number", show: (i) => addressed(i) && !!i.sqm, help: sqmTexts.upload },
+        { key: "sqmOverhead", label: "SQM per-packet overhead (bytes)", type: "number", placeholder: "44", show: (i) => addressed(i) && !!i.sqm, help: sqmTexts.overhead },
         disabledField,
       ]}
     >
@@ -720,11 +733,15 @@ export function Dhcp() {
           help: texts.ipv6,
         },
         { key: "leaseMinutes", label: "Lease time (minutes)", help: texts.leaseMinutes, type: "number", placeholder: "720" },
-        { key: "dnsServers", label: "DNS servers", type: "list", options: fixedObjects, help: texts.dnsServers },
+        { key: "gateway", label: "Default gateway", options: making((c) => [{ value: "none", label: "none  No default gateway" }, ...fixedObjects(c)], ...fixedObjects.makes!), net: { from: ofInterface, only: "ipv4" }, placeholder: "This firewall", help: texts.dhcpGateway },
+        { key: "dnsServers", label: "DNS servers", type: "list", options: orThisFirewall, placeholder: "This firewall", help: texts.dnsServers },
+        { key: "ntpServers", label: "NTP servers", type: "list", options: orThisFirewall, net: {}, placeholder: "This firewall, if it is an NTP server here", help: texts.ntpServers },
+        { key: "domain", label: "Domain name", placeholder: "From the DNS settings", help: texts.dhcpDomain },
         {
           key: "reservations",
           label: "Reservations",
           type: "items",
+          dense: true,
           help: texts.reservations,
           fields: [
             { key: "name", label: "Name" },
@@ -741,20 +758,11 @@ export function Dhcp() {
             { key: "address", label: "Address", options: fixedObjects, net: { from: ofInterface, free: true, only: "ipv4" } },
             { key: "hostPart", label: "IPv6 interface ID" },
             offField,
+            optionsField(false),
           ],
         },
-        {
-          key: "options",
-          label: "Custom DHCP options",
-          type: "items",
-          help: texts.options,
-          fields: [
-            { key: "code", label: "Option code" },
-            { key: "value", label: "Value" },
-            { key: "always", label: "Always send (force)", type: "check" },
-            offField,
-          ],
-        },
+        optionsField(true),
+        ...bootFields,
         disabledField,
       ]}
     >
@@ -770,6 +778,7 @@ export function Dhcp() {
           ))}
         </Table>
       </Panel>}
+      {onFirewall && <BootFiles />}
       <CollectionPage
         part
         name="dhcpRelay"

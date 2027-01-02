@@ -467,7 +467,7 @@ func dnsmasq(c model.Config) string {
 	b.WriteString(header)
 	p("bind-dynamic\nno-hosts\nno-resolv\nbogus-priv\ndomain-needed\nstop-dns-rebind\nrebind-localhost-ok\ncache-size=10000")
 	p("interface=lo")
-	dns, guests := AccessPorts(c, api.ZoneAccessDns), model.GuestInterfaces(c)
+	dns := AccessPorts(c, api.ZoneAccessDns)
 	var dhcp []string
 	for _, d := range c.Dhcp {
 		dhcp = append(dhcp, d.Interface)
@@ -520,38 +520,11 @@ func dnsmasq(c model.Config) string {
 		lease := leaseMinutes(d)
 		tag := "if-" + d.Interface
 		p("dhcp-range=set:%s,%s,%s,%s,%dm", tag, d.Start, d.End, netmask(pre), lease)
-		if !hasOption(d, "3") {
-			p("dhcp-option=tag:%s,option:router,%s", tag, pre.Addr())
-		}
-		if l, _ := model.ByFamily(model.List(d.DnsServers)); len(l) > 0 {
-			p("dhcp-option=tag:%s,option:dns-server,%s", tag, strings.Join(l, ","))
-		} else if slices.Contains(dns, d.Interface) {
-			p("dhcp-option=tag:%s,option:dns-server,%s", tag, pre.Addr())
-		} else {
-			p("dhcp-option=tag:%s,option:dns-server", tag)
-		}
-		if slices.Contains(AccessPorts(c, api.ZoneAccessNtp), d.Interface) && !hasOption(d, "42") {
-			p("dhcp-option=tag:%s,option:ntp-server,%s", tag, pre.Addr())
-		}
-		if slices.Contains(model.Ipv6Only(c), d.Interface) && !hasOption(d, "108") {
-			// Devices that can do without IPv4 leave it off for half an hour.
-			p("dhcp-option=tag:%s,108,00:00:07:08", tag)
-		}
-		if u := GuestURL(c); u != "" && slices.Contains(guests, d.Interface) && !hasOption(d, "114") {
-			p("dhcp-option=tag:%s,114,%s/api", tag, u)
-		}
-		if u := ProxyScript(c, d.Interface, pre.Addr()); u != "" && !hasOption(d, "252") {
-			p("dhcp-option=tag:%s,252,%s", tag, u)
-		}
-		for _, o := range model.List(d.Options) {
-			kind := "dhcp-option"
-			if model.Bool(o.Always) {
-				kind = "dhcp-option-force"
-			}
-			p("%s=%s", kind, strings.TrimSuffix(fmt.Sprintf("tag:%s,%s,%s", tag, o.Code, strings.TrimSpace(o.Value)), ","))
-		}
+		b.WriteString(dhcpOptions(c, d, pre, slices.Contains(dns, d.Interface)))
 	}
 	b.WriteString(announcements(c, announce, dns))
+	b.WriteString(deviceOptions(c))
+	b.WriteString(tftp(c))
 	return b.String()
 }
 
@@ -591,6 +564,9 @@ func dhcpHosts(c model.Config) string {
 	for _, d := range c.Dhcp {
 		for _, r := range model.List(d.Reservations) {
 			who := []string{strings.ToLower(strings.ReplaceAll(r.Mac, "-", ":"))}
+			if len(model.List(r.Options)) > 0 {
+				who = append(who, "set:"+deviceTag(d, r))
+			}
 			if r.Address != "" {
 				who = append(who, r.Address)
 			}

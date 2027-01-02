@@ -63,6 +63,7 @@ import { ServerPools } from "./pages/publish";
 import { ReverseProxy } from "./pages/reverseproxy";
 import { Services } from "./pages/services";
 import { useServices } from "./services";
+import { useDhcpOptions } from "./dhcp";
 import { useKnownAddresses } from "./known";
 import { Protocols, Vrfs } from "./pages/routing";
 import { Sdwan } from "./pages/sdwan";
@@ -107,7 +108,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/map", label: "Network map", doc: "devices#see-your-network", icon: MapIcon, page: <NetworkMap />, words: "topology devices clients graphical traffic follow flow" },
   { to: "/log", label: "Log", doc: "monitoring#search-the-log", icon: List, page: <Log />, words: "events traffic logs blocked denied search live" },
   { to: "/reports", label: "Reports", doc: "reports", icon: ChartPie, page: <Reports />, share: true, of: ["reporting"], words: "reporting websites visited sites apps usage users devices statistics analytics top countries suggestions advice csv telemetry insight" },
-  { to: "/internet-lines", label: "Speedtest", doc: "internet-lines", icon: Gauge, page: <InternetLines />, share: true, of: ["internetLines", "shaping"], words: "internet lines traffic shaping line speed busy full calls games qos speed test speedtest bandwidth wan latency ping packet loss outage uptime provider isp bufferbloat history" },
+  { to: "/internet-lines", label: "Speedtest", doc: "internet-lines", icon: Gauge, page: <InternetLines />, share: true, of: ["internetLines"], words: "internet lines line speed speed test speedtest bandwidth wan latency ping packet loss outage uptime provider isp history" },
   { to: "/audit", label: "Audit log", doc: "monitoring#who-changed-what", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
   { to: "/policies", label: "Policies", doc: "policies#policies", icon: Shield, page: <Policies />, share: true, of: ["policies", "standards", "networkTranslations", "nat64"], group: "Policies and objects", words: "send to servers load balancer change the sender source nat way out policy routing pbr schedule dos protection limit each sender nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
   { to: "/rule-sets", label: "Rule sets", doc: "policies#rule-sets", icon: ListChecks, page: <RuleSets />, share: true, of: ["ruleSets"], words: "groups of policies jump chain baseline template" },
@@ -118,7 +119,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/apps", label: "Application control", doc: "apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"], words: "application control layer 7 categories youtube facebook" },
   { to: "/time-ranges", label: "Time ranges", doc: "time-ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "time window maintenance window schedule calendar dates every third friday month school days weekend office hours parental" },
   { to: "/tags", label: "Traffic tags", doc: "tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
-  { to: "/shaping", label: "Traffic shaping", doc: "bandwidth", icon: Gauge, page: <Shaping />, share: true, of: ["bandwidths"], words: "qos quality of service bandwidth limit speed shaper priority dscp device" },
+  { to: "/shaping", label: "Traffic shaping", doc: "bandwidth", icon: Gauge, page: <Shaping />, share: true, of: ["bandwidths", "shaping"], words: "qos quality of service bandwidth limit speed shaper priority dscp device bufferbloat sqm smart queue management aqm cake fq_codel latency under load wan line calls games" },
   { to: "/server-pools", label: "Load balancers", item: "Load balancer", icon: Server, page: <ServerPools />, doc: "load-balancer", share: true, of: ["serverPools"], words: "server pools published services reverse proxy loadbalancer balancing haproxy algorithm round robin least connections health check session persistence sticky cookie drain weight timeout queue website" },
   { to: "/load-balancers", label: "Load balancer status", item: "Load balancer", tab: "Status", icon: ChartNoAxesColumn, page: <LoadBalancerStatus />, doc: "load-balancer#status-of-frontends-backends-and-servers", words: "haproxy stats statistics frontends backends servers up down drain maintenance queue sessions health monitor" },
   { to: "/reverse-proxy", label: "Reverse proxy", doc: "published-services", icon: Globe, page: <ReverseProxy />, share: true, of: ["reverseProxies"], words: "published websites services publish host names virtual host web server haproxy nginx traefik inbound https ssl offloading waf web application firewall load balancer certificate" },
@@ -149,7 +150,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/behaviour", label: "Behaviour analytics", doc: "unusual-behaviour", icon: ScanEye, page: <Behaviour />, share: true, of: ["behaviour"], words: "anomaly detection ueba baseline abnormal new country exfiltration scan compromised camera iot" },
   { to: "/interfaces", label: "Interfaces", doc: "home-network", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix tunnel gre ipip tailscale headscale cloudflare cloudflared link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
   { to: "/switches", label: "Network integrations", doc: "switches", icon: Link2, page: <Switches />, of: ["controllers"], words: "switches and wi-fi wifi switch integration unifi ubiquiti omada tp-link mikrotik routeros openwrt sonic dell snmp meraki cisco zyxel nebula aruba hpe ruckus controller access points ap vlan ports ssid sdn" },
-  { to: "/dhcp", label: "DHCP", doc: "home-network#fixed-addresses-and-names", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"], words: "leases reservations relay address pool" },
+  { to: "/dhcp", label: "DHCP", doc: "home-network#fixed-addresses-and-names", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"], words: "leases reservations relay address pool gateway options 43 66 67 150 pxe netboot network boot tftp boot files ntp domain provisioning phones wins unifi" },
   { to: "/dns", label: "DNS servers", doc: "home-network#dns", item: "DNS", icon: BookA, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns resolver forwarders upstream servers names hosts encrypted dot doh dnssec cache recursive rewrites local domain" },
   { to: "/dns-zones", label: "DNS zones", doc: "dns-filtering#zones-of-your-own", item: "DNS", icon: Globe, page: <DnsZones />, share: true, of: ["dnsFilter"], needs: "modules", words: "authoritative hosted records primary secondary transfer axfr tsig dnssec ds rpz response policy catalog split views trust anchors odoh nexora" },
   { to: "/dynamic-dns", label: "Dynamic DNS", doc: "home-network#a-name-for-your-address", item: "DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns dyndns hostname no-ip duckdns cloudflare dynu" },
@@ -166,7 +167,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/sign-in", label: "Authentication", doc: "users", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google microsoft 365 entra azure two-factor password policy session visitors published zero trust forward authentication portal sso" },
   { to: "/devices", label: "Devices", doc: "devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices", "deviceDetection"], words: "clients mac addresses owners found detected discover inventory unknown new phone printer tv camera" },
   { to: "/guests", label: "Captive portal", doc: "guest-wifi", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"], words: "captive portal vouchers hotspot" },
-  { to: "/radius", label: "802.1X accounts", doc: "wifi-accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
+  { to: "/radius", label: "802.1X accounts", doc: "wifi-accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusServers", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise remote radius server radsec failover aaa nps" },
   { to: "/catalog", label: "App catalogue", doc: "containers#app-catalogue", icon: Store, page: <Catalog />, needs: "modules", group: "Apps and modules", words: "docker containers install unifi os server home assistant virtual machines ubuntu debian fedora almalinux rocky linux" },
   { to: "/containers", label: "Containers", doc: "containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },
   { to: "/kubernetes-clusters", label: "Kubernetes clusters", doc: "kubernetes", icon: ShipWheel, page: <KubernetesClusters />, of: ["kubernetesClusters"], words: "k8s k3s ingress gateway api httproute operator services pods cert-manager node port dynamic" },
@@ -199,14 +200,14 @@ const menu: { to: string; label: string; /** The page of the documentation about
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", allocations: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups", "workloadBackup.destinations": "/workload-backup", reverseProxies: "/reverse-proxy", kubernetesClusters: "/kubernetes-clusters",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", radiusServers: "/radius", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups", "workloadBackup.destinations": "/workload-backup", reverseProxies: "/reverse-proxy", kubernetesClusters: "/kubernetes-clusters",
 };
 
 /** The lists whose entries have a dialog of their own that other dialogs can open, by page. */
 const dialogs: Record<string, string> = {
   ...makers,
   policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/policies", routes: "/routes", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", ptpServers: "/time", "sdwan.sites": "/sdwan", "aiGateway.rules": "/ai-rules", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
-  shaping: "/internet-lines", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", virtualMachines: "/virtual-machines", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", portalApps: "/ssl-vpn", controllers: "/switches", backups: "/backups", "workloadBackup.schedules": "/workload-backup",
+  shaping: "/shaping", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", virtualMachines: "/virtual-machines", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", portalApps: "/ssl-vpn", controllers: "/switches", backups: "/backups", "workloadBackup.schedules": "/workload-backup",
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */
 const settingsOn: Record<string, string> = { system: "/dns", cluster: "/cluster", central: "/central", ups: "/ups" };
@@ -263,6 +264,7 @@ function Shell({ user }: { user: string }) {
   const cache = useQueryClient();
   // The menus of all pages show these.
   useServices();
+  useDhcpOptions();
   useKnownAddresses();
   const status = useStatus();
   const { look, operate, manage } = useRights();
