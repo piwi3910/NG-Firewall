@@ -473,6 +473,7 @@ const (
 	AlertKindSignIn              AlertKind = "sign-in"
 	AlertKindSignatures          AlertKind = "signatures"
 	AlertKindSshHostKey          AlertKind = "ssh-host-key"
+	AlertKindSshRequest          AlertKind = "ssh-request"
 	AlertKindStorage             AlertKind = "storage"
 	AlertKindThreat              AlertKind = "threat"
 	AlertKindTime                AlertKind = "time"
@@ -541,6 +542,8 @@ func (e AlertKind) Valid() bool {
 	case AlertKindSignatures:
 		return true
 	case AlertKindSshHostKey:
+		return true
+	case AlertKindSshRequest:
 		return true
 	case AlertKindStorage:
 		return true
@@ -5605,6 +5608,30 @@ func (e SpeedTestProgressStep) Valid() bool {
 	}
 }
 
+// Defines values for SshRequestKind.
+const (
+	SshRequestKindCommand SshRequestKind = "command"
+	SshRequestKindFiles   SshRequestKind = "files"
+	SshRequestKindShell   SshRequestKind = "shell"
+	SshRequestKindTunnel  SshRequestKind = "tunnel"
+)
+
+// Valid indicates whether the value is a known member of the SshRequestKind enum.
+func (e SshRequestKind) Valid() bool {
+	switch e {
+	case SshRequestKindCommand:
+		return true
+	case SshRequestKindFiles:
+		return true
+	case SshRequestKindShell:
+		return true
+	case SshRequestKindTunnel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SshSessionKind.
 const (
 	SshSessionKindCommand SshSessionKind = "command"
@@ -7831,7 +7858,7 @@ type AlertEventImportance string
 // intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
 // the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
 // central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
-// a server behind the SSH bastion with another key, backup is a copy of the configuration that
+// a server behind the SSH bastion with another key, ssh-request is a user who waits for approval of an SSH session, backup is a copy of the configuration that
 // could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
 // that failed or works again, or a restore that ended, device is one that was never seen before, if device
 // detection reports them, line is an internet line that does not work or is slower than promised,
@@ -8382,7 +8409,9 @@ type Bastion struct {
 
 // BastionStatus defines model for BastionStatus.
 type BastionStatus struct {
-	Enabled bool `json:"enabled"`
+	// Authority Public key of the certificate authority of the bastion, for TrustedUserCAKeys on servers that accept its certificates
+	Authority *string `json:"authority,omitempty"`
+	Enabled   bool    `json:"enabled"`
 
 	// Fingerprint What users see when they connect to the bastion for the first time
 	Fingerprint *string `json:"fingerprint,omitempty"`
@@ -8392,6 +8421,9 @@ type BastionStatus struct {
 
 	// PublicKey Key of the bastion. Put it in ~/.ssh/authorized_keys on servers without a password here
 	PublicKey *string `json:"publicKey,omitempty"`
+
+	// Requests Users who wait for approval, the oldest first
+	Requests *[]SshRequest `json:"requests,omitempty"`
 
 	// Running The service answers
 	Running  bool         `json:"running"`
@@ -16649,6 +16681,16 @@ type SpeedTestProgress struct {
 // SpeedTestProgressStep defines model for SpeedTestProgress.Step.
 type SpeedTestProgressStep string
 
+// SshDecision defines model for SshDecision.
+type SshDecision struct {
+	// Approve False denies the request
+	Approve bool `json:"approve"`
+
+	// Minutes How long the user may use the server without asking again. Sessions end with that time. Empty
+	// approves this one session, for as long as it takes
+	Minutes *int `json:"minutes,omitempty"`
+}
+
 // SshHostKey defines model for SshHostKey.
 type SshHostKey struct {
 	Address     string `json:"address"`
@@ -16690,16 +16732,42 @@ type SshRecording struct {
 	User    string    `json:"user"`
 }
 
+// SshRequest defines model for SshRequest.
+type SshRequest struct {
+	// Address Where the user is
+	Address string         `json:"address"`
+	Asked   time.Time      `json:"asked"`
+	Command *string        `json:"command,omitempty"`
+	Id      string         `json:"id"`
+	Kind    SshRequestKind `json:"kind"`
+	Server  string         `json:"server"`
+	User    string         `json:"user"`
+}
+
+// SshRequestKind defines model for SshRequest.Kind.
+type SshRequestKind string
+
 // SshServer defines model for SshServer.
 type SshServer struct {
 	// Address Host name or IP address
 	Address string `json:"address"`
+
+	// Approval An administrator has to approve each session before it starts
+	Approval *bool `json:"approval,omitempty"`
+
+	// Certificate Sign in to the server with an SSH certificate that is made for each connection, ends after a few
+	// minutes and names the user. The server has to trust the certificate authority of the bastion
+	// (TrustedUserCAKeys). Instead of a password or the key of the bastion
+	Certificate *bool `json:"certificate,omitempty"`
 
 	// Description Free text. Users see it when they choose a server
 	Description *string `json:"description,omitempty"`
 
 	// Disabled Refuse connections to this server
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Time ranges in which users may use this server, one of them. Open sessions end with it. Empty means always
+	During *[]string `json:"during,omitempty"`
 
 	// HostKey Public key of the server. Empty means the one it shows at the first connection, which is then remembered
 	HostKey *string `json:"hostKey,omitempty"`
@@ -16737,14 +16805,20 @@ type SshServer struct {
 // SshSession defines model for SshSession.
 type SshSession struct {
 	// Address Where the user is
-	Address  string         `json:"address"`
-	Command  *string        `json:"command,omitempty"`
-	Id       string         `json:"id"`
-	Kind     SshSessionKind `json:"kind"`
-	Recorded bool           `json:"recorded"`
-	Server   string         `json:"server"`
-	Started  time.Time      `json:"started"`
-	User     string         `json:"user"`
+	Address string         `json:"address"`
+	Command *string        `json:"command,omitempty"`
+	Id      string         `json:"id"`
+	Kind    SshSessionKind `json:"kind"`
+
+	// Portal In a browser on the SSL VPN portal
+	Portal   *bool     `json:"portal,omitempty"`
+	Recorded bool      `json:"recorded"`
+	Server   string    `json:"server"`
+	Started  time.Time `json:"started"`
+
+	// Until When the approved time ends, if an administrator limited it
+	Until *time.Time `json:"until,omitempty"`
+	User  string     `json:"user"`
 }
 
 // SshSessionKind defines model for SshSession.Kind.
@@ -19296,6 +19370,12 @@ type GetAiUsageParams struct {
 	Range *HistoryRange `form:"range,omitempty" json:"range,omitempty"`
 }
 
+// GetSshRecordingParams defines parameters for GetSshRecording.
+type GetSshRecordingParams struct {
+	// Follow Go on with what appears on the screen until the session ends
+	Follow *bool `form:"follow,omitempty" json:"follow,omitempty"`
+}
+
 // UnblockSenderParams defines parameters for UnblockSender.
 type UnblockSenderParams struct {
 	// Address Its address, or the network in the list
@@ -19707,6 +19787,9 @@ type CreateSessionJSONRequestBody = Credentials
 
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
+
+// DecideSshRequestJSONRequestBody defines body for DecideSshRequest for application/json ContentType.
+type DecideSshRequestJSONRequestBody = SshDecision
 
 // BlockSenderJSONRequestBody defines body for BlockSender for application/json ContentType.
 type BlockSenderJSONRequestBody = QuarantineRequest
@@ -20990,7 +21073,25 @@ type ClientInterface interface {
 	// For administrators. The file is an asciicast, which asciinema and other players show.
 	//
 	// Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
-	GetSshRecording(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetSshRecording(ctx context.Context, id string, params *GetSshRecordingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideSshRequestWithBody Approve or deny an SSH session
+	//
+	// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+	DecideSshRequestWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideSshRequest Approve or deny an SSH session
+	//
+	// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+	DecideSshRequest(ctx context.Context, id string, body DecideSshRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EndSshSession End an SSH session
 	//
@@ -24670,8 +24771,46 @@ func (c *Client) GetSshRecordings(ctx context.Context, reqEditors ...RequestEdit
 // For administrators. The file is an asciicast, which asciinema and other players show.
 //
 // Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
-func (c *Client) GetSshRecording(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetSshRecordingRequest(c.Server, id)
+func (c *Client) GetSshRecording(ctx context.Context, id string, params *GetSshRecordingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSshRecordingRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideSshRequestWithBody Approve or deny an SSH session
+//
+// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+func (c *Client) DecideSshRequestWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideSshRequestRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideSshRequest Approve or deny an SSH session
+//
+// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+func (c *Client) DecideSshRequest(ctx context.Context, id string, body DecideSshRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideSshRequestRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -31509,7 +31648,7 @@ func NewGetSshRecordingsRequest(server string) (*http.Request, error) {
 }
 
 // NewGetSshRecordingRequest constructs an http.Request for the GetSshRecording method
-func NewGetSshRecordingRequest(server string, id string) (*http.Request, error) {
+func NewGetSshRecordingRequest(server string, id string, params *GetSshRecordingParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -31534,10 +31673,84 @@ func NewGetSshRecordingRequest(server string, id string) (*http.Request, error) 
 		return nil, err
 	}
 
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Follow != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "follow", *params.Follow, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewDecideSshRequestRequest calls the generic DecideSshRequest builder with application/json body
+func NewDecideSshRequestRequest(server string, id string, body DecideSshRequestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideSshRequestRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewDecideSshRequestRequestWithBody constructs an http.Request for the DecideSshRequest method, with any body, and a specified content type
+func NewDecideSshRequestRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/bastion/requests/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -37495,7 +37708,25 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
-	GetSshRecordingWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetSshRecordingResponse, error)
+	GetSshRecordingWithResponse(ctx context.Context, id string, params *GetSshRecordingParams, reqEditors ...RequestEditorFn) (*GetSshRecordingResponse, error)
+
+	// DecideSshRequestWithBodyWithResponse Approve or deny an SSH session
+	//
+	// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+	DecideSshRequestWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideSshRequestResponse, error)
+
+	// DecideSshRequestWithResponse Approve or deny an SSH session
+	//
+	// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+	DecideSshRequestWithResponse(ctx context.Context, id string, body DecideSshRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideSshRequestResponse, error)
 
 	// EndSshSessionWithResponse End an SSH session
 	//
@@ -43990,6 +44221,47 @@ func (r GetSshRecordingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetSshRecordingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideSshRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DecideSshRequestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideSshRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideSshRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideSshRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideSshRequestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -51923,12 +52195,42 @@ func (c *ClientWithResponses) GetSshRecordingsWithResponse(ctx context.Context, 
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
-func (c *ClientWithResponses) GetSshRecordingWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetSshRecordingResponse, error) {
-	rsp, err := c.GetSshRecording(ctx, id, reqEditors...)
+func (c *ClientWithResponses) GetSshRecordingWithResponse(ctx context.Context, id string, params *GetSshRecordingParams, reqEditors ...RequestEditorFn) (*GetSshRecordingResponse, error) {
+	rsp, err := c.GetSshRecording(ctx, id, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseGetSshRecordingResponse(rsp)
+}
+
+// DecideSshRequestWithBodyWithResponse Approve or deny an SSH session
+//
+// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+func (c *ClientWithResponses) DecideSshRequestWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideSshRequestResponse, error) {
+	rsp, err := c.DecideSshRequestWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideSshRequestResponse(rsp)
+}
+
+// DecideSshRequestWithResponse Approve or deny an SSH session
+//
+// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+func (c *ClientWithResponses) DecideSshRequestWithResponse(ctx context.Context, id string, body DecideSshRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideSshRequestResponse, error) {
+	rsp, err := c.DecideSshRequest(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideSshRequestResponse(rsp)
 }
 
 // EndSshSessionWithResponse End an SSH session
@@ -57706,6 +58008,35 @@ func ParseGetSshRecordingResponse(rsp *http.Response) (*GetSshRecordingResponse,
 	return response, nil
 }
 
+// ParseDecideSshRequestResponse parses an HTTP response from a DecideSshRequestWithResponse call
+func ParseDecideSshRequestResponse(rsp *http.Response) (*DecideSshRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideSshRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseEndSshSessionResponse parses an HTTP response from a EndSshSessionWithResponse call
 func ParseEndSshSessionResponse(rsp *http.Response) (*EndSshSessionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -62009,7 +62340,10 @@ type ServerInterface interface {
 	GetSshRecordings(w http.ResponseWriter, r *http.Request)
 	// GetSshRecording Download an SSH recording
 	// (GET /status/bastion/recordings/{id})
-	GetSshRecording(w http.ResponseWriter, r *http.Request, id string)
+	GetSshRecording(w http.ResponseWriter, r *http.Request, id string, params GetSshRecordingParams)
+	// DecideSshRequest Approve or deny an SSH session
+	// (PUT /status/bastion/requests/{id})
+	DecideSshRequest(w http.ResponseWriter, r *http.Request, id string)
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(w http.ResponseWriter, r *http.Request, id string)
@@ -64914,8 +65248,50 @@ func (siw *ServerInterfaceWrapper) GetSshRecording(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSshRecordingParams
+
+	// ------------- Optional query parameter "follow" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "follow", r.URL.Query(), &params.Follow, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "follow"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "follow", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetSshRecording(w, r, id)
+		siw.Handler.GetSshRecording(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideSshRequest operation middleware
+func (siw *ServerInterfaceWrapper) DecideSshRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideSshRequest(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -67859,6 +68235,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/cluster/members/{name}/standby", wrapper.SetStandby)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion", wrapper.GetBastionStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/sessions/{id}", wrapper.EndSshSession)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/status/bastion/requests/{id}", wrapper.DecideSshRequest)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/host-keys/{name}", wrapper.ForgetSshHostKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings", wrapper.GetSshRecordings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings/{id}", wrapper.GetSshRecording)
@@ -72410,7 +72787,8 @@ func (response GetSshRecordingsdefaultJSONResponse) VisitGetSshRecordingsRespons
 }
 
 type GetSshRecordingRequestObject struct {
-	Id string `json:"id"`
+	Id     string `json:"id"`
+	Params GetSshRecordingParams
 }
 
 type GetSshRecordingResponseObject interface {
@@ -72443,6 +72821,40 @@ type GetSshRecordingdefaultJSONResponse struct {
 }
 
 func (response GetSshRecordingdefaultJSONResponse) VisitGetSshRecordingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideSshRequestRequestObject struct {
+	Id   string `json:"id"`
+	Body *DecideSshRequestJSONRequestBody
+}
+
+type DecideSshRequestResponseObject interface {
+	VisitDecideSshRequestResponse(w http.ResponseWriter) error
+}
+
+type DecideSshRequest204Response struct {
+}
+
+func (response DecideSshRequest204Response) VisitDecideSshRequestResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DecideSshRequestdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DecideSshRequestdefaultJSONResponse) VisitDecideSshRequestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -77419,6 +77831,9 @@ type StrictServerInterface interface {
 	// GetSshRecording Download an SSH recording
 	// (GET /status/bastion/recordings/{id})
 	GetSshRecording(ctx context.Context, request GetSshRecordingRequestObject) (GetSshRecordingResponseObject, error)
+	// DecideSshRequest Approve or deny an SSH session
+	// (PUT /status/bastion/requests/{id})
+	DecideSshRequest(ctx context.Context, request DecideSshRequestRequestObject) (DecideSshRequestResponseObject, error)
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(ctx context.Context, request EndSshSessionRequestObject) (EndSshSessionResponseObject, error)
@@ -80903,10 +81318,11 @@ func (sh *strictHandler) GetSshRecordings(w http.ResponseWriter, r *http.Request
 }
 
 // GetSshRecording operation middleware
-func (sh *strictHandler) GetSshRecording(w http.ResponseWriter, r *http.Request, id string) {
+func (sh *strictHandler) GetSshRecording(w http.ResponseWriter, r *http.Request, id string, params GetSshRecordingParams) {
 	var request GetSshRecordingRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetSshRecording(ctx, request.(GetSshRecordingRequestObject))
@@ -80921,6 +81337,39 @@ func (sh *strictHandler) GetSshRecording(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSshRecordingResponseObject); ok {
 		if err := validResponse.VisitGetSshRecordingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideSshRequest operation middleware
+func (sh *strictHandler) DecideSshRequest(w http.ResponseWriter, r *http.Request, id string) {
+	var request DecideSshRequestRequestObject
+
+	request.Id = id
+
+	var body DecideSshRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideSshRequest(ctx, request.(DecideSshRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideSshRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideSshRequestResponseObject); ok {
+		if err := validResponse.VisitDecideSshRequestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
