@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -211,7 +212,7 @@ func (l layout) mountData() (dir string, unmount func() error, err error) {
 }
 
 // makeCopy fills the partition of a system with a copy of the running one.
-func (r root) makeCopy(system string) (err error) {
+func (r root) makeCopy(system string, progress func(int)) (err error) {
 	target := r.Systems[system]
 	device, err := target.device()
 	if err != nil {
@@ -226,11 +227,12 @@ func (r root) makeCopy(system string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, unmount()) }()
-	return fill(device, "ngfw-"+system, target.FS, from, nil)
+	return fill(device, "ngfw-"+system, target.FS, from, progress, nil)
 }
 
 // fill formats a device and copies files to it. Then change can change them.
-func fill(device, label, fs, from string, change func(dir string) error) (err error) {
+// progress and change can be nil.
+func fill(device, label, fs, from string, progress func(int), change func(dir string) error) (err error) {
 	if _, err := run("mkfs.ext4", "-q", "-F", "-L", label, "-U", fs, device); err != nil {
 		return err
 	}
@@ -239,7 +241,13 @@ func fill(device, label, fs, from string, change func(dir string) error) (err er
 		return err
 	}
 	defer func() { err = errors.Join(err, unmount()) }()
-	if err := copyTree(from, to); err != nil {
+	stop := func() {}
+	if progress != nil {
+		stop = watchFill(from, to, progress)
+	}
+	err = copyTree(from, to)
+	stop()
+	if err != nil {
 		return err
 	}
 	if err := watchdog.Rest(to); err != nil {
@@ -249,6 +257,53 @@ func fill(device, label, fs, from string, change func(dir string) error) (err er
 		return nil
 	}
 	return change(to)
+}
+
+// watchFill tells how full the file system at to is, compared with that at from,
+// until the function that it returns is called.
+func watchFill(from, to string, progress func(int)) (stop func()) {
+	all, err := usedSpace(from)
+	if err != nil || all == 0 {
+		return func() {}
+	}
+	end, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		t := time.NewTicker(time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-end:
+				return
+			case <-t.C:
+				if done, err := usedSpace(to); err == nil {
+					progress(int(min(done*100/all, 100)))
+				}
+			}
+		}
+	}()
+	return func() { close(end); <-ended }
+}
+
+func usedSpace(dir string) (int64, error) {
+	var s unix.Statfs_t
+	if err := unix.Statfs(dir, &s); err != nil {
+		return 0, err
+	}
+	return int64(s.Blocks-s.Bfree) * s.Bsize, nil
+}
+
+// unlike says what differs in directories that do not change while the system
+// runs. Files that changed while they were copied are no fault, but there are none
+// in these.
+func unlike(from, to string, dirs ...string) error {
+	for _, d := range dirs {
+		if out, err := exec.Command("diff", "-rq", "--no-dereference", filepath.Join(from, d), filepath.Join(to, d)).CombinedOutput(); err != nil {
+			first, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+			return fmt.Errorf("the copy is not like the running system: %w: %s", err, first)
+		}
+	}
+	return nil
 }
 
 func bindTemporarily(source string) (dir string, unmount func() error, err error) {

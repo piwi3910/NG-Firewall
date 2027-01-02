@@ -132,15 +132,16 @@ func (s State) save() error { return store.WriteJSON(filepath.Join(Dir, stateFil
 
 // Steps of a job.
 const (
-	StepDownload = "downloading"
-	StepInstall  = "installing"
-	StepRestart  = "restarting"
-	StepBackup   = "backing-up"
-	StepCheck    = "checking"
-	StepCopy     = "copying"
-	StepData     = "moving-data"
-	StepAdd      = "adding"
-	StepRemove   = "removing"
+	StepDownload    = "downloading"
+	StepInstall     = "installing"
+	StepRestart     = "restarting"
+	StepBackup      = "backing-up"
+	StepCheck       = "checking"
+	StepSynchronize = "synchronizing"
+	StepCopy        = "copying"
+	StepData        = "moving-data"
+	StepAdd         = "adding"
+	StepRemove      = "removing"
 )
 
 // Job is work going on, or the error it ended with.

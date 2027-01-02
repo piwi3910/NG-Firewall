@@ -37,6 +37,7 @@ In a system:
   install-module         install the update of a module in the running system
   check-debian           look for newer parts of Debian
   start SYSTEM           restart into another system, on trial
+  synchronize            make the other system a copy of the running one
   mirror [-installing] DRIVE
                          keep everything on this drive too, which is erased
   mirror-finish          go on with that after the restart
@@ -106,6 +107,8 @@ func run(ctx context.Context, command string, args []string) error {
 			return errors.New(usage)
 		}
 		return update.Job{}.Run(func() error { return update.Start(args[0]) })
+	case "synchronize":
+		return update.Job{}.Run(update.Synchronize)
 	case "mirror":
 		installing := fs.Bool("installing", false, "in the installer, where nothing runs yet")
 		_ = fs.Parse(args)

@@ -46,6 +46,7 @@ const steps = {
   installing: "Installing",
   checking: "The new version runs. Checking that everything still works",
   restarting: "Restarting",
+  synchronizing: "Synchronizing the standby partition",
 };
 
 function Offer({ file, from, busy, children }: { file: File; from: string; busy: boolean; children: ReactNode }) {
@@ -134,6 +135,8 @@ export function Updates() {
   const container = useAction((name: string) => take(client.POST("/containers/{name}/update", { params: { path: { name } } })));
   const rest = useAction(() => take(client.POST("/updates/install", { body: { source: "uploaded", complete: true } })));
   const start = useAction((system: string) => take(client.POST("/updates/start", { body: { system } })));
+  const synchronize = useAction(() => take(client.POST("/updates/synchronize")));
+  const [asking, setAsking] = useState(false);
   const [reading, setReading] = useState(false);
   const [percent, setPercent] = useState(0);
   const upload = useAction((f: Blob) => send("/updates/file", f, setPercent));
@@ -172,12 +175,20 @@ export function Updates() {
   }
   const s = live.data;
   const job = s?.job;
-  const busy = (job && !job.error) || upload.isPending || install.isPending || rest.isPending || start.isPending;
+  const busy = (job && !job.error) || upload.isPending || install.isPending || rest.isPending || start.isPending || synchronize.isPending;
   const running = s?.systems.find((x) => x.state === "running" || x.state === "trial");
-  const failed = check.error ?? container.error ?? install.error ?? rest.error ?? start.error ?? upload.error;
+  const failed = check.error ?? container.error ?? install.error ?? rest.error ?? start.error ?? synchronize.error ?? upload.error;
+  const other = running?.name === "a" ? "b" : "a";
+  const standby = s?.systems.find((x) => x.name === other);
+  const canSynchronize = running && standby?.state !== "ready";
   const online = s?.online?.newer ? s.online : undefined;
   const held = s?.held?.newer ? s.held : undefined;
   const uploaded = s?.uploaded?.newer && s.uploaded.version !== online?.version ? s.uploaded : undefined;
+  const synchronizeButton = canSynchronize && (
+    <Button disabled={!manage || !!busy || running.state === "trial"} onClick={() => setAsking(true)}>
+      Synchronize
+    </Button>
+  );
   return (
     <>
       <PageHead title="Updates" about={texts.updates}>
@@ -215,14 +226,14 @@ export function Updates() {
         {job && !job.error && (
           <Notice tone="warn">
             {steps[job.step]}
-            {(job.step === "downloading" || job.step === "installing") && `, ${job.percent} %`}
+            {(job.step === "downloading" || job.step === "installing" || job.step === "synchronizing" || (job.step === "backing-up" && job.percent > 0)) && `, ${job.percent} %`}
             {job.step !== "restarting" && ". Traffic goes on meanwhile."}
             {job.step === "restarting" && ". This page works again in a few minutes."}
           </Notice>
         )}
         {job?.error && (
           <Notice tone="bad">
-            The update was not installed, and nothing changed. {job.error}
+            {job.step === "synchronizing" ? "The standby partition was not synchronized. An incomplete copy is never started." : "The update was not installed, and nothing changed."} {job.error}
           </Notice>
         )}
         {running?.state === "trial" && <Notice tone="warn">Version {running.version} is on trial. It stays once everything that worked before works again.</Notice>}
@@ -286,7 +297,7 @@ export function Updates() {
           </Panel>
         )}
         {s?.supported && (
-          <Panel title="Boot partitions" about={{ doc: "updates#how-an-update-with-a-restart-works", text: "Two system partitions, A and B. The firewall runs from one, and the other holds an earlier version to which it can return.\n- Updates without a restart change the active partition\n- Updates with a restart are installed on the other one, which becomes active\n\nAfter five updates or a week, the running version is copied to the standby partition." }}>
+          <Panel title="Boot partitions" about={texts.partitions}>
             <Table head={["Partition", "Version", "State", "Installed", ""]} empty="Loading…">
               {["a", "b"].map((name) => ({ name, x: s.systems.find((x) => x.name === name) })).map(({ name, x }) => !x ? (
                 <tr key={name}>
@@ -296,22 +307,25 @@ export function Updates() {
                     <Tag>empty</Tag>
                   </Cell>
                   <Cell>—</Cell>
-                  <Cell />
+                  <Cell className="text-right">{name === other && synchronizeButton}</Cell>
                 </tr>
               ) : (
                 <tr key={name}>
                   <Cell>{name.toUpperCase()}</Cell>
                   <Cell className="font-mono text-xs">{x.version}</Cell>
                   <Cell>
-                    <Tag tone={states[x.state].tone}>{states[x.state].label}</Tag>
+                    <Tag tone={states[x.state].tone}>{x.state === "previous" && x.version === running?.version ? "standby" : states[x.state].label}</Tag>
                     {x.reason && x.state === "ready" && <p className="mt-1 text-xs text-soft">Needs a restart: {x.reason}</p>}
                   </Cell>
                   <Cell>{when(x.installed)}</Cell>
                   <Cell className="text-right">
                     {x !== running && (
-                      <Button look={x.state === "ready" && !online && !uploaded ? "main" : "plain"} disabled={!manage || !!busy || running?.state === "trial"} onClick={() => setChosen(x)}>
-                        {x.state === "failed" ? `Try ${name.toUpperCase()} again` : `Switch to ${name.toUpperCase()}`}
-                      </Button>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        {synchronizeButton}
+                        <Button look={x.state === "ready" && !online && !uploaded ? "main" : "plain"} disabled={!manage || !!busy || running?.state === "trial"} onClick={() => setChosen(x)}>
+                          {x.state === "failed" ? `Try ${name.toUpperCase()} again` : `Switch to ${name.toUpperCase()}`}
+                        </Button>
+                      </div>
                     )}
                   </Cell>
                 </tr>
@@ -322,6 +336,29 @@ export function Updates() {
         {settings}
       </div>
       {reading && <ChangelogDialog onClose={() => setReading(false)} />}
+      {asking && running && (
+        <Dialog title={`Synchronize partition ${other.toUpperCase()} with ${running.name.toUpperCase()}?`} onClose={() => setAsking(false)}>
+          <div className="space-y-4 text-sm">
+            <p>
+              Partition {other.toUpperCase()} becomes a copy of version {running.version}, which runs on {running.name.toUpperCase()}. Traffic is not interrupted.
+            </p>
+            {standby && standby.version !== running.version && <p>This deletes version {standby.version} on partition {other.toUpperCase()}. You can no longer switch back to it.</p>}
+            <p>Until the copy is complete, the firewall has no second version to start from.</p>
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setAsking(false)}>Cancel</Button>
+              <Button
+                look="danger"
+                onClick={() => {
+                  synchronize.mutate();
+                  setAsking(false);
+                }}
+              >
+                Synchronize
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       {chosen && (
         <Dialog title={`Switch to partition ${chosen.name.toUpperCase()} with version ${chosen.version}?`} onClose={() => setChosen(null)}>
           <div className="space-y-4 text-sm">

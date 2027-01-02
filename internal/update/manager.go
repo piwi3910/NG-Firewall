@@ -397,6 +397,19 @@ func (m *Manager) busyUnit() bool {
 	return s == "active" || s == "activating" || s == "deactivating"
 }
 
+// job returns how far the work is. Work that was killed cannot say so itself.
+func (m *Manager) job() Job {
+	j := readJob(jobFile)
+	if j.Step == "" || j.Error != "" || j.Step == StepRestart || m.busyUnit() {
+		return j
+	}
+	// It may have ended since the first look.
+	if j = readJob(jobFile); j.Step != "" && j.Error == "" && j.Step != StepRestart {
+		j.Error = "the work was interrupted"
+	}
+	return j
+}
+
 // Busy says whether an update is being downloaded or installed.
 func (m *Manager) Busy() bool { return m.system != "" && m.busy() }
 
@@ -567,17 +580,54 @@ func (m *Manager) Start(name string) error {
 	return m.work("start", name)
 }
 
+// Synchronize makes the other system a copy of the running one.
+func (m *Manager) Synchronize() error {
+	if m.system == "" {
+		return ErrUnsupported
+	}
+	if m.Unconfirmed() {
+		return errors.New("confirm the last commit first. The copy would keep a configuration that may be undone")
+	}
+	if m.busy() {
+		return ErrBusy
+	}
+	s, err := readState()
+	if err != nil {
+		return err
+	}
+	if err := s.maySynchronize(m.system); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.download = nil
+	// The program says so itself only after a moment. Whoever asks before that
+	// must not take it for done.
+	return m.workFrom(Job{Step: StepSynchronize}, "synchronize")
+}
+
 // work runs the program that does the work as a unit of its own. Traffic comes
 // first, so it only gets what is left of the processor and the disk.
-func (m *Manager) work(args ...string) error {
+func (m *Manager) work(args ...string) error { return m.workFrom(Job{}, args...) }
+
+// workFrom does the same, and shows first until the program says how far it is.
+func (m *Manager) workFrom(first Job, args ...string) error {
 	_ = os.Remove(jobFile)
 	_ = os.Remove(drivesFile)
 	if err := os.MkdirAll(filepath.Dir(logFile), 0o750); err != nil {
 		return err
 	}
+	if first.Step != "" {
+		if err := first.save(); err != nil {
+			return err
+		}
+	}
 	_, err := run("systemd-run", append([]string{"--quiet", "--collect", "--unit=" + unit, "--description=Kuvryn Guard update",
 		"-p", "PrivateMounts=yes", "-p", "Nice=10", "-p", "CPUWeight=20", "-p", "IOSchedulingClass=idle",
 		"-p", "StandardOutput=append:" + logFile, "-p", "StandardError=append:" + logFile, Command}, args...)...)
+	if err != nil {
+		_ = os.Remove(jobFile)
+	}
 	return err
 }
 
@@ -664,7 +714,7 @@ func (m *Manager) Status() api.UpdateStatus {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	j := readJob(jobFile)
+	j := m.job()
 	if m.download != nil {
 		j = *m.download
 	}
