@@ -19,7 +19,7 @@ function Models() {
       about="Asks the service in the draft which models it has. That also shows whether its address and key work. Nothing else is sent."
       actions={
         <Button disabled={find.isPending || !data?.config.assistant?.url} onClick={() => find.mutate()}>
-          {find.isPending ? "Asking…" : "Show its models"}
+          {find.isPending ? "Asking…" : "List models"}
         </Button>
       }
     >

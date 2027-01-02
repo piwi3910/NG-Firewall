@@ -220,7 +220,7 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
           </div>
           <div className="flex justify-end">
             <Button look="main" type="submit" disabled={!name || invite.isPending}>
-              Make a code
+              Create code
             </Button>
           </div>
         </form>

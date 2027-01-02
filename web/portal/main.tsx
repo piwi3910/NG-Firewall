@@ -60,7 +60,7 @@ function Warning({ children, again }: { children: ReactNode; again?: () => void 
         <span className="flex-1">{children}</span>
         {again && (
           <button type="button" className="az-btn az-btn--secondary" onClick={again}>
-            Connect again
+            Reconnect
           </button>
         )}
       </div>

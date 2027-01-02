@@ -272,7 +272,7 @@ function Shown({ view, range, search, onFilter, onView, sort, onSort, onRule }: 
             more={
               !!list?.rows.length && (
                 <Button look="quiet" onClick={() => save(`${view.value}-${range}`, list.rows, main)}>
-                  <Download size={14} /> Save as CSV
+                  <Download size={14} /> Export CSV
                 </Button>
               )
             }
@@ -314,7 +314,7 @@ function Shown({ view, range, search, onFilter, onView, sort, onSort, onRule }: 
                     <Cell className="whitespace-nowrap text-xs">{when(r.last)}</Cell>
                     <Cell className="w-0 whitespace-nowrap">
                       {seen && (
-                        <IconButton label={`Make a rule for ${name}`} onClick={() => onRule(seen)}>
+                        <IconButton label={`Create rule for ${name}`} onClick={() => onRule(seen)}>
                           <ShieldPlus size={16} />
                         </IconButton>
                       )}

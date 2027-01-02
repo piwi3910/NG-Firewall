@@ -99,7 +99,7 @@ function Parts({ parts, busy, may, onInstall }: { parts: Part[]; busy: boolean; 
           <tr key={`${p.kind}/${p.name}`}>
             <Cell className="min-w-52">
               <span className="font-medium">{p.title}</span>
-              {p.error ? <p className="mt-1 text-xs text-bad">Looking for something newer did not work: {p.error}</p> : p.checked && <p className="mt-1 text-xs text-soft">Last looked {when(p.checked)}</p>}
+              {p.error ? <p className="mt-1 text-xs text-bad">The check failed: {p.error}</p> : p.checked && <p className="mt-1 text-xs text-soft">Last checked {when(p.checked)}</p>}
             </Cell>
             <Cell className="font-mono text-xs break-all">{short(p, p.version)}</Cell>
             <Cell className="min-w-56">
@@ -208,12 +208,12 @@ export function Updates() {
           <Megaphone size={16} /> What is new
         </Button>
         <Button disabled={!s?.supported || !operate || check.isPending || s.checking} onClick={() => check.mutate()}>
-          <RefreshCw size={16} /> {check.isPending || s?.checking ? "Looking…" : "Look for updates"}
+          <RefreshCw size={16} /> {check.isPending || s?.checking ? "Checking…" : "Check for updates"}
         </Button>
         {/* A central server only passes on small requests. */}
         {scope.kind === "own" && (
           <Button disabled={!s?.supported || !manage || !!busy} onClick={() => input.current?.click()}>
-            <Upload size={16} /> Upload an update
+            <Upload size={16} /> Upload update
           </Button>
         )}
         <input
@@ -302,7 +302,7 @@ export function Updates() {
               <p className="font-mono text-xs break-words">{s.waiting.packages.join(", ")}</p>
               {!busy && !s.systems.some((x) => x.state === "ready") && (
                 <Button disabled={!manage} onClick={() => rest.mutate()}>
-                  Install them
+                  Install
                 </Button>
               )}
             </div>
