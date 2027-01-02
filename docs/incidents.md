@@ -36,10 +36,11 @@ It is on for a new firewall. After an update from an older version, turn it on:
 
 - A baseline needs 6 hours of measurements. After three days the firewall also knows what is usual at
   this time of the day, so a backup every night is no deviation.
-- A deviation counts when it lasts for 3 minutes. Peaks do not.
+- A deviation counts when it lasts for 3 minutes, and one of latency when it lasts for 10. Peaks do not.
 - Log patterns are learned for 24 hours first.
 - `sensitivity` sets how far from usual is too far, as a multiple of the robust standard deviation: `low` is
-  9, `normal` is 6 and `high` is 4.
+  9, `normal` is 6 and `high` is 4. For latency it is half of that, because small deviations that last say more
+  there than large ones that are over soon.
 
 === "Web interface"
 
@@ -137,6 +138,16 @@ sends data to that service.
 
 Names of devices and messages in logs can come from strangers, who could try to give the assistant orders in them. So they go
 along as data, apart from the question, and they never decide what the firewall does.
+
+## Why statistics and not a trained model
+
+We tried two small models for time series of IBM, Granite TinyTimeMixer R2 and TSPulse R1, against the statistics: on 11 days
+of latency of 84 real internet lines with 672 added faults, and on 124 series of web services with known faults. At
+the same number of false alarms the models found as much on calm lines and much less on busy ones, because they look
+back 17 hours and do not know what is usual at this time of the day. So the firewall keeps the statistics, which also need no
+extra package. The same data showed that latency must deviate for 10 minutes rather than 3: 83% instead of 60% of the
+faults were found, with 0.13 instead of 0.32 false alarms for each line and day. The price is that a deviation is known after 10
+minutes, and that a shorter one is not an incident. A line that fails is reported at once, as before.
 
 ## Limits
 

@@ -229,14 +229,36 @@ func TestLatency(t *testing.T) {
 	if len(w.Status().Incidents) != 0 {
 		t.Fatal("a short peak is an incident")
 	}
-	run(10*time.Minute, func(time.Time) float64 { return 60 + rand.Float64()*5 })
+	run(6*time.Minute, func(time.Time) float64 { return 60 })
+	run(10*time.Minute, usual)
+	if len(w.Status().Incidents) != 0 {
+		t.Fatal("latency that lasts for some minutes is an incident")
+	}
+	run(14*time.Minute, func(time.Time) float64 { return 60 + rand.Float64()*5 })
 	i := w.one()
 	if s := i.Signals[0]; s.Kind != "latency" || !s.Active || s.Usual == nil || *s.Usual > 20 || *s.Value < 55 {
 		t.Fatalf("%+v", i)
 	}
-	run(25*time.Minute, usual)
+	run(30*time.Minute, usual)
 	if w.one().State != "resolved" {
 		t.Fatalf("%+v", w.one())
+	}
+}
+
+// Latency that is a little higher for long counts, and less does not.
+func TestSmallDeviation(t *testing.T) {
+	for v, want := range map[float64]bool{13 + 2: false, 13 + 5: true} {
+		d := detector{lines: map[string]*line{}}
+		name := history.Delay + "line"
+		var found int
+		for i := range 200 {
+			s, _ := d.look(start.Add(time.Duration(i)*10*time.Second), map[string]float64{name: v}, width[api.IncidentsSensitivityNormal])
+			found += len(s)
+			d.lines[name].day = usual{middle: 13, spread: .5, known: true}
+		}
+		if found == 1 != want {
+			t.Errorf("latency %v: %d signals", v, found)
+		}
 	}
 }
 
