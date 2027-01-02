@@ -26,7 +26,7 @@ func TestExamplesInTheDocumentation(t *testing.T) {
 	}
 	// Guides offer these instead of what comes before, so they start afresh.
 	instead := []string{"## Internet with a fixed address", "## Change the inside network", "## Put it in one network with a cable", "## Join a Wi-Fi network", "## Both on one card"}
-	whole := []string{"address-plan.md", "home-network.md", "policies.md", "monitoring.md", "published-services.md", "certificates.md", "wifi.md", "watchdog.md"}
+	whole := []string{"address-plan.md", "home-network.md", "policies.md", "monitoring.md", "published-services.md", "load-balancer.md", "certificates.md", "wifi.md", "watchdog.md"}
 	for _, page := range pages {
 		name := filepath.Base(page)
 		t.Run(name, func(t *testing.T) {

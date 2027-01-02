@@ -134,6 +134,12 @@ func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
 				m.counter("ngfw_published_service_connections_total", "Connections to a published service", float64(x.TotalConnections), "service", x.Name)
 				m.counter("ngfw_published_service_received_bytes_total", "Received from visitors", float64(x.BytesIn), "service", x.Name)
 				m.counter("ngfw_published_service_sent_bytes_total", "Sent to visitors", float64(x.BytesOut), "service", x.Name)
+				m.counter("ngfw_published_service_errors_total", "Connections to servers that failed", float64(deref(x.Errors)), "service", x.Name)
+				m.gauge("ngfw_published_service_queue", "Visitors that wait for a free server", float64(deref(x.Queued)), "service", x.Name)
+				for _, v := range x.Servers {
+					up := v.State == api.PublishedServerStatusStateUp || v.State == api.PublishedServerStatusStateUnchecked
+					m.gauge("ngfw_published_server_up", "1 when a server gets traffic", truth(up), "service", x.Name, "server", v.Name)
+				}
 			}
 		}
 	}

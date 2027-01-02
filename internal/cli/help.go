@@ -186,6 +186,7 @@ var operational = []command{
 		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
 		leaf("vpn-certificate", "Certificate that IPsec clients and devices on Wi-Fi with accounts must trust"),
+		leaf("load-balancers", "Live state of the load balancer: its frontends, backends and servers"),
 		leaf("published-services", "Health and traffic of published services and their servers"),
 		leaf("certificates", "Certificates, when they expire, what uses them and what went wrong"),
 		leaf("authorities", "Own authorities in the draft, which devices have to trust"),
@@ -197,7 +198,9 @@ var operational = []command{
 		{word: "dynamic-dns-services", help: "Services for dynamic DNS, or what one of them needs", args: func(c *CLI, _ []string) []Option {
 			return c.refOptions(&schema.Node{Refs: []string{"builtinDynamicDnsServices"}})
 		}},
-		leaf("users", "Users with their role, tokens and last sign-in"),
+		leaf("users", "Users with their role, API keys and last sign-in"),
+		leaf("change-requests", "Changes of the configuration that API keys and users asked for"),
+		leaf("api", "The API and the MCP server"),
 		{word: "devices", help: "Devices on the inside networks, what they are and whose", next: []command{leaf("all", "Also those that are away now")}},
 		{word: "device-traffic", help: "Where the traffic of one device goes now", args: func(*CLI, []string) []Option {
 			return []Option{{"<device>", "Name, IP address or hardware address"}}
@@ -223,6 +226,7 @@ var operational = []command{
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
 	{word: "clear", help: "Reset something", next: clearCommands},
+	{word: "ssh-request", help: "Approve or deny an SSH session that waits for it. See: show bastion", next: requestCommands},
 	{word: "save-recording", help: "Copy the recording of an SSH session to a file", args: func(_ *CLI, ws []string) []Option {
 		return [][]Option{{{"<recording>", "From show recordings"}}, {{"<file>", "New file"}}, nil}[min(len(ws), 2)]
 	}},
@@ -322,9 +326,16 @@ var operational = []command{
 		leaf("disable", "Turn off your second factor"),
 		{word: "reset", help: "Turn off the second factor of a user who lost it", args: (*CLI).userNames},
 	}},
-	{word: "token", help: "API tokens for programs", next: []command{
-		{word: "add", help: "Make a token", args: (*CLI).tokenOptions},
-		{word: "delete", help: "Withdraw a token", args: (*CLI).userNames},
+	{word: "token", help: "API keys for programs and AI agents", next: []command{
+		{word: "add", help: "Make an API key", args: (*CLI).tokenOptions},
+		{word: "change", help: "Change the limits of an API key, or turn it off and on", args: (*CLI).tokenChanges},
+		{word: "rotate", help: "Give an API key a new secret", args: (*CLI).userNames},
+		{word: "delete", help: "Withdraw an API key", args: (*CLI).userNames},
+	}},
+	{word: "change-request", help: "Decide on a change that an API key or user asked for", next: []command{
+		{word: "show", help: "What it changes", args: requestNumber},
+		{word: "apply", help: "Commit it, without the draft", args: requestNumber},
+		{word: "reject", help: "Turn it down, with a reason if you like", args: requestNumber},
 	}},
 	{word: "voucher", help: "Codes that let guests in", next: []command{
 		{word: "add", help: "Make vouchers", args: settingOptions(voucherSettings)},
@@ -337,6 +348,11 @@ var operational = []command{
 	{word: "quarantine", help: "Cut a device off, or let it back", next: []command{
 		{word: "add", help: "Cut a device off now", args: quarantineArgs},
 		{word: "release", help: "Let a device back", args: quarantined},
+	}},
+	{word: "load-balancer", help: "Take a server out of a load balancer, or put it back", next: []command{
+		{word: "on", help: "The server gets traffic again", args: balancedServers},
+		{word: "drain", help: "The server keeps its visitors and gets no new ones", args: balancedServers},
+		{word: "off", help: "The server gets nothing any more", args: balancedServers},
 	}},
 	{word: "block", help: "Block a sender on the internet for a while, at once", args: quarantineArgs},
 	{word: "threat", help: "Always allow or block what a threat is about, at once", next: []command{

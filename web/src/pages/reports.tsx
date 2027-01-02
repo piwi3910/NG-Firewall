@@ -14,6 +14,7 @@ import type { components } from "../schema";
 import { FilterBar } from "../filters";
 import { both, logPage, toggle, word } from "../search";
 import { Button, Cell, Choice, IconButton, Notice, PageHead, Panel, SortHead, Table, Tag, bytes, when } from "../ui";
+import { LoadBalancerReport } from "./loadbalancer";
 import { Section } from "./system";
 import { texts } from "../texts/reports";
 
@@ -108,7 +109,7 @@ export function Reports() {
     });
   const range = ranges.find((r) => r.value === get("range"))?.value ?? "day";
   const search = get("search");
-  const extra = get("view") === "advice" || get("view") === "settings" ? get("view") : "";
+  const extra = ["advice", "settings", "load-balancer"].includes(get("view")) ? get("view") : "";
   const view = views.find((v) => v.value === get("view")) ?? views[0]!;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
@@ -140,11 +141,13 @@ export function Reports() {
         <Select label="Time" className="w-auto!" value={range} onChange={(v) => set({ range: v })} options={ranges} />
       </PageHead>
       <div className="mb-3">
-        <Choice label="Report" value={extra || view.value} options={[...views.map(({ value, label }) => ({ value, label })), { value: "advice", label: "Recommendations" }, { value: "settings", label: "Settings" }]} onChange={(v) => set({ view: v, sort: "" })} />
+        <Choice label="Report" value={extra || view.value} options={[...views.map(({ value, label }) => ({ value, label })), { value: "load-balancer", label: "Load balancer" }, { value: "advice", label: "Recommendations" }, { value: "settings", label: "Settings" }]} onChange={(v) => set({ view: v, sort: "" })} />
       </div>
-      {(!on || extra === "settings") && toggleReports}
+      {((!on && extra !== "load-balancer") || extra === "settings") && toggleReports}
       {extra === "settings" ? (
         <ReportSettings />
+      ) : extra === "load-balancer" ? (
+        <LoadBalancerReport range={range === "quarter" || range === "year" ? "month" : range} />
       ) : extra === "advice" ? (
         <Suggestions range={range} onRule={operate ? setRule : undefined} />
       ) : (

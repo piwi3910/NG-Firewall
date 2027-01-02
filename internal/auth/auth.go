@@ -57,16 +57,24 @@ var (
 	// ErrNoTwoFactor is returned when there is no second factor to change.
 	ErrNoTwoFactor = errors.New("start with a new setup of the second factor")
 	// ErrTokenExists is returned for a token name that is taken.
-	ErrTokenExists = errors.New("there already is a token with this name")
+	ErrTokenExists = errors.New("there already is an API key with this name")
 	// ErrNoToken is returned for a token that does not exist.
 	ErrNoToken = errors.New("there is no such token")
 )
 
 // Caller is someone who signed in.
 type Caller struct {
-	Name     string
-	Rights   model.Rights
-	Token    string // name of the API token, if one was used
+	Name   string
+	Rights model.Rights
+	Token  string // name of the API key, if one was used
+	// Approval says that somebody else has to commit what the key changes.
+	Approval bool
+	// Sections are the parts of the configuration that the key may change. None means all.
+	Sections []string
+	// Ceiling is what the key could do without Approval and Sections.
+	Ceiling model.Rights
+	// OnlyMCP is for a program that signed in with OAuth for the MCP server.
+	OnlyMCP  bool
 	Provider string // outside service, if one was used
 	Expires  time.Time
 	// Account says that the user is in the configuration.
@@ -107,9 +115,9 @@ type Auth struct {
 	failed    map[string]failures
 	trying    map[string]*attempts // by address, like failed
 	setupCode string
-	enrolling map[string]string    // user to new authenticator secret
-	usedStep  map[string]int64     // user to last used code
-	tokenUsed map[string]time.Time // user/token to last use
+	enrolling map[string]string // user to new authenticator secret
+	usedStep  map[string]int64  // user to last used code
+	keys      keys
 	signedIn  map[string]time.Time
 	flows     map[string]flow
 	outside   outside
@@ -174,7 +182,7 @@ func (a *Auth) save() {
 func New(e *engine.Engine) *Auth {
 	return &Auth{
 		engine: e, OnBlocked: func(string) {}, sessions: map[[32]byte]session{}, failed: map[string]failures{}, trying: map[string]*attempts{},
-		enrolling: map[string]string{}, usedStep: map[string]int64{}, tokenUsed: map[string]time.Time{},
+		enrolling: map[string]string{}, usedStep: map[string]int64{}, keys: newKeys(),
 		signedIn: map[string]time.Time{}, flows: map[string]flow{},
 	}
 }
@@ -527,11 +535,13 @@ func (s session) caller(c model.Config) (Caller, bool) {
 	return out, true
 }
 
-// Lookup finds out who sends a session or API token.
+// Lookup finds out who sends a session or API key. It does not look at the limits
+// that Use checks.
 func (a *Auth) Lookup(token string) (Caller, bool) {
 	c := a.engine.View()
-	if strings.HasPrefix(token, tokenPrefix) || strings.HasPrefix(token, oldPrefix) {
-		return a.lookupToken(c, passwd.Digest(token))
+	if isKey(token) {
+		who, _, ok := a.key(c, token)
+		return who, ok
 	}
 	a.mu.Lock()
 	s, ok := a.sessions[sha256.Sum256([]byte(token))]
@@ -540,35 +550,6 @@ func (a *Auth) Lookup(token string) (Caller, bool) {
 		return Caller{}, false
 	}
 	return s.caller(c)
-}
-
-func (a *Auth) lookupToken(c model.Config, digest string) (Caller, bool) {
-	for _, u := range c.Users {
-		if u.Tokens == nil || model.Off(u) {
-			continue
-		}
-		for _, t := range *u.Tokens {
-			if subtle.ConstantTimeCompare([]byte(model.Str(t.Hash)), []byte(digest)) != 1 || model.Bool(t.Disabled) {
-				continue
-			}
-			out := Caller{Name: u.Name, Token: t.Name, Rights: model.UserRights(c, u.Name, model.GroupsOf(c, u.Name))}
-			if s := model.Str(t.Expires); s != "" {
-				end, err := time.Parse(time.RFC3339, s)
-				if err != nil || !time.Now().Before(end) {
-					return Caller{}, false
-				}
-				out.Expires = end
-			}
-			if t.Role != nil {
-				out.Rights &= model.RightsOf(t.Role)
-			}
-			a.mu.Lock()
-			a.tokenUsed[u.Name+"/"+t.Name] = time.Now()
-			a.mu.Unlock()
-			return out, true
-		}
-	}
-	return Caller{}, false
 }
 
 // Close ends a session.
@@ -621,6 +602,7 @@ func (a *Auth) Sweep() {
 	}
 	a.mu.Unlock()
 	a.engine.Identities().Set("sign-in", known)
+	a.sweepKeys(c)
 }
 
 // ---- second factor ----
@@ -696,46 +678,6 @@ func (a *Auth) ResetTwoFactor(name string) error {
 	})
 }
 
-// ---- API tokens ----
-
-// NewToken makes an API token. Only its hash is kept.
-func (a *Auth) NewToken(user, name string, role *api.Role, days int) (token string, expires *time.Time, err error) {
-	token = tokenPrefix + strings.ToLower(rand.Text()+rand.Text())
-	t := api.Token{Name: name, Hash: model.Ptr(passwd.Digest(token)), Role: role}
-	if days > 0 {
-		expires = model.Ptr(time.Now().UTC().AddDate(0, 0, days).Truncate(time.Second))
-		t.Expires = model.Ptr(expires.Format(time.RFC3339))
-	}
-	err = a.engine.EditUser(user, func(u *api.User) error {
-		var list []api.Token
-		if u.Tokens != nil {
-			list = *u.Tokens
-		}
-		if slices.ContainsFunc(list, func(o api.Token) bool { return o.Name == name }) {
-			return ErrTokenExists
-		}
-		list = append(slices.Clone(list), t)
-		u.Tokens = &list
-		return nil
-	})
-	return token, expires, err
-}
-
-// DeleteToken withdraws an API token.
-func (a *Auth) DeleteToken(user, name string) error {
-	return a.engine.EditUser(user, func(u *api.User) error {
-		if u.Tokens == nil {
-			return ErrNoToken
-		}
-		left := slices.DeleteFunc(slices.Clone(*u.Tokens), func(t api.Token) bool { return t.Name == name })
-		if len(left) == len(*u.Tokens) {
-			return ErrNoToken
-		}
-		u.Tokens = &left
-		return nil
-	})
-}
-
 // Status describes the users of the configuration, and those that outside
 // services signed in.
 func (a *Auth) Status() []api.UserStatus {
@@ -760,14 +702,7 @@ func (a *Auth) Status() []api.UserStatus {
 		s := api.UserStatus{Name: u.Name, Groups: groups, Password: model.Ptr(model.Str(u.Password) != ""), TwoFactor: model.Str(u.TwoFactor) != "", Tokens: []api.TokenStatus{}}
 		if u.Tokens != nil {
 			for _, t := range *u.Tokens {
-				ts := api.TokenStatus{Name: t.Name, Role: t.Role}
-				if end, err := time.Parse(time.RFC3339, model.Str(t.Expires)); err == nil {
-					ts.Expires = &end
-				}
-				if used, ok := a.tokenUsed[u.Name+"/"+t.Name]; ok {
-					ts.LastUsed = &used
-				}
-				s.Tokens = append(s.Tokens, ts)
+				s.Tokens = append(s.Tokens, a.keys.status(u, t))
 			}
 		}
 		add(s, model.UserRights(c, u.Name, groups))
@@ -789,10 +724,10 @@ func (a *Auth) Status() []api.UserStatus {
 // HTTPStatus maps the errors of this package to answers of the API.
 func HTTPStatus(err error) (int, bool) {
 	for code, list := range map[int][]error{
-		http.StatusTooManyRequests:     {ErrBlocked},
+		http.StatusTooManyRequests:     {ErrBlocked, ErrRate},
 		http.StatusUnauthorized:        {ErrWrong, ErrCodeNeeded},
-		http.StatusForbidden:           {ErrDisabled, ErrNotAllowed, ErrSetupCode},
-		http.StatusConflict:            {ErrSetupDone, ErrNoTwoFactor, ErrTokenExists},
+		http.StatusForbidden:           {ErrDisabled, ErrNotAllowed, ErrSetupCode, ErrSource},
+		http.StatusConflict:            {ErrSetupDone, ErrNoTwoFactor, ErrTokenExists, ErrNoSecret},
 		http.StatusNotFound:            {ErrNoToken, ErrNoProvider, engine.ErrNoUser},
 		http.StatusServiceUnavailable:  {ErrDirectory},
 		http.StatusUnprocessableEntity: {passwd.ErrLength},

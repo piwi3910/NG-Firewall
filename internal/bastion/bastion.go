@@ -360,6 +360,8 @@ func (s *Service) Report(ctx context.Context) {
 		for id, x := range s.sessions {
 			if why, ok := o.End[id]; ok {
 				go x.end(why)
+			} else if x.Until != nil && time.Now().After(*x.Until) {
+				go x.end("The time that was approved is over")
 			} else if limit > 0 && time.Since(time.Unix(0, x.used.Load())) > limit {
 				go x.end("Nothing happened for a while, so the session was ended")
 			}
@@ -400,6 +402,18 @@ func Dial(ctx context.Context, address string, own func(netip.Addr) bool) (net.C
 	return d.DialContext(ctx, "tcp", address)
 }
 
+func certified(key ssh.Signer, certificate []byte) (ssh.Signer, error) {
+	k, err := ssh.ParsePublicKey(certificate)
+	if err != nil {
+		return nil, err
+	}
+	c, ok := k.(*ssh.Certificate)
+	if !ok {
+		return nil, errors.New("this is not a certificate")
+	}
+	return ssh.NewCertSigner(c, key)
+}
+
 // link connects to a server, or gives the connection that the visit has.
 func (v *visit) link(t Target) (*ssh.Client, error) {
 	v.mu.Lock()
@@ -422,6 +436,11 @@ func (v *visit) link(t Target) (*ssh.Client, error) {
 		key, err := ssh.ParsePrivateKey(t.Key)
 		if err != nil {
 			return nil, err
+		}
+		if t.Certificate != nil {
+			if key, err = certified(key, t.Certificate); err != nil {
+				return nil, err
+			}
 		}
 		auth = []ssh.AuthMethod{ssh.PublicKeys(key)}
 	}
@@ -454,7 +473,11 @@ func (v *visit) link(t Target) (*ssh.Client, error) {
 		if wrong != nil {
 			return nil, wrong
 		} else if strings.Contains(err.Error(), "unable to authenticate") {
-			return nil, fmt.Errorf("the server %s does not accept the account of the bastion. Ask an administrator of the firewall", t.Server)
+			what := "account"
+			if t.Certificate != nil {
+				what = "certificate"
+			}
+			return nil, fmt.Errorf("the server %s does not accept the %s of the bastion. Ask an administrator of the firewall", t.Server, what)
 		}
 		return nil, fmt.Errorf("cannot connect to %s: %w", t.Server, err)
 	}

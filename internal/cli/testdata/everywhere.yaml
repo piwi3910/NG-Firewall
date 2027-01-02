@@ -7,10 +7,14 @@
 
 operations-on-the-command-line:
   not-needed:
+    authorizeClient: The page where the browser of a user lets an AI agent in uses it
+    commitChange: For programs. Here configure and commit do it
     completeSetup: The setup assistant of the web interface uses it. Whoever can use the command line is past that
+    createChangeRequest: For programs whose API key needs approval. Who can use the command line configures it directly
     finishSamlSignIn: Signing in through another service happens in a browser
     finishSignIn: Signing in through another service happens in a browser
     getApiDescription: The page API documentation and programs read it. Here ? and help explain the commands
+    getAuthorization: The page where the browser of a user lets an AI agent in uses it
     getDesk: Dashboards and favourites belong to the web interface
     getKnownAddresses: show objects lists them
     getMetrics: For Prometheus, which collects it
@@ -29,8 +33,11 @@ operations-on-the-command-line:
 
 operations-in-the-web-interface:
   not-needed:
+    commitChange: For programs. The draft and Commit do it here
+    createChangeRequest: For programs whose API key needs approval. Who can use the web interface edits the draft
     finishSamlSignIn: The other service sends the browser there
     finishSignIn: The other service sends the browser there
+    getChangeRequest: For programs that wait for the decision. The page Change requests has the whole list
     getSamlMetadata: The other service reads it. The page Sign-in shows its address to copy
     replaceKubernetesCluster: The operator in the cluster calls it. The page Kubernetes clusters shows the result
     replaceObject: For programs that fill dynamic objects. The page Address objects edits them
@@ -66,6 +73,8 @@ settings-in-the-web-interface:
     time-source transport ipv4: The same as no choice, which the menu has in words
     user recovery-codes: Made by the firewall when a user turns it on. The page Account does that
     user token hash: Made by the firewall when a user turns it on. The page Account does that
+    user token previous-hash: Rotating an API key fills it in
+    user token previous-until: Rotating an API key fills it in
     user two-factor: Made by the firewall when a user turns it on. The page Account does that
     web-filter category: The page takes the categories from the firewall
     workload-backup destination token: Signing in to the cloud service fills it in
@@ -77,6 +86,8 @@ settings-in-the-documentation:
     rule-set policy: The same settings as a policy outside a rule set
     user recovery-codes: Made by the firewall, nobody types it
     user token hash: Made by the firewall, nobody types it
+    user token previous-hash: Made by the firewall, nobody types it
+    user token previous-until: Made by the firewall, nobody types it
     vrf routing: The same settings as routing, which the guide explains
   missing: []
 

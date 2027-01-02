@@ -383,7 +383,7 @@ export const Zones = () => (
         label: "Management access and local services",
         type: "list",
         only: true,
-        options: choices("https", "ssh", "ping", "dns", "ntp", "central"),
+        options: choices("https", "ssh", "ping", "dns", "ntp", "central", "api"),
         help: texts.access,
       },
     ]}
