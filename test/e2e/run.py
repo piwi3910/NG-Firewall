@@ -1324,6 +1324,8 @@ def t_telemetry():
         # With reports, it waits a moment for the name of the server.
         wait(lambda: any(e["event"]["code"] == "policy-allow" and e["rule"]["name"] == "guest-web" for e in entries()), "the policy of a connection")
         wait(lambda: state()["flows"]["sent"] >= 4, "the flow records")
+        # Those can be of other connections. The one to port 7100 waits for the next packet, at most a second.
+        time.sleep(3)
         capture.send_signal(signal.SIGTERM); capture.wait(20)
         out = sh(f"nfdump -R {flows} -q -o 'fmt:%sa %da %sp %dp %byt %in %out %nsa' 'port 7100'").stdout
         rows = [l.split() for l in out.splitlines() if l.strip()]
