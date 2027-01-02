@@ -84,6 +84,7 @@ function Detail({ incident: i, config, onBack, onClose }: { incident: Incident; 
           {operate && <Button aria-pressed={i.verdict === "real"} disabled={judge.isPending || i.verdict === "real"} onClick={() => judge.mutate("real")}>{i.verdict === "real" ? "Confirmed" : "Confirm"}</Button>}
           {operate && <Button aria-pressed={i.verdict === "false-alarm"} disabled={judge.isPending || i.verdict === "false-alarm"} onClick={() => judge.mutate("false-alarm")}>{i.verdict === "false-alarm" ? "Marked as false alarm" : "False alarm"}</Button>}
         </div>
+        {i.category === "security" && <Link to={threatsOf(i)} className="text-sm text-link">Threats at that time</Link>}
         <div>
           <h3 className="mb-1 flex items-center gap-1.5 text-sm font-medium text-ink-2">Signals <Help title="Signals" about={texts.signals} /></h3>
           <ul className="divide-y divide-line rounded-md border border-line">
@@ -107,6 +108,13 @@ function Detail({ incident: i, config, onBack, onClose }: { incident: Incident; 
       </div>
     </Dialog>
   );
+}
+
+/** The live feed from ten minutes before an incident. While it is open, new threats show too. */
+function threatsOf(i: Incident) {
+  const q = new URLSearchParams({ since: new Date(Date.parse(i.started) - 600_000).toISOString() });
+  if (i.ended) q.set("until", new Date(Date.parse(i.ended) + 60_000).toISOString());
+  return `/threat-center?${q}`;
 }
 
 type Filter = "alert" | "show" | "all";
