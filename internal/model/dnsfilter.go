@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // DnsCategories are the kinds of sites that the filter knows.

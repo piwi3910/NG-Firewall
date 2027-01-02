@@ -9,7 +9,7 @@ import (
 
 	"github.com/cilium/ebpf"
 
-	"github.com/piwi3910/NG-Firewall/internal/ipset"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
 )
 
 func ranges(t testing.TB, l ...string) []ipset.Range {

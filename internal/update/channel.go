@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 const maxList = 4 << 20

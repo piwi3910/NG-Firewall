@@ -3,7 +3,7 @@ package model
 import (
 	"slices"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // Local ports of the decrypting proxy. Clients are sent to one of the first

@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"slices"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // ByCarrier reports whether interfaces of type t carry one version of the

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // maybe writes a value with its unit, or a dash for one that is not known.

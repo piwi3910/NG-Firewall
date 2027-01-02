@@ -16,7 +16,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 // Where the installer mounts the partitions that this program prepares.

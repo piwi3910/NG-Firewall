@@ -1,6 +1,6 @@
 package model
 
-import "github.com/piwi3910/NG-Firewall/internal/api"
+import "github.com/azrtydxb/Kuvryn-Guard/internal/api"
 
 func (v *checker) deviceDetection() {
 	if d := v.c.DeviceDetection; d != nil {

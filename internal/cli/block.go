@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 func (c *CLI) blocked(ctx context.Context) (api.BlockedStatus, error) {

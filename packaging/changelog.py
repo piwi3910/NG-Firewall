@@ -11,7 +11,7 @@ before. Without an answer from GitHub, the pull requests are missing."""
 import json, os, re, subprocess, sys, urllib.request
 from datetime import datetime, timezone
 
-REPO = "piwi3910/NG-Firewall"
+REPO = "azrtydxb/Kuvryn-Guard"
 URL = f"https://github.com/{REPO}"
 FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "CHANGELOG.md")
 RELEASE = re.compile(r"\d+\.\d+\.\d+")

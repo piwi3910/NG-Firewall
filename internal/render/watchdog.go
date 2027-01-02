@@ -3,8 +3,8 @@ package render
 import (
 	"fmt"
 
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/objects"
 )
 
 // WatchdogRun is where the service that notices a hang tells its state.

@@ -13,9 +13,9 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/piwi3910/NG-Firewall/internal/accelerate"
-	"github.com/piwi3910/NG-Firewall/internal/decrypt"
-	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/accelerate"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/traffic"
 )
 
 // The parts of linux/netfilter/nfnetlink_conntrack.h that are needed here.

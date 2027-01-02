@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/search"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/search"
 )
 
 // span is what a range is made of.

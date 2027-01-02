@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 // Restart ends a container of the user. Kubernetes then starts it afresh.

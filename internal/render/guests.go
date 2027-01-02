@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // Devices of guests get no further than the firewall until they signed in. The

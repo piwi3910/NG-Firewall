@@ -14,7 +14,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 // The base OS is Debian: the kernel and every package that is not ours. Its

@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/central"
-	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
-	"github.com/piwi3910/NG-Firewall/internal/engine"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/central"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/dnsfilter"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // UseFilter lets the screens of the DNS filter change the configuration.

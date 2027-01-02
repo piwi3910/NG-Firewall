@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/conf"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 func old(t *testing.T, text string) conf.Tree {

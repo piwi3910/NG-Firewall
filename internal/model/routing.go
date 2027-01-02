@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/ipset"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
 )
 
 // CarriesEthernet reports whether interfaces of type t carry Ethernet frames.

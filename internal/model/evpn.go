@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // EVPN connects vxlan interfaces of many sites. BGP tells where each network

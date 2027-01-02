@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 const driveUsage = "use: drive mirror <drive> erase or drive remove <drive> erase"

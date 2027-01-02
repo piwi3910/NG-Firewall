@@ -3,7 +3,7 @@ package model
 import (
 	"slices"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // A policy can write down how the firewall answers for a website, or name a

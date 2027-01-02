@@ -10,8 +10,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/piwi3910/NG-Firewall/internal/forward"
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/forward"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 func main() {

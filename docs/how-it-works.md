@@ -2,7 +2,7 @@
 
 | Part | Where |
 | --- | --- |
-| API specification, the source of the server, client and command line syntax | [`api/openapi.yaml`](https://github.com/piwi3910/NG-Firewall/blob/main/api/openapi.yaml) |
+| API specification, the source of the server, client and command line syntax | [`api/openapi.yaml`](https://github.com/azrtydxb/Kuvryn-Guard/blob/main/api/openapi.yaml) |
 | Control service: draft, checks, commit, rollback | `cmd/kvguardd`, `internal/engine` |
 | nftables rules and service configuration | `internal/render`, `internal/system` |
 | RADIUS server for Wi-Fi accounts: settings, and who joined | `internal/render/radius.go`, `internal/radius` |
@@ -50,4 +50,4 @@ connection, together with the classifier for apps, the inspection and the decryp
 asks for them. After that, the flow table of the kernel carries the connection.
 
 To build it yourself or add something, read
-[CONTRIBUTING.md](https://github.com/piwi3910/NG-Firewall/blob/main/CONTRIBUTING.md).
+[CONTRIBUTING.md](https://github.com/azrtydxb/Kuvryn-Guard/blob/main/CONTRIBUTING.md).

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	portal "github.com/piwi3910/NG-Firewall/internal/portal/broker"
-	"github.com/piwi3910/NG-Firewall/internal/visitors"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	portal "github.com/azrtydxb/Kuvryn-Guard/internal/portal/broker"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/visitors"
 )
 
 // UseVisitors connects the sign-in before published servers to the users.

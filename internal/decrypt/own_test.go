@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/certs"
-	"github.com/piwi3910/NG-Firewall/internal/ctmark"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/certs"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ctmark"
 )
 
 // in makes the proxy of w treat its clients in another way.

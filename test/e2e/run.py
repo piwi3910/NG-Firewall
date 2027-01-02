@@ -3160,8 +3160,11 @@ def t_decrypt():
         assert not any(reaches(ns, a, p, timeout=1) for ns, a in (("lan", "192.168.1.1"), ("wan", "203.0.113.2")) for p in (28001, 28002, 28003)), "the proxy is open to everyone"
 
         # An app that does not accept the certificate is left alone from then on.
-        assert get(real) == "" and get(real) == "203.0.113.2"
-        assert [(x["source"], x["host"]) for x in api("GET", "/status/decryption")["learned"]] == [("192.168.1.10", "site.test")]
+        # The client is gone as soon as it has said no, so the proxy may need a moment.
+        assert get(real) == ""
+        learned = wait(lambda: api("GET", "/status/decryption")["learned"], "the proxy to learn that", 5)
+        assert [(x["source"], x["host"]) for x in learned] == [("192.168.1.10", "site.test")], learned
+        assert get(real) == "203.0.113.2"
         api("DELETE", "/status/decryption/learned")
         assert get(ours) == "203.0.113.2"
 

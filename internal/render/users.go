@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/identity"
-	"github.com/piwi3910/NG-Firewall/internal/ipset"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/identity"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/objects"
 )
 
 // PolicyUsers is the key under which the contents hold the addresses of the

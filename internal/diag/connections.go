@@ -16,11 +16,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/accelerate"
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/ctmark"
-	"github.com/piwi3910/NG-Firewall/internal/decrypt"
-	"github.com/piwi3910/NG-Firewall/internal/search"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/accelerate"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ctmark"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/search"
 )
 
 // flow is one line of the connection table of the kernel.

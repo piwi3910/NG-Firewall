@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/ipset"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
 )
 
 // Nat64Interface is where the translator between IPv6 and IPv4 takes packets.

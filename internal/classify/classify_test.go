@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/apps"
-	"github.com/piwi3910/NG-Firewall/internal/websites"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/websites"
 )
 
 func tcp4(fromClient bool, seq uint32, data string) []byte {

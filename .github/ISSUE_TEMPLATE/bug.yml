@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        A hole in security belongs in a [private report](https://github.com/piwi3910/NG-Firewall/security/policy).
-        [When something is wrong](https://piwi3910.github.io/NG-Firewall/troubleshooting/) has the usual problems.
+        A hole in security belongs in a [private report](https://github.com/azrtydxb/Kuvryn-Guard/security/policy).
+        [When something is wrong](https://azrtydxb.github.io/Kuvryn-Guard/troubleshooting/) has the usual problems.
   - type: textarea
     id: what
     attributes:

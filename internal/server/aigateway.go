@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/piwi3910/NG-Firewall/internal/aigateway"
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/aigateway"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 func (s *Server) GetAiGatewayStatus(context.Context, api.GetAiGatewayStatusRequestObject) (api.GetAiGatewayStatusResponseObject, error) {

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/ctmark"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ctmark"
 )
 
 func local(t *testing.T, serve func(*net.TCPConn)) netip.AddrPort {

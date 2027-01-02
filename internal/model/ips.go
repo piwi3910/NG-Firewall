@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // DefaultIpsSource is used when the configuration names no signatures.

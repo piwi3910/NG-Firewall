@@ -338,7 +338,7 @@ feature. A new page goes into `nav` in `mkdocs.yml`, and a new feature into the 
 - Use documentation addresses, such as 192.0.2.1, 198.51.100.1, 203.0.113.1,
   2001:db8:: and example.com.
 
-`main` publishes the website, https://piwi3910.github.io/NG-Firewall/.
+`main` publishes the website, https://azrtydxb.github.io/Kuvryn-Guard/.
 
 `CHANGELOG.md` is shown on the firewall after an update. Do not edit it in the pull request of a feature: the title
 of the pull request goes into it when a release is made. So write a title that a user understands.

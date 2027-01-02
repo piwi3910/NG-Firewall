@@ -9,11 +9,11 @@ import (
 	"os"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/apps"
-	"github.com/piwi3910/NG-Firewall/internal/malware"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/websites"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/malware"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/websites"
 )
 
 // Mark is the bit of the packet mark on the connection between the two halves

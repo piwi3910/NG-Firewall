@@ -21,18 +21,18 @@ import (
 
 	"golang.org/x/net/http2"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/behaviour"
-	"github.com/piwi3910/NG-Firewall/internal/central"
-	"github.com/piwi3910/NG-Firewall/internal/decrypt"
-	"github.com/piwi3910/NG-Firewall/internal/engine"
-	"github.com/piwi3910/NG-Firewall/internal/events"
-	"github.com/piwi3910/NG-Firewall/internal/guests"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/objects"
-	"github.com/piwi3910/NG-Firewall/internal/peer"
-	"github.com/piwi3910/NG-Firewall/internal/quarantine"
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/behaviour"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/central"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/guests"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/objects"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/peer"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/quarantine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 // Names of the two uses of the port, for TLS to agree on.

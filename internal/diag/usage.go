@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 
-	"github.com/piwi3910/NG-Firewall/internal/history"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/history"
 )
 
 // Meter counts who used the line between two readings of the connection table.

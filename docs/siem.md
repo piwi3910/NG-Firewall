@@ -37,7 +37,7 @@ collector is not entirely yours. If the collector made its own certificate, put 
 
 ## Splunk
 
-1. Copy the folder [`integrations/splunk/ngfw`](https://github.com/piwi3910/NG-Firewall/tree/main/integrations/splunk/ngfw)
+1. Copy the folder [`integrations/splunk/ngfw`](https://github.com/azrtydxb/Kuvryn-Guard/tree/main/integrations/splunk/ngfw)
    to `etc/apps` on your search heads, indexers and heavy forwarders, and restart Splunk. This add-on tags the
    entries for the data models Network Traffic, Intrusion Detection, Authentication and Change.
 2. Receive the entries with the source type `ngfw`. For a small installation, a TCP or TLS

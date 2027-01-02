@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // withAPortal is a network with a portal, a website, a screen and an SSH server.

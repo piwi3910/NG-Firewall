@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"regexp"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // RadiusServer is the name in the certificate of the RADIUS server. Devices

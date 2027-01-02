@@ -3,8 +3,8 @@ package model
 import (
 	"encoding/json"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/schema"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 )
 
 // switchLists are the lists whose entries an action can turn on and off. Users and what

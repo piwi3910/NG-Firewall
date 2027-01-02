@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
 )
 
 const updateUsage = "use: update check, update install [<file> | held | base-os | module <name> | container <name>] [complete] [restart], update start <version | a | b> or update signatures"

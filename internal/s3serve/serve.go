@@ -26,7 +26,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/offsite"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/offsite"
 )
 
 // Files are where the objects of a bucket are.

@@ -7,9 +7,9 @@ import (
 	"net/netip"
 	"os/exec"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/apps"
-	"github.com/piwi3910/NG-Firewall/internal/ctmark"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ctmark"
 )
 
 // chooser finds the policy of connections whose policy depends on the app.

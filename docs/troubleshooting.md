@@ -75,6 +75,6 @@ switch the machine off and on. See [Updates](updates.md).
 
 ## Report a problem
 
-Open an [issue](https://github.com/piwi3910/NG-Firewall/issues/new/choose) with the version from `show
+Open an [issue](https://github.com/azrtydxb/Kuvryn-Guard/issues/new/choose) with the version from `show
 status` and what you did. Remove passwords and public addresses first. A hole in security belongs in a
-[private report](https://github.com/piwi3910/NG-Firewall/security/policy) instead.
+[private report](https://github.com/azrtydxb/Kuvryn-Guard/security/policy) instead.

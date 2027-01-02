@@ -14,8 +14,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/render"
-	"github.com/piwi3910/NG-Firewall/internal/system"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/system"
 )
 
 // ErrBusy is returned when too many recordings run.

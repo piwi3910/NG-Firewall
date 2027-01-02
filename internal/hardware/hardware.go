@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/events"
-	"github.com/piwi3910/NG-Firewall/internal/ptp"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ptp"
 )
 
 const (

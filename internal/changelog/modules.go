@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 // Module is a program of our own that runs in a module, with its history.

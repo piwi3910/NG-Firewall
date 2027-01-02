@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 func TestStops(t *testing.T) {

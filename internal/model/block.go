@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // BlockAttackers returns the settings of automatic blocks, or false when they

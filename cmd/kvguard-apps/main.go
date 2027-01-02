@@ -13,9 +13,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/piwi3910/NG-Firewall/internal/apps"
-	"github.com/piwi3910/NG-Firewall/internal/classify"
-	"github.com/piwi3910/NG-Firewall/internal/websites"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/classify"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/websites"
 )
 
 func load(file string) (*apps.Catalog, error) {

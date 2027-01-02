@@ -15,8 +15,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	"github.com/piwi3910/NG-Firewall/operator/controller"
-	"github.com/piwi3910/NG-Firewall/operator/v1alpha1"
+	"github.com/azrtydxb/Kuvryn-Guard/operator/controller"
+	"github.com/azrtydxb/Kuvryn-Guard/operator/v1alpha1"
 )
 
 var version = "development"

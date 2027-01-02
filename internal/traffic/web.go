@@ -3,8 +3,8 @@ package traffic
 import (
 	"strconv"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/webfirewall"
 )
 
 // Web adds a suspicious request to a published service.

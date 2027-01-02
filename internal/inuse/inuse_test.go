@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/ipset"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
 )
 
 func TestPackets(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // showTimeRanges lists the next times of each time range of the running configuration.

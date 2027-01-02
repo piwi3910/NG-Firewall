@@ -14,10 +14,10 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/machines"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/machines"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 // virtualModule is how KubeVirt is called in the list of modules.
@@ -318,8 +318,9 @@ func sentence(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 
 // stateOf turns what KubeVirt says about a machine into ours.
 func stateOf(x vm) (api.ModuleState, *string) {
-	why := ""
+	why, waits := "", false
 	for _, c := range x.Status.Conditions {
+		waits = waits || c.Type == "PodScheduled" && c.Status == "False"
 		// What Ready says is only that it does not run.
 		if c.Type == "Failure" && c.Status == "True" || (c.Type == "PodScheduled" || c.Type == "Synchronized") && c.Status == "False" && why == "" {
 			why = c.Message
@@ -331,7 +332,13 @@ func stateOf(x vm) (api.ModuleState, *string) {
 		}
 		return &s
 	}
-	switch x.Status.Printable {
+	status := x.Status.Printable
+	if status == "CrashLoopBackOff" && waits {
+		// After a restart of the firewall KubeVirt counts the end of before as a
+		// crash, while the devices for machines are not there yet.
+		status = "ErrorUnschedulable"
+	}
+	switch status {
 	case "Running", "Migrating":
 		return api.ModuleStateRunning, nil
 	case "Paused":
@@ -340,7 +347,7 @@ func stateOf(x vm) (api.ModuleState, *string) {
 		return api.ModuleStateStarting, model.Ptr("Shutting down")
 	case "ErrorUnschedulable":
 		// Also for a moment after KubeVirt started. It is a fault when it stays so.
-		return api.ModuleStateStarting, say("It waits for free memory or processors")
+		return api.ModuleStateStarting, say("It waits until the firewall has what it needs")
 	case "ErrImagePull", "ImagePullBackOff":
 		return api.ModuleStateFault, say("KubeVirt cannot be downloaded")
 	case "CrashLoopBackOff":

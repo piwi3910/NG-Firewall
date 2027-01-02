@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/update"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/update"
 )
 
 const usage = `Usage: kvguard-update COMMAND

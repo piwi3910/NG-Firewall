@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/machines"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/machines"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // cluster is a Kubernetes that only remembers, by path.
@@ -338,9 +338,11 @@ func TestKubevirtListensOnlyHere(t *testing.T) {
 func TestStateOfMachine(t *testing.T) {
 	for status, want := range map[string]api.ModuleState{
 		`{"printableStatus":"Running"}`: api.ModuleStateRunning, `{"printableStatus":"Starting"}`: api.ModuleStateStarting, `{"printableStatus":"Paused"}`: api.ModuleStateFault,
-		`{"printableStatus":"Starting","conditions":[{"type":"Failure","status":"True","message":"no room"}]}`:                          api.ModuleStateFault,
-		`{"printableStatus":"ErrorUnschedulable","conditions":[{"type":"PodScheduled","status":"False","message":"Insufficient cpu"}]}`: api.ModuleStateStarting,
-		`{"printableStatus":"SomethingNew"}`: api.ModuleStateFault,
+		`{"printableStatus":"Starting","conditions":[{"type":"Failure","status":"True","message":"no room"}]}`:                                            api.ModuleStateFault,
+		`{"printableStatus":"ErrorUnschedulable","conditions":[{"type":"PodScheduled","status":"False","message":"Insufficient cpu"}]}`:                   api.ModuleStateStarting,
+		`{"printableStatus":"CrashLoopBackOff","conditions":[{"type":"PodScheduled","status":"False","message":"Insufficient devices.kubevirt.io/kvm"}]}`: api.ModuleStateStarting,
+		`{"printableStatus":"CrashLoopBackOff"}`: api.ModuleStateFault,
+		`{"printableStatus":"SomethingNew"}`:     api.ModuleStateFault,
 	} {
 		var x vm
 		if err := json.Unmarshal([]byte(`{"status":`+status+`}`), &x); err != nil {

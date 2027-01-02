@@ -106,7 +106,7 @@ Installed-Size: $(du -sk "$root" | cut -f1)
 Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, linuxptp, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, openvpn, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, libstrongswan (>= 6.0.1), libstrongswan (<< 6.0.2~), libssl3t64 (>= 3.5), frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, mdadm, dosfstools, fdisk, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, nut-snmp, smartmontools, kmod, freeradius, modemmanager, hostapd, wpasupplicant, wireless-regdb, polkitd, usb-modeswitch, ieee-data, console-setup, kbd,$signed ca-certificates
 Recommends: openssh-server
 Replaces: ngfw, ngfw-platform, ngfw-ips, ngfw-antivirus, ngfw-dns-filter, ngfw-ai-gateway, ngfw-backup
-Homepage: https://github.com/piwi3910/NG-Firewall
+Homepage: https://github.com/azrtydxb/Kuvryn-Guard
 Description: next generation firewall with one API, web interface and command line
  Runs a Debian machine as a firewall: zones, policies, shared address objects,
  NAT, VPN, VLANs, bridges, tunnels, PPPoE, Wi-Fi, mobile connections, routing protocols, DHCP, DNS, time,

@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // GetTimeStatus describes the clock, its sources and who asks for the time.

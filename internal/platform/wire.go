@@ -15,7 +15,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 // A virtual machine can be in the network of a port that is no bridge. It is then a

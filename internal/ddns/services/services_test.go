@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/dnsproviders"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/dnsproviders"
 )
 
 func TestServices(t *testing.T) {

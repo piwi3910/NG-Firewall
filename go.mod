@@ -1,4 +1,4 @@
-module github.com/piwi3910/NG-Firewall
+module github.com/azrtydxb/Kuvryn-Guard
 
 go 1.27.5
 

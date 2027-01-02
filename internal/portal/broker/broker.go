@@ -15,14 +15,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/auth"
-	"github.com/piwi3910/NG-Firewall/internal/bastion"
-	ssh "github.com/piwi3910/NG-Firewall/internal/bastion/broker"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/objects"
-	"github.com/piwi3910/NG-Firewall/internal/portal"
-	"github.com/piwi3910/NG-Firewall/internal/visitors"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/auth"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/bastion"
+	ssh "github.com/azrtydxb/Kuvryn-Guard/internal/bastion/broker"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/objects"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/portal"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/visitors"
 )
 
 // silence is how long the service can be quiet before it counts as down.

@@ -3,8 +3,8 @@ package classify
 import (
 	"sync/atomic"
 
-	"github.com/piwi3910/NG-Firewall/internal/apps"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // Names knows the names behind the numbers that packets carry. It follows the

@@ -1,6 +1,6 @@
 package decrypt
 
-import "github.com/piwi3910/NG-Firewall/internal/ctmark"
+import "github.com/azrtydxb/Kuvryn-Guard/internal/ctmark"
 
 // way returns the mark that sends the proxy's own connection out the way that
 // policy routes chose for the client's, and gives it the same tag, or the one

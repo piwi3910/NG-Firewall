@@ -4,14 +4,14 @@ import (
 	"context"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/alert"
-	"github.com/piwi3910/NG-Firewall/internal/engine"
-	"github.com/piwi3910/NG-Firewall/internal/events"
-	"github.com/piwi3910/NG-Firewall/internal/mdns"
-	"github.com/piwi3910/NG-Firewall/internal/mld"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/server"
-	"github.com/piwi3910/NG-Firewall/internal/shape"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/alert"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/mdns"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/mld"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/server"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/shape"
 )
 
 // follower keeps something on the machine in line with the configuration. It
