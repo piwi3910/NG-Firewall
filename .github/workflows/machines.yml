@@ -4,7 +4,7 @@
 name: Virtual machines
 on:
   pull_request:
-    paths: [internal/machines/**, internal/catalog/**, internal/platform/**, internal/s3serve/**, internal/offsite/**, internal/render/platform.go, cmd/ngfw-cni/**, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
+    paths: [internal/machines/**, internal/catalog/**, internal/platform/**, internal/deviceplugin/**, internal/hardware/hostdevices.go, internal/s3serve/**, internal/offsite/**, internal/render/platform.go, cmd/ngfw-cni/**, cmd/kvguard-bluetooth/**, packaging/units/kvguard-bluetooth*, packaging/files/bluetooth*, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
   workflow_dispatch:
     inputs:
       only: { description: 'Only one of these tests, such as isolation', default: '' }
@@ -15,7 +15,7 @@ jobs:
     concurrency: { group: "machines-${{ matrix.what }}-${{ github.ref }}", cancel-in-progress: true }
     strategy:
       fail-fast: false
-      matrix: { what: "${{ fromJSON(inputs.only && format('[\"{0}\"]', inputs.only) || '[\"machine\",\"backup\",\"systems\",\"unifi-os\",\"home-assistant-os\",\"isolation\"]') }}" }
+      matrix: { what: "${{ fromJSON(inputs.only && format('[\"{0}\"]', inputs.only) || '[\"machine\",\"devices\",\"backup\",\"systems\",\"unifi-os\",\"home-assistant-os\",\"isolation\"]') }}" }
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -52,10 +52,15 @@ jobs:
             *-os) export SYSTEMS=${{ matrix.what }} test=RealSystems ;;
             isolation) export ISOLATION=yes test=RealIsolation ;;
             backup) export test=RealBackup KVGUARD_PLACE='{"name":"nas","type":"smb","server":"127.0.0.1","share":"b","username":"nas","password":"only for this test"}' ;;
+            # The kernel of genericcloud has no USB.
+            devices) export test=RealDevices image=generic; sudo test/machines/modules.sh vhci_hcd cdc_acm ;;
             *) export test=RealMachine ;;
           esac
-          sudo env "ISOLATION=$ISOLATION" "SYSTEMS=$SYSTEMS" "KVGUARD_PLACE=$KVGUARD_PLACE" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
+          sudo env "ISOLATION=$ISOLATION" "SYSTEMS=$SYSTEMS" "KVGUARD_PLACE=$KVGUARD_PLACE" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-${image:-genericcloud}-amd64.qcow2 \
             build/platform.test -test.v -test.run "$test" -test.timeout 40m
+      - name: Bluetooth
+        if: matrix.what == 'devices' && !cancelled()
+        run: sudo env "PATH=$PATH" test/machines/bluetooth-vm.sh
       - name: What Kubernetes says
         if: failure() || cancelled()
         run: |

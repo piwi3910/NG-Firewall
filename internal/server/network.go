@@ -355,7 +355,7 @@ func (s *Server) judge(ctx context.Context, c model.Config, q diag.Question) (ap
 	}
 	if s.Quarantine != nil {
 		q.Blocked = s.Quarantine.IsBlocked(c, q.Source)
-		q.Isolated = s.Quarantine.Which(c, q.Hardware, q.Source, q.Destination)
+		q.Isolated, q.Restricted = s.Quarantine.Which(c, q.Hardware, q.Source, q.Destination)
 	}
 	return diag.Policy(c, s.engine.Contents(c), diag.System{
 		Route:    func(a netip.Addr, vrf string) (diag.Hop, error) { return diag.Route(ctx, a, vrf) },

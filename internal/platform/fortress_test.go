@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/deviceplugin"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
@@ -46,11 +47,15 @@ func TestNothingOpensTheFirewall(t *testing.T) {
 	x.Name, x.Address, x.Interface, x.WaitFor = "app", "192.168.50.10", "apps", model.Ptr("192.168.50.11:5432")
 	(*x.Companions)[0].Name = "db"
 	x.MemoryMb = model.Ptr(512)
+	x.HostDevices = &[]api.ContainerDevice{{Device: "stick"}, {Device: "radio"}}
+	(*x.Companions)[0].HostDevices = nil
 	c := model.Config{
 		Interfaces: []api.Interface{{Name: "apps", Type: api.InterfaceTypeBridge, Addresses: &[]string{"192.168.50.1/24"}}},
 		Containers: &[]api.Container{x},
+		// One that Kubernetes hands out. Bluetooth is shared, and adds a directory with a socket.
+		HostDevices: &[]api.HostDevice{{Name: "stick", Device: "usb:10c4:ea60:0001"}, {Name: "radio", Device: "bluetooth:0a12:0001"}},
 	}
-	b, err := json.Marshal(userContainer(c, x))
+	b, err := json.Marshal(userContainer(c, x, func(string) string { return "since" }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +105,7 @@ func TestNothingOpensTheFirewall(t *testing.T) {
 			continue
 		}
 		limits := m["resources"].(map[string]any)["limits"].(map[string]any)
+		only(name+".limits", limits, "memory", "ephemeral-storage", deviceplugin.Domain+"stick") // chosen by the user, one by one
 		if limits["memory"] == nil || limits["ephemeral-storage"] == nil {
 			t.Errorf("%s has no limits: %v", name, limits)
 		}
@@ -114,7 +120,7 @@ func TestNothingOpensTheFirewall(t *testing.T) {
 			continue
 		}
 		p := m["hostPath"].(map[string]any)["path"].(string)
-		if !strings.HasPrefix(p, render.VolumesDir+"/app/") && !strings.HasPrefix(p, containerFiles+"/app/") {
+		if !strings.HasPrefix(p, render.VolumesDir+"/app/") && !strings.HasPrefix(p, containerFiles+"/app/") && p != render.BluetoothDir {
 			t.Errorf("it reaches %s", p)
 		}
 	}
@@ -122,7 +128,7 @@ func TestNothingOpensTheFirewall(t *testing.T) {
 
 // A container without a limit of its own still has one.
 func TestEveryContainerHasLimits(t *testing.T) {
-	p := program(api.ContainerCompanion{Name: "x", Image: "x"}, "x", "/x", &[]object{})
+	p := program(api.ContainerCompanion{Name: "x", Image: "x"}, "x", "/x", &[]object{}, nil)
 	l := p["resources"].(object)["limits"].(object)
 	if l["memory"] == "0Mi" || l["memory"] == nil || l["ephemeral-storage"] != ownLayer {
 		t.Errorf("%v", l)

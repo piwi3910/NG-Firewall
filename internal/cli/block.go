@@ -45,7 +45,7 @@ func (c *CLI) block(ctx context.Context, ws []string) error {
 	if len(ws) == 0 {
 		return errors.New(`use: block <address> [minutes 60] [for "Reason"]`)
 	}
-	m, err := readSettings(ws[1:], quarantineSettings)
+	m, err := readSettings(ws[1:], blockSettings)
 	if err != nil {
 		return err
 	}

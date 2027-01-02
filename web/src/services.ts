@@ -63,3 +63,9 @@ const same = (a: string[] | undefined, b: string[] | undefined) => [...(a ?? [])
 /** Services of the configuration that say the same as the known one with their name. */
 export const doubles = (c: Config, known: Known[]) =>
   c.services.filter((s) => known.some((k) => k.name === s.name && k.protocol === s.protocol && same(k.ports, s.ports) && same(k.members, s.members)));
+
+/** Services with TCP ports, for the ports where a scanner looks for connections. */
+export const tcpOptions = making(
+  (c) => options(c, undefined, (s) => (s.protocol === "tcp" && Boolean(s.ports?.length)) || (s.protocol === "group" && c.services.some((x) => x.name === s.name)) || catalog.services.some((p) => p.partOf === s.name && p.protocol === "tcp")),
+  { kind: "services", with: { protocol: "tcp" } },
+);

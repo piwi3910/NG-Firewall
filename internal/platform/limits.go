@@ -133,12 +133,12 @@ func btrfs(ctx context.Context, args ...string) (string, error) {
 	return string(out), err
 }
 
-// taken is what a quota group uses right now. The list that the program btrfs shows is as
+// quotaUse is what a quota group uses right now. The list that the program btrfs shows is as
 // old as the last commit of the disk, and lacks what still has to be written.
-type taken struct{ used, waiting, limit int64 }
+type quotaUse struct{ used, waiting, limit int64 }
 
-func (r *room) usage(id string) (taken, error) {
-	var u taken
+func (r *room) usage(id string) (quotaUse, error) {
+	var u quotaUse
 	for file, to := range map[string]*int64{"referenced": &u.used, "rsv_data": &u.waiting, "max_referenced": &u.limit} {
 		b, err := os.ReadFile(filepath.Join(r.quota, strings.Replace(id, "/", "_", 1), file))
 		if err != nil {
@@ -266,7 +266,7 @@ func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
 
 // isFull reports whether the group has less than 32 MB left of its limit, or of the one it
 // should have: it still is full when it only got a bit to clean up.
-func isFull(all taken, should int64) bool {
+func isFull(all quotaUse, should int64) bool {
 	return all.limit > 0 && min(all.limit, should)-all.used-all.waiting < 32<<20
 }
 

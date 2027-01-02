@@ -86,7 +86,7 @@ On top of that, the proxy has filters of its own, for everybody who uses it. The
 - The filters of the proxy come first. What they let through still has to pass the policies.
 - For other rules for some people, devices or times, use the web filter, the apps and the file types of a policy instead.
 - `block-site` is for single websites, and for parts of a website such as `example.org/videos`, which a web filter does not know. A name
-  includes every name below it.
+  includes every name below it. [Domain lists](domain-lists.md) work too.
 - In an encrypted connection the proxy only sees the name of the site. So parts of a site and file types only work for pages without
   encryption and for FTP. For the others, [block file types in a policy](file-types.md#block-them-in-a-policy) with SSL inspection.
 - `block-file exe` is how earlier versions blocked extensions. It still works, by name only.

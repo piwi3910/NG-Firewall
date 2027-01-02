@@ -60,16 +60,16 @@ func TestSpill(t *testing.T) {
 	}
 	const mb = 1 << 20
 	for _, x := range []struct {
-		all    taken
+		all    quotaUse
 		should int64
 		want   bool
 	}{
-		{taken{1000 * mb, 0, 1010 * mb}, 1010 * mb, true},
-		{taken{100 * mb, 900 * mb, 1010 * mb}, 1010 * mb, true}, // not written yet, but it counts
-		{taken{1000 * mb, 0, 1128 * mb}, 1010 * mb, true},       // it got a bit to clean up
-		{taken{1000 * mb, 0, 1010 * mb}, 2000 * mb, true},
-		{taken{1000 * mb, 0, 2000 * mb}, 2000 * mb, false},
-		{taken{1000 * mb, 0, 0}, 1010 * mb, false},
+		{quotaUse{1000 * mb, 0, 1010 * mb}, 1010 * mb, true},
+		{quotaUse{100 * mb, 900 * mb, 1010 * mb}, 1010 * mb, true}, // not written yet, but it counts
+		{quotaUse{1000 * mb, 0, 1128 * mb}, 1010 * mb, true},       // it got a bit to clean up
+		{quotaUse{1000 * mb, 0, 1010 * mb}, 2000 * mb, true},
+		{quotaUse{1000 * mb, 0, 2000 * mb}, 2000 * mb, false},
+		{quotaUse{1000 * mb, 0, 0}, 1010 * mb, false},
 	} {
 		if got := isFull(x.all, x.should); got != x.want {
 			t.Errorf("%+v: %v", x, got)

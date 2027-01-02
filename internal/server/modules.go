@@ -109,6 +109,10 @@ func (s *Server) UpdateSignatures(context.Context, api.UpdateSignaturesRequestOb
 	return api.UpdateSignatures202Response{}, nil
 }
 
+func (s *Server) GetHostDevices(context.Context, api.GetHostDevicesRequestObject) (api.GetHostDevicesResponseObject, error) {
+	return api.GetHostDevices200JSONResponse(s.Hardware.HostDeviceStatus(s.engine.Effective())), nil
+}
+
 func (s *Server) GetVirtualMachines(context.Context, api.GetVirtualMachinesRequestObject) (api.GetVirtualMachinesResponseObject, error) {
 	out, c := s.Platform.LookMachines(), s.engine.Effective()
 	for i := range out {

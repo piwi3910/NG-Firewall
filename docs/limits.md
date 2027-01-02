@@ -70,8 +70,8 @@ For example, a mail server that nobody may flood, and devices inside that may no
 - Many people can share one address, such as a mobile network or an office. Give a public website room for that.
 - With IPv6, a sender on the internet counts with its whole /64 network. Inside, each device counts for itself.
 - The log shows each limit with the entries `limit:new`, `limit:open` and `limit:scan`. In a flood it has only some of them.
-- A device inside that scans, or that gets blocked, raises the [alert](monitoring.md) `behaviour`. With `reason scan` or
-  `reason flood` it also goes into [quarantine](quarantine.md). From the internet there is no alert, because scans never stop there.
+- A device inside that scans, or that gets blocked, raises the [alert](monitoring.md) `behaviour`. With a
+  [quarantine rule](quarantine.md#rules) for `scan` or `flood` it also goes into quarantine. From the internet there is no alert, because scans never stop there.
 - For a [published service](published-services.md), the limit counts connections to its port. Services that share a port
   also share their limits, because the name of the website shows only later.
 - A policy with [apps](apps.md) can't have limits, because the app shows only after a connection has begun.

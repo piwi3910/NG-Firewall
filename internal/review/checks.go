@@ -47,6 +47,8 @@ var checks = []check{
 	{"weak-snmp", protection, low, "SNMP is encrypted", (*reviewer).snmp},
 	{"open-routing", protection, medium, "Routers on the internet have to prove who they are", (*reviewer).bgp},
 
+	{"host-device", protection, low, "Containers and virtual machines have no direct access to hardware", (*reviewer).hostDevices},
+
 	{"no-updates", upkeep, high, "The firewall looks for updates, and has all that fix security problems", (*reviewer).updates},
 	{"no-alerts", upkeep, medium, "Somebody gets a message when something is wrong", (*reviewer).alerts},
 	{"no-backup", upkeep, medium, "The configuration is copied to another place", (*reviewer).backups},
@@ -584,6 +586,27 @@ func snmp(c model.Config) *api.Snmp {
 		return nil
 	}
 	return c.Telemetry.Snmp
+}
+
+// hostDevices names everybody who has a device of the firewall. Each is a way around part
+// of what separates them from it.
+func (r *reviewer) hostDevices() bool {
+	users := model.DeviceUsers(r.c)
+	for _, d := range model.HostDevices(r.c) {
+		for _, u := range users[d.Name] {
+			if u.Off {
+				continue
+			}
+			name, _, _ := strings.Cut(u.Name, "/")
+			list := "containers"
+			if u.Machine {
+				list = "virtualMachines"
+			}
+			r.add(found{of: safe(d.Name) + "." + safe(u.Name), importance: low, title: u.Name + " has direct access to the device " + d.Name,
+				text: "A fault in the driver of the device could let it out of its isolation. Accept this if you trust the software and it needs the device.", path: []string{list, name, "hostDevices"}})
+		}
+	}
+	return len(model.Containers(r.c)) > 0 || len(model.Machines(r.c)) > 0
 }
 
 func (r *reviewer) snmp() bool {

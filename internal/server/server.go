@@ -460,6 +460,7 @@ func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api
 	if err := s.assign(ctx, &r.Body.Config); err != nil {
 		return nil, err
 	}
+	s.startQuarantine(ctx, &r.Body.Config)
 	erase := r.Body.DeleteData
 	if erase != nil {
 		// An app can have more than one container.

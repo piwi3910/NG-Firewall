@@ -45,7 +45,7 @@ func guard() []object {
 				rule(all+"!has(c.securityContext.capabilities) || !has(c.securityContext.capabilities.add) || (variables.hostUsers && c.securityContext.capabilities.add.all(x, x in ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'FSETID', 'SETUID', 'SETGID', 'KILL', 'NET_BIND_SERVICE'])))",
 					"a container may not get more rights"),
 				rule("variables.all.all(c, !has(c.ports) || c.ports.all(p, !has(p.hostPort) || p.hostPort == 0))", "a container may not open a port of the firewall"),
-				rule("!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath) || ['"+render.VolumesDir+"/', '"+containerFiles+"/', '"+storageDir+"/'].exists(d, v.hostPath.path.startsWith(d)) || v.hostPath.path == '"+bluetoothDir+"')",
+				rule("!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath) || ['"+render.VolumesDir+"/', '"+containerFiles+"/', '"+storageDir+"/'].exists(d, v.hostPath.path.startsWith(d)) || v.hostPath.path == '"+render.BluetoothDir+"')",
 					"a container may only use its own directories of the firewall"),
 			},
 		}},
@@ -56,6 +56,3 @@ func guard() []object {
 
 // storageDir has what is mounted from other computers.
 const storageDir = "/var/lib/kvguard-storage"
-
-// bluetoothDir has one socket, to a D-Bus with nothing but Bluetooth on it.
-const bluetoothDir = "/run/kvguard-bluetooth"

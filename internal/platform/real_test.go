@@ -172,10 +172,23 @@ func TestRealMachine(t *testing.T) {
 	if !HasData("server") || !strings.Contains(stored(), "virt-launcher") {
 		t.Error("its disks or images went before the confirmation")
 	}
+	said := make(chan string, 10)
+	m.Log = func(kind, _, text string) { said <- kind + ": " + text }
 	m.Kept(last)
 	m.Erase([]engine.Gone{{Name: "server"}})
 	wait("its disks are gone", time.Minute, func() bool { return !HasData("server") })
 	wait("the images of KubeVirt are gone", 3*time.Minute, func() bool { return !strings.Contains(stored(), "virt-") })
+	for range 2 {
+		select {
+		case text := <-said:
+			t.Log(text)
+			if !strings.Contains(text, "freed") {
+				t.Error("it does not say how much that freed")
+			}
+		case <-time.After(time.Minute):
+			t.Fatal("the log does not say it")
+		}
+	}
 	if l := stored(); !strings.Contains(l, "pause") {
 		t.Errorf("an image that is still used went too:\n%s", l)
 	}
