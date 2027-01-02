@@ -30,7 +30,8 @@ export type Column = { head: string; cell: (item: Item, config: Config) => React
 export type CollectionProps = {
   name: Name;
   title: string;
-  about: string;
+  /** What the title does not say, in one short line. */
+  about?: string;
   noun: string;
   keyField?: string;
   ordered?: boolean;
@@ -217,7 +218,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold">{title}</h2>
-            <p className="mt-1 max-w-2xl text-sm text-soft">{about}</p>
+            {about && <p className="mt-1 max-w-2xl text-sm text-soft">{about}</p>}
           </div>
           {add}
         </div>

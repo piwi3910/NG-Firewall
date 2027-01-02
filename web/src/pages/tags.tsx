@@ -21,7 +21,7 @@ export function TrafficTags() {
         name="tagging"
         noun="tagging rule"
         title="Traffic tags"
-        about="Tagging rules mark new connections as they arrive, before NAT and routing. The first match sets the tag. Policies, NAT, policy routes and speed limits can then ask for the tag, and a policy can replace it."
+        about="Marks new connections before NAT and routing. The first match sets the tag."
         ordered
         empty="No tagging rules. Policies can set tags too."
         fresh={() => ({ name: "", tag: "" })}
@@ -50,7 +50,7 @@ export function TrafficTags() {
         name="tags"
         noun="tag"
         title="Tags"
-        about="The same tag also works on routes. Static routes and BGP neighbors can set one, and routing protocols can choose routes by it."
+        about="Static routes and BGP neighbors can set a tag, and routing protocols can choose by it."
         empty="No tags yet."
         fresh={() => ({ name: "", number: free(used) })}
         columns={[

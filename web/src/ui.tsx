@@ -93,10 +93,16 @@ export function PageHead({ title, about, children }: { title: string; about?: st
   );
 }
 
-export function Panel({ title, children, className = "", part }: { title?: string; children: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
+export function Panel({ title, hush, actions, children, className = "", part }: { title?: string; /** The title says nothing new to the eye, so only screen readers get it. */ hush?: boolean; /** Buttons beside the title. */ actions?: ReactNode; children: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
   return (
     <section data-part={part} className={`az-card overflow-hidden ${className}`}>
-      {title && <h2 className="border-b border-line px-4 py-2.5 font-semibold">{title}</h2>}
+      {title && !actions && <h2 className={hush ? "sr-only" : "border-b border-line px-4 py-2.5 font-semibold"}>{title}</h2>}
+      {title && actions && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2">
+          <h2 className="font-semibold">{title}</h2>
+          {actions}
+        </div>
+      )}
       {children}
     </section>
   );
@@ -254,7 +260,7 @@ export function Dialog({ title, onClose, children, side = false, wide = false }:
         ref.current?.close();
       }}
       onCancel={(e) => e.target !== ref.current && e.stopPropagation()}
-      className={`p-0 ${side ? "az-drawer right-[var(--assist)] mr-0 ml-auto h-dvh max-h-none w-full max-w-[min(36rem,calc(100vw-var(--assist)))]" : `az-modal right-[var(--assist)] m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px-var(--assist)))]" : "max-w-[min(570px,calc(100vw-24px-var(--assist)))]"}`} not-open:hidden`}
+      className={`p-0 ${side ? "az-drawer right-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-[min(36rem,100vw)]" : `az-modal m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px))]" : "max-w-[min(570px,calc(100vw-24px))]"}`} not-open:hidden`}
     >
       <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 border-b border-line bg-raised px-6 py-3">
         <h2 className="text-lg font-semibold">{title}</h2>

@@ -138,7 +138,7 @@ export function PhonePanel() {
         <div className="min-w-0 flex-1 basis-72">
           <h2 className="font-semibold">Phones and laptops</h2>
           <p className="mt-1 text-sm text-soft">
-            Scan a code, and the device reaches your network from anywhere. Guests can get access that ends by itself. Adding one works at once, without a commit, and leaves the draft of others alone.
+            Scan a code to connect from anywhere. Adding one works at once, without a commit.
           </p>
           {phones.error && <p className="mt-1 text-sm text-bad">{phones.error.message}</p>}
         </div>

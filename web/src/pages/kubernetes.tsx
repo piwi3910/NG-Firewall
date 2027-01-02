@@ -13,36 +13,36 @@ type Kind = "compose" | "kubernetes" | "helm";
 
 const kinds: { value: Kind; label: string }[] = [
   { value: "compose", label: "Docker Compose" },
-  { value: "kubernetes", label: "Kubernetes" },
+  { value: "kubernetes", label: "Kubernetes manifest" },
   { value: "helm", label: "Helm chart" },
 ];
 
-const name: Field = { key: "name", label: "Name", placeholder: "As the file or chart says", help: "Its containers begin with this. The same name again changes what is there" };
+const name: Field = { key: "name", label: "Project name", placeholder: "From the file or chart", help: "Prefix of its pods. Importing the same name again updates the project" };
 const fields: Record<Kind, Field[]> = {
   compose: [
-    { key: "text", label: "File", type: "file", placeholder: "services:\n  web:\n    image: ...", help: "compose.yaml or docker-compose.yml" },
+    { key: "text", label: "Compose file", type: "file", placeholder: "services:\n  web:\n    image: ...", help: "compose.yaml or docker-compose.yml" },
     name,
-    { key: "values", label: "Variables", type: "file", placeholder: "NAME=value", help: "What is in the file .env, if there is one" },
+    { key: "values", label: "Environment file (.env)", type: "file", placeholder: "NAME=value" },
   ],
-  kubernetes: [{ key: "text", label: "File", type: "file", placeholder: "apiVersion: apps/v1\nkind: Deployment\n...", help: "In YAML. It can have several parts with --- between them" }],
+  kubernetes: [{ key: "text", label: "Manifest", type: "file", placeholder: "apiVersion: apps/v1\nkind: Deployment\n...", help: "YAML, with --- between resources" }],
   helm: [
-    { key: "chart", label: "Chart", placeholder: "oci://registry-1.docker.io/bitnamicharts/redis", help: "An address, or its name in the repository below" },
-    { key: "repository", label: "Repository", placeholder: "https://grafana.github.io/helm-charts", help: "Not for oci://", show: (i) => !String(i.chart ?? "").includes("://") },
-    { key: "version", label: "Version", placeholder: "The newest" },
+    { key: "chart", label: "Chart", placeholder: "oci://registry-1.docker.io/bitnamicharts/redis", help: "OCI reference, URL of a .tgz archive, or a chart name in the repository" },
+    { key: "repository", label: "Repository URL", placeholder: "https://grafana.github.io/helm-charts", show: (i) => !String(i.chart ?? "").includes("://") },
+    { key: "version", label: "Version", placeholder: "Latest" },
     name,
-    { key: "values", label: "Values", type: "file", placeholder: "service:\n  type: LoadBalancer", help: "values.yaml, with what differs from the chart" },
+    { key: "values", label: "Values", type: "file", placeholder: "service:\n  type: LoadBalancer", help: "values.yaml, with the overrides only" },
   ],
 };
 
 const rest: Field[] = [
-  { key: "from", label: "Who may use what it offers", type: "list", only: true, options: names("zones"), help: "Zones that reach its ports, load balancers and ingresses. A policy is added for each" },
-  { key: "firewallAddress", label: "Offer it at the address of the firewall", type: "check", help: "Otherwise each service gets an address of its own" },
-  { key: "certificate", label: "Certificate", type: "choice", none: "The one with the name of the ingress", options: certificates, help: "For its ingresses" },
+  { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: "For its published ports, LoadBalancer services and ingresses. Adds a policy per zone" },
+  { key: "firewallAddress", label: "Port mapping on the firewall address", type: "check", help: "Otherwise each service gets its own virtual IP" },
+  { key: "certificate", label: "Certificate", type: "choice", none: "By ingress hostname", options: certificates },
   {
     key: "interface",
     label: "Bridge",
     type: "choice",
-    none: "The network for apps",
+    none: "Container network",
     options: making((c) => ports(c, c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static")), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
   },
 ];
@@ -121,12 +121,12 @@ function Apply({ onClose }: { onClose: () => void }) {
   if (!draft.data) return null;
   if (done) {
     return (
-      <Dialog title={done.name ? `${done.name} is in the draft` : "The file is in the draft"} onClose={onClose}>
+      <Dialog title={done.name ? `${done.name} is in the draft` : "The manifest is in the draft"} onClose={onClose}>
         <div className="space-y-4 text-sm">
-          <p>Commit the draft to download and start {done.containers.join(", ")}.</p>
+          <p>Commit to pull the images and start {done.containers.join(", ")}.</p>
           {done.offered.length > 0 && (
             <div>
-              <p>Then reach it at:</p>
+              <p>Endpoints:</p>
               <ul className="mt-1 list-disc space-y-1 pl-5 font-mono text-xs break-all">
                 {done.offered.map((o) => (
                   <li key={o}>{o}</li>
@@ -152,7 +152,7 @@ function Apply({ onClose }: { onClose: () => void }) {
   const input = (f: Field) => <Input key={f.key} field={f} item={item} config={draft.data!.config} onChange={(v) => setItem((i) => ({ ...i, [f.key]: v }))} />;
   const shown = fields[kind].filter((f) => (f.show?.(item) ?? true) && !(archive && kind === "helm" && ["chart", "repository", "version"].includes(f.key)));
   return (
-    <Dialog title="Add from a file or chart" onClose={onClose} wide>
+    <Dialog title="Import project" onClose={onClose} wide>
       <form
         className="space-y-5"
         onSubmit={(e) => {
@@ -161,7 +161,7 @@ function Apply({ onClose }: { onClose: () => void }) {
         }}
       >
         <Choice
-          label="Kind"
+          label="Source"
           value={kind}
           options={kinds}
           onChange={(k) => {
@@ -179,7 +179,7 @@ function Apply({ onClose }: { onClose: () => void }) {
             {shown.map(input)}
             {kind === "compose" && (
               <div className="space-y-2">
-                <Choose label="Files that it names" several onChoose={(l) => void Promise.all(l.map(async (f) => ({ name: f.name, text: await f.text() }))).then((more) => setFiles((old) => [...old.filter((o) => !more.some((m) => m.name === o.name)), ...more]))} />
+                <Choose label="Referenced files" several onChoose={(l) => void Promise.all(l.map(async (f) => ({ name: f.name, text: await f.text() }))).then((more) => setFiles((old) => [...old.filter((o) => !more.some((m) => m.name === o.name)), ...more]))} />
                 <ul>
                   {files.map((f) => (
                     <Chosen key={f.name} name={f.name} onRemove={() => setFiles((l) => l.filter((x) => x !== f))} />
@@ -193,7 +193,7 @@ function Apply({ onClose }: { onClose: () => void }) {
                   <Chosen name={archive.name} onRemove={() => setArchive(null)} />
                 </ul>
               ) : (
-                <Choose label="Use a .tgz file instead" accept=".tgz,.gz" onChoose={([f]) => f && void base64(f).then((data) => setArchive({ name: f.name, data }))} />
+                <Choose label="Upload chart archive (.tgz)" accept=".tgz,.gz" onChoose={([f]) => f && void base64(f).then((data) => setArchive({ name: f.name, data }))} />
               ))}
           </div>
           <div className="space-y-5">{rest.filter((f) => f.key !== "certificate" || kind !== "compose").map(input)}</div>
@@ -201,7 +201,7 @@ function Apply({ onClose }: { onClose: () => void }) {
         <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-5">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="main" type="submit" disabled={apply.isPending || empty}>
-            {apply.isPending && kind === "helm" ? "Reading the chart…" : "Add to draft"}
+            {apply.isPending && kind === "helm" ? "Rendering…" : "Add to draft"}
           </Button>
         </div>
       </form>
@@ -227,8 +227,8 @@ export function KubernetesFile() {
     made.set(m[2]!, entry);
   }
   return (
-    <Panel title="From files and charts" actions={operate && <Button onClick={() => setOpen(true)}>Add from a file or chart</Button>}>
-      <Table head={["Name", "Made from", "Containers", ""]} empty="Docker Compose files, Kubernetes files and Helm charts become containers and policies here.">
+    <Panel title="Imported projects" actions={operate && <Button onClick={() => setOpen(true)}>Import project</Button>}>
+      <Table head={["Project", "Source", "Pods", ""]} empty="No Docker Compose file, Kubernetes manifest or Helm chart imported.">
         {[...made].map(([n, m]) => (
           <tr key={n}>
             <Cell className="font-medium">{n}</Cell>
@@ -258,7 +258,7 @@ export function KubernetesFile() {
         <Dialog title={`Remove ${asked}`} onClose={() => setAsked(null)}>
           <div className="space-y-4 text-sm">
             {remove.error && <Notice tone="bad">{remove.error.message}</Notice>}
-            <p>Its containers, policies and addresses go with the next commit. Its data stays until you delete it.</p>
+            <p>Its pods, policies and virtual IPs are removed on commit. Its volumes stay until you delete them.</p>
             <div className="flex justify-end gap-2 border-t border-line pt-5">
               <Button onClick={() => setAsked(null)}>Cancel</Button>
               <Button look="main" disabled={remove.isPending} onClick={() => remove.mutate(asked, { onSuccess: () => setAsked(null) })}>

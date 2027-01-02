@@ -268,7 +268,7 @@ func (c *CLI) apply(ctx context.Context, ws []string, chart bool) error {
 	if chart {
 		known = append(known[:len(known)-1], "repository", "version")
 	} else if err := c.files(); err != nil {
-		return fmt.Errorf("%w. There, it is at Apps and modules, Containers, Add from a file or chart", err)
+		return fmt.Errorf("%w. There, it is at Apps and modules, Containers, Import project", err)
 	}
 	q, values := api.KubernetesFile{}, ""
 	var from []string

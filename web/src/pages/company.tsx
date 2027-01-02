@@ -23,7 +23,7 @@ export function Company() {
   const used = config.policies.some((p) => p.companyAccounts && !p.disabled);
   return (
     <>
-      <PageHead title="Tenant restrictions" about="Lets people use Google, Microsoft, ChatGPT, Claude and Slack with the accounts of your company, and not with private ones. The firewall tells the service which accounts are yours, and the service refuses the others." />
+      <PageHead title="Tenant restrictions" about="Allows Google, Microsoft, ChatGPT, Claude and Slack only with accounts of your company." />
       <div className="space-y-6">
         {used && !config.decryption?.enabled ? (
           <Notice tone="warn">
@@ -41,7 +41,6 @@ export function Company() {
         <Section part={{ key: "companyAccounts", title: "Accounts of your company", about: "A service without an entry stays as it is.", fields: accounts }} config={config} />
         <PolicyModes
           title="Where it counts"
-          about="The policies for the devices that may only use company accounts."
           value={(p) => (p.companyAccounts ? "company" : "any")}
           modes={[
             { value: "any", label: "Any account" },

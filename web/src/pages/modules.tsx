@@ -22,7 +22,7 @@ export function Modules() {
   const live = useQuery({ queryKey: ["modules"], queryFn: () => take(client.GET("/status/modules")), refetchInterval: 5000, enabled: onFirewall });
   return (
     <>
-      <PageHead title="Modules" about="Optional features. A module starts when the configuration needs it, and uses no memory or processor time while it is off. Its own page turns it on." />
+      <PageHead title="Modules" about="Each is turned on by its own page, and uses nothing while it is off." />
       {live.error && <Notice tone="bad">{live.error.message}</Notice>}
       <Panel>
         <Table head={["Module", "State", "Version", "Memory", "Processor"]} empty="Loading…">
@@ -50,9 +50,9 @@ type Companion = components["schemas"]["ContainerCompanion"];
 
 const environment: Field = {
   key: "environment",
-  label: "Settings",
+  label: "Environment variables",
   type: "items",
-  help: "Environment variables of the program. The values are kept secret",
+  help: "Values are stored as secrets",
   fields: [
     { key: "name", label: "Name" },
     { key: "value", label: "Value", type: "password" },
@@ -60,29 +60,29 @@ const environment: Field = {
 };
 
 // What the files for Docker Compose and Kubernetes can say, and few others need.
-const command: Field = { key: "command", label: "Command", type: "list", help: "Program to start, in place of the one that the image names" };
+const command: Field = { key: "command", label: "Command", type: "list", help: "Overrides the entrypoint of the image" };
 const workingDirectory: Field = { key: "workingDirectory", label: "Working directory", placeholder: "As the image says" };
-const group: Field = { key: "group", label: "Run as group", type: "number", placeholder: "As the image says" };
-const readOnly: Field = { key: "readOnly", label: "Read-only root file system", type: "check", help: "The program can only write to its volumes" };
+const group: Field = { key: "group", label: "Group ID (GID)", type: "number", placeholder: "As the image says" };
+const readOnly: Field = { key: "readOnly", label: "Read-only root file system", type: "check", help: "Only its volumes are writable" };
 const files: Field = {
   key: "files",
-  label: "Files",
+  label: "Config files",
   type: "items",
-  help: "Configuration files of the program. Their text is kept secret",
+  help: "Mounted read-only. The content is stored as a secret",
   fields: [
-    { key: "path", label: "Path", placeholder: "/etc/nginx/nginx.conf" },
-    { key: "text", label: "Text", type: "file" },
+    { key: "path", label: "Mount path", placeholder: "/etc/nginx/nginx.conf" },
+    { key: "text", label: "Content", type: "file" },
   ],
 };
 const sharedDirectories: Field = {
   key: "sharedDirectories",
   label: "Shared volumes",
   type: "items",
-  help: "Kept on this firewall. Containers of this pod that use the same name share the files",
+  help: "Persistent. Containers of the pod that use the same name share the volume",
   fields: [
-    { key: "path", label: "Path", placeholder: "/data" },
+    { key: "path", label: "Mount path", placeholder: "/data" },
     { key: "name", label: "Name", placeholder: "data" },
-    { key: "directory", label: "Directory in it", placeholder: "All of it" },
+    { key: "directory", label: "Subpath" },
     { key: "readOnly", label: "Read-only", type: "check" },
   ],
 };
@@ -91,9 +91,9 @@ const hosts: Field = {
   label: "Host aliases",
   type: "items",
   more: true,
-  help: "Names that only this pod resolves, such as that of a database in another container",
+  help: "Hostnames that only this pod resolves",
   fields: [
-    { key: "name", label: "Name", placeholder: "db" },
+    { key: "name", label: "Hostname", placeholder: "db" },
     { key: "address", label: "Address", options: fixedObjects, placeholder: "192.168.50.11" },
   ],
 };
@@ -107,7 +107,7 @@ export function Containers() {
       name="containers"
       noun="container"
       title="Containers"
-      about="Your own programs, such as one that is not in the app catalogue. Each is a device with its own address, and the zone of its bridge decides what it may do."
+      about="Your own programs. Each is a device with its own address, in the zone of its bridge."
       empty="No containers yet. Kubernetes stays off until a container or module needs it."
       fresh={() => ({ name: "", image: "", interface: "", address: "auto" })}
       convert={addressAsIp}
@@ -134,9 +134,9 @@ export function Containers() {
           ),
         },
         addressColumn,
-        { head: "On", cell: text("interface") },
+        { head: "Network", cell: text("interface") },
         { head: "Memory", live: true, cell: (i) => <span className="tabular-nums">{memory(find(i.name)?.memoryBytes)}</span> },
-        { head: "Processor", live: true, cell: (i) => <span className="tabular-nums">{cpu(find(i.name)?.cpuPercent)}</span> },
+        { head: "CPU", live: true, cell: (i) => <span className="tabular-nums">{cpu(find(i.name)?.cpuPercent)}</span> },
       ]}
       fields={[
         { ...nameField, help: "Small letters, digits and dashes" },
@@ -150,16 +150,16 @@ export function Containers() {
           help: "A bridge with a fixed address. One without members keeps containers apart from your other devices",
         },
         { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: "auto takes a free one in the network of the bridge. Policies for the container follow when you change it" },
-        { key: "hostPart", label: "End of IPv6 address", placeholder: "::10", help: "The beginning is the IPv6 network of the bridge. Empty means an address of its own choice" },
+        { key: "hostPart", label: "IPv6 interface ID", placeholder: "::10", help: "The beginning is the IPv6 network of the bridge. Empty means an address of its own choice" },
         environment,
-        { key: "volumes", label: "Directories to keep", type: "list", placeholder: "/data", help: "Where the program stores its data. It stays on this firewall when the container is replaced" },
-        { key: "arguments", label: "Arguments", type: "list", help: "Only when the instructions of the image ask for them" },
-        { key: "user", label: "Run as user number", type: "number", placeholder: "What the image says", help: "Only when the program may not write to its directories. 0 is root in the container, and nobody special on the firewall" },
-        { key: "waitFor", label: "Wait for", placeholder: "192.168.50.11:5432", help: "Address and port of a database that has to answer first. For one that runs together with this container, 127.0.0.1 and its port" },
-        { key: "memoryMb", label: "Most memory (MB)", type: "number", placeholder: "No limit" },
+        { key: "volumes", label: "Persistent volumes", type: "list", placeholder: "/data", help: "Where the program stores its data. It stays on this firewall when the container is replaced" },
+        { key: "arguments", label: "Command arguments", type: "list", help: "Only when the instructions of the image ask for them" },
+        { key: "user", label: "User ID (UID)", type: "number", placeholder: "What the image says", help: "Only when the program may not write to its directories. 0 is root in the container, and nobody special on the firewall" },
+        { key: "waitFor", label: "Depends on", placeholder: "192.168.50.11:5432", help: "Address and port of a database that has to answer first. For one that runs together with this container, 127.0.0.1 and its port" },
+        { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Unlimited" },
         {
           key: "companions",
-          label: "Runs together with",
+          label: "Sidecar containers",
           type: "items",
           more: true,
           help: "More containers in the same pod, such as the database of an app. They share its address and reach each other at 127.0.0.1",
@@ -168,18 +168,18 @@ export function Containers() {
           fields: [
             { key: "name", label: "Name", placeholder: "db" },
             { key: "image", label: "Image", placeholder: "docker.io/library/mongo:8.0.40" },
-            { key: "memoryMb", label: "Most memory (MB)", type: "number", placeholder: "No limit" },
-            { key: "user", label: "Run as user", type: "number", placeholder: "As the image says" },
-            { key: "volumes", label: "Directories to keep", type: "list", placeholder: "/data/db" },
-            { key: "arguments", label: "Arguments", type: "list" },
-            { key: "once", label: "Init container", type: "check", help: "Runs to its end before the ones after it start" },
+            { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Unlimited" },
+            { key: "user", label: "User ID (UID)", type: "number", placeholder: "As the image says" },
+            { key: "volumes", label: "Persistent volumes", type: "list", placeholder: "/data/db" },
+            { key: "arguments", label: "Command arguments", type: "list" },
+            { key: "once", label: "Init container", type: "check", help: "Runs to completion before the next ones start" },
             ...rare,
             environment,
           ],
         },
         ...rare.map((f) => ({ ...f, more: true })),
         hosts,
-        { ...disabledField, label: "Stop without deleting" },
+        { ...disabledField, label: "Disabled (scaled to 0)" },
       ]}
     >
       {onFirewall && <KubernetesFile />}

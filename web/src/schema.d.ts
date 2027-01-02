@@ -4982,6 +4982,8 @@ export interface components {
         ConnectionList: {
             /** @description Connections that match, also beyond the limit */
             total: number;
+            /** @description Connections of the firewall with itself that match, also when they are left out */
+            own?: number;
             connections: components["schemas"]["Connection"][];
             /** @description What the connections have most in common. Only when asked for with values */
             top?: components["schemas"]["EventTop"][];
@@ -5011,6 +5013,8 @@ export interface components {
             tag?: string;
             /** @description Handled by the kernel flow table */
             fastPath: boolean;
+            /** @description Both ends are the firewall itself, such as two of its services */
+            own?: boolean;
             expiresSeconds?: number;
         };
         DeviceTraffic: {
@@ -15160,6 +15164,8 @@ export interface operations {
                 sort?: string;
                 /** @description Count this many values of each field, for choosing a filter */
                 values?: number;
+                /** @description Also connections of the firewall with itself, such as between its services */
+                own?: boolean;
                 limit?: number;
             };
             header?: never;
