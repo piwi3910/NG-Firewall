@@ -2062,6 +2062,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/bastion/sessions/{id}/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join an SSH session
+         * @description Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+         *     reads who joins. Only for sessions with a screen on servers with `record`.
+         */
+        post: operations["typeInSshSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/bastion/requests/{id}": {
         parameters: {
             query?: never;
@@ -5852,8 +5873,11 @@ export interface components {
         PortalSession: {
             user: string;
             app: string;
-            /** @enum {string} */
-            kind: "ssh" | "vnc";
+            /**
+             * @description join is the terminal of another user, who shares it
+             * @enum {string}
+             */
+            kind: "ssh" | "join" | "files" | "vnc" | "rdp";
             /** Format: date-time */
             started: string;
         };
@@ -8974,16 +8998,16 @@ export interface components {
             /** @description Take it off the portal without deleting it */
             disabled?: boolean;
             /**
-             * @description Website opens a web server under a name of its own. VNC shows the screen of a computer. Empty means website
+             * @description Website opens a web server under a name of its own. VNC and RDP show the screen of a computer, and RDP is the one of Windows. Empty means website
              * @enum {string}
              */
-            kind?: "website" | "vnc";
+            kind?: "website" | "vnc" | "rdp";
             /**
              * @description Host name or IP address of the inside server
              * @default
              */
             address: string;
-            /** @description Port of the server. Empty means 80 for a website, 443 for one with https and 5900 for VNC */
+            /** @description Port of the server. Empty means 80 for a website, 443 for one with https, 5900 for VNC and 3389 for RDP */
             port?: number;
             /** @description Users and groups that see and open it. Empty means nobody */
             users?: string[];
@@ -8996,6 +9020,13 @@ export interface components {
             serverTls?: "none" | "verify" | "no-verify";
             /** @description Website - page to open first, such as /admin. Users can go to the other pages too */
             path?: string;
+            /** @description RDP - offer to copy files between the computer and the browser of the user */
+            files?: boolean;
+            /**
+             * @description RDP - also connect to a computer without network level authentication, such as xrdp on Linux. Such a
+             *     computer cannot prove who it is before it gets the password
+             */
+            withoutNla?: boolean;
         };
         /**
          * @description One address on this firewall for programs that use AI services, such as Claude Code or your
@@ -9418,6 +9449,8 @@ export interface components {
             record?: boolean;
             /** @description Also offer this server on the SSL VPN portal, as a terminal in the browser. This works without the bastion */
             portal?: boolean;
+            /** @description On the SSL VPN portal, also let these users upload, download, rename and delete files of this server with SFTP */
+            portalFiles?: boolean;
             /**
              * @description Sign in to the server with an SSH certificate that is made for each connection, ends after a few
              *     minutes and names the user. The server has to trust the certificate authority of the bastion
@@ -9426,6 +9459,11 @@ export interface components {
             certificate?: boolean;
             /** @description An administrator has to approve each session before it starts */
             approval?: boolean;
+            /**
+             * @description Only open a session if the policies would let this user reach the server with SSH from their own address.
+             *     Otherwise only the list of users of the server decides, because the firewall itself connects to it
+             */
+            followPolicies?: boolean;
             /** @description Time ranges in which users may use this server, one of them. Open sessions end with it. Empty means always */
             during?: string[];
             /** @description Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there */
@@ -17433,6 +17471,35 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The session will end */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    typeInSshSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The `id` of a session in `/status/bastion` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description What a terminal sends, such as "ls\r" */
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description It is on its way to the server */
             204: {
                 headers: {
                     [name: string]: unknown;

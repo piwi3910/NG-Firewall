@@ -1979,6 +1979,28 @@ paths:
       responses:
         '204': { description: The session will end }
         default: { $ref: '#/components/responses/Error' }
+  /status/bastion/sessions/{id}/input:
+    post:
+      operationId: typeInSshSession
+      tags: [Remote access]
+      summary: Join an SSH session
+      description: |
+        Types in the terminal of somebody else, for administrators. Follow the recording of the session to see it. The user
+        reads who joins. Only for sessions with a screen on servers with `record`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'The `id` of a session in `/status/bastion`' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 4096, description: 'What a terminal sends, such as "ls\r"' }
+      responses:
+        '204': { description: It is on its way to the server }
+        default: { $ref: '#/components/responses/Error' }
   /status/bastion/requests/{id}:
     put:
       operationId: decideSshRequest
@@ -5497,7 +5519,7 @@ components:
       properties:
         user: { type: string }
         app: { type: string }
-        kind: { type: string, enum: [ssh, vnc] }
+        kind: { type: string, enum: [ssh, join, files, vnc, rdp], description: 'join is the terminal of another user, who shares it' }
         started: { type: string, format: date-time }
     BastionStatus:
       type: object
@@ -8270,10 +8292,10 @@ components:
         disabled: { type: boolean, description: Take it off the portal without deleting it }
         kind:
           type: string
-          enum: [website, vnc]
-          description: 'Website opens a web server under a name of its own. VNC shows the screen of a computer. Empty means website'
+          enum: [website, vnc, rdp]
+          description: 'Website opens a web server under a name of its own. VNC and RDP show the screen of a computer, and RDP is the one of Windows. Empty means website'
         address: { type: string, x-ref: [addresses], x-object: host, default: '', description: Host name or IP address of the inside server }
-        port: { type: integer, minimum: 1, maximum: 65535, description: 'Port of the server. Empty means 80 for a website, 443 for one with https and 5900 for VNC' }
+        port: { type: integer, minimum: 1, maximum: 65535, description: 'Port of the server. Empty means 80 for a website, 443 for one with https, 5900 for VNC and 3389 for RDP' }
         users:
           type: array
           x-cli-name: user
@@ -8287,6 +8309,13 @@ components:
           enum: [none, verify, no-verify]
           description: 'Website - whether the server itself uses https. Verify only accepts a certificate of a public authority for its host name, no-verify accepts any. Empty means none'
         path: { type: string, description: 'Website - page to open first, such as /admin. Users can go to the other pages too' }
+        files: { type: boolean, description: 'RDP - offer to copy files between the computer and the browser of the user' }
+        withoutNla:
+          type: boolean
+          x-cli-name: without-nla
+          description: |
+            RDP - also connect to a computer without network level authentication, such as xrdp on Linux. Such a
+            computer cannot prove who it is before it gets the password
     AiGateway:
       type: object
       x-cli-name: ai-gateway
@@ -8714,6 +8743,7 @@ components:
         hostKey: { type: string, x-cli-name: host-key, description: 'Public key of the server. Empty means the one it shows at the first connection, which is then remembered' }
         record: { type: boolean, description: Record what appears on the screen. Commands without a screen are recorded up to 1 MB. The contents of files are not }
         portal: { type: boolean, description: 'Also offer this server on the SSL VPN portal, as a terminal in the browser. This works without the bastion' }
+        portalFiles: { type: boolean, x-cli-name: portal-files, description: 'On the SSL VPN portal, also let these users upload, download, rename and delete files of this server with SFTP' }
         certificate:
           type: boolean
           description: |
@@ -8721,6 +8751,12 @@ components:
             minutes and names the user. The server has to trust the certificate authority of the bastion
             (TrustedUserCAKeys). Instead of a password or the key of the bastion
         approval: { type: boolean, description: An administrator has to approve each session before it starts }
+        followPolicies:
+          type: boolean
+          x-cli-name: follow-policies
+          description: |
+            Only open a session if the policies would let this user reach the server with SSH from their own address.
+            Otherwise only the list of users of the server decides, because the firewall itself connects to it
         during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which users may use this server, one of them. Open sessions end with it. Empty means always', items: { type: string } }
         tunnel: { type: boolean, description: 'Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there' }
     Token:

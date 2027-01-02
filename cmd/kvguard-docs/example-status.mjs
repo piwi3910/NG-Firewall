@@ -560,7 +560,7 @@ export const status = {
       { user: "ann", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), apps: 3 },
       { user: "carl", source: "google", address: "203.0.113.90", since: ago(190), until: ago(190 - 12 * 60), apps: 1 },
     ],
-    sessions: [{ user: "ann", app: "office-pc", kind: "vnc", started: ago(3) }],
+    sessions: [{ user: "ann", app: "office-pc", kind: "vnc", started: ago(3) }, { user: "ann", app: "web", kind: "files", started: ago(1) }],
   }),
   "/status/visitors": () => [
     { user: "ann", source: "google", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), servers: ["photos", "wiki"] },

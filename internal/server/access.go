@@ -118,7 +118,7 @@ var needs = map[string]model.Rights{
 	"GetVisitors":              0, "EndVisitor": model.Manage,
 	"CapturePackets": model.Manage, "TestRadiusServer": model.Manage, "TestPolicy": model.Read, "FindFreeAddress": model.Read,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects, "ReplaceKubernetesCluster": model.Objects,
-	"ForgetSshHostKey": model.Manage, "DecideSshRequest": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
+	"ForgetSshHostKey": model.Manage, "DecideSshRequest": model.Manage, "TypeInSshSession": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
 }
 
 // Operations that a user without the required second factor can still use.
@@ -230,7 +230,7 @@ func (s *Server) guard(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc
 		if err == nil {
 			out, err = f(ctx, w, r, request)
 		}
-		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording" || op == "OpenTerminal" || op == "OpenVirtualMachineScreen") && op != "TestPolicy" && op != "FindFreeAddress" && op != "SetDesk" && op != "SetChangelogSeen" && (op != "ReplaceKubernetesCluster" || err != nil || c.detail != "") && c.Name != "" {
+		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording" || op == "OpenTerminal" || op == "OpenVirtualMachineScreen") && op != "TestPolicy" && op != "FindFreeAddress" && op != "SetDesk" && op != "SetChangelogSeen" && (op != "ReplaceKubernetesCluster" && op != "TypeInSshSession" || err != nil || c.detail != "") && c.Name != "" {
 			action := schema.Summary(op)
 			if op == "FinishSignIn" || op == "FinishSamlSignIn" {
 				action = "Sign in" // as in refusal

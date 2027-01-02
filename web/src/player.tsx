@@ -1,9 +1,9 @@
 import { Download, Pause, Play } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { Terminal } from "@xterm/xterm";
-import { base } from "./api";
+import { base, client, take } from "./api";
 import { type Cast, type Mark, reader, shorten } from "./cast";
-import { Check, Dialog, IconButton, Notice, Tag } from "./ui";
+import { Button, Check, Dialog, IconButton, Notice, Tag } from "./ui";
 import { Select } from "./picker";
 
 /** Nobody wants to wait longer for the next text. */
@@ -57,8 +57,44 @@ function useScreen(box: RefObject<HTMLDivElement | null>, cast?: Cast) {
 
 const show = (t: Terminal, m: Mark) => (m.size ? t.resize(...m.size) : t.write(m.text!));
 
+/** Sends what an administrator types in the session of somebody else, in order and not a request for each key. */
+function useTyping(id: string, term: Terminal | undefined, on: boolean, failed: (text: string) => void) {
+  const fail = useRef(failed);
+  fail.current = failed;
+  useEffect(() => {
+    if (!term || !on) return;
+    let waiting = "";
+    let busy = false;
+    const send = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        while (waiting) {
+          const text = waiting.slice(0, 4000);
+          waiting = waiting.slice(text.length);
+          await take(client.POST("/status/bastion/sessions/{id}/input", { params: { path: { id } }, body: { text } }));
+        }
+      } catch (e) {
+        waiting = "";
+        fail.current((e as Error).message);
+      }
+      busy = false;
+    };
+    term.options.disableStdin = false;
+    term.focus();
+    const typed = term.onData((text) => {
+      waiting += text;
+      void send();
+    });
+    return () => {
+      typed.dispose();
+      term.options.disableStdin = true;
+    };
+  }, [id, term, on]);
+}
+
 /** Plays the recording of an SSH session, or shows a session while it goes on. */
-export function Player({ id, title, live = false, onClose }: { id: string; title: string; live?: boolean; onClose: () => void }) {
+export function Player({ id, title, live = false, joins = false, onClose }: { id: string; title: string; live?: boolean; joins?: boolean; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const marks = useRef<Mark[]>([]);
   const shown = useRef(0); // how many of the marks are on the screen
@@ -71,6 +107,8 @@ export function Player({ id, title, live = false, onClose }: { id: string; title
   const [skip, setSkip] = useState(true);
   const [at, setAt] = useState(0);
   const term = useScreen(box, cast);
+  const [joined, setJoined] = useState(false);
+  useTyping(id, term, joined && state === "live", setError);
 
   useEffect(() => {
     const stop = new AbortController();
@@ -160,7 +198,8 @@ export function Player({ id, title, live = false, onClose }: { id: string; title
           {state === "live" ? (
             <>
               <Tag tone="good">Live</Tag>
-              <span className="text-soft">You see what the user sees.</span>
+              <span className="flex-1 text-soft">{joined ? "You type in the session of the user, who sees your name." : "You see what the user sees."}</span>
+              {joins && <Button onClick={() => setJoined(!joined)}>{joined ? "Only watch" : "Join"}</Button>}
             </>
           ) : state === "ready" ? (
             <>
