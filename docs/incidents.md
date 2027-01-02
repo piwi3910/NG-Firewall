@@ -102,6 +102,8 @@ follows from the first signal. An incident with one event that raises an alert b
     fw> incident false-alarm k3v9q2m7xw4a
     ```
 
+A security incident links to what the [threat center](threat-center.md) found at that time.
+
 After a false alarm, the same signals raise no alert for 30 days. Your verdicts stay on the firewall together with the facts
 of each incident, as examples for a trained model in a later version.
 
