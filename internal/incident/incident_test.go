@@ -393,3 +393,21 @@ func BenchmarkMeasured(b *testing.B) {
 		m.take(news{at: start, values: v})
 	}
 }
+
+// Nothing says that the trouble of something that is deleted is over.
+func TestDeletedThings(t *testing.T) {
+	w := begin(t, t.TempDir())
+	g := home()
+	g.Known = map[string][]string{onInterface: {"wan0", "lan0", "wg0"}}
+	w.Graph = func() Graph { return g }
+	w.event("link-down", "wg0", "Interface wg0 is down")
+	w.pass(time.Hour)
+	if w.one().State != "open" {
+		t.Fatal("it ended by itself")
+	}
+	g.Known[onInterface] = []string{"wan0", "lan0"}
+	w.pass(15 * time.Minute)
+	if w.one().State != "resolved" {
+		t.Fatalf("%+v", w.one())
+	}
+}

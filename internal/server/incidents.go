@@ -90,9 +90,11 @@ func (s *Server) dependencies(ctx context.Context) incident.Graph {
 }
 
 func dependencies(c model.Config, out []string, devices []api.DeviceStatus, equipment []api.MapEquipment, at func(string) (string, string)) incident.Graph {
-	g := incident.Graph{Names: map[string]string{}, Devices: map[string]string{}}
+	g := incident.Graph{Names: map[string]string{}, Devices: map[string]string{}, Known: map[string][]string{"interface": {}, "sdwan-line": {}, "sdwan-site": {}, "certificate": {}}}
+	known := func(kind, name string) { g.Known[kind] = append(g.Known[kind], name) }
 	port := func(name string) string { return incident.On("interface", name) }
 	for _, i := range c.Interfaces {
+		known("interface", i.Name)
 		for _, p := range append(model.List(i.Members), model.Str(i.Parent)) {
 			if p != "" {
 				g.Need(port(i.Name), port(p))
@@ -107,10 +109,12 @@ func dependencies(c model.Config, out []string, devices []api.DeviceStatus, equi
 	if c.Sdwan != nil {
 		lines := model.List(c.Sdwan.Lines)
 		for _, l := range lines {
+			known("sdwan-line", l.Name)
 			g.Need(incident.On("sdwan-line", l.Name), port(l.Interface))
 			g.Need(incident.Internet, port(l.Interface))
 		}
 		for _, x := range model.List(c.Sdwan.Sites) {
+			known("sdwan-site", x.Name)
 			for _, l := range lines {
 				g.Need(incident.On("sdwan-site", x.Name), incident.On("sdwan-line", l.Name))
 			}
@@ -181,6 +185,7 @@ func dependencies(c model.Config, out []string, devices []api.DeviceStatus, equi
 		}
 	}
 	for _, x := range model.List(c.Certificates) {
+		known("certificate", x.Name)
 		switch x.Challenge {
 		case api.CertificateChallengeHttp, api.CertificateChallengeTlsAlpn, api.CertificateChallengeDns:
 			g.Need(incident.On("certificate", x.Name), incident.Internet)

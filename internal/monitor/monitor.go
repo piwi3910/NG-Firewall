@@ -73,6 +73,7 @@ type Manager struct {
 	switched []Switched
 
 	// Tell hears of each monitor that goes down or comes back, also without actions.
+	// One that is changed or deleted while it is down comes back.
 	Tell func(kind, name, text string)
 
 	// Power fails while the power is out.
@@ -130,6 +131,9 @@ func (m *Manager) Running(c model.Config) {
 	for name, s := range m.states {
 		if next[name] != s {
 			forgot = forgot || s.down
+			if s.down && m.Tell != nil {
+				go m.Tell("monitor-up", name, "Monitor "+name+" is no longer there, or tests something else")
+			}
 			if s.cancel != nil {
 				s.cancel()
 			}

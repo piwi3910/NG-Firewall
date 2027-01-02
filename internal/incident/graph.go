@@ -14,6 +14,16 @@ type Graph struct {
 	Names map[string]string
 	// Devices finds a device by its addresses and names, in lower case.
 	Devices map[string]string
+	// Known has the names of all things of a kind, for the kinds that are complete.
+	Known map[string][]string
+}
+
+// gone reports whether somebody deleted a thing, so that nothing will say that its
+// trouble is over.
+func (g Graph) gone(x string) bool {
+	kind, name, _ := strings.Cut(x, ":")
+	names, ok := g.Known[kind]
+	return ok && !slices.Contains(names, name)
 }
 
 // far limits how long a way from one thing to another may be.

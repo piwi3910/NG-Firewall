@@ -463,6 +463,7 @@ func (m *Manager) tick() {
 		g := m.Graph() // it asks others, so it must not hold the lock
 		m.mu.Lock()
 		m.g, m.graphAt = g, now
+		m.over(func(x *Signal) bool { return g.gone(x.On) }, now)
 		m.mu.Unlock()
 	}
 	var tell []events.Event
