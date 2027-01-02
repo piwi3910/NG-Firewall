@@ -107,6 +107,22 @@ func modem(dir string) bool {
 // batteries lists the UPSes on USB. NUT brings a list of those it knows, and
 // does not try others. Without that list, nothing is known.
 func (m *Monitor) batteries() (found []string, known bool) {
+	ours := m.batteryIDs()
+	for _, dir := range m.glob("sys/bus/usb/devices/*") {
+		id := text(dir+"/idVendor") + ":" + text(dir+"/idProduct")
+		if ours[id] {
+			name := strings.TrimSpace(text(dir+"/manufacturer") + " " + text(dir+"/product"))
+			if name == "" {
+				name = "USB device " + id
+			}
+			found = append(found, name)
+		}
+	}
+	return found, len(ours) > 0
+}
+
+// batteryIDs are the vendors and products of the UPSes that the firewall can use.
+func (m *Monitor) batteryIDs() map[string]bool {
 	ours := map[string]bool{}
 	for _, f := range m.glob("usr/lib/udev/rules.d/*nut-usbups.rules") {
 		b, err := os.ReadFile(f)
@@ -126,17 +142,7 @@ func (m *Monitor) batteries() (found []string, known bool) {
 			}
 		}
 	}
-	for _, dir := range m.glob("sys/bus/usb/devices/*") {
-		id := text(dir+"/idVendor") + ":" + text(dir+"/idProduct")
-		if ours[id] {
-			name := strings.TrimSpace(text(dir+"/manufacturer") + " " + text(dir+"/product"))
-			if name == "" {
-				name = "USB device " + id
-			}
-			found = append(found, name)
-		}
-	}
-	return found, len(ours) > 0
+	return ours
 }
 
 // quoted returns the text in quotes that follows key.
@@ -277,6 +283,7 @@ func (m *Monitor) Lacks(c model.Config) []api.Problem {
 		}
 	}
 	m.lacksForMachines(c, add)
+	m.lacksDevices(c, add)
 	return out
 }
 
