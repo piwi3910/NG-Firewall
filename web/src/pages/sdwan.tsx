@@ -323,7 +323,8 @@ export function Sdwan() {
           </Panel>
         ))}
         <Panel
-          title={<>Acceleration {config.sdwan?.acceleration?.enabled ? <Tag tone="good">on</Tag> : <Tag>off</Tag>}</>}
+          title="Acceleration"
+          state={config.sdwan?.acceleration?.enabled ? <Tag tone="good">on</Tag> : <Tag>off</Tag>}
           about="Makes connections between sites faster on lines that are slow, long or lose packets"
           actions={
             <Button onClick={() => setOpen({ title: "Acceleration between sites", acceleration: true, item: (now.acceleration ?? {}) as Item })}>

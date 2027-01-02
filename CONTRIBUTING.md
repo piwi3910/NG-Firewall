@@ -234,6 +234,13 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   your own gets `className="field"`.
   Long forms get columns by themselves. Give a rarely needed field `more: true`. A dialog
   should fit on a screen of 1440 by 780 pixels without scrolling.
+- `help.tsx`: explanations never stand on the page. They stand behind a question mark that shows them on hover and keeps
+  them open on a click. Give `help` to a `Field`, and `about` to a `PageHead`, `Panel`, `CollectionPage`, `Feature` mode or
+  `Pick` option, and they make the question mark. Elsewhere, put `Help` behind the heading or label. Write for an engineer, with
+  the usual technical terms: what the setting does, what happens when it is empty, its default and limits, what it needs, and
+  an example value. `{ text, doc }` links to the part of the documentation about it, such as `doc: "vpn#tunnels"`. Without `doc` the link
+  goes to the `doc` of the page in `main.tsx`, which every page has. `web/test/help.test.mjs` fails when a page or heading does
+  not exist. Only what somebody has to know at that moment stays visible: states, errors, and what a button is about to break.
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
   to.

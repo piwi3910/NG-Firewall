@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Check as CheckIcon, CircleCheck, CircleX, Copy, Info, Sparkles, TriangleAlert, X } from "lucide-react";
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, Children, Fragment, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Asking } from "./asking";
+import { type About, Help, plain } from "./help";
 import { SettingsAndLog } from "./logs";
 
 const looks = {
@@ -78,12 +79,14 @@ export function Notice({ tone, children }: { tone: keyof typeof notices; childre
   );
 }
 
-export function PageHead({ title, about, children }: { title: string; about?: string; children?: ReactNode }) {
+export function PageHead({ title, about, children }: { title: string; about?: About; children?: ReactNode }) {
   return (
     <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="min-w-0 flex-1 basis-80">
-        <h1 className="text-xl leading-tight font-semibold tracking-[-0.02em] break-words">{title}</h1>
-        {about && <p className="mt-0.5 text-sm text-soft">{about}</p>}
+        <span className="flex items-center gap-2">
+          <h1 className="min-w-0 text-xl leading-tight font-semibold tracking-[-0.02em] break-words">{title}</h1>
+          {about && <Help title={title} about={about} />}
+        </span>
       </div>
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {children}
@@ -93,15 +96,16 @@ export function PageHead({ title, about, children }: { title: string; about?: st
   );
 }
 
-export function Panel({ title, hush, about, actions, children, className = "", part }: { title?: ReactNode; /** The title says nothing new to the eye, so only screen readers get it. */ hush?: boolean; /** What it is for, next to the title. */ about?: ReactNode; /** Buttons at the right of the title, where they need no line of their own. */ actions?: ReactNode; children?: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
+export function Panel({ title, hush, state, about, actions, children, className = "", part }: { title?: string; /** Behind the title, such as a Tag that says on. */ state?: ReactNode; /** The title says nothing new to the eye, so only screen readers get it. */ hush?: boolean; /** What it is for, behind a question mark at the title. */ about?: About; /** Buttons at the right of the title, where they need no line of their own. */ actions?: ReactNode; children?: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
   return (
     <section data-part={part} className={`az-card overflow-hidden ${className}`}>
       {title && hush && <h2 className="sr-only">{title}</h2>}
       {title && !hush && (
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-line px-4 py-1.5 not-last:border-b">
-          <div className="flex min-w-0 flex-1 basis-36 flex-wrap items-baseline gap-x-3">
+          <div className="flex min-w-0 flex-1 basis-36 items-center gap-x-1.5">
             <h2 className="font-semibold">{title}</h2>
-            {about && <p className="text-sm text-soft">{about}</p>}
+            {about && <Help title={title} about={about} />}
+            {state}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
@@ -221,19 +225,22 @@ export function Choice<T extends string>({ label, value, options, disabled, onCh
 }
 
 /** One of a few choices that need a sentence each. why says what makes a choice impossible now. */
-export function Pick<T extends string>({ label, value, options, onChange }: { label: string; value: T | ""; options: { value: T; label: string; help: string; why?: string }[]; onChange: (v: T) => void }) {
+export function Pick<T extends string>({ label, value, options, onChange }: { label: string; value: T | ""; options: { value: T; label: string; help: About; why?: string }[]; onChange: (v: T) => void }) {
   const name = useId();
   return (
     <fieldset className="space-y-2">
       <legend className="mb-2 text-sm font-medium text-ink-2">{label}</legend>
       {options.map((o) => (
-        <label key={o.value} className={`flex items-start gap-3 rounded-md border p-3 ${o.value === value ? "border-link bg-hover" : "border-line"} ${o.why ? "opacity-55" : "cursor-pointer"}`}>
-          <input type="radio" name={name} className="mt-1 accent-accent" value={o.value} checked={o.value === value} disabled={Boolean(o.why)} onChange={() => onChange(o.value)} />
+        <div key={o.value} className={`flex items-center gap-2 rounded-md border pr-3 ${o.value === value ? "border-link bg-hover" : "border-line"}`}>
+        <label className={`flex min-w-0 flex-1 items-start gap-3 py-2.5 pl-3 ${o.why ? "opacity-55" : "cursor-pointer"}`}>
+          <input type="radio" name={name} className="mt-0.5 accent-accent" aria-describedby={`${name}-${o.value}`} value={o.value} checked={o.value === value} disabled={Boolean(o.why)} onChange={() => onChange(o.value)} />
           <span className="min-w-0">
             <span className="block text-sm font-medium text-ink">{o.label}</span>
-            <span className="mt-0.5 block text-xs text-soft">{o.why ?? o.help}</span>
+            <span id={`${name}-${o.value}`} className={o.why ? "mt-0.5 block text-xs text-soft" : "sr-only"}>{o.why ?? plain(o.help)}</span>
           </span>
         </label>
+        <Help title={o.label} about={o.help} />
+        </div>
       ))}
     </fieldset>
   );
