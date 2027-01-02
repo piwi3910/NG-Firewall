@@ -9572,6 +9572,9 @@ type Container struct {
 	// Arguments Arguments for the program in the image
 	Arguments *[]string `json:"arguments,omitempty"`
 
+	// Command Program to start, with its first arguments, in place of the one that the image names
+	Command *[]string `json:"command,omitempty"`
+
 	// Companions More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last
 	Companions *[]ContainerCompanion `json:"companions,omitempty"`
 
@@ -9584,8 +9587,17 @@ type Container struct {
 	// Environment Settings for the program
 	Environment *[]ContainerSetting `json:"environment,omitempty"`
 
+	// Files Files that the program reads, such as its configuration
+	Files *[]ContainerFile `json:"files,omitempty"`
+
+	// Group Number of the group that runs the program. Empty means what the image says
+	Group *int `json:"group,omitempty"`
+
 	// HostPart End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice
 	HostPart *string `json:"hostPart,omitempty"`
+
+	// Hosts Names that only the programs in this pod know, such as db for the database in another container
+	Hosts *[]ContainerHost `json:"hosts,omitempty"`
 
 	// Image Image to run, such as docker.io/library/nginx:1.29
 	Image string `json:"image"`
@@ -9598,6 +9610,12 @@ type Container struct {
 
 	// Name Small letters, digits and dashes
 	Name string `json:"name"`
+
+	// ReadOnly The program can only write to its directories, not to the rest of its container
+	ReadOnly *bool `json:"readOnly,omitempty"`
+
+	// SharedDirectories Directories that are kept on the firewall, and that several containers of the same pod can use
+	SharedDirectories *[]ContainerShare `json:"sharedDirectories,omitempty"`
 
 	// User Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall
 	User *int `json:"user,omitempty"`
@@ -9612,6 +9630,9 @@ type Container struct {
 
 	// WaitFor Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database
 	WaitFor *string `json:"waitFor,omitempty"`
+
+	// WorkingDirectory Directory to start the program in, such as /app. Empty means what the image says
+	WorkingDirectory *string `json:"workingDirectory,omitempty"`
 }
 
 // ContainerApp defines model for ContainerApp.
@@ -9670,8 +9691,17 @@ type ContainerCompanion struct {
 	// Arguments Arguments for the program in the image
 	Arguments *[]string `json:"arguments,omitempty"`
 
+	// Command Program to start, with its first arguments, in place of the one that the image names
+	Command *[]string `json:"command,omitempty"`
+
 	// Environment Settings for the program
 	Environment *[]ContainerSetting `json:"environment,omitempty"`
+
+	// Files Files that the program reads, such as its configuration
+	Files *[]ContainerFile `json:"files,omitempty"`
+
+	// Group Number of the group that runs the program. Empty means what the image says
+	Group *int `json:"group,omitempty"`
 
 	// Image Image to run, such as docker.io/library/mongo:8.0.40
 	Image string `json:"image"`
@@ -9681,6 +9711,15 @@ type ContainerCompanion struct {
 
 	// Name Small letters, digits and dashes, such as db
 	Name string `json:"name"`
+
+	// Once It prepares something and ends. What comes after it in the list, and the main container, start only then
+	Once *bool `json:"once,omitempty"`
+
+	// ReadOnly The program can only write to its directories, not to the rest of its container
+	ReadOnly *bool `json:"readOnly,omitempty"`
+
+	// SharedDirectories Directories that are kept on the firewall, and that several containers of the same pod can use
+	SharedDirectories *[]ContainerShare `json:"sharedDirectories,omitempty"`
 
 	// User Number of the user inside the container that runs the program. Empty means what the image says
 	User *int `json:"user,omitempty"`
@@ -9692,6 +9731,9 @@ type ContainerCompanion struct {
 
 	// Volumes Directory in the container that is kept on the firewall, such as /data/db
 	Volumes *[]string `json:"volumes,omitempty"`
+
+	// WorkingDirectory Directory to start the program in, such as /app. Empty means what the image says
+	WorkingDirectory *string `json:"workingDirectory,omitempty"`
 }
 
 // ContainerData defines model for ContainerData.
@@ -9703,6 +9745,34 @@ type ContainerData struct {
 
 	// Name Name of the container
 	Name string `json:"name"`
+}
+
+// ContainerFile defines model for ContainerFile.
+type ContainerFile struct {
+	// Path Where the program finds it, such as /etc/nginx/nginx.conf
+	Path string `json:"path"`
+
+	// Text What is in it. It can have passwords, so it is hidden like one
+	Text string `json:"text"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// ContainerHost defines model for ContainerHost.
+type ContainerHost struct {
+	// Address IPv4 address, or the name of one in IPAM
+	Address string `json:"address"`
+
+	// Name Such as db
+	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ContainerSetting defines model for ContainerSetting.
@@ -9717,6 +9787,26 @@ type ContainerSetting struct {
 
 	// Value Can be a password
 	Value string `json:"value"`
+}
+
+// ContainerShare defines model for ContainerShare.
+type ContainerShare struct {
+	// Directory Use only this directory in it, such as uploads
+	Directory *string `json:"directory,omitempty"`
+
+	// Name Small letters, digits and dashes, such as data. Containers of the pod that use the same name have the same files there
+	Name string `json:"name"`
+
+	// Path Where the program finds it, such as /data
+	Path string `json:"path"`
+
+	// ReadOnly This program may not change the files
+	ReadOnly *bool `json:"readOnly,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ContainerStatus defines model for ContainerStatus.
@@ -12781,20 +12871,44 @@ type KubernetesEndpoint struct {
 
 // KubernetesFile defines model for KubernetesFile.
 type KubernetesFile struct {
+	// Archive Helm - the chart itself as a .tgz file
+	Archive *[]byte `json:"archive,omitempty"`
+
 	// Certificate Certificate for every Ingress. Empty means the one with its name, if there is one
 	Certificate *string `json:"certificate,omitempty"`
 
-	// From Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress
+	// Chart Helm - the chart: oci://ghcr.io/owner/chart, the address of a .tgz file, or its name in repository
+	Chart *string `json:"chart,omitempty"`
+
+	// Files Docker Compose - the files that the file names
+	Files *[]NamedFile `json:"files,omitempty"`
+
+	// FirewallAddress Offer its services at the addresses that the firewall has. Otherwise each gets an address of its own
+	FirewallAddress *bool `json:"firewallAddress,omitempty"`
+
+	// From Zones whose devices may use what it offers, which is each port under ports of Docker Compose, each Service of the type LoadBalancer or NodePort and each Ingress
 	From *[]string `json:"from,omitempty"`
 
 	// Interface Bridge for its containers. Empty means the network for apps
 	Interface *string `json:"interface,omitempty"`
 
+	// Name Docker Compose and Helm - what to call it here. The names of its containers begin with it, and the same name again changes what was made before. Empty means the name in the file or that of the chart
+	Name *string `json:"name,omitempty"`
+
 	// Remove Take what the file made out of the draft instead. The data of its containers stays
 	Remove *bool `json:"remove,omitempty"`
 
-	// Text The file, in YAML. It can have several parts with --- between them
-	Text string `json:"text"`
+	// Repository Helm - address of the repository, such as https://grafana.github.io/helm-charts
+	Repository *string `json:"repository,omitempty"`
+
+	// Text The file for Docker Compose or Kubernetes, in YAML. One for Kubernetes can have several parts with --- between them
+	Text *string `json:"text,omitempty"`
+
+	// Values Docker Compose - the variables of the file, one NAME=value on each line, as in .env. Helm - the values that differ from those of the chart, in YAML
+	Values *string `json:"values,omitempty"`
+
+	// Version Helm - version of the chart. Empty means the newest
+	Version *string `json:"version,omitempty"`
 }
 
 // KubernetesPort defines model for KubernetesPort.
@@ -12823,7 +12937,10 @@ type KubernetesResult struct {
 	Containers []string `json:"containers"`
 	Draft      Draft    `json:"draft"`
 
-	// Notes What is different from other Kubernetes systems, and what to do next
+	// Name What it is called here, to change or remove it later
+	Name *string `json:"name,omitempty"`
+
+	// Notes What is different from Docker or other Kubernetes systems, and what to do next
 	Notes []string `json:"notes"`
 
 	// Offered Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp)
@@ -13393,6 +13510,13 @@ type MonitorStatus struct {
 
 // Name Letters, digits, dash and underscore, starting with a letter
 type Name = string
+
+// NamedFile defines model for NamedFile.
+type NamedFile struct {
+	// Name As the file names it, such as ./nginx.conf
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
 
 // Nat64 Lets devices without an IPv4 address reach the IPv4 internet (NAT64 and DNS64). Policies
 // decide about this traffic as if it went straight to the zone
@@ -20736,6 +20860,7 @@ type ClientInterface interface {
 	//
 	// Removes its containers or virtual machine, and the policies, services, addresses and objects that are
 	// only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
+	// Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 	//
 	// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
 	RemoveInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20755,7 +20880,10 @@ type ClientInterface interface {
 	// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
 	GetKnownAddresses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ApplyKubernetesFileWithBody Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFileWithBody Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+	//
+	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+	// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 	//
 	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -20768,7 +20896,10 @@ type ClientInterface interface {
 	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
 	ApplyKubernetesFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+	//
+	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+	// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 	//
 	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -24182,6 +24313,7 @@ func (c *Client) GetEventSummary(ctx context.Context, params *GetEventSummaryPar
 //
 // Removes its containers or virtual machine, and the policies, services, addresses and objects that are
 // only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
+// Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 //
 // Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
 func (c *Client) RemoveInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -24241,7 +24373,10 @@ func (c *Client) GetKnownAddresses(ctx context.Context, reqEditors ...RequestEdi
 	return c.Client.Do(req)
 }
 
-// ApplyKubernetesFileWithBody Put what a Kubernetes file describes in the draft
+// ApplyKubernetesFileWithBody Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+//
+// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 //
 // Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 // PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -24264,7 +24399,10 @@ func (c *Client) ApplyKubernetesFileWithBody(ctx context.Context, contentType st
 	return c.Client.Do(req)
 }
 
-// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+//
+// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 //
 // Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 // PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -38120,6 +38258,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Removes its containers or virtual machine, and the policies, services, addresses and objects that are
 	// only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
+	// Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -38147,7 +38286,10 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
 	GetKnownAddressesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKnownAddressesResponse, error)
 
-	// ApplyKubernetesFileWithBodyWithResponse Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFileWithBodyWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+	//
+	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+	// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 	//
 	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -38160,7 +38302,10 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
 	ApplyKubernetesFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyKubernetesFileResponse, error)
 
-	// ApplyKubernetesFileWithResponse Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFileWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+	//
+	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+	// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 	//
 	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -52949,6 +53094,7 @@ func (c *ClientWithResponses) GetEventSummaryWithResponse(ctx context.Context, p
 //
 // Removes its containers or virtual machine, and the policies, services, addresses and objects that are
 // only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
+// Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -53000,7 +53146,10 @@ func (c *ClientWithResponses) GetKnownAddressesWithResponse(ctx context.Context,
 	return ParseGetKnownAddressesResponse(rsp)
 }
 
-// ApplyKubernetesFileWithBodyWithResponse Put what a Kubernetes file describes in the draft
+// ApplyKubernetesFileWithBodyWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+//
+// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 //
 // Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 // PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -53019,7 +53168,10 @@ func (c *ClientWithResponses) ApplyKubernetesFileWithBodyWithResponse(ctx contex
 	return ParseApplyKubernetesFileResponse(rsp)
 }
 
-// ApplyKubernetesFileWithResponse Put what a Kubernetes file describes in the draft
+// ApplyKubernetesFileWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+//
+// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 //
 // Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 // PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -64077,7 +64229,7 @@ type ServerInterface interface {
 	// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
 	// (GET /known-addresses)
 	GetKnownAddresses(w http.ResponseWriter, r *http.Request)
-	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(w http.ResponseWriter, r *http.Request)
 	// ReplaceKubernetesCluster Tell what runs in a Kubernetes cluster
@@ -80172,7 +80324,7 @@ type StrictServerInterface interface {
 	// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
 	// (GET /known-addresses)
 	GetKnownAddresses(ctx context.Context, request GetKnownAddressesRequestObject) (GetKnownAddressesResponseObject, error)
-	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(ctx context.Context, request ApplyKubernetesFileRequestObject) (ApplyKubernetesFileResponseObject, error)
 	// ReplaceKubernetesCluster Tell what runs in a Kubernetes cluster
