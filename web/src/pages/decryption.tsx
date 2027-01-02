@@ -229,6 +229,7 @@ export function Decryption() {
       )}
       <Panel
         title="Inbound SSL inspection"
+        className="mb-4"
         about={texts.inboundSetup}
         actions={
           <span className="flex gap-4 text-sm">
