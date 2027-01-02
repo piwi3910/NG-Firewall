@@ -340,6 +340,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	e.OnMove(mods.Renamed)
 	mods.Gone = s.Discovery.Gone
+	mods.Log = func(kind, name, text string) {
+		decisions.System(events.Event{Time: time.Now(), Kind: kind, Name: name, Text: text})
+	}
 	s.Lines.Active = clu.Active
 	decisions.App = names.Name
 	s.Websites = sites
