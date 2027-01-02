@@ -30,6 +30,7 @@ export const nouns = {
   timeRanges: "time range",
   webFilters: "web filter",
   fileTypes: "file type",
+  domainLists: "domain list",
   tenantRestrictions: "tenant restriction",
   ruleSets: "rule set",
   bandwidths: "bandwidth",
@@ -45,6 +46,8 @@ export const nouns = {
   "dnsFilter.groups": "device group",
   "workloadBackup.destinations": "destination",
   storageProfiles: "storage profile",
+  "quarantine.rules": "quarantine rule",
+  hostDevices: "host device",
 };
 export type Kind = keyof typeof nouns;
 

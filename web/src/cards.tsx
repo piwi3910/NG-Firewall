@@ -494,7 +494,8 @@ function Isolated() {
   const q = useQuery({ queryKey: ["quarantine"], queryFn: () => take(client.GET("/status/quarantine")), refetchInterval: 10_000 });
   const b = useQuery({ queryKey: ["blocked"], queryFn: () => take(client.GET("/status/blocked")), refetchInterval: 10_000 });
   const lines: Line[] = [
-    ...(q.data?.devices ?? []).map((d) => ({ key: d.id, to: "/quarantine", main: d.hostname ?? d.addresses[0] ?? d.id, about: d.text, title: d.text, end: <Tag tone="bad">quarantine</Tag> })),
+    ...(q.data?.waiting ?? []).map((d) => ({ key: `waiting ${d.id}`, to: "/quarantine", main: d.hostname ?? d.addresses[0] ?? d.id, about: d.text, title: d.text, end: <Tag tone="warn">needs approval</Tag> })),
+    ...(q.data?.devices ?? []).map((d) => ({ key: d.id, to: "/quarantine", main: d.hostname ?? d.addresses[0] ?? d.id, about: d.text, title: d.text, end: <Tag tone="bad">{d.action === "restrict" ? "restricted" : "quarantine"}</Tag> })),
     ...(b.data?.senders ?? []).map((s) => ({ key: s.address, to: "/blocked", main: <span className="font-mono text-xs">{s.address}</span>, about: s.text, title: s.text, end: <span>until {new Date(s.until).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span> })),
   ];
   return <Lines empty={why(q, "No device is in quarantine, and nobody is blocked.")} lines={lines} />;

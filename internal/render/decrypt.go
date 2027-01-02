@@ -203,6 +203,7 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 	// After the port forwards: who comes in through one does not know our
 	// certificate. The kernel skips this chain for them.
 	n.line("    type nat hook prerouting priority dstnat + 5; policy accept;")
+	n.restrictedDecrypt()
 	if ports := model.GuestInterfaces(n.c); len(ports) > 0 {
 		n.line("    iifname %s jump guest_decrypt", quoted(ports))
 	}
@@ -460,6 +461,7 @@ func (n *nft) ownServers(zones map[string]api.Zone) {
 	// tries the port of the proxy.
 	n.line("    tcp dport != %d socket transparent 1 meta mark set meta mark or 0x%08x accept", model.DecryptPortServers, decrypt.Mark)
 	n.line("    ct state != new accept")
+	n.restrictedDecrypt()
 	if ports := model.GuestInterfaces(n.c); len(ports) > 0 {
 		n.line("    iifname %s jump guest_decrypt", quoted(ports))
 	}

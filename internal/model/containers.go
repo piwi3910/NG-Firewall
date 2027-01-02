@@ -41,7 +41,7 @@ func Companions(x api.Container) []api.ContainerCompanion { return List(x.Compan
 // MainProgram is what x itself runs, in the form that its companions have.
 func MainProgram(x api.Container) api.ContainerCompanion {
 	return api.ContainerCompanion{Name: x.Name, Image: x.Image, User: x.User, Group: x.Group, Command: x.Command, Arguments: x.Arguments, WorkingDirectory: x.WorkingDirectory,
-		Environment: x.Environment, Files: x.Files, Volumes: x.Volumes, Disks: x.Disks, SharedDirectories: x.SharedDirectories, ReadOnly: x.ReadOnly, MemoryMb: x.MemoryMb}
+		Environment: x.Environment, Files: x.Files, Volumes: x.Volumes, Disks: x.Disks, SharedDirectories: x.SharedDirectories, ReadOnly: x.ReadOnly, MemoryMb: x.MemoryMb, HostDevices: x.HostDevices}
 }
 
 // ContainerNetwork finds the network that a container is in.

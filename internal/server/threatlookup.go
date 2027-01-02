@@ -266,7 +266,7 @@ func (s *Server) lookDomain(ctx context.Context, c model.Config, w wanted, out *
 		}
 		out.Matches = append(out.Matches, m)
 	}
-	for _, d := range model.List(c.DnsFilter.Allow) {
+	for _, d := range model.Domains(c, model.List(c.DnsFilter.Allow)) {
 		if below(w.value, strings.ToLower(strings.Trim(d, "."))) {
 			set(api.ThreatLookupVerdictAllowed, "dns-filter")
 		}

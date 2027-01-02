@@ -196,10 +196,14 @@ func (r *reader) service(name string, o object) Service {
 			no("%s is not possible on this firewall", n)
 		}
 	}
-	for _, n := range []string{"extends", "volumes_from", "external_links", "devices", "device_cgroup_rules", "gpus", "userns_mode", "cgroup_parent", "runtime", "sysctls", "provider", "models", "post_start", "credential_spec", "label_file"} {
+	for _, n := range []string{"extends", "volumes_from", "external_links", "device_cgroup_rules", "gpus", "userns_mode", "cgroup_parent", "runtime", "sysctls", "provider", "models", "post_start", "credential_spec", "label_file"} {
 		if some(o[n]) {
 			no("%s is not possible on this firewall", n)
 		}
+	}
+	if some(o["devices"]) {
+		// A file from somewhere must not open hardware to a program.
+		r.tell("%s asks for devices of the firewall, and does not get them from a file. Add them under Device passthrough, and choose them in the container.", name)
 	}
 	if s.Image == "" {
 		if o["build"] != nil {

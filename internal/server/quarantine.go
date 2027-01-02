@@ -1,10 +1,12 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -21,6 +23,16 @@ import (
 func (s *Server) UseQuarantine(m *quarantine.Manager) {
 	s.Quarantine = m
 	m.Contents = s.engine.Contents
+	m.Who = func(a netip.Addr) (string, []string) {
+		for _, k := range s.engine.Identities().All(s.engine.Effective()) {
+			if k.Addr == a {
+				return k.User, k.Groups
+			}
+		}
+		return "", nil
+	}
+	m.Infrastructure = s.infrastructure
+	s.Discovery.Joined = m.Joined
 	m.Neighbours = func(ctx context.Context) ([]quarantine.Neighbour, error) {
 		seen, err := neighbours(ctx)
 		var out []quarantine.Neighbour
@@ -99,7 +111,7 @@ func connected(iface string, a netip.Addr) bool {
 func quarantineError(err error) error {
 	var no quarantine.Refusal
 	switch {
-	case errors.Is(err, quarantine.ErrNotFound), errors.Is(err, quarantine.ErrNotBlocked):
+	case errors.Is(err, quarantine.ErrNotFound), errors.Is(err, quarantine.ErrNotWaiting), errors.Is(err, quarantine.ErrNotBlocked):
 		return fail(404, "%s", sentence(err.Error()))
 	case errors.As(err, &no):
 		return fail(422, "%s", sentence(err.Error()))
@@ -109,18 +121,160 @@ func quarantineError(err error) error {
 
 func (s *Server) GetQuarantine(context.Context, api.GetQuarantineRequestObject) (api.GetQuarantineResponseObject, error) {
 	out := s.Quarantine.Status()
-	if len(out.Devices) > 0 {
-		names := map[string]*string{}
-		if ls, err := leases(); err == nil {
-			for _, l := range ls {
-				names[strings.ToLower(l.Mac)] = l.Hostname
-			}
-		}
-		for i := range out.Devices {
-			out.Devices[i].Hostname = names[model.Str(out.Devices[i].Mac)]
+	name := s.names()
+	for _, l := range [][]api.QuarantinedDevice{out.Devices, out.Waiting} {
+		for i := range l {
+			l[i].Hostname = name(l[i].Id)
 		}
 	}
 	return api.GetQuarantine200JSONResponse(out), nil
+}
+
+// names finds the name of a device by its hardware address, or that of one
+// behind another router, which has none.
+func (s *Server) names() func(id string) *string {
+	known := map[string]*string{}
+	for _, d := range s.Discovery.List() {
+		if n := cmp.Or(d.Hostname, d.Name); n != "" {
+			known[d.MAC] = &n
+		}
+	}
+	if ls, err := leases(); err == nil {
+		for _, l := range ls {
+			if model.Str(l.Hostname) != "" {
+				known[strings.ToLower(l.Mac)] = l.Hostname
+			}
+		}
+	}
+	for _, d := range s.engine.Effective().Devices {
+		for _, m := range model.List(d.Macs) {
+			known[strings.ToLower(m)] = &d.Name
+		}
+	}
+	return func(id string) *string { return known[id] }
+}
+
+// infrastructure lists what the network depends on, as far as c and the
+// connected controllers tell.
+func (s *Server) infrastructure(c model.Config) []quarantine.Protected {
+	var out []quarantine.Protected
+	add := func(role, name string, hosts ...string) {
+		for _, h := range hosts {
+			if u, err := url.Parse(h); err == nil && u.Host != "" {
+				h = u.Hostname()
+			} else if host, _, err := net.SplitHostPort(h); err == nil {
+				h = host
+			}
+			a, err := netip.ParseAddr(strings.TrimSpace(h))
+			if err != nil {
+				i := slices.IndexFunc(model.List(c.Dns.Hosts), func(x api.DnsHost) bool { return strings.EqualFold(x.Name, h) })
+				if i < 0 {
+					continue
+				}
+				if a, err = netip.ParseAddr(model.List(c.Dns.Hosts)[i].Address); err != nil {
+					continue
+				}
+			}
+			if a = a.Unmap(); a.IsPrivate() && !slices.ContainsFunc(out, func(p quarantine.Protected) bool { return p.Addr == a }) {
+				out = append(out, quarantine.Protected{Addr: a, Name: cmp.Or(name, h), Role: role})
+			}
+		}
+	}
+	add("DNS server", "", c.Dns.Forwarders...)
+	for _, d := range model.List(c.Dns.Domains) {
+		add("DNS server", d.Name, model.List(d.Servers)...)
+	}
+	for _, d := range model.List(c.Dns.EncryptedForwarders) {
+		add("DNS server", d.Name, model.List(d.Addresses)...)
+	}
+	for _, d := range model.List(c.DhcpRelay) {
+		add("DHCP server", "", model.List(d.Servers)...)
+	}
+	add("NTP server", "", c.Ntp.Servers...)
+	for _, x := range model.List(c.Controllers) {
+		add("Network controller", x.Name, x.Address)
+	}
+	for _, p := range model.List(c.SignIn.Providers) {
+		add("Authentication server", p.Name, model.Str(p.Server))
+	}
+	for _, r := range model.List(c.RadiusServers) {
+		add("Authentication server", r.Name, r.Address)
+	}
+	if c.Telemetry != nil {
+		for _, l := range model.List(c.Telemetry.LogServers) {
+			add("Log server", l.Name, l.Host)
+		}
+	}
+	for _, b := range model.List(c.Backups) {
+		add("Backup server", b.Name, model.Str(b.Server), model.Str(b.Url))
+	}
+	for _, n := range s.Controllers.All() {
+		for _, e := range n.Equipment {
+			if e.MAC != "" {
+				out = append(out, quarantine.Protected{MAC: strings.ToLower(e.MAC), Name: cmp.Or(e.Name, e.Model, e.MAC), Role: "Switch or access point"})
+			}
+		}
+	}
+	return out
+}
+
+// startQuarantine fills in what quarantine begins with when next turns it on.
+func (s *Server) startQuarantine(ctx context.Context, next *model.Config) {
+	c := from(ctx)
+	model.StartQuarantine(s.engine.DraftConfig(), next, c.Name, hardware(ctx)[c.addr], time.Now())
+}
+
+func (s *Server) ChangeQuarantine(ctx context.Context, r api.ChangeQuarantineRequestObject) (api.ChangeQuarantineResponseObject, error) {
+	if _, _, err := byHand(&api.QuarantineRequest{Minutes: r.Body.Minutes}); err != nil {
+		return nil, err
+	}
+	action := ""
+	if r.Body.Action != nil {
+		if !r.Body.Action.Valid() {
+			return nil, fail(422, "Choose restrict, isolate or disconnect")
+		}
+		action = string(*r.Body.Action)
+	}
+	c := from(ctx)
+	c.detail = r.Device
+	d, err := s.Quarantine.Change(ctx, r.Device, r.Body.Minutes, api.QuarantineAction(action), c.Name)
+	return api.ChangeQuarantine200JSONResponse(d), quarantineError(err)
+}
+
+func (s *Server) ApproveQuarantine(ctx context.Context, r api.ApproveQuarantineRequestObject) (api.ApproveQuarantineResponseObject, error) {
+	c := from(ctx)
+	c.detail = r.Device
+	d, err := s.Quarantine.Approve(ctx, r.Device, c.Name)
+	return api.ApproveQuarantine200JSONResponse(d), quarantineError(err)
+}
+
+func (s *Server) GetQuarantineHistory(_ context.Context, r api.GetQuarantineHistoryRequestObject) (api.GetQuarantineHistoryResponseObject, error) {
+	out := s.Quarantine.History(model.Str(r.Params.Device))
+	name := s.names()
+	for i := range out {
+		out[i].Hostname = name(out[i].Device)
+	}
+	return api.GetQuarantineHistory200JSONResponse(out), nil
+}
+
+func (s *Server) PreviewQuarantine(ctx context.Context, _ api.PreviewQuarantineRequestObject) (api.PreviewQuarantineResponseObject, error) {
+	c := s.engine.DraftConfig()
+	if _, on := model.Quarantine(c); !on {
+		// What would happen if somebody turned it on.
+		q := api.Quarantine{}
+		if c.Quarantine != nil {
+			q = *c.Quarantine
+		}
+		q.Enabled = model.Ptr(true)
+		c.Quarantine = &q
+		s.startQuarantine(ctx, &c)
+	}
+	out := s.Quarantine.Preview(model.Effective(c))
+	name := s.names()
+	for i := range out.Devices {
+		out.Devices[i].Hostname = name(out.Devices[i].Device)
+	}
+	return api.PreviewQuarantine200JSONResponse(out), nil
 }
 
 // byHand checks a request to cut something off.
@@ -142,13 +296,20 @@ func (s *Server) AddToQuarantine(ctx context.Context, r api.AddToQuarantineReque
 	}
 	c := from(ctx)
 	c.detail = strings.TrimSuffix(address+", "+text, ", ")
-	d, err := s.Quarantine.Add(ctx, address, r.Body.Minutes, text, c.Name)
+	action := ""
+	if r.Body.Action != nil {
+		if !r.Body.Action.Valid() {
+			return nil, fail(422, "Choose restrict, isolate or disconnect")
+		}
+		action = string(*r.Body.Action)
+	}
+	d, err := s.Quarantine.Add(ctx, address, r.Body.Minutes, api.QuarantineAction(action), text, c.Name)
 	return api.AddToQuarantine200JSONResponse(d), quarantineError(err)
 }
 
 func (s *Server) ReleaseFromQuarantine(ctx context.Context, r api.ReleaseFromQuarantineRequestObject) (api.ReleaseFromQuarantineResponseObject, error) {
 	from(ctx).detail = r.Device
-	return api.ReleaseFromQuarantine204Response{}, quarantineError(s.Quarantine.Release(ctx, r.Device))
+	return api.ReleaseFromQuarantine204Response{}, quarantineError(s.Quarantine.Release(ctx, r.Device, from(ctx).Name))
 }
 
 // GetBlocked also lists the senders that went over the limits of a policy.

@@ -28,7 +28,7 @@ var ofEvent = map[string]api.LogPart{
 	"commit": api.LogPartConfiguration, "fault": api.LogPartConfiguration, "access": api.LogPartConfiguration, "api-key": api.LogPartConfiguration, "change-request": api.LogPartConfiguration,
 	"update": api.LogPartUpdates, "backup": api.LogPartBackups, "workload-backup-failed": api.LogPartWorkloadBackup, "workload-backup-works": api.LogPartWorkloadBackup,
 	"workload-backup-restored": api.LogPartWorkloadBackup, "workload-backup-restore-failed": api.LogPartWorkloadBackup, "certificate": api.LogPartCertificates, "ssh-host-key": api.LogPartBastion, "ssh-request": api.LogPartBastion,
-	"module": api.LogPartModules, "container": api.LogPartContainers, "machine": api.LogPartContainers,
+	"module": api.LogPartModules, "container": api.LogPartContainers, "machine": api.LogPartContainers, "cleanup": api.LogPartContainers,
 	"cluster": api.LogPartCluster, "firewall": api.LogPartCentral, "shared": api.LogPartCentral, "assistant": api.LogPartAssistant,
 }
 
@@ -46,7 +46,8 @@ var ofUnit = map[string]api.LogPart{
 	"kvguard-pangolin": api.LogPartVpn, "kvguard-pangolin-net": api.LogPartVpn, "kvguard-ngrok": api.LogPartVpn, "kvguard-ngrok-net": api.LogPartVpn,
 	"kvguard-bastion": api.LogPartBastion, "kvguard-portal": api.LogPartPortal, "kvguard-proxy": api.LogPartReverseProxy, "kvguard-webfirewall": api.LogPartWebFirewall,
 	"kvguard-forward": api.LogPartProxy, "kvguard-decrypt": api.LogPartDecryption, "kvguard-apps": api.LogPartApps, "kvguard-ai-gateway": api.LogPartAiGateway,
-	"kvguard-platform": api.LogPartModules, "kvguard-containers": api.LogPartContainers, "kvguard-storage": api.LogPartContainers,
+	"kvguard-platform": api.LogPartModules, "kvguard-containers": api.LogPartContainers,
+	"kvguard-storage": api.LogPartContainers, "kvguard-bluetooth": api.LogPartContainers, "kvguard-bluetooth-bus": api.LogPartContainers, "kvguard-bluetooth-proxy": api.LogPartContainers,
 	"chrony": api.LogPartTime, "kvguard-ptp": api.LogPartTime, "kvguard-ups": api.LogPartUps, "kvguard-ups-driver": api.LogPartUps, "kvguard-ups-snmp": api.LogPartUps,
 	"kvguard-sensors": api.LogPartHardware, "kvguard-drive-health": api.LogPartHardware,
 	"kvguard-watchdog": api.LogPartWatchdog, "kvguard-cluster": api.LogPartCluster, "kvguard-snmp": api.LogPartTelemetry,

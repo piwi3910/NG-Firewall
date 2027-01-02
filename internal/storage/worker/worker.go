@@ -63,7 +63,7 @@ type mounted struct {
 // Daemon connects profiles.
 type Daemon struct {
 	dir, state, run string
-	csi      *csiDriver
+	csi             *csiDriver
 
 	mu      sync.Mutex
 	workers map[string]*worker

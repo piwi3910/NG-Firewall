@@ -21,7 +21,7 @@ func onProfile(kind api.StorageProfileType) model.Config {
 func TestContainersWithDisksOnANas(t *testing.T) {
 	ready := func(generation int64) stored { return stored{"d": {ID: "d", Ready: true, Generation: generation}} }
 	show := func(c model.Config, s stored) string {
-		b, _ := json.Marshal(workloads(c, nil, s))
+		b, _ := json.Marshal(workloads(c, nil, s, nil))
 		return string(b)
 	}
 	c := onProfile(api.StorageProfileTypeNfs)

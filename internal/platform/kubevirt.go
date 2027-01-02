@@ -68,8 +68,8 @@ const (
 func kubevirtImage(name string) string { return kubevirtRegistry + name + "@" + kubevirtImages[name] }
 
 // kubevirt are the objects that install KubeVirt. emulate lets machines run without
-// help from the processor, for tests.
-func kubevirt(emulate bool) ([]object, error) {
+// help from the processor, for tests. devices are those of the firewall that they may have.
+func kubevirt(emulate bool, devices []object) ([]object, error) {
 	out, err := documents(kubevirtManifest)
 	if err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func kubevirt(emulate bool) ([]object, error) {
 			operatorHere(o)
 		}
 	}
-	return append(out, kubevirtSettings(emulate)), nil
+	return append(out, kubevirtSettings(emulate, devices)), nil
 }
 
 // operatorHere makes the operator run on this one node, in the network of the firewall.
@@ -120,7 +120,7 @@ func operatorHere(o object) {
 }
 
 // kubevirtSettings is what the operator follows when it installs the rest.
-func kubevirtSettings(emulate bool) object {
+func kubevirtSettings(emulate bool, devices []object) object {
 	patches := []object{}
 	// Patches replace whole lists. Ports are the same inside and outside, as the
 	// network is.
@@ -170,7 +170,8 @@ func kubevirtSettings(emulate bool) object {
 		"customizeComponents": object{"patches": patches},
 		"configuration": object{
 			"virtTemplateDeployment": object{"enabled": false},
-			"developerConfiguration": object{"featureGates": []string{"HostDisk"}, "useEmulation": emulate},
+			"developerConfiguration": object{"featureGates": []string{"HostDisk", "HostDevices"}, "useEmulation": emulate},
+			"permittedHostDevices":   object{"usb": devices},
 		},
 	}}
 }
@@ -187,7 +188,8 @@ func nameservers(c model.Config, x api.VirtualMachine) ([]string, error) {
 
 // machine are the objects of a virtual machine: what it does at its first start, and
 // the machine itself. root is where the disks are, and dns is who answers names for it.
-func machine(c model.Config, x api.VirtualMachine, root string, dns []string, stored stored) []object {
+// plugged are the devices of the firewall for it that are connected, with their note.
+func machine(c model.Config, x api.VirtualMachine, root string, dns []string, stored stored, plugged []object, note string) []object {
 	bus, card := "virtio", "virtio"
 	if x.Devices != nil && *x.Devices == api.VirtualMachineDevicesCommon {
 		bus, card = "sata", "e1000e"
@@ -265,10 +267,18 @@ func machine(c model.Config, x api.VirtualMachine, root string, dns []string, st
 	if n, ok := model.MachineNetwork(c, x); ok {
 		spec["dnsConfig"] = object{"nameservers": []string{n.Addr().String()}}
 	}
+	if l := model.List(x.HostDevices); len(l) > 0 {
+		where += " " + strings.Join(l, " ")
+	}
 	b, _ := json.Marshal(spec)
 	// Without the first start, which a restart does not do again. And when a DHCP server
 	// names other servers for names, that is no reason to restart a machine.
+	// Neither is a device that somebody plugs in: that would be like pulling the power.
 	hash := digest(b, where, sizes)
+	notes := object{hashNote: hash}
+	if len(plugged) > 0 {
+		devices["hostDevices"], notes[devicesNote] = plugged, note
+	}
 	spec["dnsConfig"] = object{"nameservers": dns}
 	// Each processor of the machine gets a queue of its own, or one would handle all its
 	// packets. Not worth a restart either, so it counts from the next one.
@@ -278,7 +288,7 @@ func machine(c model.Config, x api.VirtualMachine, root string, dns []string, st
 	return append(out, object{"apiVersion": "kubevirt.io/v1", "kind": "VirtualMachine", "metadata": meta(x.Name, UserNamespace), "spec": object{
 		"runStrategy": "Always",
 		"template": object{
-			"metadata": object{"labels": object{appLabel: x.Name, managedBy: owner}, "annotations": object{hashNote: hash}},
+			"metadata": object{"labels": object{appLabel: x.Name, managedBy: owner}, "annotations": notes},
 			"spec":     spec,
 		},
 	}})

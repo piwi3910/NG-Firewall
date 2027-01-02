@@ -13,6 +13,7 @@ import { live as onFirewall, scope } from "../scope";
 import { bytes, Button, Dialog, Notice } from "../ui";
 import { addressAsIp, addressColumn, descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
 import { profileField } from "../storage";
+import { machineDevices } from "./hostdevices";
 import { texts } from "../texts/machines";
 
 const sizeField: Field = { key: "sizeGb", label: "Size (GB)", help: texts.sizeGb, type: "number" };
@@ -90,6 +91,7 @@ export function VirtualMachines() {
         { key: "cpus", label: "vCPUs", help: texts.cpus, type: "number" },
         { key: "memoryMb", label: "Memory (MB)", type: "number", help: texts.memoryMb },
         { key: "diskGb", label: "Disk (GB)", type: "number", help: texts.diskGb },
+        machineDevices,
         { key: "image", label: "Disk image", placeholder: "https://…/debian-13-generic-amd64.qcow2", help: texts.image },
         { key: "installer", label: "Installer ISO", placeholder: "https://…/installer.iso", help: texts.installer },
         { key: "login", label: "Initial user (cloud-init)", placeholder: "admin", help: texts.login },

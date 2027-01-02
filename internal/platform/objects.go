@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/deviceplugin"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
@@ -155,8 +156,9 @@ func volumePath(x api.ContainerCompanion, pod, dir, d string) string {
 }
 
 // program describes one container of a pod. dir has the data of the pod, and what it
-// uses of the firewall is added to volumes. disks are those on storage profiles.
-func program(x api.ContainerCompanion, pod, dir string, disks []networkDisk, volumes *[]object) object {
+// uses of the firewall is added to volumes. disks are those on storage profiles, and
+// devices are those that Kubernetes hands out.
+func program(x api.ContainerCompanion, pod, dir string, disks []networkDisk, volumes *[]object, devices map[string]bool) object {
 	env, mounts := []object{}, []object{}
 	for _, e := range model.List(x.Environment) {
 		env = append(env, object{"name": e.Name, "value": e.Value})
@@ -201,6 +203,13 @@ func program(x api.ContainerCompanion, pod, dir string, disks []networkDisk, vol
 	for _, f := range model.List(x.Files) {
 		mounts = append(mounts, object{"name": volume(path.Join(containerFiles, pod, fileName(f)), "File"), "mountPath": f.Path, "readOnly": true})
 	}
+	if bluetooth(x, devices) {
+		mounts = append(mounts, object{"name": volume(render.BluetoothDir, "Directory"), "mountPath": "/run/dbus", "readOnly": true})
+		const address = "DBUS_SYSTEM_BUS_ADDRESS"
+		if !slices.ContainsFunc(env, func(e object) bool { return e["name"] == address }) {
+			env = append(env, object{"name": address, "value": "unix:path=/run/dbus/" + render.BluetoothSocket})
+		}
+	}
 	security := object{
 		"privileged":     false,
 		"seccompProfile": object{"type": "RuntimeDefault"},
@@ -237,21 +246,41 @@ func program(x api.ContainerCompanion, pod, dir string, disks []networkDisk, vol
 	if d := model.Str(x.WorkingDirectory); d != "" {
 		container["workingDir"] = d
 	}
+	limits, resources := object{}, object{}
 	if x.MemoryMb != nil {
-		m := fmt.Sprintf("%dMi", *x.MemoryMb)
-		container["resources"] = object{"limits": object{"memory": m}, "requests": object{"memory": "16Mi"}}
+		limits["memory"], resources["requests"] = fmt.Sprintf("%dMi", *x.MemoryMb), object{"memory": "16Mi"}
+	}
+	for _, d := range model.List(x.HostDevices) {
+		if devices[d.Device] {
+			// Kubernetes gives each device to one only, and asks us for its files.
+			limits[deviceplugin.Domain+d.Device] = "1"
+		}
+	}
+	if len(limits) > 0 {
+		resources["limits"] = limits
+		container["resources"] = resources
 	}
 	return container
 }
 
+// bluetooth reports whether x has a device that Kubernetes does not hand out, because
+// BlueZ on the firewall shares it.
+func bluetooth(x api.ContainerCompanion, devices map[string]bool) bool {
+	return slices.ContainsFunc(model.List(x.HostDevices), func(d api.ContainerDevice) bool { return !devices[d.Device] })
+}
+
 // userContainer runs a container of the user and its companions, which make one
 // pod. Its root is an unprivileged user on the firewall, and it has no way to reach
-// Kubernetes.
-func userContainer(c model.Config, x api.Container, stored stored) object {
+// Kubernetes. plugged says since when a device is connected.
+func userContainer(c model.Config, x api.Container, stored stored, plugged func(device string) string) object {
+	devices := map[string]bool{}
+	for _, d := range taken(c) {
+		devices[d.Name] = true
+	}
 	volumes := []object{}
 	dir := path.Join(render.VolumesDir, x.Name)
 	disks := networkDisks(c, x)
-	container := program(model.MainProgram(x), x.Name, dir, disks, &volumes)
+	container := program(model.MainProgram(x), x.Name, dir, disks, &volumes, devices)
 	gateway := ""
 	where := ""
 	if n, ok := model.ContainerNetwork(c, x); ok {
@@ -267,7 +296,7 @@ func userContainer(c model.Config, x api.Container, stored stored) object {
 	// waits for it, and stops after the container that uses it.
 	first := []object{}
 	for _, y := range model.Companions(x) {
-		p := program(y, x.Name, dir, disks, &volumes)
+		p := program(y, x.Name, dir, disks, &volumes, devices)
 		if !model.Bool(y.Once) {
 			p["restartPolicy"] = "Always"
 		}
@@ -279,6 +308,13 @@ func userContainer(c model.Config, x api.Container, stored stored) object {
 			"name": model.WaitName, "image": render.PauseImage, "imagePullPolicy": "Never", "args": []string{"wait", a.Addr().String(), fmt.Sprint(a.Port())},
 			"securityContext": object{"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": object{"drop": []string{"ALL"}}},
 		})
+	}
+	for _, y := range append(model.Companions(x), model.MainProgram(x)) {
+		for _, d := range model.List(y.HostDevices) {
+			if devices[d.Device] {
+				where += fmt.Sprintf(" %s %s=%s", d.Device, model.Str(d.Path), plugged(d.Device))
+			}
+		}
 	}
 	pod := object{
 		"hostUsers": false,
@@ -357,9 +393,10 @@ func hostAliases(x api.Container) []object {
 	return out
 }
 
-// workloads lists what has to run for c. image finds the image of a module. A container
-// whose disks are not in stored has to wait for them.
-func workloads(c model.Config, image func(module string) string, stored stored) []object {
+// workloads lists what has to run for c. image finds the image of a module, and
+// plugged says since when a device is connected. A container whose disks are not in stored
+// has to wait for them.
+func workloads(c model.Config, image func(module string) string, stored stored, plugged func(device string) string) []object {
 	var out []object
 	for _, m := range model.IpsModes(c) {
 		out = append(out, ips(m, image("ips")))
@@ -375,7 +412,7 @@ func workloads(c model.Config, image func(module string) string, stored stored) 
 	}
 	for _, x := range model.Containers(c) {
 		if !model.Bool(x.Disabled) && stored.waiting(model.DisksOf(x)) == "" {
-			out = append(out, userContainer(c, x, stored))
+			out = append(out, userContainer(c, x, stored, plugged))
 		}
 	}
 	return out

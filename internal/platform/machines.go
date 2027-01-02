@@ -33,9 +33,11 @@ type virtual struct {
 	installed bool
 	applied   string // the objects that were applied last
 	when      time.Time
-	setUp     time.Time // when KubeVirt was applied
-	ready     bool      // KubeVirt takes machines
-	pods      []pod     // those of KubeVirt
+	setUp     time.Time         // when KubeVirt was applied
+	permitted string            // the devices of the firewall that it knew then
+	devices   map[string]string // what is to say about those of a machine
+	ready     bool              // KubeVirt takes machines
+	pods      []pod             // those of KubeVirt
 	vms       map[string]vm
 	disk      map[string]string // what the disks of a machine wait for
 	bad       map[string]error
@@ -46,7 +48,7 @@ type virtual struct {
 // before is why Kubernetes does not work, or nothing.
 func (m *Manager) runMachines(ctx context.Context, c model.Config, before error) {
 	v := &m.virtual
-	v.disk, v.bad, v.err = map[string]string{}, map[string]error{}, before
+	v.disk, v.devices, v.bad, v.err = map[string]string{}, map[string]string{}, map[string]error{}, before
 	on, names := []api.VirtualMachine{}, map[string]bool{}
 	for _, x := range model.Machines(c) {
 		if !model.Bool(x.Disabled) {
@@ -97,8 +99,13 @@ func (m *Manager) keepMachines(ctx context.Context, c model.Config, can []api.Vi
 	} else if !there {
 		v.setUp = time.Time{}
 	}
-	if time.Since(v.setUp) > repeat {
-		all, err := kubevirt(v.emulate)
+	devices := permitted(c)
+	known, err := json.Marshal(devices)
+	if err != nil {
+		return err
+	}
+	if time.Since(v.setUp) > repeat || v.permitted != string(known) {
+		all, err := kubevirt(v.emulate, devices)
 		if err != nil {
 			return err
 		}
@@ -110,9 +117,8 @@ func (m *Manager) keepMachines(ctx context.Context, c model.Config, can []api.Vi
 				return err
 			}
 		}
-		v.setUp = time.Now()
+		v.setUp, v.permitted = time.Now(), string(known)
 	}
-	var err error
 	if v.pods, err = m.client.pods(ctx, kubevirtNamespace); err != nil {
 		return err
 	}
@@ -138,7 +144,7 @@ func (m *Manager) keepMachines(ctx context.Context, c model.Config, can []api.Vi
 	// one disk would destroy it, so a new one waits.
 	leaving := slices.ContainsFunc(running, func(r vmi) bool { return !names[r.Metadata.Name] })
 	var want []object
-	hashes := map[string]any{}
+	hashes, notes := map[string]any{}, map[string]string{}
 	for _, x := range can {
 		if _, there := v.vms[x.Name]; leaving && !there {
 			v.disk[x.Name] = "Waiting for another machine to shut down"
@@ -149,7 +155,12 @@ func (m *Manager) keepMachines(ctx context.Context, c model.Config, can []api.Vi
 			v.disk[x.Name] = sentence(err.Error())
 			continue
 		}
-		l := machine(c, x, render.VolumesDir, dns, m.stored)
+		plugged, note := m.devices.ofMachine(x)
+		if s := notConnected(m.devices.missing(model.List(x.HostDevices))); s != nil {
+			v.devices[x.Name] = *s
+		}
+		notes[x.Name] = note
+		l := machine(c, x, render.VolumesDir, dns, m.stored, plugged, note)
 		want = append(want, l...)
 		hashes[x.Name] = l[len(l)-1]["spec"].(object)["template"].(object)["metadata"].(object)["annotations"].(object)[hashNote]
 	}
@@ -174,6 +185,11 @@ func (m *Manager) keepMachines(ctx context.Context, c model.Config, can []api.Vi
 			if err := m.client.remove(ctx, "Secret", UserNamespace, s); err != nil {
 				return err
 			}
+		}
+	}
+	for _, r := range running {
+		if note, ok := notes[r.Metadata.Name]; ok && note != r.Metadata.Notes[devicesNote] && v.devices[r.Metadata.Name] == "" {
+			v.devices[r.Metadata.Name] = "A device was plugged in after it started. Restart the virtual machine to use it"
 		}
 	}
 	// KubeVirt uses a changed description at the next start, so this starts it again.
@@ -304,6 +320,9 @@ func (m *Manager) judgeMachines(c model.Config, modules map[string]api.ModuleSta
 			s.Message = k.Message
 		case there:
 			s.State, s.Message = stateOf(r)
+			if t := v.devices[x.Name]; t != "" && s.State == api.ModuleStateRunning {
+				s.Message = &t
+			}
 		}
 		if late("machine "+x.Name, s.State == api.ModuleStateStarting && v.disk[x.Name] == "") {
 			s.State = api.ModuleStateFault

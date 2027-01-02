@@ -6,8 +6,10 @@ import { renderSVG } from "uqr";
 import { client, type Config, home, take, useAction, useDraft, useRights } from "../api";
 import { Feature, type Mode, passing, PolicyModes, turn } from "../feature";
 import type { Field } from "../form";
+import { domainLists } from "../known";
 import { making } from "../making";
 import { scope, live as onFirewall } from "../scope";
+import { tcpOptions } from "../services";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { webOrigin } from "../webport";
 import { addressObjects } from "./collections";
@@ -23,7 +25,7 @@ const settings: Field[] = [
     options: () => [{ value: "deny", label: "Fail closed: block" }],
     help: texts.onFailure,
   },
-  { key: "ports", label: "TLS ports", type: "list", placeholder: "443", help: texts.ports },
+  { key: "ports", label: "TLS ports", type: "list", placeholder: "443", options: tcpOptions, help: texts.ports },
 ];
 
 const authority: Field = {
@@ -36,7 +38,7 @@ const authority: Field = {
 };
 
 const exceptions: Field[] = [
-  { key: "exceptHosts", label: "Excluded domains", type: "list", placeholder: "example.com", help: texts.exceptHosts },
+  { key: "exceptHosts", label: "Excluded domains", type: "list", placeholder: "example.com", options: domainLists, help: texts.exceptHosts },
   { key: "exceptAddresses", label: "Excluded addresses", type: "list", only: true, options: addressObjects, help: texts.exceptAddresses },
   {
     key: "decryptAll",

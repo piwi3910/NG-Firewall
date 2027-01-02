@@ -20,6 +20,14 @@ const said = [
 ].map(([part, level, name, text], i) => ({ id: 1000 - i, time: ago(i * 2), kind: "service", part, level, name, text }));
 
 const day = 24 * 60;
+const quarantineRules = () => [
+  { name: "honeypot", matches: 0, devices: 0, unavailable: [] },
+  { name: "critical-attacks", matches: 4, devices: 1, last: ago(12), unavailable: [] },
+  { name: "malware", matches: 1, devices: 1, last: ago(31), unavailable: [] },
+  { name: "repeated-attacks", matches: 9, devices: 2, last: ago(6), unavailable: [] },
+  { name: "threat-feeds", matches: 3, devices: 2, last: ago(2 * day), unavailable: ["threat"] },
+  { name: "suspicious-behaviour", matches: 2, devices: 1, last: ago(3 * day), unavailable: ["flood"] },
+];
 
 /** A line that looks like traffic, between two values. The same every time. */
 const wave = (n, from, to, seed = 1) => Array.from({ length: n }, (_, i) => from + (to - from) * (0.5 + 0.28 * Math.sin(i / 23 + seed) + 0.14 * Math.sin(i / 5 + 2 * seed) + 0.08 * Math.sin(i * 1.7 + seed)));
@@ -174,6 +182,15 @@ export const status = {
     },
     { name: "san", type: "iscsi", state: "fault", message: "192.168.1.20 does not answer", initiator: "iqn.2026-12.io.github.azrtydxb:kvguard-0242ac120002", disks: [] },
   ],
+  "/status/host-devices": () => {
+    const all = { connected: true, shared: false, forContainers: true, forVirtualMachines: true, usedBy: [], files: [] };
+    return [
+      { ...all, name: "zigbee", device: "usb:10c4:ea60:0001", title: "Silicon Labs CP2102N USB to UART Bridge", kind: "serial", serial: "0001", port: "1-2", usedBy: ["home"], files: ["/dev/bus/usb/001/003", "/dev/ttyUSB0"] },
+      { ...all, device: "bluetooth:0a12:0001", title: "Cambridge Silicon Radio Bluetooth Dongle", kind: "bluetooth", port: "1-3", shared: true },
+      { ...all, device: "usb:18d1:9302", title: "Google Coral USB Accelerator", kind: "accelerator", port: "2-1" },
+      { ...all, device: "usb:051d:0002:AS2043", title: "American Power Conversion Back-UPS", kind: "input", port: "1-4", forContainers: false, forVirtualMachines: false, message: "It is the UPS of the firewall" },
+    ];
+  },
   "/status/workload-backups": () => {
     const all = [
       { name: "debian", type: "virtual-machine", stored: true, exists: true, bytes: 21.5e9 },
@@ -350,9 +367,33 @@ export const status = {
     { address: "192.168.1.131", mac: "02:00:00:00:00:31", hostname: "television", expires: ago(-420) },
   ],
   "/status/quarantine": () => ({
-    enabled: true,
-    devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.31"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
+    enabled: true, monitor: false, starter: [],
+    devices: [
+      { id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.31"], interface: "eth1", hostname: "television", rule: "critical-attacks", action: "isolate", earlier: 1, reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-108) },
+      { id: "02:00:00:00:00:20", mac: "02:00:00:00:00:20", addresses: ["192.168.1.20", "2001:db8:10::20"], interface: "eth1", hostname: "laptop", rule: "malware", action: "restrict", reason: "malware", text: "Transferred a file with Win.Trojan.Agent from files.example.net. It was stopped", since: ago(31), until: ago(-29) },
+    ],
+    waiting: [{ id: "02:00:00:00:00:44", mac: "02:00:00:00:00:44", addresses: ["192.168.1.44"], interface: "eth1", hostname: "Ann's phone", rule: "repeated-attacks", action: "isolate", reason: "attack", text: "Attack on 198.51.100.7: ET EXPLOIT Suspicious HTTP request. It was stopped", since: ago(6), until: ago(6 - day) }],
+    rules: quarantineRules(),
+    protected: [
+      { name: "home", address: "192.168.1.2", role: "Network controller" },
+      { name: "Switch living room", address: "02:00:00:00:00:a1", role: "Switch or access point" },
+    ],
   }),
+  "/status/quarantine-preview": () => ({
+    since: ago(7 * day), detections: 19, rules: quarantineRules(),
+    devices: [
+      { device: "02:00:00:00:00:31", hostname: "television", address: "192.168.1.31", rule: "critical-attacks", action: "isolate", approval: false, reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", times: 2, first: ago(4 * day) },
+      { device: "02:00:00:00:00:44", hostname: "Ann's phone", address: "192.168.1.44", rule: "repeated-attacks", action: "isolate", approval: true, reason: "attack", text: "Attack on 198.51.100.7: ET EXPLOIT Suspicious HTTP request. It was stopped", times: 1, first: ago(20) },
+      { device: "02:00:00:00:00:20", hostname: "laptop", address: "192.168.1.20", rule: "malware", action: "restrict", approval: false, reason: "malware", text: "Transferred a file with Win.Trojan.Agent from files.example.net. It was stopped", times: 1, first: ago(31) },
+      { device: "02:00:00:00:00:02", hostname: "home", address: "192.168.1.2", rule: "suspicious-behaviour", action: "alert", approval: false, limitedBy: "Network controller", reason: "scan", text: "Contacted 212 devices in 10 minutes", times: 1, first: ago(3 * day) },
+    ],
+  }),
+  "/status/quarantine-history": () => [
+    { device: "02:00:00:00:00:31", hostname: "television", addresses: ["192.168.1.31"], rule: "critical-attacks", action: "isolate", outcome: "active", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-108) },
+    { device: "02:00:00:00:00:31", hostname: "television", addresses: ["192.168.1.31"], rule: "critical-attacks", action: "isolate", outcome: "expired", reason: "attack", text: "Attack on 203.0.113.40: ET MALWARE Mirai variant. It was stopped", since: ago(4 * day), until: ago(4 * day - 60) },
+    { device: "02:00:00:00:00:61", hostname: "Door camera", addresses: ["192.168.20.61"], rule: "repeated-attacks", action: "isolate", outcome: "declined", endedBy: "admin", reason: "attack", text: "Attack on 192.168.1.10: ET SCAN Suspicious inbound. It was stopped", since: ago(9 * day), until: ago(9 * day - 14) },
+    { device: "02:00:00:00:00:20", hostname: "laptop", addresses: ["192.168.1.20"], action: "restrict", outcome: "released", by: "admin", endedBy: "ann", reason: "manual", text: "Opened a strange mail", since: ago(16 * day), until: ago(16 * day - 95) },
+  ],
   "/status/honeypot": () => ({
     enabled: true, answers: true,
     senders: [

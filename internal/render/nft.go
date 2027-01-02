@@ -860,6 +860,7 @@ func (n *nft) seenAs(interfaces []string) []string {
 func (n *nft) nat(zones map[string]api.Zone) {
 	n.line("  chain dstnat {")
 	n.line("    type nat hook prerouting priority dstnat; policy accept;")
+	n.quarantineNotice()
 	n.decoyRedirect()
 	for _, r := range n.c.DestinationNat {
 		z, ok := zones[r.From]

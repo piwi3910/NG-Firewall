@@ -68,6 +68,7 @@ nav:
       - Policies by app: apps.md
       - Web filter: web-filter.md
       - File types: file-types.md
+      - Domain lists: domain-lists.md
       - Intrusion prevention: intrusion-prevention.md
       - Malware scanning: malware-scanning.md
       - Proxy: proxy.md
@@ -125,6 +126,7 @@ nav:
       - Containers and apps: containers.md
       - Virtual machines: virtual-machines.md
       - Storage profiles: storage.md
+      - Device passthrough: host-devices.md
       - VM and pod backup: vm-backup.md
       - Kubernetes clusters: kubernetes.md
   - Reference:

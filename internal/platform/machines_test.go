@@ -275,7 +275,7 @@ func TestKubevirtComesBackAfterItsEnd(t *testing.T) {
 func TestMachineObject(t *testing.T) {
 	x := api.VirtualMachine{Name: "win", Interface: "vms", Address: "192.168.50.10", Installer: model.Ptr("https://example.com/win.iso"), Tpm: model.Ptr(true),
 		Firmware: model.Ptr(api.VirtualMachineFirmwareSecureBoot), Devices: model.Ptr(api.VirtualMachineDevicesCommon), Disks: &[]api.VirtualDisk{{Name: "data", SizeGb: 5}}}
-	l := machine(machinesOn(x), x, "/v", []string{"192.168.50.1"}, nil)
+	l := machine(machinesOn(x), x, "/v", []string{"192.168.50.1"}, nil, nil, "")
 	b, _ := json.Marshal(l)
 	s := string(b)
 	// Without an image or a user there is nothing to tell at the first start.
@@ -316,7 +316,7 @@ func TestFirstStart(t *testing.T) {
 
 // What the makers publish must still have all the places that are changed in it.
 func TestKubevirtListensOnlyHere(t *testing.T) {
-	l, err := kubevirt(false)
+	l, err := kubevirt(false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

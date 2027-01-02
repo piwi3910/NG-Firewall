@@ -5,7 +5,7 @@ type Item = Record<string, unknown>;
 /** What a list takes as a name, where that is not 31 letters, digits, - and _. */
 const limits: Record<string, number> = { interfaces: 15, vrfs: 15, "virtualMachines.disks": 16, "aiGateway.models": 128, projects: 20 };
 /** Names of containers also become names of hosts. */
-const strict = ["containers", "virtualMachines", "virtualMachines.disks", "containers.companions", "containers.sharedDirectories", "containers.hosts", "installedApps", "dhcp.reservations", "dns.hosts", "projects"];
+const strict = ["hostDevices", "containers", "virtualMachines", "virtualMachines.disks", "containers.companions", "containers.sharedDirectories", "containers.hosts", "installedApps", "dhcp.reservations", "dns.hosts", "projects"];
 /** Names that something outside the firewall knows as well. They stay as they are, and get no number. */
 const exact = ["dns.encryptedForwarders", "dnsFilter.rpz", "dnsFilter.catalogs"];
 
@@ -233,6 +233,8 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
     return i.object ? join([i.type === "remove-address" ? "remove" : "add", i.address && place(some(i.address), c), i.type === "remove-address" ? "from" : "to", i.object]) : "";
   },
   schedules: (i) => (list(i.actions).length ? join([few(i.actions), i.everyMinutes ? `every-${some(i.everyMinutes)}-min` : few(i.during) || daysIn(i.days), clock(i.time)]) : ""),
+  "quarantine.rules": (i) => (list(i.triggers).length ? join([few(i.triggers), i.action]) : ""),
+  "quarantine.overrides": (i, c) => (list(i.devices).length ? join([i.action, place(list(i.devices)[0]!, c), list(i.devices).length > 1 && "and-more"]) : ""),
   "watchdog.rules": (i, c) => {
     const looks = i.check === "module" ? i.module : i.check === "monitor" ? i.monitor : i.check === "container" ? i.container : server(i.target, c);
     if (!looks) return "";
@@ -277,6 +279,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   apps: (i) => few(i.domains, (v) => word(v.replace(/^\*\./, ""))),
   webFilters: (i) => (i.onlyAllowed ? join(["only", few(i.allow) || "allowed"]) : list(i.categories).length || list(i.block).length ? join(["no", few([...list(i.categories), ...list(i.block)])]) : ""),
   fileTypes: (i) => few(i.extensions) || few(i.members),
+  domainLists: (i) => few(i.domains, (v) => word(v)) || few(i.members),
   tenantRestrictions: (i) => {
     const services = Array.isArray(i.services) ? (i.services as Item[]) : [];
     const domain = services.flatMap((s) => list(s.tenants)).find((t) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(t));
@@ -289,6 +292,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   "containers.sharedDirectories": (i) => word(some(i.path).split("/").filter(Boolean).at(-1)),
   "containers.hosts": (i, c) => (i.address ? server(i.address, c) : ""),
   "virtualMachines.disks": () => "",
+  hostDevices: (i) => word(some(i.description)).split("-").slice(0, 3).join("-") || (some(i.device).startsWith("bluetooth:") ? "bluetooth" : ""),
   virtualMachines: (i) => word(some(i.image || i.installer).split(/[?#]/)[0]!.split("/").at(-1)!.replace(/\.[a-z0-9]{2,5}$/i, "")).split("-").slice(0, 2).join("-"),
   dnsAccounts: (i) => word(i.provider),
   authorities: (i) => (i.type === "own" ? "own-authority" : owner(i.directory || i.service)),
@@ -354,13 +358,13 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
 const starts: Record<string, string> = {
   policies: "policy", addresses: "object", timeRanges: "time", standards: "standard", services: "service", zones: "zone", tags: "tag", tagging: "tagging",
   serverPools: "pool", "serverPools.servers": "server", "interfaces.ngrok.endpoints": "endpoint", reverseProxies: "site", "reverseProxies.routes": "route", "reverseProxies.accounts": "user", networkTranslations: "nat", vrfs: "vrf",
-  "sdwan.lines": "line", "sdwan.qualities": "quality", "sdwan.sites": "site", "sdwan.steering": "steering", monitors: "monitor", actions: "action", schedules: "schedule", "watchdog.rules": "watch",
+  "sdwan.lines": "line", "sdwan.qualities": "quality", "sdwan.sites": "site", "sdwan.steering": "steering", monitors: "monitor", actions: "action", schedules: "schedule", "watchdog.rules": "watch", "quarantine.rules": "rule", "quarantine.overrides": "override",
   subnets: "subnet", allocations: "address", timeSources: "time", bandwidths: "bandwidth", controllers: "controller", alerts: "channel", notificationRules: "rule",
   "workloadBackup.destinations": "backup", storageProfiles: "nas", "workloadBackup.schedules": "backup", backups: "backup", "ips.sources": "source",
   "dnsFilter.lists": "list", "dnsFilter.groups": "group", "dnsFilter.rewrites": "rewrite", "dnsFilter.upstreams": "upstream", "dnsFilter.views": "view", "dnsFilter.keys": "key",
   "aiGateway.providers": "provider", "aiGateway.profiles": "profile", "aiGateway.rules": "rule", "aiGateway.promptClasses": "class", "aiGateway.toolServers": "tools",
-  apps: "app", webFilters: "filter", fileTypes: "files", tenantRestrictions: "tenants", "webFirewall.profiles": "profile", "webFirewall.profiles.exceptions": "exception",
-  containers: "container", "containers.companions": "companion", "containers.sharedDirectories": "data", "containers.hosts": "host", virtualMachines: "machine", "virtualMachines.disks": "disk",
+  apps: "app", webFilters: "filter", fileTypes: "files", domainLists: "domains", tenantRestrictions: "tenants", "webFirewall.profiles": "profile", "webFirewall.profiles.exceptions": "exception",
+  containers: "container", "containers.companions": "companion", "containers.sharedDirectories": "data", "containers.hosts": "host", virtualMachines: "machine", hostDevices: "device", "virtualMachines.disks": "disk",
   dnsAccounts: "account", authorities: "authority", certificates: "certificate", users: "user", "users.sshKeys": "key", "users.tokens": "key", groups: "group", devices: "device", networkAccounts: "account",
   "signIn.providers": "provider", "telemetry.logServers": "log", "telemetry.flowCollectors": "flows", "telemetry.snmp.users": "monitor", sshServers: "server", portalApps: "app", radiusClients: "client", radiusServers: "radius",
   vpnPeers: "device", kubernetesClusters: "cluster", "central.shared": "shared", "central.firewalls": "firewall", "cluster.members": "member",

@@ -18,8 +18,10 @@ import (
 	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/deviceplugin"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/hardware"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/machines"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
@@ -86,6 +88,8 @@ type Manager struct {
 
 	// Gone hears the hardware addresses of virtual machines that were deleted for good.
 	Gone func(addresses []string)
+	// Log puts an entry in the log that nobody needs a message about.
+	Log func(kind, name, text string)
 
 	// Only Run uses these.
 	client  *client
@@ -99,6 +103,7 @@ type Manager struct {
 	told    map[string]bool      // the faults that were told about
 	publish func(kind, subject, text string)
 	virtual virtual
+	devices *devices
 	// plugged is what Wire did at each port, and unplugged why it failed last.
 	plugged   map[string]string
 	unplugged string
@@ -116,10 +121,14 @@ type Manager struct {
 func New(enabled bool) *Manager {
 	m := &Manager{enabled: enabled, plugged: map[string]string{}, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
 		modules: map[string]api.ModuleStatus{}, containers: map[string]api.ContainerStatus{}, images: map[string]bool{},
-		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, machines: map[string]api.VirtualMachineStatus{}, velero: true, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}}
-	m.virtual.disks.Done = m.poke
+		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, Log: func(string, string, string) {}, machines: map[string]api.VirtualMachineStatus{}, velero: true, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}}
+	m.virtual.disks.Done, m.devices = m.poke, newDevices()
 	return m
 }
+
+// Devices tells how to find the devices of the firewall that containers and virtual
+// machines may have.
+func (m *Manager) Devices(look func(model.Config) []hardware.HostDevice) { m.devices.look = look }
 
 func readModule(name string) (module, error) {
 	var m module
@@ -250,6 +259,7 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 		}
 		m.client, m.applied, m.used, m.images = nil, "", nil, map[string]bool{}
 		m.virtual.disks.Keep(nil)
+		m.devices.keep(ctx, c)
 		m.virtual.installed, m.virtual.applied, m.velero = true, "", true
 		m.mu.Lock()
 		m.machines, m.reach = map[string]api.VirtualMachineStatus{}, nil
@@ -260,6 +270,7 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 	}
 	m.reconnect(ctx, c)
 	m.readStored(ctx, c)
+	m.devices.keep(ctx, c)
 	pods, err := m.reconcile(ctx, c)
 	m.mu.Lock()
 	m.reach = m.client
@@ -342,7 +353,7 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 			return nil, err
 		}
 	}
-	want := workloads(c, func(n string) string { return images[n] }, m.stored)
+	want := workloads(c, func(n string) string { return images[n] }, m.stored, m.devices.stamp)
 	if b := m.backups; model.BacksUpWorkloads(c) && b != nil {
 		want = append(want, velero(c, images[backupModule], b.state.Key)...)
 	}
@@ -494,6 +505,10 @@ func condition(p pod) (state api.ModuleState, message string, restarts int) {
 	state = api.ModuleStateStarting
 	for _, c := range p.Status.Conditions {
 		if c.Type == "PodScheduled" && c.Status == "False" {
+			if strings.Contains(c.Message, deviceplugin.Domain) {
+				// For a moment after Kubernetes started, until it knows our devices again.
+				return state, "Waiting for a device of the firewall", 0
+			}
 			return api.ModuleStateFault, c.Message, 0
 		}
 	}
@@ -732,6 +747,9 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 			}
 			if state == api.ModuleStateStarting && x.WaitFor != nil && slices.ContainsFunc(p.Status.First, func(c containerState) bool { return c.Name == model.WaitName && c.State.Running != nil }) {
 				s.Message = model.Ptr("Waiting for " + *x.WaitFor + " to answer")
+			}
+			if s.State == api.ModuleStateRunning && s.Message == nil {
+				s.Message = m.devices.absent(x)
 			}
 			// Otherwise a container that stops again and again would be well
 			// for a moment each time.
