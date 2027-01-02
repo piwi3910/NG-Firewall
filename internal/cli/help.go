@@ -59,6 +59,8 @@ var operational = []command{
 		leaf("evpn", "Networks shared with other sites, and where devices are"),
 		{word: "address-plan", help: "Subnets, how full they are and what does not fit together, or the addresses in one", args: (*CLI).subnetArg},
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		leaf("dhcp-options", "DHCP options that the firewall knows by name, with their numbers and an example"),
+		leaf("boot-files", "Files of the TFTP server, and where it answers"),
 		{word: "assistant", help: "Conversations with the assistant, or one of them", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "1 is the newest"}}
 		}},
@@ -71,6 +73,7 @@ var operational = []command{
 		}},
 		leaf("bandwidths", "What went through each bandwidth that policies use, since the last commit"),
 		leaf("traffic", "Traffic of each inside device now"),
+		{word: "flows", help: "Which device uses which app now, where it goes and how fast", args: func(*CLI, []string) []Option { return searchOptions }},
 		{word: "measurements", help: "Load of the firewall and its interfaces over time", next: historyRanges},
 		{word: "usage", help: "Devices, apps and destinations with the most traffic", next: []command{
 			leaf("hour", "The last hour"),
@@ -156,7 +159,7 @@ var operational = []command{
 			leaf("processor", "Load, clock and temperature of the processor, and the busiest programs"),
 			leaf("memory", "Memory, its modules and errors"),
 			leaf("sensors", "Temperatures, fans, power and voltages"),
-			leaf("drives", "Health, wear and speed of the drives, and free space"),
+			leaf("drives", "The drives, and whether everything is mirrored"),
 			leaf("ports", "Network cards, their packets and errors, and modules in them"),
 			{word: "history", help: "Measurements of the hardware over time", next: historyRanges},
 		}},
@@ -182,7 +185,7 @@ var operational = []command{
 			}
 			return append(c.entryNames(schema.Root.ByJSON("containers"), c.tree()), c.entryNames(schema.Root.ByJSON("virtualMachines"), c.tree())...)
 		}},
-		leaf("container-data", "What containers keep on this firewall, also those that are gone"),
+		leaf("container-data", "What containers and virtual machines keep on this firewall, also orphaned data"),
 		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
 		leaf("vpn-certificate", "Certificate that IPsec clients and devices on Wi-Fi with accounts must trust"),
@@ -230,6 +233,12 @@ var operational = []command{
 	{word: "save-recording", help: "Copy the recording of an SSH session to a file", args: func(_ *CLI, ws []string) []Option {
 		return [][]Option{{{"<recording>", "From show recordings"}}, {{"<file>", "New file"}}, nil}[min(len(ws), 2)]
 	}},
+	{word: "boot-file", help: "Files that devices get from the TFTP server of the firewall", next: []command{
+		{word: "add", help: "Store a file, or replace it. Works at once", args: func(_ *CLI, ws []string) []Option {
+			return [][]Option{{{"<file>", "File on this computer"}}, {{"<name>", "Name that devices ask for, such as boot/ipxe.efi. The one of the file if left out"}}, nil}[min(len(ws), 2)]
+		}},
+		{word: "delete", help: "Delete a file", args: (*CLI).bootFileNames},
+	}},
 	{word: "backup", help: "Save the running configuration as a file", args: func(_ *CLI, ws []string) []Option {
 		return [][]Option{{{"<file>", "New file"}}, nil}[min(len(ws), 1)]
 	}},
@@ -262,6 +271,12 @@ var operational = []command{
 				return c.entryNames(schema.Root.ByJSON("backups"), c.tree())
 			}
 			return []Option{{"trust-new-key", "Forget the key of its server first"}}
+		}},
+		{word: "radius", help: "Ask a remote RADIUS server whether it accepts a user. Without a user it only checks the address and the secret", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 0 {
+				return c.entryNames(schema.Root.ByJSON("radiusServers"), c.tree())
+			}
+			return nil
 		}},
 		{word: "speed", help: "Test the speed of an internet connection. Fills it for about 20 seconds", args: func(c *CLI, ws []string) []Option {
 			if len(ws) == 0 {

@@ -34,6 +34,13 @@ func withoutOff(c Config) Config {
 	for i := range c.Dhcp {
 		d := &c.Dhcp[i]
 		d.Reservations = listOn(d.Reservations, func(x api.Reservation) *bool { return x.Disabled })
+		if d.Reservations != nil {
+			d.Reservations = Ptr(slices.Clone(*d.Reservations))
+			for n := range *d.Reservations {
+				r := &(*d.Reservations)[n]
+				r.Options = listOn(r.Options, func(x api.DhcpOption) *bool { return x.Disabled })
+			}
+		}
 		d.Options = listOn(d.Options, func(x api.DhcpOption) *bool { return x.Disabled })
 	}
 	c.DhcpRelay = listOn(c.DhcpRelay, func(x api.DhcpRelay) *bool { return x.Disabled })

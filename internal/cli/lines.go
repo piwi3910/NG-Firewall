@@ -68,7 +68,7 @@ func (c *CLI) showLines(ctx context.Context) error {
 func printTest(w io.Writer, t api.SpeedTest) {
 	notes := model.Str(t.Error)
 	if t.Shaped {
-		notes += " traffic shaping on"
+		notes += " SQM on"
 	}
 	if t.Busy {
 		notes += " line was in use"

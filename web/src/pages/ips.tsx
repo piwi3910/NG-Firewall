@@ -196,7 +196,7 @@ export function Ips() {
           <Notice tone="warn">Nothing is inspected yet. Choose the policies below.</Notice>
         ) : (
           <p className="text-sm text-soft">
-            What it finds is in the <LogLink>log</LogLink>. {mode === "detect" && "If only real attacks show up there, change to Detect and block."}
+            What it finds is in the <LogLink>log</LogLink>. {mode === "detect" && "If only real attacks show up there, change to Prevent (IPS)."}
           </p>
         )}
       </Feature>
@@ -209,7 +209,7 @@ export function Ips() {
             { value: "none", label: "Zone default" },
             { value: "off", label: "Disabled" },
             { value: "detect", label: "Detect" },
-            { value: "block", label: "Block" },
+            { value: "block", label: "Prevent" },
           ]}
           onChange={(p, v) => {
             if (v === "none") delete p.ips;
