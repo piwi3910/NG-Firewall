@@ -30,6 +30,7 @@ import { RadiusPage } from "./pages/radius";
 import { SslVpn } from "./pages/portal";
 import { Guests } from "./pages/guests";
 import { Notifications } from "./pages/notifications";
+import { Around } from "./diagram";
 import { Docs } from "./help";
 import { DashboardPage, NameDashboard } from "./pages/dashboard";
 import { Dns } from "./pages/dns";
@@ -267,7 +268,7 @@ function Shell({ user }: { user: string }) {
     // Lines belong to one firewall.
     if (scope.kind === "shared" && (kind === "sdwan.lines" || !menu.some((m) => m.of?.includes(kind.split(".")[0]!)))) return null;
     const m = shown.find((m) => m.to === makers[kind]);
-    return m && <Docs value={m.doc}>{m.page}</Docs>;
+    return m && <Around value={null}><Docs value={m.doc}>{m.page}</Docs></Around>;
   };
   const place = (path: string[]): Setting | undefined => {
     const { to, kind, at, from } = pageOf(path);
@@ -276,7 +277,7 @@ function Shell({ user }: { user: string }) {
     if (!manage && adminOnly.includes(path[0]!)) return undefined;
     // These settings are only a part of their page.
     const part: Record<string, ReactNode> = { reporting: <ReportSettings />, networkTranslations: <NetworkTranslation />, nat64: <NetworkTranslation /> };
-    return m && { page: <Docs value={m.doc}>{part[path[0]!] ?? m.page}</Docs>, label: m.label, kind, at, from };
+    return m && { page: <Around value={null}><Docs value={m.doc}>{part[path[0]!] ?? m.page}</Docs></Around>, label: m.label, kind, at, from };
   };
   const leave = async () => {
     await take(home.DELETE("/session")).catch(() => {});
@@ -387,7 +388,7 @@ function Shell({ user }: { user: string }) {
                   <Docs value={m.doc}>
                     <PageTabs item={m.item} tabs={tabsOf(m.item)} favourites={kept} onFavourite={desk.loaded ? favour : undefined} />
                     {m.of && <Global of={m.of} />}
-                    {m.page}
+                    <Around value={{ page: m.to, open: shown.map((x) => x.to) }}>{m.page}</Around>
                   </Docs>
                 }
               />
