@@ -11,7 +11,7 @@ made it and where its traffic goes, and you can use every device in policies.
     them, and the devices at each. The number on a line is the port of the switch it comes from, and a line of
     dashes goes over the air or is not certain. The plus on a switch, access point or port shows the devices that
     are connected there, and the minus hides them again. **Show all devices** does it for all at once.
-    **By network** sorts the same devices by network instead.
+    **By subnet** sorts the same devices by network instead.
 
     Dots run along the
     lines where there is traffic, faster where there is more. Choose a device to follow it: the map keeps
@@ -35,7 +35,7 @@ made it and where its traffic goes, and you can use every device in policies.
 
 **Users and devices › Devices** lists the same devices, with filters for zone, kind and operating system.
 
-![The devices on the network](images/gui/devices/devices~on-your-network.png)
+![The devices on the network](images/gui/devices/devices~device-inventory.png)
 
 The numbers are about traffic that passes the firewall. What two devices on the same network send each
 other goes through your switch or access point, so the firewall does not see it.
@@ -72,7 +72,7 @@ The map starts at the firewall, and puts together everything that tells it how t
 | Only LLDP | to the port of the firewall or of a linked switch | no | no |
 
 Without any of these, a device is at the port that leads to its network. Equipment that nobody can place stands
-under **Place not known**.
+under **Location unknown**.
 
 While you try the firewall out behind another router, its port leads to the internet and to your devices at once.
 The map then shows that network in both places. It looks for devices there only if the address is a

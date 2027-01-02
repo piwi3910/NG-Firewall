@@ -36,14 +36,14 @@ function Create() {
   const used = new Set(draft.data.config.zones.flatMap((z) => z.interfaces));
   const link: Field = {
     key: "link",
-    label: "Network port with the cable to the other firewall",
+    label: "Cluster interconnect (HA) interface",
     type: "choice",
-    none: "Choose a port",
+    none: "Choose an interface",
     options: (c) => ports(c, c.interfaces.filter((i) => i.type === "ethernet" && !used.has(i.name))),
     help: "It is for the two firewalls only, so it must not be in a zone",
   };
   return (
-    <Panel title="Make a cluster with this firewall">
+    <Panel title="Create cluster">
       <form className="space-y-4 p-4" onSubmit={submit(() => create.mutate(undefined))}>
         <p>This firewall becomes the first member and keeps its configuration. The second one gets the same. This works at once, without a commit.</p>
         {create.error && <Notice tone="bad">{create.error.message}</Notice>}
@@ -63,14 +63,14 @@ function Join() {
   const [code, setCode] = useState("");
   const join = useAction(() => take(client.POST("/cluster/join", { body: { code } })));
   return (
-    <Panel title="Join the cluster of another firewall">
+    <Panel title="Join existing cluster">
       <form className="space-y-4 p-4" onSubmit={submit(() => join.mutate(undefined))}>
         <p>Connect the cable first. On the other firewall, open Cluster and add a member, then paste the code it shows.</p>
         <Notice tone="warn">The configuration of the cluster replaces the one of this firewall, including the users. This works at once. The old one stays in the history.</Notice>
         {join.error && <Notice tone="bad">{join.error.message}</Notice>}
         <div>
           <label htmlFor="code" className="mb-2 block text-sm font-medium text-ink-2">
-            Code from the other firewall
+            Join token
           </label>
           <input id="code" className="field font-mono" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
         </div>
@@ -90,14 +90,14 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
   const invite = useAction(() => take(client.POST("/cluster/invitations", { body: { name } })));
   const code = invite.data?.code;
   return (
-    <Dialog title={given ? `New code for ${given}` : "Add the second firewall"} onClose={onClose}>
+    <Dialog title={given ? `New join token for ${given}` : "Add second member"} onClose={onClose}>
       {code ? (
         <div className="space-y-4">
           <p>Connect the cable between the two. On the other firewall, open Cluster and paste this code, or type it in the command line as shown. It works once, until {when(invite.data?.expires ?? "")}.</p>
           <p data-private className="rounded-md border border-line bg-panel p-3 font-mono text-sm break-all select-all">cluster join {code}</p>
           <div className="flex justify-end gap-2">
             <Button onClick={() => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => {})}>
-              <Copy size={16} /> {copied ? "Copied" : "Copy the code"}
+              <Copy size={16} /> {copied ? "Copied" : "Copy command"}
             </Button>
             <Button look="main" onClick={onClose}>
               Done
@@ -111,7 +111,7 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
           <NameInput value={name} onChange={setName} placeholder="fw-2" help="Letters, digits, dashes and underscores" />
           <div className="flex justify-end">
             <Button look="main" type="submit" disabled={!name || invite.isPending}>
-              Create code
+              Create join token
             </Button>
           </div>
         </form>
@@ -142,16 +142,16 @@ const leave = () => take(client.POST("/cluster/leave"));
 
 function State({ m }: { m: Member }) {
   if (!m.online) return <Tag tone="bad">offline</Tag>;
-  if (m.refused || m.fault) return <Tag tone="bad">problem</Tag>;
+  if (m.refused || m.fault) return <Tag tone="bad">fault</Tag>;
   if (m.standby) return <Tag tone="warn">standby</Tag>;
   if (!m.inSync) return <Tag tone="warn">updating</Tag>;
-  return <Tag tone="good">{m.active.length ? "working" : "ready"}</Tag>;
+  return <Tag tone="good">{m.active.length ? "active" : "ready"}</Tag>;
 }
 
 const memberFields: Field[] = [
   {
     key: "interfaces",
-    label: "Interfaces it serves while both work",
+    label: "Active interfaces (active/active)",
     type: "list",
     only: true,
     options: (c) => ports(c, c.interfaces.filter((i) => i.name !== c.cluster?.link)),
@@ -159,7 +159,7 @@ const memberFields: Field[] = [
   },
   {
     key: "addresses",
-    label: "Single addresses it has while both work",
+    label: "Active virtual IPs (active/active)",
     type: "list",
     placeholder: "203.0.113.3/24",
     help: "One of several addresses on an interface, so that both members can use the same internet line",
@@ -168,12 +168,12 @@ const memberFields: Field[] = [
 
 const failback: Field = {
   key: "failback",
-  label: "When a member returns",
+  label: "Preemption",
   type: "choice",
-  none: "Automatic: take work back only in active/active",
+  none: "Automatic: preempt only in active/active",
   options: () => [
-    { value: "yes", label: "It takes its work back" },
-    { value: "no", label: "The other one keeps the work" },
+    { value: "yes", label: "Preempt: fail back to the member" },
+    { value: "no", label: "No preemption" },
   ],
 };
 
@@ -205,7 +205,7 @@ function Members({ settings }: { settings: Settings }) {
           </Notice>
         ))}
       <Panel title={both ? (shared ? "Members, active/active" : "Members, active/backup") : "Members"}>
-        <Table head={["Name", "State", "Serves now", "Own work", ""]} empty="No members.">
+        <Table head={["Name", "State", "Active for", "Preferred active for", ""]} empty="No members.">
           {members.map((m, n) => {
             const s = status.data.members.find((x) => x.name === m.name);
             return (
@@ -237,7 +237,7 @@ function Members({ settings }: { settings: Settings }) {
                           Edit
                         </Button>
                         <Button look="quiet" disabled={!s?.online || standby.isPending} onClick={() => s && standby.mutate(s)}>
-                          {s?.standby ? "End standby" : "Standby"}
+                          {s?.standby ? "Leave standby" : "Standby"}
                         </Button>
                       </>
                     )}
@@ -260,11 +260,11 @@ function Members({ settings }: { settings: Settings }) {
           })}
         </Table>
         <p className="border-t border-line px-4 py-4 text-xs text-soft">
-          The cable is on <span className="font-mono">{settings.link}</span>. Standby takes the work away from a member before an update or repair, until it restarts.
+          Interconnect interface: <span className="font-mono">{settings.link}</span>. Standby takes the work away from a member before an update or repair, until it restarts.
         </p>
       </Panel>
       {both && (
-        <Panel title="Taking work back">
+        <Panel title="Preemption">
           <div className="p-4">
             <Input
               field={failback}
@@ -279,15 +279,15 @@ function Members({ settings }: { settings: Settings }) {
       {manage && !both && (
         <div className="flex flex-wrap gap-2">
           <Button look="main" onClick={() => setInvite("")}>
-            <Plus size={16} /> Add the second firewall
+            <Plus size={16} /> Add second member
           </Button>
-          <Button onClick={() => setEnding(true)}>End the cluster</Button>
+          <Button onClick={() => setEnding(true)}>Dissolve cluster</Button>
         </div>
       )}
       {invite !== null && <Invite name={invite} onClose={() => setInvite(null)} />}
       {edited && (
         <Editor
-          title={`Work of ${String(edited.name)}`}
+          title={`Active role of ${String(edited.name)}`}
           fields={memberFields}
           initial={edited}
           config={config}
@@ -311,7 +311,7 @@ function Members({ settings }: { settings: Settings }) {
         </Confirm>
       )}
       {ending && (
-        <Confirm title="End the cluster?" action="End the cluster" onClose={() => setEnding(false)} run={leave}>
+        <Confirm title="Dissolve the cluster?" action="Dissolve cluster" onClose={() => setEnding(false)} run={leave}>
           This firewall works by itself from then on, with the same addresses. This works at once, without a commit.
         </Confirm>
       )}
@@ -327,11 +327,11 @@ function Removed() {
       <Notice tone="warn">This firewall was removed from the cluster. It has the configuration of the cluster and serves none of its addresses.</Notice>
       {manage && (
         <Button look="danger" onClick={() => setAsking(true)}>
-          Work alone again
+          Leave cluster
         </Button>
       )}
       {asking && (
-        <Confirm title="Let this firewall work alone?" action="Work alone" onClose={() => setAsking(false)} run={leave}>
+        <Confirm title="Switch to standalone?" action="Switch to standalone" onClose={() => setAsking(false)} run={leave}>
           It uses the same addresses as the cluster from then on. Disconnect it from the network first, or both answer for them.
         </Confirm>
       )}

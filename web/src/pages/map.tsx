@@ -81,10 +81,10 @@ const Rates = ({ of, className = "" }: { of?: Speed; className?: string }) => (
   <span className={`flex gap-2.5 text-xs whitespace-nowrap tabular-nums ${className}`}>
     {of ? (
       <>
-        <span className="flex items-center gap-0.5" title="Receives">
+        <span className="flex items-center gap-0.5" title="RX">
           <ArrowDown size={11} aria-label="receives" style={{ color: colors.receive }} /> {rate(of.receive)}
         </span>
-        <span className="flex items-center gap-0.5" title="Sends">
+        <span className="flex items-center gap-0.5" title="TX">
           <ArrowUp size={11} aria-label="sends" style={{ color: colors.send }} /> {rate(of.send)}
         </span>
       </>
@@ -151,13 +151,13 @@ const wayOf = (e: Equipment, above?: string) =>
     ? [e.wireless ? `Over the air to ${above}` : `Connected to ${[above, portName(e.abovePort)].filter(Boolean).join(", ")}`, e.port && `its own ${portName(e.port)}`].filter(Boolean).join(", with ")
     : e.sure
       ? [`Connected to ${e.root} of this firewall`, e.port && `its own ${portName(e.port)}`].filter(Boolean).join(", with ")
-      : "Nobody told how it is connected";
+      : "Uplink unknown";
 
 /** A port of the firewall or equipment. A click anywhere on it shows the devices that are connected there; the plus says so. */
 function BranchCard({ at, x, width, speed, dim, chosen, open, about, above, onToggle }: { at: Placed<Spot>; x: number; width: number; speed: Speed; dim: boolean; chosen: boolean; open: boolean; about: string; above?: string; onToggle: (card: HTMLElement) => void }) {
   const { port, equipment: e, devices } = at.branch;
   const Icon = e ? icons[e.kind] : port ? EthernetPort : CircleHelp;
-  const name = e?.name ?? port?.port ?? "Place not known";
+  const name = e?.name ?? port?.port ?? "Location unknown";
   const up = e?.up ?? port?.up ?? true;
   const count = devices.length;
   const sum = speed.receive + speed.send;
@@ -274,18 +274,18 @@ function Following({ spot, flows, pending, onClose }: { spot: Spot; flows: Flow[
       <div className="grid grid-cols-2 gap-4 border-b border-line px-4 py-3">
         {(["receive", "send"] as const).map((k) => (
           <div key={k} className="min-w-0">
-            <p className="text-xs text-soft">{k === "receive" ? "Receives" : "Sends"}</p>
+            <p className="text-xs text-soft">{k === "receive" ? "RX" : "TX"}</p>
             <p className="font-semibold tabular-nums">{rate(spot[k])}</p>
             <Spark values={past.key === spot.key ? past[k] : []} color={colors[k]} top={top} />
           </div>
         ))}
       </div>
-      <h3 className="px-4 pt-3 text-xs font-medium text-soft">Where its traffic goes now</h3>
+      <h3 className="px-4 pt-3 text-xs font-medium text-soft">Active destinations</h3>
       {flows.length === 0 && <p className="px-4 py-4 text-sm text-soft">{pending ? "Measuring…" : "Nothing at this moment. Traffic shows here as soon as there is some."}</p>}
       <ul className="max-h-[380px] overflow-y-auto py-1.5">
         {flows.map((f) => (
           <li key={`${f.peer} ${f.protocol} ${f.port} ${f.app}`}>
-            <Link to={logPage([word("address", address ?? ""), word("address", f.peer)].join(" "))} title="Show it in the log" className="block px-4 py-1.5 text-ink! no-underline! hover:bg-hover">
+            <Link to={logPage([word("address", address ?? ""), word("address", f.peer)].join(" "))} title="Show in log" className="block px-4 py-1.5 text-ink! no-underline! hover:bg-hover">
               <span className="flex items-baseline justify-between gap-3">
                 <span className="truncate font-medium">{purpose(f)}</span>
                 <Rates of={{ receive: f.receiveBitsPerSecond, send: f.sendBitsPerSecond }} />
@@ -508,7 +508,7 @@ export function NetworkMap() {
       <div className={`grid gap-3 ${byCable && !chosen ? "" : "xl:grid-cols-[minmax(0,1fr)_340px]"}`}>
         <section aria-label="Map" className="az-card min-w-0 self-start">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2">
-            <Legend series={[{ label: "To the devices", color: colors.receive }, { label: "From the devices", color: colors.send }]} />
+            <Legend series={[{ label: "Downstream", color: colors.receive }, { label: "Upstream", color: colors.send }]} />
             <div className="flex flex-wrap items-center gap-3">
               {byCable && openable.length > 1 && !words && (
                 <button type="button" className="text-xs text-link hover:underline" onClick={() => setOpen(allOpen === small ? openable : [])}>
@@ -517,7 +517,7 @@ export function NetworkMap() {
               )}
               {equipment.length > 0 && (
                 <Choice
-                  label="Arrange the map"
+                  label="Map layout"
                   value={view}
                   onChange={(v) =>
                     setParams((old) => {
@@ -526,7 +526,7 @@ export function NetworkMap() {
                       return q;
                     }, { replace: true })
                   }
-                  options={[{ value: "connections", label: "By connection" }, { value: "networks", label: "By network" }]}
+                  options={[{ value: "connections", label: "Physical topology" }, { value: "networks", label: "By subnet" }]}
                 />
               )}
               <Link to="/devices" className="text-xs">
@@ -563,7 +563,7 @@ export function NetworkMap() {
                     <span className="text-xs text-soft">{status.data ? `${status.data.connections.toLocaleString()} connections` : "Firewall"}</span>
                   </Card>
                   {cards.map(({ p, speed, dim, part }) => (
-                    <div key={p.branch.key} role="group" aria-label={p.branch.equipment?.name ?? p.branch.port?.port ?? "Place not known"}>
+                    <div key={p.branch.key} role="group" aria-label={p.branch.equipment?.name ?? p.branch.port?.port ?? "Location unknown"}>
                       <BranchCard at={p} x={branchX(p.depth)} width={columns[p.depth]!} speed={speed} dim={dim} chosen={part} open={isOpen(p.branch)} about={p.branch.port ? networksOf(p.branch.port.interfaces) : "Nobody told its port"} above={p.parent?.branch.equipment?.name} onToggle={(card) => toggle(p.branch.key, card)} />
                       {p.rows.map((r) => deviceRow(r.spot, rightOf(p) + tree.gap / 2, r.middle, tree.device, tree.row - 6))}
                     </div>
@@ -616,7 +616,7 @@ export function NetworkMap() {
         {chosen ? (
           <Following key={chosen.key} spot={chosen} flows={flows} pending={following.isPending} onClose={() => follow("")} />
         ) : (
-          <Panel title="Busiest now" className="self-start">
+          <Panel title="Top talkers" className="self-start">
             <Ranking
               empty={pending ? "Measuring…" : "All is quiet."}
               rows={busiest.map((s) => ({ key: s.key, label: titleOf(s.device), value: s.receive + s.send, text: rate(s.receive + s.send), title: `Receives ${rate(s.receive)}, sends ${rate(s.send)}`, hint: "Follows its traffic", to: () => follow(s.key) }))}
