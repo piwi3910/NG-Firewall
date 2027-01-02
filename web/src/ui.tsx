@@ -254,7 +254,7 @@ export function Dialog({ title, onClose, children, side = false, wide = false }:
         ref.current?.close();
       }}
       onCancel={(e) => e.target !== ref.current && e.stopPropagation()}
-      className={`p-0 ${side ? "az-drawer right-[var(--assist)] mr-0 ml-auto h-dvh max-h-none w-full max-w-[min(36rem,calc(100vw-var(--assist)))]" : `az-modal right-[var(--assist)] m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px-var(--assist)))]" : "max-w-[min(570px,calc(100vw-24px-var(--assist)))]"}`} not-open:hidden`}
+      className={`p-0 ${side ? "az-drawer right-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-[min(36rem,100vw)]" : `az-modal m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px))]" : "max-w-[min(570px,calc(100vw-24px))]"}`} not-open:hidden`}
     >
       <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 border-b border-line bg-raised px-6 py-3">
         <h2 className="text-lg font-semibold">{title}</h2>
