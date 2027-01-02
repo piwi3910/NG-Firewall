@@ -3,10 +3,13 @@ package model
 import (
 	"bytes"
 	"crypto"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"time"
 
 	"software.sslmate.com/src/go-pkcs12"
 )
@@ -49,4 +52,42 @@ func SplitPEM(c *tls.Certificate) (chain, key string, err error) {
 	}
 	key, err = keyPEM(k)
 	return certPEM(c.Certificate...), key, err
+}
+
+// ClientCertificate makes a certificate with which a device shows who it is, as a
+// file with its key. The firewall keeps neither.
+func ClientCertificate(by *tls.Certificate, name, password string, days int) ([]byte, error) {
+	now := time.Now()
+	if !now.Before(by.Leaf.NotAfter) {
+		return nil, errors.New("the authority has expired itself")
+	}
+	k, err := NewKey(nil)
+	if err != nil {
+		return nil, err
+	}
+	until := now.AddDate(0, 0, days)
+	if by.Leaf.NotAfter.Before(until) {
+		until = by.Leaf.NotAfter
+	}
+	der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{
+		SerialNumber: newSerial(), Subject: pkix.Name{CommonName: name}, NotBefore: now.Add(-time.Hour), NotAfter: until,
+		BasicConstraintsValid: true, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}, by.Leaf, k.Public(), by.PrivateKey)
+	if err != nil {
+		return nil, err
+	}
+	leaf, err := x509.ParseCertificate(der)
+	if err != nil {
+		return nil, err
+	}
+	var issuers []*x509.Certificate
+	for _, b := range by.Certificate {
+		x, err := x509.ParseCertificate(b)
+		if err != nil {
+			return nil, err
+		}
+		issuers = append(issuers, x)
+	}
+	// The older way of encrypting, because phones and Macs refuse the newer one.
+	return pkcs12.LegacyDES.Encode(k, leaf, issuers, password)
 }

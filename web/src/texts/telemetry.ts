@@ -1,0 +1,33 @@
+import type { Topic } from "../help";
+
+/** Help behind the question marks of pages/telemetry.tsx. */
+export const texts = {
+  telemetry: { doc: "telemetry", text: "Exports logs, flows and metrics to a SIEM, a collector or a monitoring system, through syslog, IPFIX, OpenTelemetry, SNMP and Prometheus." },
+  host: { doc: "siem", text: "Hostname or IP address of the syslog server or SIEM collector." },
+  protocol: { doc: "siem", text: "Transport: TLS, TCP or UDP. TLS encrypts and is recommended. UDP loses messages without notice when the network is busy." },
+  format: { doc: "siem", text: "Message format and field names of the SIEM, such as CEF, LEEF, ECS or OCSF. By default RFC 5424 with structured data." },
+  port: { doc: "siem", text: "Destination port. Empty uses 6514 for TLS, 601 for TCP and 514 for UDP." },
+  certificate: { doc: "siem", text: "Certificate or CA to trust, if the server has a certificate from a private CA or a self-signed one. Empty trusts the public CAs." },
+  kinds: { doc: "siem", text: "Log types to send. Empty sends all except `connection`, which has an entry for every connection when it ends and can be a large volume." },
+  header: { doc: "siem", text: "Syslog header before each message: RFC 5424, RFC 3164 or none. By default what the chosen product expects." },
+  framing: { doc: "siem", text: "How messages are separated on TCP and TLS: octet counting (RFC 6587) or a line feed. By default what the chosen product expects." },
+  host2: { doc: "telemetry", text: "Hostname or IP address of an IPFIX (NetFlow v10) collector." },
+  port2: { doc: "telemetry", text: "UDP port of the collector. The default is 4739." },
+  enabled: { doc: "telemetry", text: "Exports metrics, and optionally logs, over OTLP to an OpenTelemetry collector or an observability service." },
+  url: { doc: "telemetry", text: "OTLP over HTTP endpoint, such as `https://collector.example.com:4318`, without `/v1/metrics`." },
+  authorization: { doc: "telemetry", text: "Value of the HTTP Authorization header, such as `Bearer` followed by a key. It is stored encrypted and not shown again." },
+  certificate2: { doc: "telemetry", text: "Certificate or CA to trust, if the endpoint has a certificate from a private CA or a self-signed one." },
+  intervalSeconds: { doc: "telemetry", text: "Export interval of metrics in seconds. The default is 60." },
+  noMetrics: { doc: "telemetry", text: "Exports only logs, without metrics." },
+  logs: { doc: "telemetry", text: "Log types to export over OTLP. Empty exports none." },
+  enabled2: { doc: "telemetry", text: "SNMP agent for monitoring systems, read-only. It supports the standard MIBs for system, interfaces and host resources." },
+  zones: { doc: "telemetry", text: "Zones from which SNMP queries are accepted. Usually the management zone, and never an external one." },
+  sources: { doc: "telemetry", text: "Addresses of the monitoring systems. Empty accepts queries from everywhere in these zones." },
+  users: { doc: "telemetry", text: "SNMPv3 users with SHA-256 for authentication and AES-128 for privacy. Without a separate encryption password, the authentication password is used for both." },
+  name: { doc: "telemetry", text: "SNMPv3 security name." },
+  password: { doc: "telemetry", text: "Authentication password, at least 8 characters." },
+  encryptionPassword: { doc: "telemetry", text: "Privacy password for AES-128. Empty uses the authentication password." },
+  community: { doc: "telemetry", text: "Community for SNMPv2c. It is sent in plain text and protects nothing, so prefer SNMPv3." },
+  location: { doc: "telemetry", text: "Value of sysLocation, such as the building and rack." },
+  contact: { doc: "telemetry", text: "Value of sysContact, such as the email address of the responsible team." },
+} satisfies Record<string, Topic>;

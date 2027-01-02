@@ -67,9 +67,8 @@ function Apply({ conversation, title, proposal, onClose }: { conversation: strin
         )}
         <div>
           <Check checked={timed} onChange={(e) => setTimed(e.target.checked)}>
-            Go back by itself unless I confirm within 5 minutes
+            Roll back unless confirmed within 5 minutes
           </Check>
-          <p className="mt-1 pl-[26px] text-xs text-soft">Protects you if the change cuts off your own access.</p>
         </div>
         <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>Cancel</Button>

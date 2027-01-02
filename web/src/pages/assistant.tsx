@@ -4,6 +4,7 @@ import { Feature, turn } from "../feature";
 import { live } from "../scope";
 import { Button, Notice, PageHead, Panel } from "../ui";
 import { Section } from "./system";
+import { texts } from "../texts/assistant";
 
 /** Asks the service in the draft what it has, which also tests its address and key. */
 function Models() {
@@ -16,7 +17,7 @@ function Models() {
   return (
     <Panel
       title="Test connection"
-      about="Asks the service in the draft which models it has. That also shows whether its address and key work. Nothing else is sent."
+      about={texts.testConnection}
       actions={
         <Button disabled={find.isPending || !data?.config.assistant?.url} onClick={() => find.mutate()}>
           {find.isPending ? "Connecting…" : "List models"}
@@ -47,18 +48,17 @@ export function AssistantSettings() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="Assistant" about="Gets your questions, and the configuration, status and logs that it asks for." />
+      <PageHead title="Assistant" about={texts.assistant} />
       <Feature
         title="Assistant"
         part="assistant"
         value={data.config.assistant?.enabled ? "on" : "off"}
         modes={[
-          { value: "off", label: "Off", about: "Nothing runs and nothing is sent." },
-          { value: "on", label: "On", about: "You can ask it questions and let it look for problems. It changes nothing by itself." },
+          { value: "off", label: "Off", about: texts.off },
+          { value: "on", label: "On", about: texts.on },
         ]}
         onChange={(c, v) => turn(c, "assistant", v === "on")}
       >
-        <p className="text-sm text-soft">It needs the address of a service and a model, which you enter below. The button Assistant at the top of every page then opens it.</p>
       </Feature>
       <div className="space-y-4">
         <Section
@@ -67,12 +67,12 @@ export function AssistantSettings() {
             key: "assistant",
             title: "Settings",
             fields: [
-              { key: "url", label: "API base URL", placeholder: "https://api.openai.com/v1", help: "Any service or program that is compatible with OpenAI, also one on your own network, such as http://192.168.1.20:11434/v1" },
-              { key: "apiKey", label: "API key", type: "password", help: "From the service. A program of your own may need none" },
-              { key: "model", label: "Model", help: "As the service calls it. Save the address and key first to choose from a list below" },
-              { key: "dailyTokens", label: "Daily token limit", type: "number", placeholder: "1000000", help: "Limits the cost. Empty means no limit for a service with a private IP address, such as a machine of your own" },
-              { key: "checkHours", label: "Automatic analysis interval (hours)", type: "number", placeholder: "Only when asked" },
-              { key: "withoutLogs", label: "Exclude logs, audit log and page contents", type: "check", help: "They hold addresses, names of devices and who signed in" },
+              { key: "url", label: "API base URL", placeholder: "https://api.openai.com/v1", help: texts.url },
+              { key: "apiKey", label: "API key", type: "password", help: texts.apiKey },
+              { key: "model", label: "Model", help: texts.model },
+              { key: "dailyTokens", label: "Daily token limit", type: "number", placeholder: "1000000", help: texts.dailyTokens },
+              { key: "checkHours", label: "Automatic analysis interval (hours)", help: texts.checkHours, type: "number", placeholder: "Only when asked" },
+              { key: "withoutLogs", label: "Exclude logs, audit log and page contents", type: "check", help: texts.withoutLogs },
             ],
           }}
         />

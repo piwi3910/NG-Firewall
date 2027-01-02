@@ -100,9 +100,28 @@ func unreachable(err error) error {
 	}
 	var ne net.Error
 	if errors.As(err, &ne) && ne.Timeout() || errors.Is(err, context.DeadlineExceeded) {
-		return errors.New("the controller does not answer")
+		return &lost{errors.New("the controller does not answer")}
 	}
-	return fmt.Errorf("cannot reach the controller: %w", err)
+	return &lost{fmt.Errorf("cannot reach the controller: %w", err)}
+}
+
+// lost is a request without an answer.
+type lost struct{ error }
+
+func (l *lost) Unwrap() error { return l.error }
+
+func isLost(err error) bool {
+	var l *lost
+	return errors.As(err, &l)
+}
+
+// restarting is for the answer of a device that restarts itself. It may be gone
+// before it answers.
+func restarting(err error) error {
+	if isLost(err) {
+		return nil
+	}
+	return err
 }
 
 // caller sends requests to one controller.
@@ -232,4 +251,19 @@ func (c *caller) do(ctx context.Context, method, path string, in, out any) error
 		return errForeign
 	}
 	return nil
+}
+
+// addresses are those of the device that this link goes to.
+func (c *caller) addresses(ctx context.Context) []string {
+	u, err := url.Parse(c.base)
+	if err != nil {
+		return nil
+	}
+	if net.ParseIP(u.Hostname()) != nil {
+		return []string{u.Hostname()}
+	}
+	ctx, done := context.WithTimeout(ctx, 2*time.Second)
+	defer done()
+	out, _ := net.DefaultResolver.LookupHost(ctx, u.Hostname())
+	return out
 }

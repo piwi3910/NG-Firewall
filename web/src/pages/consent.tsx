@@ -5,6 +5,7 @@ import { type Field, Input, type Item } from "../form";
 import { Lines } from "../lines";
 import { Button, Notice, PageHead } from "../ui";
 import { careful, limits, limitsOf, useApi } from "./apikeys";
+import { texts } from "../texts/apikeys";
 
 export const consentPage = "/oauth/authorize";
 const kept = "consent";
@@ -35,7 +36,7 @@ export function Consent() {
   );
   const proposed = (who.data?.name ?? "").toLowerCase().replace(/[^a-z0-9.-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 40) || "agent";
   const name = String(item.name || proposed);
-  const fields: Field[] = [{ key: "name", label: "API key name", placeholder: proposed, help: "Shown under System, API, API keys, and in the audit log. The access ends when you delete it there" }, ...limits(sections)];
+  const fields: Field[] = [{ key: "name", label: "API key name", placeholder: proposed, help: texts.consentName }, ...limits(sections)];
   const wrong = get("response_type") !== "code" ? "The client has to ask for a code" : get("code_challenge_method") !== "S256" || !codeChallenge ? "The client has to use PKCE with S256" : who.error?.message;
   const c = who.data;
   const deny = () => {

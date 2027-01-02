@@ -101,7 +101,24 @@ export const status = {
   "/status/controllers": () => {
     const port = (id, up, vlan, uplink) => ({ id: String(id), up, vlan, uplink });
     const networks = [{ name: "Default", vlan: 0 }, { name: "things", vlan: 20 }, { name: "cameras", vlan: 30 }];
+    // What can be turned on and off follows from the ports and Wi-Fi networks.
+    const whole = (s) => ({
+      readOnly: false, ...s,
+      equipment: s.equipment.map((e) => ({ canReboot: true, ...e })),
+      interfaces: [
+        ...(s.interfaces ?? []),
+        ...s.equipment.flatMap((e) => e.ports.map((p) => ({ id: `${e.mac}/${p.id}`, name: /^\d+$/.test(p.id) ? `Port ${p.id}` : p.id, kind: "port", equipment: e.mac, port: p.id, enabled: p.id !== "7", up: p.up, locked: p.uplink ? "It leads to this firewall or to other equipment, so turning it off could cut off a part of the network" : undefined }))),
+        ...s.wifi.map((w) => ({ id: `wifi/${w.id}`, name: w.name, kind: "wifi", wifi: w.id, enabled: w.enabled })),
+      ],
+    });
+    const router = "02:00:00:00:01:04";
     return [
+      { name: "mobile", type: "openwrt", state: "connected", product: "OpenWrt", version: "24.10.4", seen: ago(0), devices: 1, networks: [networks[0]], wifi: [],
+        equipment: [{ mac: router, name: "5g-router", model: "Example 5G CPE", kind: "switch", version: "24.10.4", up: true, ports: [port("lan1", true, 0, true), port("lan2", false, 0)] }],
+        interfaces: [
+          { id: "lan", name: "lan", kind: "network", equipment: router, enabled: true, up: true, locked: "This firewall reaches the device there, and could not turn it on again" },
+          { id: "wwan", name: "wwan", kind: "mobile", equipment: router, enabled: false, up: false, switchedBy: "watchdog main-line" },
+        ] },
       { name: "home", type: "unifi", state: "connected", product: "UniFi Network", version: "10.6.111", seen: ago(0), devices: 14, networks,
         equipment: [
           { mac: "02:00:00:00:01:01", name: "Cupboard", model: "USW-24-PoE", kind: "switch", address: "192.168.1.2", version: "7.2.123", up: true, ports: [port(1, true, 0, true), port(2, true, 0, true), port(3, true, 0), port(4, true, 30), port(5, false, 0), port(6, true, 20), port(7, false, 0), port(8, false, 0)] },
@@ -110,7 +127,7 @@ export const status = {
         wifi: [{ id: "a", name: "Home", vlan: 0, enabled: true }, { id: "b", name: "Things", vlan: 20, enabled: true }] },
       { name: "garage", type: "mikrotik", state: "connected", product: "RouterOS", version: "7.22", seen: ago(0), devices: 3, networks, wifi: [],
         equipment: [{ mac: "02:00:00:00:01:03", name: "garage", model: "CRS310-8G+2S+", kind: "switch", version: "7.22", up: true, ports: [port("ether1", true, 0, true), port("ether2", true, 0)] }] },
-    ];
+    ].map(whole);
   },
   "/status/virtual-machines": () => [
     { name: "debian", address: "192.168.60.2", hardwareAddress: "52:54:0a:31:7c:02", state: "running", screen: true, memoryBytes: 2.2e9, cpuPercent: 3.4, diskBytes: 1.9e9 },

@@ -2,6 +2,7 @@ package model
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
@@ -9,7 +10,7 @@ import (
 // A policy can write down how the firewall answers for a website, or name a
 // reverse proxy that says it for several policies. withProxies puts those
 // settings into the policies, so that nothing after it has to know the
-// difference.
+// difference. What only a reverse proxy can have is found with WebsiteOf.
 
 // SentTo is where p sends its traffic, with the settings of the reverse proxy
 // that it names. One that does not exist leaves nothing.
@@ -23,7 +24,7 @@ func SentTo(c Config, p api.Policy) *api.SendTo {
 			if r.Mode != nil && *r.Mode != "" {
 				mode = api.SendToMode(*r.Mode)
 			}
-			return &api.SendTo{Pool: ptr(r.Pool), Mode: &mode, Certificate: r.Certificate, HostNames: r.HostNames, Path: r.Path, RedirectHttp: r.RedirectHttp}
+			return &api.SendTo{ReverseProxy: p.SendTo.ReverseProxy, Pool: ptr(r.Pool), Mode: &mode, Certificate: r.Certificate, HostNames: r.HostNames, Path: r.Path, RedirectHttp: r.RedirectHttp}
 		}
 	}
 	return &api.SendTo{}
@@ -55,9 +56,10 @@ func (v *checker) reverseProxies(c Config, pools map[string]api.ServerPool) map[
 		}
 		if r.Mode != nil && *r.Mode != "" && !r.Mode.Valid() {
 			v.add(p("mode"), "%q is not a mode", *r.Mode)
-		} else if r.Mode == nil || *r.Mode != api.ReverseProxyModeHttp {
-			ref(v, certs, "certificate", Str(r.Certificate), p("certificate"))
+		} else if r.Mode == nil || *r.Mode == "" || *r.Mode == api.ReverseProxyModeHttps {
+			v.certified(c, certs, Str(r.Certificate), List(r.Certificates), List(r.HostNames), p("certificate"))
 		}
+		v.website(c, r, pools)
 	}
 	return all
 }
@@ -86,4 +88,20 @@ func (v *checker) proxied(c Config, p api.Policy, proxies map[string]api.Reverse
 		}
 		return where(f...)
 	}, Str(p.SendTo.Pool) != ""
+}
+
+// certified checks the choice of a certificate for hosts. Without one, those that
+// fit are found by themselves.
+func (v *checker) certified(c Config, certs map[string]api.Certificate, name string, more, hosts []string, path []string) {
+	switch {
+	case name != "":
+		ref(v, certs, "certificate", name, path)
+	case len(more) > 0:
+	case len(hosts) == 0:
+		v.add(path, "Choose a certificate, or enter the host names to find it by")
+	default:
+		if _, missing := fitting(c, hosts); len(missing) > 0 {
+			v.add(path, "There is no certificate for %s. Add one, or choose one", strings.Join(missing, ", "))
+		}
+	}
 }

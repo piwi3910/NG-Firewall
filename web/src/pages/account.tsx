@@ -6,9 +6,10 @@ import { type Field, Input, type Item } from "../form";
 import { Lines } from "../lines";
 import { Button, Notice, PageHead, Panel } from "../ui";
 import { Keys } from "./apikeys";
+import { texts } from "../texts/account";
 
 const none = {} as Config;
-const codeField: Field = { key: "code", label: "One-time code (TOTP)", placeholder: "123456" };
+const codeField: Field = { key: "code", label: "One-time code (TOTP)", help: texts.code, placeholder: "123456" };
 
 function Password() {
   const [item, setItem] = useState<Item>({});
@@ -18,7 +19,7 @@ function Password() {
   const differ = item.new !== item.again;
   const fields: Field[] = [
     { key: "current", label: "Current password", type: "password" },
-    { key: "new", label: "New password", type: "password", help: "At least 10 characters" },
+    { key: "new", label: "New password", type: "password", help: texts.new },
     { key: "again", label: "Confirm new password", type: "password" },
   ];
   return (
@@ -135,7 +136,7 @@ export function Account() {
   const session = useSession().data;
   const me = useMe(session?.username ?? "");
   if (!session) return null;
-  if (!session.account) return <PageHead title={session.username} about="You signed in through an outside service. Your password and second factor are managed there." />;
+  if (!session.account) return <PageHead title={session.username} about={texts.sessionUsername} />;
   return (
     <>
       <PageHead title="Your account" about={session.username} />

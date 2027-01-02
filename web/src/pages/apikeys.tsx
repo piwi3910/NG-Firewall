@@ -9,6 +9,7 @@ import type { components } from "../schema";
 import { Button, Cell, CopyButton, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { roles } from "./access";
 import { Section } from "./system";
+import { texts } from "../texts/apikeys";
 
 type Schemas = components["schemas"];
 type Key = Schemas["TokenStatus"] & { user: string };
@@ -18,13 +19,13 @@ export const useApi = () => useQuery({ queryKey: ["api"], queryFn: () => take(cl
 
 /** What limits a key, for the dialogs here and for the consent of an AI agent. */
 export const limits = (sections: Sections): Field[] => [
-  { key: "description", label: "Description", placeholder: "What uses it" },
-  { key: "role", label: "Role", type: "choice", none: "That of the user", options: () => roles, help: "Upper limit for the key. It never gets more rights than its user has. Empty means the role of the user" },
-  { key: "days", label: "Expires after (days)", type: "number", placeholder: "Never", help: { text: "The key is refused with status 401 afterwards, 3650 days at most. Empty means it never expires. An alert comes a week before, and Rotate issues a new secret under the same name", doc: "api-access#change-rotate-or-withdraw-a-key" } },
-  { key: "approval", label: "Changes need approval", type: "check", help: { text: "Commits with this key are refused with status 403. It creates change requests instead, which an operator or administrator commits or rejects. Recommended for AI agents, because logs and device names can contain injected prompts", doc: "api-access#change-requests" } },
-  { key: "sections", label: "Limit to sections", type: "list", only: true, any: "All sections", options: () => sections.map((s) => ({ value: s.name, label: s.word })), help: "Sections of the configuration that the key may change, such as policies and addresses. Read access is not limited. A key with sections has no operational rights: no service restarts, updates or user management. Empty means all sections" },
-  { key: "sources", label: "Source addresses", type: "list", any: "Any address", options: fixedObjects, help: "IPv4 or IPv6 addresses, CIDR networks or address objects, such as 192.168.1.20 or 10.0.20.0/24. Requests from other addresses get status 403 and raise the alert api-key. Empty means any source" },
-  { key: "requestsPerMinute", label: "Rate limit (requests per minute)", type: "number", placeholder: "No limit", help: "Requests above this limit get status 429, 100000 at most. Empty means no limit" },
+  { key: "description", label: "Description", help: texts.description, placeholder: "What uses it" },
+  { key: "role", label: "Role", type: "choice", none: "That of the user", options: () => roles, help: texts.role },
+  { key: "days", label: "Expires after (days)", type: "number", placeholder: "Never", help: texts.days },
+  { key: "approval", label: "Changes need approval", type: "check", help: texts.approval },
+  { key: "sections", label: "Limit to sections", type: "list", only: true, any: "All sections", options: () => sections.map((s) => ({ value: s.name, label: s.word })), help: texts.sections },
+  { key: "sources", label: "Source addresses", type: "list", any: "Any address", options: fixedObjects, help: texts.sources },
+  { key: "requestsPerMinute", label: "Rate limit (requests per minute)", type: "number", placeholder: "No limit", help: texts.requestsPerMinute },
 ];
 
 /** The same as the API takes it. */
@@ -89,8 +90,8 @@ function Add({ users, mine, sections, config, done, onClose }: { users: string[]
     take(client.POST("/users/{name}/tokens", { params: { path: { name: String(item.user) } }, body: { name: String(item.name ?? "").trim(), days: (item.days as number | undefined) || undefined, ...limitsOf(item) } })),
   );
   const fields: Field[] = [
-    { key: "name", label: "Name", placeholder: "terraform", help: "Letters, digits, dots and dashes. The audit log shows it with each action" },
-    ...(users.length > 1 ? [{ key: "user", label: "User", type: "choice", options: () => users.map((value) => ({ value })), help: "The key acts as this user. A user of its own for each program keeps the audit log unambiguous" } as Field] : []),
+    { key: "name", label: "Name", placeholder: "terraform", help: texts.name },
+    ...(users.length > 1 ? [{ key: "user", label: "User", type: "choice", options: () => users.map((value) => ({ value })), help: texts.user } as Field] : []),
     ...limits(sections),
   ];
   return <Form title="New API key" label="Create API key" fields={fields} start={{ ...careful, user: users.includes(mine) ? mine : users[0] }} config={config} busy={make.isPending} error={make.error?.message} onClose={onClose} save={(item) => make.mutate(item, { onSuccess: (t) => done(t.token) })} />;
@@ -109,7 +110,7 @@ function Edit({ of, sections, config, done, onClose }: { of: Key; sections: Sect
       <Form
         title={`Rotate ${of.name}`}
         label="Rotate"
-        fields={[{ key: "hours", label: "Old secret stays valid for (hours)", type: "number", placeholder: "0", help: "Time to put the new one in place, 168 at most" }]}
+        fields={[{ key: "hours", label: "Old secret stays valid for (hours)", type: "number", placeholder: "0", help: texts.hours }]}
         start={{ hours: 24 }}
         config={config}
         busy={rotate.isPending}
@@ -118,7 +119,7 @@ function Edit({ of, sections, config, done, onClose }: { of: Key; sections: Sect
         save={(i) => rotate.mutate(Number(i.hours ?? 0), { onSuccess: (t) => done(t.token) })}
       />
     );
-  const fields: Field[] = [...limits(sections).filter((f) => f.key !== "days"), { key: "expires", label: "Expires", type: "time", help: "Empty means never" }, { key: "disabled", label: "Disabled", type: "check" }];
+  const fields: Field[] = [...limits(sections).filter((f) => f.key !== "days"), { key: "expires", label: "Expires", type: "time", help: texts.expires }, { key: "disabled", label: "Disabled", type: "check", help: texts.disabled }];
   return (
     <Form title={`API key ${of.name} of ${of.user}`} label="Save" fields={fields} start={{ ...of }} config={config} busy={save.isPending || drop.isPending} error={(save.error ?? drop.error)?.message} onClose={onClose} save={(i) => save.mutate(i, { onSuccess: onClose })}>
       <Button look="danger" disabled={drop.isPending} onClick={() => drop.mutate(undefined, { onSuccess: onClose })}>Delete</Button>
@@ -191,7 +192,7 @@ function Access({ config }: { config: Config }) {
           key: "api",
           title: "Settings",
           fields: [
-            { key: "mcp", label: "MCP server for AI agents", type: "check", help: { text: "Model Context Protocol (MCP) 2026-07-28 over Streamable HTTP at /mcp. Clients authenticate with an API key or OAuth 2.1 with PKCE. The role and limits of the key apply to every tool. Off by default", doc: "api-access#ai-agents-with-mcp" } },
+            { key: "mcp", label: "MCP server for AI agents", type: "check", help: texts.mcp },
           ],
         }}
         config={config}

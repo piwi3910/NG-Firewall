@@ -8,6 +8,7 @@ import { Changes } from "../commit";
 import { Input } from "../form";
 import type { components } from "../schema";
 import { Button, Cell, Check, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { texts } from "../texts/apikeys";
 
 type Request = components["schemas"]["ChangeRequest"];
 
@@ -66,7 +67,7 @@ function Review({ of, onClose }: { of: Request; onClose: () => void }) {
         )}
         {of.state === "open" && operate && (
           <>
-            <Input field={{ key: "reason", label: "Reason for rejecting", help: "Whoever asked can read it" }} item={{ reason }} config={{} as never} onChange={(v) => setReason(String(v ?? ""))} />
+            <Input field={{ key: "reason", label: "Reason for rejecting", help: texts.reject }} item={{ reason }} config={{} as never} onChange={(v) => setReason(String(v ?? ""))} />
             <div className="flex justify-end gap-2 border-t border-line pt-4">
               <Button look="danger" className="mr-auto" disabled={reject.isPending} onClick={() => reject.mutate(undefined, { onSuccess: onClose })}>Reject</Button>
               <Button onClick={onClose}>Cancel</Button>
