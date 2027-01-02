@@ -443,7 +443,15 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		said.Start(nil)
 	}
 	events.Subscribe(decisions.System)
-	events.Subscribe(s.Incidents.Event)
+	// Monitors only publish an event when an action says so.
+	mon.Tell = func(kind, name, text string) {
+		s.Incidents.Event(events.Event{Time: time.Now(), Kind: kind, Name: name, Text: text})
+	}
+	events.Subscribe(func(e events.Event) {
+		if !strings.HasPrefix(e.Kind, "monitor-") {
+			s.Incidents.Event(e)
+		}
+	})
 	logStart(filepath.Join(o.state, "boot-id"), decisions.System)
 	if err := shell.Serve(ctx, s.Auth(), s.Handler(false)); err != nil {
 		slog.Error("users cannot sign in on the console and with SSH", "error", err)
