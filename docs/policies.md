@@ -230,13 +230,18 @@ tagging rules.
 === "Web interface"
 
     **Policies and objects › Policies**: **Add policy**, or **Add** in a pair of zones. Every pair of zones has its
-    group, also when nothing is allowed there yet. Drag a policy by the dots in front of it to change the
+    place, also when nothing is allowed there yet. Drag a policy by the dots in front of it to change the
     order, or press the arrow keys there. A menu that lacks what you need has **New…** at its end.
 
     A policy starts small. The buttons after **Add** add a part, such as servers or intrusion prevention.
     In the list, a click on a part opens its detailed settings, and a link there leads back to the policy.
 
     ![A policy for guests](images/gui/policies/policies+guest-web.png)
+
+    The **Zone map** above the list shows who may reach whom: a line for each zone where traffic comes from, a column
+    for each where it goes. Green names what may pass, red is blocked, and the number counts the matches. Click a
+    field to see only the policies of that pair, or a zone for all from it or to it. Each zone has its own colour in
+    the map and the list. Pairs without policies stand together at the end of the list.
 
     Much can change in the list itself, without the dialog. All of it goes into the draft:
 
