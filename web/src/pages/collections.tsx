@@ -379,8 +379,8 @@ export const Zones = () => (
         label: "May use on the firewall",
         type: "list",
         only: true,
-        options: choices("https", "ssh", "ping", "dns", "ntp", "central"),
-        help: "https is this web interface. DHCP works wherever a DHCP server is set up",
+        options: choices("https", "ssh", "ping", "dns", "ntp", "central", "api"),
+        help: "https is this web interface, and api the API port without it. DHCP works wherever a DHCP server is set up",
       },
     ]}
   />

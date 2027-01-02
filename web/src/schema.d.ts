@@ -11159,7 +11159,9 @@ export interface components {
          *     a server behind the SSH bastion with another key, backup is a copy of the configuration that
          *     could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
          *     that failed or works again, or a restore that ended, device is one that was never seen before, if device
-         *     detection reports them, line is an internet line that does not work or is slower than promised
+         *     detection reports them, line is an internet line that does not work or is slower than promised,
+         *     api-key is an API key that ends soon or may have been copied, change-request is a change of the
+         *     configuration that waits for approval
          * @enum {string}
          */
         AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "workload-backup" | "device" | "line" | "api-key" | "change-request";

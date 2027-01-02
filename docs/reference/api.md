@@ -8,13 +8,13 @@ Everything the web interface and the command line do goes through one HTTP API, 
 
 ## Sign in
 
-Make a token for a program. It has no more rights than its user, and less if you name a role:
+Make an [API key](../api-access.md) for the program. It has no more rights than its user, and less if you set limits:
 
 ```
 fw> token add backup script viewer
 ```
 
-Send it as `Authorization: Bearer <token>`. The certificate of a new firewall is self-made. Copy it
+Send it as `Authorization: Bearer <key>`. The certificate of a new firewall is self-made. Copy it
 from `/var/lib/kvguard/web.pem` as root, or give the web interface a
 [certificate](../certificates.md) that computers trust.
 
@@ -32,7 +32,14 @@ The draft has a revision, so two programs cannot overwrite each other without no
    draft meanwhile, it fails: read it again.
 3. `POST /config/commit` uses it. With `confirmMinutes`, it goes back unless `POST /config/confirm` follows.
 
+Or send commands of the command line, without the draft: `POST /changes` with `{"commands": ["set zone lab access ping"]}`
+commits them at once, and goes back after 5 minutes unless `POST /config/confirm` follows. `POST /change-requests` takes the same
+commands with a `title`, and leaves the commit to a person. It is the only way for a key that needs approval.
+
 Passwords are returned as `********`. Sending that back keeps the stored one.
+
+Status 401 means that the key is wrong, expired or disabled, 403 that it may not do this or not from this address, and 429 that it
+sent more than its rate limit. `Retry-After` says when to try again.
 
 Contents of dynamic address objects change at once, without a draft or a commit. The role `updater`
 allows that and nothing else.

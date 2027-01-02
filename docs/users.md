@@ -32,9 +32,9 @@ within seconds.
 What somebody may use from elsewhere, such as the [SSL VPN portal](ssl-vpn.md), a VPN or the SSH bastion, is
 under **Remote access** of the user or group. See [who may use what](ssl-vpn.md#who-may-use-what).
 
-**Your account**, at the bottom of the menu, sets up an authenticator app, changes your password and makes tokens for
+**Your account**, at the bottom of the menu, sets up an authenticator app, changes your password and makes API keys for
 programs. On the command line, `two-factor` sets up an authenticator app, `password` changes your password and
-`token add` makes a token for a program, which sends it as `Authorization: Bearer` or in `KVGUARD_TOKEN`. `show audit` lists who signed in and changed what.
+`token add` makes an [API key](api-access.md) for a program, which sends it as `Authorization: Bearer` or in `KVGUARD_TOKEN`. `show audit` lists who signed in and changed what.
 On the console, root can always set a new password for `admin`: type `kvguard`, then
 `password`.
 

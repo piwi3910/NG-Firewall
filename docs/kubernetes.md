@@ -16,7 +16,7 @@ operator never makes objects itself, so the firewall decides which exist.
 
     1. **Policies and objects › Address objects**: **Add address object** of the type **Dynamic** for each.
     2. **Users and devices › Users and groups**: **Add user** with the role **Updater**, and commit.
-    3. Make a token for this user with the command line. The web interface makes tokens for the user who is signed in.
+    3. **System › API keys**: make an API key for this user, without **Changes need approval**.
 
     ![A dynamic object](images/gui/kubernetes/addresses+k8s-web.png)
 

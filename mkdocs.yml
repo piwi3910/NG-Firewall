@@ -94,6 +94,7 @@ nav:
       - Sign-in before servers: visitor-sign-in.md
   - Access:
       - Users and sign-in: users.md
+      - API keys and AI agents: api-access.md
       - Devices and the network map: devices.md
       - Guest Wi-Fi: guest-wifi.md
       - Wi-Fi accounts: wifi-accounts.md
