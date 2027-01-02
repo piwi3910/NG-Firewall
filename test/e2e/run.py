@@ -2519,7 +2519,7 @@ def t_blocked():
     commit(f)
     def guess(ns, source, to):
         for _ in range(12):
-            sh(f"curl -sk -m 3 --interface {source} -H 'Content-Type: application/json' -d '{{\"username\":\"admin\",\"password\":\"wrong\"}}' https://{to}/api/v1/session", ns, check=False)
+            sh(f"curl -sk -m 3 --interface {source} -H 'Content-Type: application/json' -d '{{\"username\":\"admin\",\"password\":\"wrong\"}}' https://{to}:4443/api/v1/session", ns, check=False)
     hits = lambda source: sh(f"ping -c1 -W1 -I {source} 203.0.113.2", "wan", check=False).returncode == 0
     try:
         assert hits("198.51.100.7") and hits("198.51.100.8")
@@ -2528,7 +2528,7 @@ def t_blocked():
         wait(lambda: held() == ["198.51.100.7"], "the block")
         assert not hits("198.51.100.7") and hits("198.51.100.8"), "the wrong sender is blocked"
         assert not reaches("lan", "198.51.100.7", 80) and reaches("lan", "203.0.113.1", 80)
-        why = api("POST", "/tools/policy-test", {"source": "198.51.100.7", "destination": "203.0.113.2", "protocol": "tcp", "port": 443})
+        why = api("POST", "/tools/policy-test", {"source": "198.51.100.7", "destination": "203.0.113.2", "protocol": "tcp", "port": 4443})
         assert why["action"] == "deny" and "blocked" in why["reason"], why
         commit(lambda c: c["blockAttackers"].update(minutes=30))
         assert not hits("198.51.100.7"), "new rules forgot it"
