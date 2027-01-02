@@ -307,13 +307,17 @@ def t_kernel():
         s.send(b"\xff" * 6 + b"\x02" + bytes(5) + b"\x88\xb5" + bytes(1000))
     assert storm() > 1000, "no storm without a spanning tree"
     start()
-    wait(lambda: "error" in status().get("fw0", {}) and one_way(), "STP of the kernel", 20)
+    wait(lambda: "error" in status().get("fw0", {}), "the service")
+    assert storm() < 50, "the loop was not closed at once"
+    wait(one_way, "STP of the kernel", 20)
     assert storm() < 50
+    os.chmod(HELPER, 0o755)
 
 
 def t_older():
     """A cluster had STP of the kernel before this service. The update to it stops no traffic."""
     stop()
+    shutil.rmtree(RUN + "/bridges")  # no service was there
     network(stp="stp_state 1")
     sh("ip link set fw0 type bridge stp_state 1 forward_delay 400 hello_time 100 max_age 600")
     wait(ping, "STP of the kernel", 40)

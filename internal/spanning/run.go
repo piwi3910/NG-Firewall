@@ -28,8 +28,6 @@ const (
 	shutFor = 5 * time.Minute
 	// Kinds of spanning tree in the kernel, as in stp_state.
 	kernelTree, otherTree = "1", "2"
-	// blocking is the state of a closed port in the kernel.
-	blocking = "4"
 )
 
 // service looks after all bridges.
@@ -382,15 +380,16 @@ func (s *service) take(b Bridge) error {
 		if s.of(b.Name, "bridge/stp_state") != otherTree {
 			// Rather the slow protocol than none. It gets the shortest times that the standard allows.
 			s.refused[b.Name] = number
-			if _, err := s.call("ip", "link", "set", b.Name, "type", "bridge", "stp_state", "0"); err != nil {
-				return err
-			}
+			_, err := s.call("ip", "link", "set", b.Name, "type", "bridge", "forward_delay", "400", "hello_time", "100", "max_age", "600", "priority", strconv.Itoa(b.Priority))
 			// A port that forwards already goes on until a BPDU arrives. When packets go round,
-			// they can crowd out the BPDUs forever, so all ports start closed.
-			for _, p := range entries(filepath.Join(s.sys, b.Name, "brif")) {
-				_, _ = s.call("ip", "link", "set", p, "type", "bridge_slave", "state", blocking) // not without a link
+			// they can crowd out the BPDUs, so all ports start again, closed.
+			up := slices.DeleteFunc(entries(filepath.Join(s.sys, b.Name, "brif")), func(p string) bool { return !s.up(p) })
+			for _, state := range []string{"down", "up"} {
+				for _, p := range up {
+					_, e := s.call("ip", "link", "set", p, state)
+					err = errors.Join(err, e)
+				}
 			}
-			_, err := s.call("ip", "link", "set", b.Name, "type", "bridge", "stp_state", "1", "forward_delay", "400", "hello_time", "100", "max_age", "600", "priority", strconv.Itoa(b.Priority))
 			return err
 		}
 	}
