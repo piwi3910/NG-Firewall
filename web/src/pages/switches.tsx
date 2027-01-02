@@ -107,7 +107,7 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
   const row = (f: Finding) => (
     <li key={f.id} className="flex gap-3 border-b border-line py-2.5 last:border-0">
       {f.change ? (
-        <input type="checkbox" id={`change-${f.id}`} className="mt-1 size-4 shrink-0" checked={chosen.includes(f.id)} disabled={Boolean(busy)} onChange={(e) => setChosen(e.target.checked ? [...chosen, f.id] : chosen.filter((c) => c !== f.id))} />
+        <input type="checkbox" id={`change-${f.id}`} className="mt-1 size-4 shrink-0 accent-accent" checked={chosen.includes(f.id)} disabled={Boolean(busy)} onChange={(e) => setChosen(e.target.checked ? [...chosen, f.id] : chosen.filter((c) => c !== f.id))} />
       ) : (
         <span className="w-4 shrink-0" />
       )}

@@ -86,6 +86,8 @@
   .dense .az-badge { padding: 2px 6px; }
   .log-table td { padding: 4px 12px; white-space: nowrap; font-size: 12px; }
   .az-sidebar__foot, .az-avatar { flex: none; }
+  /* On white, the border of an empty box is too pale to find it. */
+  [data-theme="light"] .az-check__input:not(:checked, :indeterminate) + .az-check__box { border-color: var(--az-muted); }
 
   /* Fingers need more room than a mouse pointer. */
   @media (pointer: coarse) {

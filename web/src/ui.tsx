@@ -225,7 +225,7 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
       <legend className="mb-2 text-sm font-medium text-ink-2">{label}</legend>
       {options.map((o) => (
         <label key={o.value} className={`flex items-start gap-3 rounded-md border p-3 ${o.value === value ? "border-link bg-hover" : "border-line"} ${o.why ? "opacity-55" : "cursor-pointer"}`}>
-          <input type="radio" name={name} className="mt-1" value={o.value} checked={o.value === value} disabled={Boolean(o.why)} onChange={() => onChange(o.value)} />
+          <input type="radio" name={name} className="mt-1 accent-accent" value={o.value} checked={o.value === value} disabled={Boolean(o.why)} onChange={() => onChange(o.value)} />
           <span className="min-w-0">
             <span className="block text-sm font-medium text-ink">{o.label}</span>
             <span className="mt-0.5 block text-xs text-soft">{o.why ?? o.help}</span>
