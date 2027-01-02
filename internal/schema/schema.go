@@ -151,6 +151,9 @@ var dynamicOnly = []string{"addSourceTo", "object"}
 func build(json string, raw, schemas *yaml.Node, omit []string) *Node {
 	s := deref(raw, schemas)
 	n := &Node{JSON: json, Name: json, Description: strings.Join(strings.Fields(text(s, "description")), " ")}
+	if v := text(raw, "description"); v != "" { // next to a $ref it says more about this place
+		n.Description = strings.Join(strings.Fields(v), " ")
+	}
 	if v := text(s, "x-cli-name"); v != "" {
 		n.Name = v
 	}

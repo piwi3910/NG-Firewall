@@ -91,7 +91,7 @@ var (
 
 // The documentation says where a page is, such as **Network › DHCP**. That is
 // where the menu of the web interface has it. Pages that share an item of the
-// menu are its tabs, such as **Network › DNS › DNS zones**.
+// menu are its tabs, such as **Network › DNS › DNS zones**. And it mentions each page.
 func TestMenuPathsInTheDocumentation(t *testing.T) {
 	b, err := os.ReadFile("../../web/src/main.tsx")
 	if err != nil {
@@ -101,6 +101,7 @@ func TestMenuPathsInTheDocumentation(t *testing.T) {
 	known := map[string]bool{"Dashboards": true} // sections and pages
 	tabbed := map[string]bool{}                  // items with tabs
 	group := ""
+	var menu [][]string // for each page, the ways to write where it is
 	for _, m := range menuEntry.FindAllStringSubmatch(string(b), -1) {
 		if g := menuGroup.FindStringSubmatch(m[2]); g != nil {
 			group = g[1]
@@ -112,16 +113,21 @@ func TestMenuPathsInTheDocumentation(t *testing.T) {
 			if x := menuTab.FindStringSubmatch(m[2]); x != nil {
 				tab = x[1]
 			}
+			menu = append(menu, []string{item + " › " + tab})
+			if !tabbed[item] { // the first tab
+				menu[len(menu)-1] = append(menu[len(menu)-1], item)
+			}
 			places[item], places[item+" › "+tab], tabbed[item] = true, true, true
 			continue
 		}
+		menu = append(menu, []string{group + " › " + m[1]})
 		places[group+" › "+m[1]] = true
 	}
 	if len(places) < 50 {
 		t.Fatalf("found only %d pages in the menu", len(places))
 	}
 	pages, _ := filepath.Glob("../../docs/*.md")
-	found := 0
+	found := map[string]bool{}
 	for _, page := range append(pages, "../../README.md") {
 		b, err := os.ReadFile(page)
 		if err != nil {
@@ -134,16 +140,21 @@ func TestMenuPathsInTheDocumentation(t *testing.T) {
 					place += " › " + m[3]
 				}
 				if places[place] {
-					found++
+					found[place] = true
 				} else if known[m[1]] { // others are menus of other products
 					t.Errorf("%s, line %d: the menu has no %s", filepath.Base(page), n+1, place)
 				}
 			}
 		}
 	}
-	if found < 50 {
-		t.Errorf("found only %d places in the documentation", found)
+	var all, missing []string
+	for _, ways := range menu {
+		all = append(all, ways[0])
+		if !slices.ContainsFunc(ways, func(w string) bool { return found[w] }) {
+			missing = append(missing, ways[0])
+		}
 	}
+	compare(t, "pages-in-the-documentation", all, missing, "no guide in docs/ says what this page is for. Write where it is, such as **"+all[0]+"**"+orSay)
 }
 
 func valid(t *testing.T, page string, whole []string, x conf.Tree) {
