@@ -85,6 +85,8 @@ type Manager struct {
 
 	// Gone hears the hardware addresses of virtual machines that were deleted for good.
 	Gone func(addresses []string)
+	// Log puts an entry in the log that nobody needs a message about.
+	Log func(kind, name, text string)
 
 	// Only Run uses these.
 	client  *client
@@ -110,7 +112,7 @@ type Manager struct {
 func New(enabled bool) *Manager {
 	m := &Manager{enabled: enabled, plugged: map[string]string{}, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
 		modules: map[string]api.ModuleStatus{}, containers: map[string]api.ContainerStatus{}, images: map[string]bool{},
-		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, machines: map[string]api.VirtualMachineStatus{}, velero: true, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}}
+		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, Log: func(string, string, string) {}, machines: map[string]api.VirtualMachineStatus{}, velero: true, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}}
 	m.virtual.disks.Done = m.poke
 	return m
 }

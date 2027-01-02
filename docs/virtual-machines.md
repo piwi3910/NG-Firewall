@@ -189,6 +189,7 @@ you made yourself. What serves something else as well stays. Nothing is gone bef
   a [destination](vm-backup.md) stay, and can restore it.
 - Downloaded images that no container or machine uses any more, and KubeVirt after the last machine, are deleted once the commit is
   confirmed. An earlier version downloads them again.
+- The log says what was deleted and how much space that freed, under **Containers** or with `show log system`.
 - In a [cluster](cluster.md), the other member deletes its own copy when it gets the configuration.
 - A certificate that you made for an app stays, because others can use it.
 

@@ -28,7 +28,7 @@ var ofEvent = map[string]api.LogPart{
 	"commit": api.LogPartConfiguration, "fault": api.LogPartConfiguration, "access": api.LogPartConfiguration, "api-key": api.LogPartConfiguration, "change-request": api.LogPartConfiguration,
 	"update": api.LogPartUpdates, "backup": api.LogPartBackups, "workload-backup-failed": api.LogPartWorkloadBackup, "workload-backup-works": api.LogPartWorkloadBackup,
 	"workload-backup-restored": api.LogPartWorkloadBackup, "workload-backup-restore-failed": api.LogPartWorkloadBackup, "certificate": api.LogPartCertificates, "ssh-host-key": api.LogPartBastion, "ssh-request": api.LogPartBastion,
-	"module": api.LogPartModules, "container": api.LogPartContainers, "machine": api.LogPartContainers,
+	"module": api.LogPartModules, "container": api.LogPartContainers, "machine": api.LogPartContainers, "cleanup": api.LogPartContainers,
 	"cluster": api.LogPartCluster, "firewall": api.LogPartCentral, "shared": api.LogPartCentral, "assistant": api.LogPartAssistant,
 }
 
