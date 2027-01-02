@@ -277,6 +277,10 @@ func userContainer(c model.Config, x api.Container, plugged func(device string) 
 			where += " " + h
 		}
 	}
+	// A change of these, also of how many the port has, takes them away from the pod.
+	for _, f := range render.Attachments(c)[render.PodName(x.Name)].Functions {
+		where += fmt.Sprintf(" %+v", f)
+	}
 	// Kubernetes starts these one after the other before the container, and keeps
 	// those running that always start again. So a companion is there when something
 	// waits for it, and stops after the container that uses it.

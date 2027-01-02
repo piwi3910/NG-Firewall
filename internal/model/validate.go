@@ -139,6 +139,7 @@ var features = []func(v *checker){
 	(*checker).watchdog,
 	(*checker).workloadBackup,
 	(*checker).hostDevices,
+	(*checker).virtualFunctions,
 	(*checker).bastion,
 	(*checker).portal,
 	(*checker).radius,
@@ -457,6 +458,13 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		}
 		if i.Xdp != nil && i.Type != api.InterfaceTypeEthernet {
 			v.add(p("xdp"), "XDP runs in the driver of a network card, so only a physical port has it")
+		}
+		if n := i.VirtualFunctions; n != nil && *n != 0 {
+			if i.Type != api.InterfaceTypeEthernet {
+				v.add(p("virtualFunctions"), "Only a network card can make virtual functions, so only a physical port has them")
+			} else if *n < 0 || *n > 256 {
+				v.add(p("virtualFunctions"), "There can be 0 to 256 virtual functions")
+			}
 		}
 		needParent := i.Type == api.InterfaceTypeVlan || i.Type == api.InterfaceTypePppoe
 		if needParent {

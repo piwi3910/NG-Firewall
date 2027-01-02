@@ -24,7 +24,7 @@ type module struct {
 func (m *Monitor) readModules() {
 	found := map[string]*module{}
 	for _, dir := range m.glob("sys/class/net/*") {
-		if name := filepath.Base(dir); exists(dir + "/device") {
+		if name := filepath.Base(dir); isPort(dir) {
 			if x, err := m.module(name); err == nil && x != nil {
 				found[name] = x
 			}

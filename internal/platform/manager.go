@@ -870,6 +870,9 @@ func (m *Manager) Containers() []api.ContainerStatus {
 			s.State = api.ModuleStateOff
 		}
 		s.Name, s.Image = x.Name, x.Image
+		for _, f := range model.List(x.VirtualFunctions) {
+			s.VirtualFunctions = model.Ptr(append(model.List(s.VirtualFunctions), f.Name+" at "+f.Interface))
+		}
 		if x.Address != "" {
 			s.Address = &x.Address
 		}

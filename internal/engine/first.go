@@ -29,6 +29,10 @@ func Ports() []string {
 		if _, err := os.Stat(filepath.Join(sys, "dsa")); err == nil {
 			continue
 		}
+		// A virtual function is for a container, and its card is here already.
+		if _, err := os.Stat(filepath.Join(sys, "device/physfn")); err == nil {
+			continue
+		}
 		out = append(out, i.Name)
 	}
 	slices.Sort(out)

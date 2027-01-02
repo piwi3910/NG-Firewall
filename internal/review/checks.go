@@ -35,6 +35,7 @@ var checks = []check{
 	{"plain-website", passing, medium, "Published websites are encrypted", (*reviewer).plainWebsites},
 	{"unencrypted", passing, medium, "No policy is there for programs that send passwords without encryption", (*reviewer).unencrypted},
 	{"no-limits-inside", passing, low, "Networks inside only reach what they need from each other", (*reviewer).inside},
+	{"virtual-function", passing, low, "No container has a network adapter that bypasses the firewall", (*reviewer).virtualFunctions},
 
 	{"incoming-not-inspected", protection, medium, "Traffic that comes in from the internet is checked for attacks", (*reviewer).incoming},
 	{"outgoing-not-inspected", protection, medium, "Traffic to the internet is checked for attacks", (*reviewer).outgoing},
@@ -606,6 +607,21 @@ func (r *reviewer) hostDevices() bool {
 		}
 	}
 	return len(model.Containers(r.c)) > 0 || len(model.Machines(r.c)) > 0
+}
+
+// virtualFunctions names every container whose traffic the firewall does not see. That can
+// be what somebody wants, so it is only there to be known.
+func (r *reviewer) virtualFunctions() bool {
+	for _, x := range model.Containers(r.c) {
+		if model.Bool(x.Disabled) {
+			continue
+		}
+		for _, f := range model.List(x.VirtualFunctions) {
+			r.add(found{of: safe(x.Name) + "." + safe(f.Name), importance: low, title: fmt.Sprintf("%s bypasses the firewall at %s", x.Name, f.Interface),
+				text: "Policies, inspection and logs do not see the traffic of its adapter " + f.Name + ". Accept this if that is what you want.", path: []string{"containers", x.Name, "virtualFunctions"}})
+		}
+	}
+	return len(model.Containers(r.c)) > 0
 }
 
 func (r *reviewer) snmp() bool {

@@ -53,9 +53,9 @@ jobs:
           esac
           sudo env "SYSTEMS=$SYSTEMS" "KVGUARD_PLACE=$KVGUARD_PLACE" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-${image:-genericcloud}-amd64.qcow2 \
             build/platform.test -test.v -test.run "$test" -test.timeout 40m
-      - name: Bluetooth and graphics
+      - name: Bluetooth, graphics and SR-IOV
         if: matrix.what == 'devices' && !cancelled()
-        run: sudo env "PATH=$PATH" test/machines/debian-vm.sh bluetooth.sh graphics.sh
+        run: sudo env "PATH=$PATH" test/machines/debian-vm.sh bluetooth.sh graphics.sh sriov.sh
       - name: What Kubernetes says
         if: failure() || cancelled()
         run: |

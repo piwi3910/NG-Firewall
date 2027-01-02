@@ -5,7 +5,7 @@ type Item = Record<string, unknown>;
 /** What a list takes as a name, where that is not 31 letters, digits, - and _. */
 const limits: Record<string, number> = { interfaces: 15, vrfs: 15, "virtualMachines.disks": 16, "aiGateway.models": 128, projects: 20 };
 /** Names of containers also become names of hosts. */
-const strict = ["hostDevices", "containers", "virtualMachines", "virtualMachines.disks", "containers.companions", "containers.sharedDirectories", "containers.hosts", "installedApps", "dhcp.reservations", "dns.hosts", "projects"];
+const strict = ["hostDevices", "containers", "virtualMachines", "virtualMachines.disks", "containers.companions", "containers.sharedDirectories", "containers.hosts", "containers.virtualFunctions", "installedApps", "dhcp.reservations", "dns.hosts", "projects"];
 /** Names that something outside the firewall knows as well. They stay as they are, and get no number. */
 const exact = ["dns.encryptedForwarders", "dnsFilter.rpz", "dnsFilter.catalogs"];
 
@@ -289,6 +289,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   containers: (i) => program(i.image),
   "containers.companions": (i) => program(i.image),
   "containers.sharedDirectories": (i) => word(some(i.path).split("/").filter(Boolean).at(-1)),
+  "containers.virtualFunctions": (i) => (Number(i.vlan) ? `vlan${Number(i.vlan)}` : ""),
   "containers.hosts": (i, c) => (i.address ? server(i.address, c) : ""),
   "virtualMachines.disks": () => "",
   hostDevices: (i) => word(some(i.description)).split("-").slice(0, 3).join("-") || (some(i.device).startsWith("bluetooth:") ? "bluetooth" : ""),
@@ -363,7 +364,7 @@ const starts: Record<string, string> = {
   "dnsFilter.lists": "list", "dnsFilter.groups": "group", "dnsFilter.rewrites": "rewrite", "dnsFilter.upstreams": "upstream", "dnsFilter.views": "view", "dnsFilter.keys": "key",
   "aiGateway.providers": "provider", "aiGateway.profiles": "profile", "aiGateway.rules": "rule", "aiGateway.promptClasses": "class", "aiGateway.toolServers": "tools",
   apps: "app", webFilters: "filter", fileTypes: "files", domainLists: "domains", tenantRestrictions: "tenants", "webFirewall.profiles": "profile", "webFirewall.profiles.exceptions": "exception",
-  containers: "container", "containers.companions": "companion", "containers.sharedDirectories": "data", "containers.hosts": "host", virtualMachines: "machine", hostDevices: "device", "virtualMachines.disks": "disk",
+  containers: "container", "containers.companions": "companion", "containers.sharedDirectories": "data", "containers.hosts": "host", "containers.virtualFunctions": "lan", virtualMachines: "machine", hostDevices: "device", "virtualMachines.disks": "disk",
   dnsAccounts: "account", authorities: "authority", certificates: "certificate", users: "user", "users.sshKeys": "key", "users.tokens": "key", groups: "group", devices: "device", networkAccounts: "account",
   "signIn.providers": "provider", "telemetry.logServers": "log", "telemetry.flowCollectors": "flows", "telemetry.snmp.users": "monitor", sshServers: "server", portalApps: "app", radiusClients: "client", radiusServers: "radius",
   vpnPeers: "device", kubernetesClusters: "cluster", "central.shared": "shared", "central.firewalls": "firewall", "cluster.members": "member",

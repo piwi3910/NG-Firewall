@@ -259,6 +259,8 @@ senders, on ports where everything is in its external zones. It is on by default
 
 nftables then drops the listed senders. `native` is the default. The link can go down for a moment when XDP starts or stops.
 
+A card with SR-IOV can also give containers [network adapters of their own](host-devices.md#network-adapters-with-sr-iov).
+
 ## Fixed addresses and names
 
 === "Web interface"

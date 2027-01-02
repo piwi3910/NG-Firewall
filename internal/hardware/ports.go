@@ -14,6 +14,10 @@ type portCounters struct{ rxBytes, txBytes, rxPackets, txPackets, damaged, misse
 
 var vendors = map[string]string{"0x8086": "Intel", "0x10ec": "Realtek", "0x14e4": "Broadcom", "0x15b3": "Mellanox", "0x1d6a": "Marvell", "0x1af4": "Red Hat", "0x15ad": "VMware", "0x1425": "Chelsio", "0x8088": "Wangxun", "0x1969": "Qualcomm Atheros", "0x168c": "Qualcomm Atheros", "0x17cb": "Qualcomm", "0x14c3": "MediaTek", "0x0e8d": "MediaTek", "0x0bda": "Realtek", "0x0b95": "ASIX", "0x1ae0": "Google", "0x1d0f": "Amazon"}
 
+// isPort reports whether the interface at dir is a port of a network card. A virtual
+// function is none: it belongs to a container, and its traffic does not come here.
+func isPort(dir string) bool { return exists(dir+"/device") && !exists(dir+"/device/physfn") }
+
 // ports looks at the network cards. Interfaces that only exist in Linux are left out.
 func (m *Monitor) ports(last, now *counters) []api.HardwarePort {
 	out := []api.HardwarePort{}
@@ -21,7 +25,7 @@ func (m *Monitor) ports(last, now *counters) []api.HardwarePort {
 	droppers, _ := m.droppers()
 	for _, dir := range m.glob("sys/class/net/*") {
 		device := dir + "/device"
-		if !exists(device) {
+		if !isPort(dir) {
 			continue
 		}
 		name := filepath.Base(dir)
@@ -61,6 +65,9 @@ func (m *Monitor) ports(last, now *counters) []api.HardwarePort {
 			p.FlowControl = flow(name)
 		}
 		p.Offloads = new(m.offloads(name, p.Queues, droppers))
+		if n := integer(device + "/sriov_totalvfs"); n > 0 {
+			p.VirtualFunctionsMax = some(int(n))
+		}
 		m.describe(&p, dir)
 		if s := text(device + "/current_link_width"); s != "" && s != "0" {
 			short := func(speed string) string { return strings.TrimSuffix(text(device+"/"+speed), " PCIe") }

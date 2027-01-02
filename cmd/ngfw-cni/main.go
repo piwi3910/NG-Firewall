@@ -79,6 +79,7 @@ func run() (string, error) {
 	case "ADD":
 		return in.CNIVersion, add(in.CNIVersion, pod, link)
 	case "DEL":
+		giveBack()
 		// It may be gone already, together with the container. And the next pod of a virtual
 		// machine can start before the last one is cleaned up, so it may be that of the next.
 		if of, err := os.ReadFile(filepath.Join("/sys/class/net", link, "ifalias")); err == nil && ours(string(of), os.Getenv("CNI_CONTAINERID")) {
@@ -206,7 +207,11 @@ func add(version, pod, link string) error {
 	if err == nil && a.Port != "" {
 		err = platform.Wire(context.Background(), at(all, a.Port), nil)
 	}
+	if err == nil {
+		err = plugFunctions(ns, inside, a.Functions)
+	}
 	if err != nil {
+		giveBack()
 		return errors.Join(err, ip("link", "del", link))
 	}
 	return json.NewEncoder(os.Stdout).Encode(map[string]any{

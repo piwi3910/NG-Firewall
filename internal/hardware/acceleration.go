@@ -32,7 +32,7 @@ func (m *Monitor) Acceleration(c model.Config, early []string) []api.HardwareAcc
 	var ports []string
 	features := map[string]map[string]nic.Feature{}
 	for _, dir := range m.glob("sys/class/net/*") {
-		if name := filepath.Base(dir); exists(dir + "/device") {
+		if name := filepath.Base(dir); isPort(dir) {
 			ports = append(ports, name)
 			features[name], _ = m.features(name)
 		}
@@ -201,12 +201,19 @@ func (m *Monitor) offloads(port string, queues int, droppers []string) []api.Har
 	if flow.State == active {
 		flow.State = available // the card is ready, but the firewall gives it no connections
 	}
+	functions := unavailable
+	if at := m.path("sys/class/net/" + port + "/device/sriov_"); integer(at+"numvfs") > 0 {
+		functions = active
+	} else if integer(at+"totalvfs") > 0 {
+		functions = available
+	}
 	return []api.HardwareOffload{
 		{Name: api.HardwareOffloadNameRss, State: rss},
 		of(api.HardwareOffloadNameChecksum, nic.Checksum), of(api.HardwareOffloadNameTso, nic.Tso),
 		of(api.HardwareOffloadNameGro, nic.Gro), of(api.HardwareOffloadNameUdpGro, nic.GroUDP),
 		{Name: api.HardwareOffloadNameXdp, State: xdp},
 		of(api.HardwareOffloadNameIpsec, nic.IPsecOffload), flow,
+		{Name: api.HardwareOffloadNameSriov, State: functions},
 	}
 }
 

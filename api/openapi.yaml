@@ -6584,6 +6584,7 @@ components:
         mtuMax: { type: integer, description: Largest packet that the card can send }
         flowControl: { type: string, enum: ['off', 'on', receive, send], description: 'Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell' }
         offloads: { type: array, items: { $ref: '#/components/schemas/HardwareOffload' }, description: What the card and its driver take over from the processor }
+        virtualFunctionsMax: { type: integer, description: 'Virtual functions (SR-IOV) that the card can make for this port. Left out when it has none' }
         receiveBitsPerSecond: { type: number, format: double }
         sendBitsPerSecond: { type: number, format: double }
         receivePacketsPerSecond: { type: number, format: double }
@@ -6599,7 +6600,7 @@ components:
       type: object
       required: [name, state]
       properties:
-        name: { type: string, enum: [rss, checksum, tso, gro, udp-gro, xdp, ipsec, flow-offload] }
+        name: { type: string, enum: [rss, checksum, tso, gro, udp-gro, xdp, ipsec, flow-offload, sriov] }
         state: { type: string, enum: [active, available, unavailable], description: 'In use, supported but not in use, or not supported by the card or its driver' }
         text: { type: string, description: 'Why it is not in use, when the firewall knows' }
     HardwarePortModule:
@@ -6974,6 +6975,7 @@ components:
         app: { type: string, description: App of the catalogue that it belongs to }
         web: { type: string, description: Where to open the app }
         newer: { type: string, description: Newer version in the catalogue }
+        virtualFunctions: { type: array, items: { type: string }, description: 'Adapters that lead past the firewall, each with its port, such as lan at enp2s0f0' }
         companions:
           type: array
           description: The containers that run together with it
@@ -9590,6 +9592,7 @@ components:
           type: string
           enum: [native, 'off']
           description: 'Lets the driver of a physical port handle packets before the network stack (XDP). Threat blocking drops listed senders there. Native uses it where the driver can, and is the default. Off leaves everything to nftables, for a card that misbehaves'
+        virtualFunctions: { type: integer, minimum: 0, maximum: 256, x-cli-name: virtual-functions, description: 'How many virtual functions (SR-IOV) the card of a physical port makes, which containers can have as adapters of their own. Each goes to the network past the firewall, without policies, inspection and logs. Empty means none. A change makes the port connect again' }
         bondMode:
           type: string
           enum: [lacp, active-backup]
@@ -14180,6 +14183,12 @@ components:
           x-cli-key: device
           description: 'Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little'
           items: { $ref: '#/components/schemas/ContainerDevice' }
+        virtualFunctions:
+          type: array
+          x-cli-name: virtual-function
+          x-cli-key: name
+          description: 'More network adapters of the container. Each is a virtual function (SR-IOV) of a physical port. Its traffic goes straight to the network, past the policies, inspection and logs of the firewall'
+          items: { $ref: '#/components/schemas/ContainerVirtualFunction' }
     ContainerCompanion:
       type: object
       required: [name, image]
@@ -14230,6 +14239,16 @@ components:
           x-cli-key: device
           description: 'Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little'
           items: { $ref: '#/components/schemas/ContainerDevice' }
+    ContainerVirtualFunction:
+      type: object
+      required: [name, interface]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Name of the adapter in the container, such as lan' }
+        interface: { type: string, default: '', x-ref: [interfaces], description: 'Physical port whose card makes it. The port says how many there are' }
+        vlan: { type: integer, minimum: 1, maximum: 4094, description: 'VLAN ID that the card adds and takes off. The container cannot leave that VLAN. Empty means the untagged network of the port' }
+        address: { type: string, description: 'Address with prefix length in that network, such as 192.168.10.20/24. Empty leaves it to IPv6 router advertisements and the program' }
+        gateway: { type: string, description: 'Router of that network. All traffic of the container to other networks then leaves here, in place of through the firewall. Empty keeps the firewall as its router' }
     ContainerDevice:
       type: object
       required: [device]

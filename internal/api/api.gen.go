@@ -3320,6 +3320,7 @@ const (
 	HardwareOffloadNameGro         HardwareOffloadName = "gro"
 	HardwareOffloadNameIpsec       HardwareOffloadName = "ipsec"
 	HardwareOffloadNameRss         HardwareOffloadName = "rss"
+	HardwareOffloadNameSriov       HardwareOffloadName = "sriov"
 	HardwareOffloadNameTso         HardwareOffloadName = "tso"
 	HardwareOffloadNameUdpGro      HardwareOffloadName = "udp-gro"
 	HardwareOffloadNameXdp         HardwareOffloadName = "xdp"
@@ -3337,6 +3338,8 @@ func (e HardwareOffloadName) Valid() bool {
 	case HardwareOffloadNameIpsec:
 		return true
 	case HardwareOffloadNameRss:
+		return true
+	case HardwareOffloadNameSriov:
 		return true
 	case HardwareOffloadNameTso:
 		return true
@@ -11425,6 +11428,9 @@ type Container struct {
 	// Leave it out for a new entry.
 	Uuid *Uuid `json:"uuid,omitempty"`
 
+	// VirtualFunctions More network adapters of the container. Each is a virtual function (SR-IOV) of a physical port. Its traffic goes straight to the network, past the policies, inspection and logs of the firewall
+	VirtualFunctions *[]ContainerVirtualFunction `json:"virtualFunctions,omitempty"`
+
 	// Volumes Directory in the container that is kept on the firewall, such as /data
 	Volumes *[]string `json:"volumes,omitempty"`
 
@@ -11656,8 +11662,34 @@ type ContainerStatus struct {
 	Restarts *int        `json:"restarts,omitempty"`
 	State    ModuleState `json:"state"`
 
+	// VirtualFunctions Adapters that lead past the firewall, each with its port, such as lan at enp2s0f0
+	VirtualFunctions *[]string `json:"virtualFunctions,omitempty"`
+
 	// Web Where to open the app
 	Web *string `json:"web,omitempty"`
+}
+
+// ContainerVirtualFunction defines model for ContainerVirtualFunction.
+type ContainerVirtualFunction struct {
+	// Address Address with prefix length in that network, such as 192.168.10.20/24. Empty leaves it to IPv6 router advertisements and the program
+	Address *string `json:"address,omitempty"`
+
+	// Gateway Router of that network. All traffic of the container to other networks then leaves here, in place of through the firewall. Empty keeps the firewall as its router
+	Gateway *string `json:"gateway,omitempty"`
+
+	// Interface Physical port whose card makes it. The port says how many there are
+	Interface string `json:"interface"`
+
+	// Name Name of the adapter in the container, such as lan
+	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Vlan VLAN ID that the card adds and takes off. The container cannot leave that VLAN. Empty means the untagged network of the port
+	Vlan *int `json:"vlan,omitempty"`
 }
 
 // Controller defines model for Controller.
@@ -14279,6 +14311,9 @@ type HardwarePort struct {
 	SlotMax *string `json:"slotMax,omitempty"`
 	Up      bool    `json:"up"`
 	Vendor  *string `json:"vendor,omitempty"`
+
+	// VirtualFunctionsMax Virtual functions (SR-IOV) that the card can make for this port. Left out when it has none
+	VirtualFunctionsMax *int `json:"virtualFunctionsMax,omitempty"`
 }
 
 // HardwarePortFlowControl Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell
@@ -14890,6 +14925,9 @@ type Interface struct {
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
 	// Leave it out for a new entry.
 	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// VirtualFunctions How many virtual functions (SR-IOV) the card of a physical port makes, which containers can have as adapters of their own. Each goes to the network past the firewall, without policies, inspection and logs. Empty means none. A change makes the port connect again
+	VirtualFunctions *int `json:"virtualFunctions,omitempty"`
 
 	// VlanId VLAN number
 	VlanId *int `json:"vlanId,omitempty"`

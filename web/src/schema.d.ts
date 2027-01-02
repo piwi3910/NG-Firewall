@@ -7194,6 +7194,8 @@ export interface components {
             flowControl?: "off" | "on" | "receive" | "send";
             /** @description What the card and its driver take over from the processor */
             offloads?: components["schemas"]["HardwareOffload"][];
+            /** @description Virtual functions (SR-IOV) that the card can make for this port. Left out when it has none */
+            virtualFunctionsMax?: number;
             /** Format: double */
             receiveBitsPerSecond?: number;
             /** Format: double */
@@ -7236,7 +7238,7 @@ export interface components {
         };
         HardwareOffload: {
             /** @enum {string} */
-            name: "rss" | "checksum" | "tso" | "gro" | "udp-gro" | "xdp" | "ipsec" | "flow-offload";
+            name: "rss" | "checksum" | "tso" | "gro" | "udp-gro" | "xdp" | "ipsec" | "flow-offload" | "sriov";
             /**
              * @description In use, supported but not in use, or not supported by the card or its driver
              * @enum {string}
@@ -7743,6 +7745,8 @@ export interface components {
             web?: string;
             /** @description Newer version in the catalogue */
             newer?: string;
+            /** @description Adapters that lead past the firewall, each with its port, such as lan at enp2s0f0 */
+            virtualFunctions?: string[];
             /** @description The containers that run together with it */
             companions?: components["schemas"]["CompanionStatus"][];
         };
@@ -10329,6 +10333,8 @@ export interface components {
              * @enum {string}
              */
             xdp?: "native" | "off";
+            /** @description How many virtual functions (SR-IOV) the card of a physical port makes, which containers can have as adapters of their own. Each goes to the network past the firewall, without policies, inspection and logs. Empty means none. A change makes the port connect again */
+            virtualFunctions?: number;
             /**
              * @description How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
              * @default lacp
@@ -15077,6 +15083,8 @@ export interface components {
             memoryMb?: number;
             /** @description Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little */
             hostDevices?: components["schemas"]["ContainerDevice"][];
+            /** @description More network adapters of the container. Each is a virtual function (SR-IOV) of a physical port. Its traffic goes straight to the network, past the policies, inspection and logs of the firewall */
+            virtualFunctions?: components["schemas"]["ContainerVirtualFunction"][];
         };
         ContainerCompanion: {
             uuid?: components["schemas"]["Uuid"];
@@ -15113,6 +15121,22 @@ export interface components {
             memoryMb?: number;
             /** @description Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little */
             hostDevices?: components["schemas"]["ContainerDevice"][];
+        };
+        ContainerVirtualFunction: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Name of the adapter in the container, such as lan */
+            name: string;
+            /**
+             * @description Physical port whose card makes it. The port says how many there are
+             * @default
+             */
+            interface: string;
+            /** @description VLAN ID that the card adds and takes off. The container cannot leave that VLAN. Empty means the untagged network of the port */
+            vlan?: number;
+            /** @description Address with prefix length in that network, such as 192.168.10.20/24. Empty leaves it to IPv6 router advertisements and the program */
+            address?: string;
+            /** @description Router of that network. All traffic of the container to other networks then leaves here, in place of through the firewall. Empty keeps the firewall as its router */
+            gateway?: string;
         };
         ContainerDevice: {
             uuid?: components["schemas"]["Uuid"];

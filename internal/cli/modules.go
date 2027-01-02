@@ -164,6 +164,9 @@ func (c *CLI) showContainers(ctx context.Context) error {
 		}
 	})
 	for _, m := range s {
+		if l := model.List(m.VirtualFunctions); len(l) > 0 {
+			fmt.Fprintf(c.Out, "%s also has %s (SR-IOV), which bypasses the firewall\n", m.Name, strings.Join(l, " and "))
+		}
 		if m.Web != nil {
 			fmt.Fprintf(c.Out, "Open %s at %s\n", m.Name, *m.Web)
 		}

@@ -1,6 +1,7 @@
 package render
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/netip"
@@ -43,6 +44,38 @@ type Attachment struct {
 	Gateway string `json:"gateway,omitempty"`
 	// HostPart is the end of its IPv6 address, or empty.
 	HostPart string `json:"hostPart,omitempty"`
+	// Functions are the virtual functions of network cards that it has besides.
+	Functions []Function `json:"functions,omitempty"`
+}
+
+// Function is a virtual function of the card of a port, as an adapter of a container.
+type Function struct {
+	Name    string `json:"name"`
+	Port    string `json:"port"`
+	Of      int    `json:"of"` // how many the port has
+	MAC     string `json:"mac"`
+	VLAN    int    `json:"vlan,omitempty"`
+	Address string `json:"address,omitempty"`
+	Gateway string `json:"gateway,omitempty"`
+}
+
+// functions are the virtual functions of x.
+func functions(c model.Config, x api.Container) []Function {
+	var out []Function
+	for _, f := range model.List(x.VirtualFunctions) {
+		i, _ := model.FindInterface(c, f.Interface)
+		// The same hardware address each time, so other devices find it at once.
+		h := sha256.Sum256([]byte(PodName(x.Name) + "/" + f.Name))
+		y := Function{Name: f.Name, Port: f.Interface, MAC: fmt.Sprintf("02:%02x:%02x:%02x:%02x:%02x", h[0], h[1], h[2], h[3], h[4]), Address: model.Str(f.Address), Gateway: model.Str(f.Gateway)}
+		if i.VirtualFunctions != nil {
+			y.Of = *i.VirtualFunctions
+		}
+		if f.Vlan != nil {
+			y.VLAN = *f.Vlan
+		}
+		out = append(out, y)
+	}
+	return out
 }
 
 // PodName is the name that Kubernetes gives the only copy of a container.
@@ -75,7 +108,7 @@ func Attachments(c model.Config) map[string]Attachment {
 	for _, x := range model.Containers(c) {
 		if n, ok := model.ContainerNetwork(c, x); ok {
 			a, _ := netip.ParseAddr(x.Address)
-			out[PodName(x.Name)] = Attachment{Bridge: x.Interface, Address: netip.PrefixFrom(a, n.Bits()).String(), Gateway: n.Addr().String(), HostPart: model.Str(x.HostPart)}
+			out[PodName(x.Name)] = Attachment{Bridge: x.Interface, Address: netip.PrefixFrom(a, n.Bits()).String(), Gateway: n.Addr().String(), HostPart: model.Str(x.HostPart), Functions: functions(c, x)}
 		}
 	}
 	for _, x := range model.Machines(c) {

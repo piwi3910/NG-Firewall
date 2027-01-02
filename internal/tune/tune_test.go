@@ -145,3 +145,41 @@ func TestPowerProfile(t *testing.T) {
 		}
 	}
 }
+
+// Each change resets the card, so it comes only when the number is another one.
+func TestVirtualFunctions(t *testing.T) {
+	const file = "sys/class/net/sfp/device/sriov_numvfs"
+	x := machine(t, map[string]string{"sys/class/net/sfp/ifindex": "2", "sys/class/net/old/ifindex": "3", file: "0"})
+	c := model.Config{Interfaces: []api.Interface{{Name: "sfp", Type: api.InterfaceTypeEthernet}, {Name: "old", Type: api.InterfaceTypeEthernet, VirtualFunctions: model.Ptr(2)}}}
+	stamp := func() int64 {
+		i, err := os.Stat(x.path(file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return i.ModTime().UnixNano()
+	}
+	before := stamp()
+	x.Follow(context.Background(), c)
+	if stamp() != before {
+		t.Error("reset a card that has none")
+	}
+	for _, n := range []*int{model.Ptr(4), model.Ptr(2), nil} {
+		c.Interfaces[0].VirtualFunctions = n
+		x.Follow(context.Background(), c)
+		want := "0"
+		if n != nil {
+			want = strconv.Itoa(*n)
+		}
+		if got := x.read(file); got != want {
+			t.Errorf("has %s functions, want %s", got, want)
+		}
+		before = stamp()
+		x.Follow(context.Background(), c)
+		if stamp() != before {
+			t.Error("reset the card again")
+		}
+	}
+	if x.read("sys/class/net/old/device/sriov_numvfs") != "" {
+		t.Error("asked a card that has none")
+	}
+}
