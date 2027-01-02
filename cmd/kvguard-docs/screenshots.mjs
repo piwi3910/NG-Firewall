@@ -267,6 +267,20 @@ const special = {
     await page.waitForTimeout(150);
     await dialog().screenshot({ path: file });
   },
+  /** Tabs of the dialog of a load balancer. */
+  _health: (file) => balancer("Health checks", file),
+  _tls: (file) => balancer("TLS and protocol", file),
+  _timeouts: (file) => balancer("Timeouts and errors", file),
+  /** The dashboard that the page of its status makes. */
+  async _balancer(file) {
+    await open("load-balancers");
+    await page.getByRole("button", { name: "Add as a dashboard" }).click();
+    await page.getByRole("heading", { name: "Server state" }).waitFor();
+    await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: file, clip: await page.locator("main").boundingBox() });
+  },
   /** The list of cards, as it looks on a screen. */
   async "_add-cards"(file) {
     await open("overview");
@@ -392,6 +406,13 @@ const special = {
   },
 };
 
+async function balancer(tab, file) {
+  await open("server-pools");
+  await page.getByRole("button", { name: "Edit shop" }).click();
+  await dialog().getByRole("button", { name: tab }).click();
+  await shoot(dialog(), file);
+}
+
 async function certificate(way, file) {
   await open("certificates");
   await page.getByRole("button", { name: "Add certificate", exact: true }).click();
@@ -408,7 +429,7 @@ for (const part of ["processor", "sensors", "drives", "ports", "capabilities"])
 async function picture(name, file) {
   const what = name.split("/")[1];
   if (special[what]) return special[what](file);
-  const [, menu, sign, rest] = /^([a-z-]+(?:\.[a-z]+)?)(?:([+=~!])(.*?)(?:--.*)?)?$/.exec(what);
+  const [, menu, sign, rest] = /^([a-z-]+(?:\.[a-z-]+)?)(?:([+=~!])(.*?)(?:--.*)?)?$/.exec(what);
   await open(menu);
   if (!sign) return whole(file, menu === "overview");
   if (sign === "~") {

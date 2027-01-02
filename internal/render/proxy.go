@@ -18,8 +18,10 @@ import (
 const (
 	ProxyUnit = "kvguard-proxy.service"
 	ProxyFile = GeneratedDir + "/haproxy.cfg"
+	// ProxyFiles starts the names of all other files that the proxy reads.
+	ProxyFiles = GeneratedDir + "/haproxy-"
 	// ProxySources starts the names of files with the contents of objects.
-	ProxySources = GeneratedDir + "/haproxy-sources-"
+	ProxySources = ProxyFiles + "sources-"
 	ProxySocket  = "/run/kvguard-proxy/stats.sock"
 	// ProxyRing has every request for the reports, also those that are not logged.
 	ProxyRing = "requests"
@@ -211,6 +213,7 @@ type proxyConf struct {
 	contents objects.Contents
 	certs    map[string]string // files by name
 	quiet    string            // level of what a service does not log
+	files    map[string]string // other files that it reads, by path
 }
 
 func (h *proxyConf) line(format string, args ...any) { fmt.Fprintf(h, format+"\n", args...) }
@@ -223,7 +226,7 @@ func proxy(r *Rendered, c model.Config, contents objects.Contents) {
 	if len(services) == 0 {
 		return
 	}
-	h := &proxyConf{c: c, contents: contents, certs: map[string]string{}}
+	h := &proxyConf{c: c, contents: contents, certs: map[string]string{}, files: map[string]string{}}
 	for _, x := range model.Items(c.Certificates) {
 		h.certs[x.Name] = CertificateDir + "/" + model.CertificateID(c, x) + ".pem"
 	}
@@ -232,6 +235,10 @@ func proxy(r *Rendered, c model.Config, contents objects.Contents) {
 	if h.quiet = "silent"; model.Reports(c) {
 		ring, h.quiet = "\n    log ring@"+ProxyRing+" format raw daemon debug", "debug"
 	}
+	local := ""
+	if h.remembers(services) {
+		local = "\n    localpeer " + proxyPeer
+	}
 	h.line(`global
     log stderr format raw daemon info%s
     stats socket %s mode 600 level admin
@@ -239,7 +246,7 @@ func proxy(r *Rendered, c model.Config, contents objects.Contents) {
     group haproxy
     chroot /var/lib/haproxy
     maxconn 10000
-    hard-stop-after 30m
+    hard-stop-after 30m%s
     ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets
     ssl-default-bind-ciphers %s
     ssl-default-server-options ssl-min-ver TLSv1.2
@@ -262,10 +269,11 @@ defaults
 resolvers firewall
     nameserver local 127.0.0.1:53
     accepted_payload_size 1232
-    hold valid 30s`, ring, ProxySocket, ciphers)
+    hold valid 30s`, ring, ProxySocket, local, ciphers)
 	if ring != "" {
 		h.line("\nring %s\n    format raw\n    maxlen 2000\n    size 1048576", ProxyRing)
 	}
+	h.peers(services)
 	challenge, tlsChallenge := false, false
 	for _, l := range model.Listeners(c) {
 		h.listener(l)
@@ -295,6 +303,10 @@ resolvers firewall
 		}
 		f := ProxySources + o + ".txt"
 		r.Files[f] = File{Content: b.String(), Mode: 0o644}
+		files = append(files, f)
+	}
+	for f, text := range h.files {
+		r.Files[f] = File{Content: text, Mode: 0o644}
 		files = append(files, f)
 	}
 	slices.Sort(files)
@@ -553,95 +565,6 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 		h.line("    use_backend %s %s", inspectBackend, inspected)
 	}
 	h.line("    use_backend %s%%[var(txn.svc),regsub(/,:)]", ProxyBackend)
-}
-
-func (h *proxyConf) backend(s api.PublishedService) {
-	h.line("\nbackend %s", BackendOf(s.Name))
-	web := s.Mode == "https" || s.Mode == "http"
-	if web {
-		h.line("    mode http")
-	}
-	balance := "roundrobin"
-	if s.Balance != nil {
-		switch *s.Balance {
-		case "least-connections":
-			balance = "leastconn"
-		case "source":
-			balance = "source\n    hash-type consistent"
-		}
-	}
-	h.line("    balance %s", balance)
-	sticky := web && model.Bool(s.Sticky)
-	if sticky {
-		secure := ""
-		if s.Mode == "https" {
-			secure = " secure"
-		}
-		h.line("    cookie kvguard-%s insert indirect nocache httponly%s", strings.ReplaceAll(s.Name, "/", "-"), secure)
-	}
-	// Names to use where a health check has no visitor to take one from.
-	checkName := ""
-	for _, n := range model.List(s.HostNames) {
-		if !strings.HasPrefix(n, "*") {
-			checkName = n
-			break
-		}
-	}
-	if p := model.Str(s.HealthPath); web && p != "" {
-		host := cmp.Or(checkName, "localhost")
-		h.line("    option httpchk")
-		h.line("    http-check send meth GET uri %s ver HTTP/1.1 hdr Host %s hdr User-Agent kuvryn-guard", p, host)
-		h.line("    http-check expect status 200-399")
-	}
-	tls := ""
-	if s.ServerTls != nil {
-		switch *s.ServerTls {
-		case "verify":
-			tls = " ssl verify required ca-file /etc/ssl/certs/ca-certificates.crt"
-		case "no-verify":
-			tls = " ssl verify none"
-		}
-	}
-	every := 5
-	if s.HealthSeconds != nil {
-		every = *s.HealthSeconds
-	}
-	opened := h.portalBackend(s)
-	for _, x := range s.Servers {
-		for _, t := range h.targets(x) {
-			if opened && !h.portalServer(s, x, &t) {
-				continue
-			}
-			line := fmt.Sprintf("    server %s %s check inter %ds fall 3 rise 2 weight %d", t.name, t.address, every, cmp.Or(model.Int(x.Weight), 1))
-			if t.address == anyAddress {
-				line = "    server " + t.name + " " + anyAddress // found for each request, so there is nothing to check
-			}
-			if model.Bool(x.Backup) {
-				line += " backup"
-			}
-			if model.Bool(x.Disabled) {
-				line += " disabled"
-			}
-			if sticky {
-				line += " cookie " + t.name
-			}
-			if tls != "" {
-				line += tls
-				sni, check := "ssl_fc_sni", checkName
-				if web {
-					sni = "req.hdr(host),field(1,:)"
-				}
-				if t.host != "" {
-					sni, check = "str("+t.host+")", t.host
-				}
-				line += " sni " + sni
-				if check != "" {
-					line += " check-sni " + check
-				}
-			}
-			h.line("%s", line)
-		}
-	}
 }
 
 type target struct{ name, address, host string }

@@ -42,6 +42,7 @@ const kinds: Option[] = Object.entries({
   certificate: "a certificate was received or could not be",
   update: "a newer version, or how an update ended",
   signatures: "new signatures could not be downloaded",
+  "load-balancer": "a server of a load balancer goes down or comes back",
   access: "the time of a user or VPN device is over",
   cluster: "news of the members of the cluster",
   firewall: "a managed firewall comes or goes",

@@ -56,6 +56,7 @@ page. Tell the people on your network that you do this, because the law may ask 
 | Attacks, Threats | What [intrusion prevention](intrusion-prevention.md) and [threat blocking](threat-blocking.md) found |
 | SSL inspection | What was [opened](decryption.md), what was not, and why |
 | Published services | Requests to your own servers, their answers and where visitors come from |
+| Load balancer | Requests, errors, response time and availability of the [backends](load-balancer.md#cards-and-reports) |
 
 Filters and sorting work [as in the log](monitoring.md#filter-and-sort), also with `and`, `or`, `not`
 and brackets. The fields are `device:`, `user:`, `site:`, `app:`, `category:`,

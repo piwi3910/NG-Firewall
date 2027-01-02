@@ -46,6 +46,32 @@ const blocked = ["deny", "reject", "block"];
 
 const talk = { id: "example", title: "Why does the guest network have no websites?", user: "admin", started: ago(4), busy: false, problems: 0, proposals: 1 };
 
+/** The load balancer at work. One of its servers is down and one drains. */
+function balancers() {
+  const server = (name, address, state, total, more = {}) => ({
+    name, entry: name, address, state, connections: 0, queued: 0, perSecond: 0, weight: state === "draining" ? 0 : 1, totalConnections: total, bytesIn: total * 2200, bytesOut: total * 142e3, errors: 0,
+    answers: { ok: Math.round(total * 0.95), redirect: Math.round(total * 0.03), clientError: Math.round(total * 0.02), serverError: 0 }, times: { queue: 0, connect: 1, response: 24, total: 61 }, failures: 0, changedSeconds: 3 * 86400, downSeconds: 0, checkMilliseconds: 4, ...more,
+  });
+  const servers = [
+    server("web1", "192.168.1.10:8080", "up", 10412, { connections: 14, perSecond: 41, maxConnections: 200 }),
+    server("web2", "192.168.1.11:8080", "up", 7818, { connections: 11, perSecond: 32, maxConnections: 200, times: { queue: 0, connect: 1, response: 31, total: 77 } }),
+    server("web3", "192.168.1.12:8080", "down", 2204, { failures: 2, errors: 9, changedSeconds: 1100, check: "Layer4 connection problem: Connection refused" }),
+    server("old", "192.168.1.9:8080", "draining", 1730, { connections: 2, changedSeconds: 5400 }),
+  ];
+  const mail = ["mx1", "mx2"].map((n, i) => ({ ...server(n, `192.168.1.${30 + i}:25`, "up", 420 - i * 9, { connections: 1, perSecond: 1 }), answers: undefined }));
+  const sum = (l, k) => l.reduce((a, x) => a + (x[k] ?? 0), 0);
+  const backend = (name, mode, of, more) => ({ name, pool: name, mode, up: true, servers: of, retries: 0, queued: 0, ...Object.fromEntries(["connections", "perSecond", "totalConnections", "bytesIn", "bytesOut", "errors"].map((k) => [k, sum(of, k)])), changedSeconds: 3 * 86400, downSeconds: 0, ...more });
+  const front = (zone, port, mode, service, more) => ({ zone, port, mode, services: [service], up: true, mostConnections: 96, maxConnections: 20000, bytesIn: 0, bytesOut: 0, denied: 0, errors: 0, ...more });
+  return {
+    running: true, uptimeSeconds: 3 * 86400, connections: 58, maxConnections: 20000,
+    frontends: [
+      front("outside", 443, "https", "shop", { connections: 27, perSecond: 9, requestsPerSecond: 73, totalConnections: 4120, totalRequests: 22164, bytesIn: 49e6, bytesOut: 3.1e9, denied: 12, errors: 3, answers: { ok: 21055, redirect: 665, clientError: 443, serverError: 1 } }),
+      front("outside", 25, "tcp", "mail", { connections: 2, perSecond: 2, totalConnections: 831, bytesIn: 1.8e6, bytesOut: 118e6, mostConnections: 8 }),
+    ],
+    backends: [backend("shop", "https", servers, { retries: 4, answers: { ok: 21055, redirect: 665, clientError: 443, serverError: 1 }, times: { queue: 0, connect: 1, response: 27, total: 68 } }), backend("mail", "tcp", mail, { times: { queue: 0, connect: 2, response: 0, total: 900 } })],
+  };
+}
+
 export const status = {
   "/assistant": { enabled: true, model: "example-model", withoutLogs: false, tokensToday: 18400, dailyTokens: 1000000, conversations: [talk] },
   "/assistant/conversations/example": {
@@ -96,6 +122,10 @@ export const status = {
       ],
       machine: { processor: wave(n, 6, 31, 2), memory: wave(n, 22, 24, 4), connections: wave(n, 310, 520, 5), temperature: wave(n, 46, 55, 2) },
       log: { allowed: wave(n, 18, 64, 6), blocked: wave(n, 1, 14, 7), alerts: wave(n, 0, 0.3, 8) },
+      published: [
+        { name: "shop", requests: wave(n, 24, 96, 2), errors: wave(n, 0, 0.6, 9), response: wave(n, 18, 42, 4), up: Array(n).fill(100).fill(66.7, 250) },
+        { name: "mail", requests: wave(n, 2, 11, 5), errors: wave(n, 0, 0.1, 3), response: wave(n, 1, 4, 6), up: Array(n).fill(100) },
+      ],
     };
   },
   "/status/controllers": () => {
@@ -456,9 +486,8 @@ export const status = {
       ],
     };
   },
-  "/status/published": [
-    { name: "shop", up: true, connections: 3, totalConnections: 18230, bytesIn: 41e6, bytesOut: 2.6e9, servers: [{ name: "web1", address: "192.168.1.10:8080", state: "up", connections: 3, totalConnections: 18230 }] },
-  ],
+  "/status/published": () => balancers().backends,
+  "/status/load-balancers": () => balancers(),
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
   "/status/antivirus": () => ({ active: true, ready: true, version: "1.4.3", signatures: "27860", signaturesFrom: ago(400), scanned: 48210, found: 2, stopped: 2, skipped: 14, failed: 0 }),
   "/status/proxy": () => ({

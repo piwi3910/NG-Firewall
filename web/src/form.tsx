@@ -10,7 +10,7 @@ import { offers, useNetworks, type Wants } from "./networks";
 import { Picker, PortState, Suggest } from "./picker";
 import { propose } from "./propose";
 import { scope } from "./scope";
-import { Button, Check, Dialog, IconButton, Notice } from "./ui";
+import { Button, Check, Choice, Dialog, IconButton, Notice } from "./ui";
 
 export type Item = Record<string, unknown>;
 
@@ -63,6 +63,8 @@ export type Field = {
   part?: (value: string, config: Config) => boolean;
   /** In an Editor: what stands below the input. set changes its value. */
   below?: (item: Item, set: (v: unknown) => void) => ReactNode;
+  /** In an Editor: the tab it stands on. Fields without one stand above the tabs. */
+  tab?: string;
   /** In an Editor: rarely needed, so it is below "More settings". */
   more?: boolean;
   /** In an Editor: where the setting is in the entry, if key does not say so. */
@@ -172,7 +174,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
       {value.map((entry, i) => (
         <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"} ${nested ? "rounded-md border border-line p-3" : ""}`}>
           <div className={grid}>
-            {field.fields?.map((f) => (
+            {field.fields?.filter((f) => f.show?.(flatten(entry, field.fields ?? [])) ?? true).map((f) => (
               // The inputs of a line stand next to each other, however long the labels above and the words below are.
               <div key={f.key} className={nested ? (f.type === "items" ? "col-span-full min-w-0" : "min-w-0") : !many ? "min-w-24 flex-1" : f.type === "check" ? "row-span-2 min-w-0 self-center" : "row-span-2 grid min-w-0 grid-rows-subgrid pb-2 last:pb-0 [&>div]:contents"}>
                 <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v, ...f.then?.(v, e, around) }, field.fields ?? []) : e)))} />
@@ -569,7 +571,10 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
           latest.current = { ...latest.current, [f.key]: f.part ? [...rest, ...(v as string[])] : v, ...more };
           setItem(latest.current);
   };
-  const usual = shown.filter((f) => !f.more);
+  const tabs = [...new Set(shown.flatMap((f) => f.tab ?? []))];
+  const [chosen, setTab] = useState(() => shown.find((f) => f.tab && problemsOf(f).length)?.tab ?? tabs[0]);
+  const tab = chosen && tabs.includes(chosen) ? chosen : tabs[0];
+  const usual = shown.filter((f) => !f.more && !f.tab);
   const more = shown.filter((f) => f.more);
   const first = usual.findIndex((f) => f.at);
   const columns = [...new Set(usual.flatMap((f) => f.at ?? []))];
@@ -599,6 +604,12 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
               </div>
             )}
             {first >= 0 && <Lines grid={grid} fields={usual.slice(first).filter((f) => !f.at)}>{input}</Lines>}
+            {tabs.length > 0 && (
+              <>
+                <Choice label="Settings" value={tab!} options={tabs.map((t) => ({ value: t, label: t, count: shown.filter((f) => f.tab === t && !changed(f) && problemsOf(f).length).length || undefined }))} onChange={setTab} />
+                <div className="min-h-[23rem]"><Lines grid={grid} fields={shown.filter((f) => f.tab === tab)}>{input}</Lines></div>
+              </>
+            )}
             {more.length > 0 && (
               <details open={expanded || more.some((f) => problemsOf(f).length)} onToggle={(e) => setExpanded(e.currentTarget.open)}>
                 <summary className="cursor-pointer text-sm">

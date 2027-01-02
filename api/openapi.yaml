@@ -922,6 +922,35 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/PublishedStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/load-balancers:
+    get:
+      operationId: getLoadBalancers
+      tags: [status]
+      summary: Health and traffic of the load balancer, with its frontends, backends and servers
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoadBalancerStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /load-balancers/{name}/servers/{entry}:
+    put:
+      operationId: turnServer
+      tags: [configuration]
+      summary: Take a server of a load balancer out, or put it back, at once
+      description: This commits only this change, as a version of its own. Other changes in the draft stay there
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: entry, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServerTurn' }
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Error' }
   /certificates:
     get:
       operationId: getCertificates
@@ -4978,7 +5007,7 @@ components:
         during: { type: array, x-ref: [timeRanges], description: 'Time ranges that say when to send the report: each time one of them begins. It is then about the last day, week or month, as every says', items: { type: string } }
     Measurements:
       type: object
-      required: [from, stepSeconds, interfaces, machine, log]
+      required: [from, stepSeconds, interfaces, machine, log, published]
       properties:
         from: { type: string, format: date-time, description: Time of the first value }
         stepSeconds: { type: integer, description: Time from one value to the next }
@@ -4987,6 +5016,19 @@ components:
           items: { $ref: '#/components/schemas/InterfaceMeasurements' }
         machine: { $ref: '#/components/schemas/MachineMeasurements' }
         log: { $ref: '#/components/schemas/LogMeasurements' }
+        published:
+          type: array
+          items: { $ref: '#/components/schemas/PublishedMeasurements' }
+    PublishedMeasurements:
+      type: object
+      required: [name, requests, errors, response, up]
+      description: A policy that uses a load balancer
+      properties:
+        name: { type: string }
+        requests: { $ref: '#/components/schemas/Values', description: Requests or connections per second }
+        errors: { $ref: '#/components/schemas/Values', description: 'Failed connections, and answers with 5xx, per second' }
+        response: { $ref: '#/components/schemas/Values', description: Milliseconds until a server answers }
+        up: { $ref: '#/components/schemas/Values', description: Percent of the servers that work }
     Values:
       type: array
       description: One for each step. It is -1 where nothing was measured
@@ -5969,24 +6011,105 @@ components:
       required: [name, up, connections, totalConnections, bytesIn, bytesOut, servers]
       properties:
         name: { type: string }
+        pool: { type: string, description: Load balancer that it uses }
+        mode: { type: string }
         up: { type: boolean, description: At least one server can answer }
         connections: { type: integer, format: int64, description: Now. Requests for https and http services }
         totalConnections: { type: integer, format: int64, description: Since the last change of a published service or certificate. Requests for https and http services }
         bytesIn: { type: integer, format: int64 }
         bytesOut: { type: integer, format: int64 }
+        perSecond: { type: integer, format: int64, description: New connections or requests in the last second }
+        queued: { type: integer, format: int64, description: Visitors that wait for a free server }
+        errors: { type: integer, format: int64, description: Connections to servers that failed and answers that broke off }
+        retries: { type: integer, format: int64, description: 'How often a connection was tried again, or went to another server' }
+        answers: { $ref: '#/components/schemas/HttpAnswers' }
+        times: { $ref: '#/components/schemas/ProxyTimes' }
+        changedSeconds: { type: integer, format: int64, description: Time since it went up or down }
+        downSeconds: { type: integer, format: int64, description: How long no server worked }
         servers:
           type: array
           items: { $ref: '#/components/schemas/PublishedServerStatus' }
+    HttpAnswers:
+      type: object
+      description: Answers by the first digit of their status
+      required: [ok, redirect, clientError, serverError]
+      properties:
+        ok: { type: integer, format: int64, description: 1xx and 2xx }
+        redirect: { type: integer, format: int64, description: 3xx }
+        clientError: { type: integer, format: int64, description: 4xx }
+        serverError: { type: integer, format: int64, description: 5xx }
+    ProxyTimes:
+      type: object
+      description: Averages over the last 1024 requests or connections, in milliseconds
+      required: [queue, connect, response, total]
+      properties:
+        queue: { type: integer, format: int64 }
+        connect: { type: integer, format: int64 }
+        response: { type: integer, format: int64, description: Until the server begins to answer. 0 for tcp }
+        total: { type: integer, format: int64 }
     PublishedServerStatus:
       type: object
       required: [name, address, state, connections, totalConnections]
       properties:
         name: { type: string }
+        entry: { type: string, description: Name in the load balancer. An address object adds several servers for one entry }
         address: { type: string }
-        state: { type: string, enum: [up, down, unchecked, disabled] }
+        state: { type: string, enum: [up, down, unchecked, draining, disabled] }
         check: { type: string, description: Result of the last health check }
+        checkMilliseconds: { type: integer, format: int64, description: Duration of the last health check }
+        backup: { type: boolean, description: Only works when the others are down }
+        weight: { type: integer, format: int64 }
         connections: { type: integer, format: int64 }
+        maxConnections: { type: integer, format: int64 }
+        queued: { type: integer, format: int64 }
+        perSecond: { type: integer, format: int64 }
         totalConnections: { type: integer, format: int64 }
+        bytesIn: { type: integer, format: int64 }
+        bytesOut: { type: integer, format: int64 }
+        errors: { type: integer, format: int64 }
+        answers: { $ref: '#/components/schemas/HttpAnswers' }
+        times: { $ref: '#/components/schemas/ProxyTimes' }
+        failures: { type: integer, format: int64, description: How often it went down }
+        changedSeconds: { type: integer, format: int64, description: Time since it went up or down }
+        downSeconds: { type: integer, format: int64 }
+    LoadBalancerStatus:
+      type: object
+      required: [running, frontends, backends]
+      properties:
+        running: { type: boolean, description: It only runs while a policy uses it }
+        uptimeSeconds: { type: integer, format: int64, description: Since the last change of a published service or certificate }
+        connections: { type: integer, format: int64, description: Of visitors and to servers }
+        maxConnections: { type: integer, format: int64 }
+        frontends: { type: array, items: { $ref: '#/components/schemas/FrontendStatus' } }
+        backends: { type: array, items: { $ref: '#/components/schemas/PublishedStatus' } }
+    FrontendStatus:
+      type: object
+      description: A port of the firewall where visitors from one zone come in
+      required: [zone, port, mode, services, up, connections, perSecond, totalConnections, bytesIn, bytesOut, denied, errors]
+      properties:
+        zone: { type: string }
+        address: { type: string, description: Empty means any address of the firewall }
+        port: { type: integer }
+        mode: { type: string }
+        services: { type: array, description: Policies that offer something here, items: { type: string } }
+        up: { type: boolean }
+        connections: { type: integer, format: int64, description: Open now }
+        mostConnections: { type: integer, format: int64, description: The most that were open at the same time }
+        maxConnections: { type: integer, format: int64 }
+        perSecond: { type: integer, format: int64, description: New connections in the last second }
+        requestsPerSecond: { type: integer, format: int64 }
+        totalConnections: { type: integer, format: int64 }
+        totalRequests: { type: integer, format: int64 }
+        bytesIn: { type: integer, format: int64 }
+        bytesOut: { type: integer, format: int64 }
+        denied: { type: integer, format: int64, description: Requests and connections that were refused }
+        errors: { type: integer, format: int64, description: Requests that made no sense or broke off }
+        answers: { $ref: '#/components/schemas/HttpAnswers' }
+    ServerTurn:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: ['on', drain, 'off'], description: 'on gives it traffic, drain only lets visitors finish that it has, off ends everything' }
 
     VpnStatus:
       type: object
@@ -8474,11 +8597,63 @@ components:
           description: Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
         balance:
           type: string
-          enum: [round-robin, least-connections, source]
-          description: How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
-        sticky: { type: boolean, description: 'Keep a visitor on one server with a cookie, for https and http' }
-        healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections' }
+          enum: [round-robin, least-connections, source, random, first, path, parameter, header]
+          description: |
+            How to choose a server. source keeps a visitor on one server by address. random takes the less
+            busy of two random servers. first fills one server up to its max-connections before the next.
+            path, parameter and header send requests with the same one to the same server, such as for a
+            cache, for https and http. Empty means round-robin
+        balanceBy: { type: string, x-cli-name: balance-by, description: 'Name of the parameter in the address, or of the header, for balance parameter and header' }
+        sticky: { type: boolean, description: 'Keep a visitor on one server with a cookie, for https and http. The same as persistence cookie' }
+        persistence:
+          type: string
+          enum: [cookie, source, header, application-cookie]
+          description: |
+            Keep a visitor on the server that answered first. cookie adds one of the firewall. source
+            remembers the address, also for tcp. header and application-cookie remember the value of
+            persistence-name. Empty means that each request or connection can go to another server
+        persistenceName: { type: string, x-cli-name: persistence-name, description: 'Name of the header or cookie to remember. For persistence cookie, the name of the cookie that the firewall adds' }
+        persistenceMinutes: { type: integer, minimum: 1, maximum: 43200, x-cli-name: persistence-minutes, description: 'How long a visitor who does nothing is remembered. Empty means 30, and for persistence cookie until the browser closes' }
+        healthType:
+          type: string
+          x-cli-name: health-type
+          enum: [tcp, http, tls, smtp, mysql, postgresql, redis, ldap, none]
+          description: |
+            How to check the servers. tcp only connects, http asks for health-path, tls also begins the
+            encryption, and the others greet such a server. none always sends traffic. Empty means http with
+            a health-path and tcp without
+        healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health. Empty only checks if the server accepts connections' }
         healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
+        healthMethod: { type: string, x-cli-name: health-method, enum: [GET, HEAD, OPTIONS], description: Method of the http check. Empty means GET }
+        healthHost: { type: string, x-cli-name: health-host, description: Host name that the http check asks for. Empty means the first name of the website }
+        healthStatus: { type: string, x-cli-name: health-status, description: 'Answers that are good for the http check, such as 200 or 200-299,401. Empty means 200-399' }
+        healthText: { type: string, x-cli-name: health-text, maxLength: 200, description: Text that the answer to the http check must contain }
+        healthPort: { type: integer, minimum: 1, maximum: 65535, x-cli-name: health-port, description: Port for the checks. Empty means the one of the server }
+        healthTimeout: { type: integer, minimum: 1, maximum: 300, x-cli-name: health-timeout, description: Seconds to wait for the answer to a check. Empty means 5 }
+        healthFall: { type: integer, minimum: 1, maximum: 100, x-cli-name: health-fall, description: Failed checks in a row until a server is down. Empty means 3 }
+        healthRise: { type: integer, minimum: 1, maximum: 100, x-cli-name: health-rise, description: Good checks in a row until a server is up again. Empty means 2 }
+        healthUser: { type: string, x-cli-name: health-user, description: 'User without a password that the mysql or postgresql check signs in with. Empty for mysql only reads its greeting' }
+        passiveChecks: { type: boolean, x-cli-name: passive-checks, description: 'Also take a server out after 10 errors in a row with the traffic of visitors, without waiting for a check' }
+        agentPort: { type: integer, minimum: 1, maximum: 65535, x-cli-name: agent-port, description: 'Port where a program on the server answers how busy it is, such as 50%, drain or maint. This is the agent check of HAProxy' }
+        closeWhenDown: { type: boolean, x-cli-name: close-when-down, description: 'End the connections of a server that goes down, so that clients connect again to another one' }
+        allBackups: { type: boolean, x-cli-name: all-backups, description: 'Share the work among all backup servers when the others are down. Otherwise only the first one works' }
+        slowStart: { type: integer, minimum: 1, maximum: 3600, x-cli-name: slow-start, description: Seconds in which a server that is back gets its full share little by little }
+        connectTimeout: { type: integer, minimum: 1, maximum: 300, x-cli-name: connect-timeout, description: Seconds to wait until a server accepts a connection. Empty means 5 }
+        responseTimeout: { type: integer, minimum: 1, maximum: 86400, x-cli-name: response-timeout, description: 'Seconds to wait for the answer to a request, for https and http. Empty means 60' }
+        idleTimeout: { type: integer, minimum: 1, maximum: 604800, x-cli-name: idle-timeout, description: 'Seconds until a quiet connection ends, for WebSockets, tls and tcp. Empty means 3600' }
+        queueTimeout: { type: integer, minimum: 1, maximum: 3600, x-cli-name: queue-timeout, description: Seconds that a visitor waits for a free server when all have their max-connections. Empty means 10 }
+        retries: { type: integer, minimum: 0, maximum: 100, description: How often to try again when a server does not accept a connection. The last time is with another server. Empty means 3 }
+        retryRequests: { type: boolean, x-cli-name: retry-requests, description: 'Also try again when a server gives no answer, or 502, 503 or 504. Only for GET, HEAD and OPTIONS, which change nothing on the server' }
+        serverName: { type: string, x-cli-name: server-name, description: 'Name to ask the servers for with encryption (SNI), which their certificate must have with server-tls verify. Empty means the name that the visitor asks for' }
+        serverAuthority: { type: string, x-cli-name: server-authority, description: 'Certificate of the authority that signed those of the servers, as PEM text, for server-tls verify. Empty means the authorities that Debian trusts' }
+        clientCertificate: { type: string, x-cli-name: client-certificate, x-ref: [certificates], description: 'Certificate that the firewall shows to the servers (mutual TLS)' }
+        http2: { type: boolean, description: 'Speak HTTP/2 with the servers, such as for gRPC, for https and http' }
+        proxyProtocol:
+          type: string
+          x-cli-name: proxy-protocol
+          enum: [v1, v2]
+          description: Tell the servers the address of the visitor with the PROXY protocol, also for tcp. The servers must expect it
+        errorPage: { type: string, x-cli-name: error-page, maxLength: 16000, description: 'Page that visitors see while no server works, as HTML, for https and http' }
     ReverseProxy:
       type: object
       required: [name, pool]
@@ -10073,7 +10248,7 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, watchdog, schedule, power, time, mobile, threat, malware, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, workload-backup, device, line]
+      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, watchdog, schedule, power, time, mobile, threat, malware, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, workload-backup, device, line, load-balancer]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
@@ -10094,7 +10269,8 @@ components:
         a server behind the SSH bastion with another key, backup is a copy of the configuration that
         could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
         that failed or works again, or a restore that ended, device is one that was never seen before, if device
-        detection reports them, line is an internet line that does not work or is slower than promised
+        detection reports them, line is an internet line that does not work or is slower than promised,
+        load-balancer is a server of a load balancer that goes down or comes back, or the last one that works
     AlertTarget:
       type: object
       required: [name, type]
@@ -11526,6 +11702,7 @@ components:
         sticky: { type: boolean, description: 'Keep a visitor on one server with a cookie, for https and http' }
         healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections' }
         healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
+        pool: { $ref: '#/components/schemas/ServerPool' }
         log: { type: boolean, description: Write a log entry for each request or connection }
         protection: { $ref: '#/components/schemas/WebFirewallProtection' }
         signIn: { $ref: '#/components/schemas/VisitorSignIn' }
@@ -11622,6 +11799,9 @@ components:
         port: { type: integer, minimum: 1, maximum: 65535, default: 80, description: Port of the server }
         weight: { type: integer, minimum: 1, maximum: 256, description: Share of the work compared with the others. Empty means 1 }
         backup: { type: boolean, description: Only use it when all others are down }
+        maxConnections: { type: integer, minimum: 1, maximum: 100000, x-cli-name: max-connections, description: 'Connections, or requests for https and http, that it gets at the same time. More wait for a free server' }
+        instances: { type: integer, minimum: 1, maximum: 64, description: 'How many servers the host name can stand for. Each address that DNS has for the name is a server then. Empty means one' }
+        draining: { type: boolean, description: 'Send it no new visitors. Those it has can finish, and stay with persistence cookie' }
         disabled: { type: boolean, description: Send it no traffic }
     Telemetry:
       type: object

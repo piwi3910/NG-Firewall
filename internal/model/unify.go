@@ -444,13 +444,7 @@ func (l *lowering) publish(i int, p api.Policy) {
 		if pool.Name != Str(s.Pool) {
 			continue
 		}
-		x.Servers, x.Sticky, x.HealthPath, x.HealthSeconds = pool.Servers, pool.Sticky, pool.HealthPath, pool.HealthSeconds
-		if pool.ServerTls != nil {
-			x.ServerTls = ptr(api.PublishedServiceServerTls(*pool.ServerTls))
-		}
-		if pool.Balance != nil {
-			x.Balance = ptr(api.PublishedServiceBalance(*pool.Balance))
-		}
+		x = WithPool(x, pool)
 	}
 	if i := p.SignIn; i != nil && Bool(i.Enabled) {
 		x.SignIn, x.Users = i, p.Users

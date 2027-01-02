@@ -397,6 +397,10 @@ func entered(c Config, path []string) []string {
 			return append(place(name), "destinations")
 		case "port":
 			return append(place(name), "services")
+		case "pool":
+			if s := SentTo(c, p); s != nil {
+				return append(at("serverPools", Str(s.Pool)), rest[1:]...)
+			}
 		case "servers", "serverTls", "balance", "sticky", "healthPath", "healthSeconds":
 			if s := SentTo(c, p); s != nil {
 				return append(at("serverPools", Str(s.Pool)), rest...)

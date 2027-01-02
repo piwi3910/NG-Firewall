@@ -89,6 +89,7 @@ nav:
       - VPN: vpn.md
   - Publishing:
       - Published services: published-services.md
+      - Load balancer: load-balancer.md
       - Certificates: certificates.md
       - Web application firewall: web-firewall.md
       - Sign-in before servers: visitor-sign-in.md

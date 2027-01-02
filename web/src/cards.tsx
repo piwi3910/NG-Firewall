@@ -12,6 +12,7 @@ import { dnsRange, useDnsActivity } from "./pages/dnsactivity";
 import { useFilter } from "./pages/dnsfilter";
 import { kinds as deviceKinds, KindIcon, mapPage, systems, titleOf, useFound } from "./pages/found";
 import { Result } from "./pages/log";
+import { BackendChart, frontendName, type Measure, measures, serverStates, unused, useBalancers, working } from "./pages/loadbalancer";
 import { learned, routesPage, RoutingTableCard, sourceOf, sources, tableOptions, useRoutes } from "./pages/routes";
 import { useSecurityCheck } from "./pages/securitycheck";
 import { Select } from "./picker";
@@ -48,7 +49,7 @@ export type Kind = {
   Body: (p: CardProps) => ReactNode;
 };
 
-export const groups = ["Firewall", "Traffic", "Security", "Network", "Devices"] as const;
+export const groups = ["Firewall", "Traffic", "Security", "Network", "Load balancer", "Devices"] as const;
 
 // ---- what several cards need ----
 
@@ -620,18 +621,62 @@ function Monitors() {
   return <Lines empty={why(m, "Nothing is watched. Add a monitor from the title.")} lines={(m.data ?? []).map((x) => ({ key: x.name, main: x.name, about: x.error ?? (x.milliseconds !== undefined ? `${Math.round(x.milliseconds)} ms` : undefined), to: openAt("/monitors", "monitors", x.name), end: <Tag tone={!x.tested ? "plain" : x.up ? "good" : "bad"}>{!x.tested ? "not tested" : x.up ? "up" : "down"}</Tag> }))} />;
 }
 
+const balancerPage = "/load-balancers";
 function Published() {
-  const p = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, retry: false });
+  const p = useBalancers();
   return (
     <Lines
-      empty={why(p, "No server is published.")}
-      lines={(p.data ?? []).map((x) => {
-        const up = x.servers.filter((s) => s.state === "up" || s.state === "unchecked").length;
-        return { key: x.name, main: x.name, about: `${x.connections} open, ${bytes(x.bytesOut)} sent`, to: openAt("/policies", "policies", x.name), end: <Tag tone={up === 0 ? "bad" : up < x.servers.length ? "warn" : "good"}>{up} of {x.servers.length} up</Tag> };
+      empty={why(p, unused)}
+      lines={(p.data?.backends ?? []).map((x) => {
+        const w = working(x.servers);
+        return { key: x.name, main: x.name, about: `${x.connections} open, ${x.perSecond ?? 0} per second${x.queued ? `, ${x.queued} in the queue` : ""}, ${bytes(x.bytesOut)} sent`, to: balancerPage, end: <Tag tone={w.tone}>{w.up} of {w.all} up</Tag> };
       })}
     />
   );
 }
+
+function Frontends() {
+  const p = useBalancers();
+  return (
+    <Lines
+      empty={why(p, unused)}
+      lines={(p.data?.frontends ?? []).map((f) => ({
+        key: frontendName(f), main: frontendName(f), title: f.services.join(", "), about: `${f.services.join(", ")}: ${f.connections} open, ${f.requestsPerSecond ?? f.perSecond} per second`, to: balancerPage,
+        end: <Tag tone={f.up ? "good" : "bad"}>{f.up ? "Open" : "Closed"}</Tag>,
+      }))}
+    />
+  );
+}
+
+/** The backends one can choose: policies that a load balancer works for. */
+const backendOptions = (c: Config): Option[] => [...c.policies.filter((x) => x.sendTo?.pool || x.sendTo?.reverseProxy).map((x) => ({ value: x.name })), ...(c.ruleSets ?? []).flatMap((s) => s.policies.filter((x) => x.sendTo?.pool || x.sendTo?.reverseProxy).map((x) => ({ value: `${s.name}/${x.name}` })))];
+const backendChoice: Choices = { key: "backend", label: "Backend", of: backendOptions, none: "All of them" };
+const worst = ["down", "draining", "disabled", "unchecked", "up"];
+
+/** The worst come first, because the card may not show all. */
+function ServerList({ card }: CardProps) {
+  const p = useBalancers();
+  const all = (p.data?.backends ?? []).filter((b) => !card.options?.backend || b.name === card.options.backend).flatMap((b) => b.servers.map((s) => ({ b, s })));
+  return (
+    <Lines
+      empty={why(p, unused)}
+      lines={all.sort((x, y) => worst.indexOf(x.s.state) - worst.indexOf(y.s.state)).map(({ b, s }) => ({
+        key: `${b.name} ${s.name}`, main: `${s.name}, ${b.name}`, title: s.check, about: s.check ?? `${s.address}, ${s.connections} open, ${s.totalConnections.toLocaleString()} in total`, to: balancerPage,
+        end: <Tag tone={serverStates[s.state].tone}>{serverStates[s.state].label}</Tag>,
+      }))}
+    />
+  );
+}
+
+function ServerRing({ card }: CardProps) {
+  const p = useBalancers();
+  const all = (p.data?.backends ?? []).filter((b) => !card.options?.backend || b.name === card.options.backend).flatMap((b) => b.servers);
+  const shares = Object.entries(serverStates).map(([key, s]) => ({ key, label: s.label, color: s.color, value: all.filter((x) => x.state === key).length }));
+  return <Ring shares={shares} total={String(all.length)} unit={all.length === 1 ? "server" : "servers"} empty={why(p, unused)} />;
+}
+
+const measureOf = (c: Card): Measure => (c.options?.of && c.options.of in measures ? (c.options.of as Measure) : "requests");
+const Balancer = ({ card, range }: CardProps) => <BackendChart of={measureOf(card)} range={range} only={card.options?.backend} />;
 
 /** Bytes per second for each interface, from two readings. */
 function useRates() {
@@ -916,7 +961,15 @@ export const kinds: Record<string, Kind> = {
   routes: { title: "Routes", about: "Where they come from", group: "Network", width: 4, height: 3, to: "/routes", Body: RouteRing },
   subnets: { title: "Addresses in use", about: "How full each network is", group: "Network", width: 4, height: 3, to: "/address-plan", Body: Subnets },
   monitors: { title: "Monitors", about: "What you watch, and whether it answers", group: "Network", width: 4, height: 3, to: "/monitors", Body: Monitors },
-  published: { title: "Published servers", about: "Which are up", group: "Network", width: 4, height: 3, to: "/server-pools", Body: Published },
+
+  balancer: {
+    title: (c) => measures[measureOf(c)].title, about: "Requests, errors, response time or availability of each backend", group: "Load balancer", width: 6, height: 2, ranged: true, to: (_, r) => `/reports?view=load-balancer&range=${r}`,
+    options: [{ key: "of", label: "What to show", of: () => Object.entries(measures).map(([value, m]) => ({ value, label: m.short })) }, backendChoice], also: Object.keys(measures).map((of) => ({ of })), Body: Balancer,
+  },
+  servers: { title: "Load balancer servers", about: "How many are up, down, draining or off", group: "Load balancer", width: 3, height: 3, to: balancerPage, options: [backendChoice], Body: ServerRing },
+  "server-list": { title: "Server state", about: "Each server with its health check, those that are down first", group: "Load balancer", width: 4, height: 3, to: balancerPage, options: [backendChoice], Body: ServerList },
+  frontends: { title: "Load balancer frontends", about: "Each address and port that visitors reach", group: "Load balancer", width: 4, height: 3, to: balancerPage, Body: Frontends },
+  published: { title: "Load balancer backends", about: "Each backend with its traffic, queue and servers that are up", group: "Load balancer", width: 4, height: 3, to: balancerPage, Body: Published },
 
   devices: { title: (c) => (byOf[c.options?.by ?? ""] ?? byOf.kind!).title, about: "How many of each are connected", group: "Devices", width: 4, height: 3, to: "/devices", options: [{ key: "by", label: "Count by", of: () => Object.entries(byOf).map(([value, b]) => ({ value, label: b.title.replace("Devices by ", "") })) }], also: Object.keys(byOf).map((by) => ({ by })), Body: DeviceRing },
   "new-devices": { title: "New devices", about: "Those seen for the first time", group: "Devices", width: 4, height: 3, to: "/devices", Body: NewDevices },

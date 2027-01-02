@@ -272,6 +272,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.behaviour(ctx, ws[1:])
 	case "quarantine":
 		return c.quarantine(ctx, ws[1:])
+	case "load-balancer":
+		return c.turnServer(ctx, ws[1:])
 	case "block":
 		return c.block(ctx, ws[1:])
 	case "unblock":
@@ -727,6 +729,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.dnsProviders(ctx, arg(ws, 1))
 	case "dynamic-dns-services":
 		return c.dynamicDNSServices(ctx, arg(ws, 1))
+	case "load-balancers":
+		return c.loadBalancers(ctx)
 	case "published-services":
 		return c.published(ctx)
 	case "users":

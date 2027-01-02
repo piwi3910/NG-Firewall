@@ -75,22 +75,8 @@ settings of its own below `send-to`.
 
 ## Several servers
 
-=== "Web interface"
-
-    **Policies and objects › Load balancer**: edit the load balancer. Add the servers, and choose how to **Share the work** and the **Health check**.
-
-    ![A load balancer with three servers](images/gui/published-services/server-pools=shop.png)
-
-=== "Command line"
-
-    ```
-    fw# set server-pool shop server web2 address 192.168.1.11 port 8080 weight 50
-    fw# set server-pool shop server spare address 192.168.1.12 port 8080 backup
-    fw# set server-pool shop balance least-connections health-path /health sticky
-    ```
-
-A server that fails its check gets no visitors until it works again. `sticky` keeps a visitor on one
-server with a cookie, `balance source` does it by address.
+A [load balancer](load-balancer.md) shares the requests among several servers. Its page describes the algorithms, session persistence,
+health checks, and the live status of frontends, backends and servers.
 
 ## Limits
 
