@@ -105,7 +105,7 @@ func isDhcp(a api.Allocation) bool   { return a.Use != nil && *a.Use == api.Allo
 // Names of address objects give way to their addresses where a feature needs those.
 // It leaves c alone, and the result can go through it again unchanged. The
 // configuration that is stored and shown never went through it.
-func Effective(c Config) Config { return withDecoys(effective(c)) }
+func Effective(c Config) Config { return withThreatObjects(withDecoys(effective(c))) }
 
 func effective(c Config) Config { return complete(withoutOff(c)) }
 

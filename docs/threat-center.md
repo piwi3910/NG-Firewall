@@ -58,15 +58,15 @@ The [dashboard](dashboards.md) **Security** has the cards **Live threats** and
     fw> threat allow signature 2024897
     fw> threat block category malware
     fw> threat block address 203.0.113.9
-    fw> threat allow domain cdn.example.com
+    fw> threat allow domain cdn.example.com days 30 reason "Used by the web shop"
     ```
 
 | About | Allow or suppress | Block |
 | --- | --- | --- |
 | Signature | Adds a signature override that ignores it | Adds an override that drops |
 | Category | Ignores the whole category | Drops the whole category |
-| Address | Adds it to the address object `threat-allowlist`, an exception of threat blocking | Adds it to `threat-blocklist`, which threat blocking drops |
-| Domain | Adds it to the allowed names of DNS filtering | |
+| Address | Adds an [entry](threat-blocking.md#allow-or-block-single-entries) that no feed blocks | Adds an entry that is always blocked |
+| Domain | Adds an entry that DNS filtering always answers | Adds an entry that gets no answer |
 
 A decision is a version of its own and takes effect at once. Changes that wait in
 your draft stay there. To undo it, go back one version on the page **History**.
@@ -130,7 +130,7 @@ Any other list works as an address object of the type feed:
     1. Open **Objects › Address objects** and add one of the type **Feed**.
     2. Leave **Predefined feed** at **Custom URL**, and choose the **Format**.
     3. Enter the address and, if the server asks for them, the user name and key.
-    4. Add the object under **Custom blocklists** on the page Threat blocking, and commit.
+    4. Turn the object on under **Feeds** on the page Threat blocking, and commit.
 
     ![Address object for a collection of a TAXII server](images/gui/threat-center/addresses=partners.png)
 

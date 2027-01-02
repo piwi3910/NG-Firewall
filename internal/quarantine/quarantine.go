@@ -424,6 +424,9 @@ func (m *Manager) Event(e api.Event) {
 	m.mu.Unlock()
 	reasons := model.List(q.Reasons)
 	if e.Kind == api.EventKindThreat {
+		if e.Action != nil && *e.Action == api.EventActionAlert {
+			return // the list only writes to the log
+		}
 		// Threat blocking has an alert of its own.
 		if on && slices.Contains(reasons, api.QuarantineReasonsThreat) {
 			m.Report(Finding{Addr: a, Reason: Threat, Act: true, quiet: true,

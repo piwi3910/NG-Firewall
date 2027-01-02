@@ -3759,6 +3759,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/threat-lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which lists have an address, network, domain, URL or file hash
+         * @description Only searches what the firewall already downloaded. Nothing is asked outside.
+         */
+        get: operations["lookupThreat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threat-sources/{name}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download an address list now
+         * @description Lists of makers that limit downloads are not downloaded again within their shortest interval.
+         */
+        post: operations["refreshThreatSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/threat-decisions": {
         parameters: {
             query?: never;
@@ -7280,6 +7320,74 @@ export interface components {
             changed?: string;
             /** @description Why the last download failed */
             error?: string;
+            /**
+             * Format: date-time
+             * @description When it is downloaded again
+             */
+            next?: string;
+            /**
+             * Format: int64
+             * @description Packets that it stopped or logged in the last seven days. Only for address lists
+             */
+            hits?: number;
+            /** @description Other address lists in use that have the same networks, most first */
+            overlap?: components["schemas"]["ThreatOverlap"][];
+            /** @description Networks that no other address list in use has */
+            unique?: number;
+            /** @description Signs that it stops something harmless, such as the address of a DNS server in use */
+            hints?: string[];
+        };
+        ThreatOverlap: {
+            list: string;
+            /** @description Networks of this list that the other one also has */
+            entries: number;
+        };
+        ThreatLookup: {
+            /** @description What was searched for, cleaned up. Of a URL that is its host */
+            value: string;
+            /** @enum {string} */
+            kind: "address" | "network" | "domain" | "hash";
+            /**
+             * @description What the firewall does with it now. Clear means that no list in force has it
+             * @enum {string}
+             */
+            verdict: "allowed" | "blocked" | "logged" | "clear";
+            /** @description The override, exception or list that decides */
+            by?: string;
+            /** @description Two letters */
+            country?: string;
+            override?: components["schemas"]["ThreatOverride"];
+            matches: components["schemas"]["ThreatMatch"][];
+            /** @description The newest threats about it, at most 20 */
+            hits: components["schemas"]["ThreatEvent"][];
+            /** @description Lists and signature sources that were searched */
+            searched: number;
+            /** @description What could not be searched */
+            notes?: string[];
+        };
+        ThreatMatch: {
+            /** @enum {string} */
+            kind: "signatures" | "addresses" | "domains";
+            /** @description Name of the list or source in the configuration */
+            list: string;
+            title?: string;
+            /** @description The network, name or signature in it that matches */
+            entry: string;
+            /** @description Number of the signature */
+            signature?: string;
+            category?: string;
+            /**
+             * Format: date-time
+             * @description When the list got this entry. Empty if it had it from the first download
+             */
+            since?: string;
+            /** @description False when the list is not in force */
+            used: boolean;
+            /**
+             * @description What the list does
+             * @enum {string}
+             */
+            action?: "allow" | "block" | "alert" | "log";
         };
         ThreatDecision: {
             /**
@@ -7288,12 +7396,18 @@ export interface components {
              */
             action: "allow" | "block";
             /**
-             * @description What the decision is for. A domain can only be allowed, for the DNS filter
+             * @description What the decision is for. A domain needs the DNS filter
              * @enum {string}
              */
             about: "signature" | "category" | "address" | "domain";
-            /** @description Number of the signature, name of the category, address outside, or domain */
+            /** @description Number of the signature, name of the category, address or network outside, or domain */
             value: string;
+            /** @description Why, for an address or domain */
+            reason?: string;
+            /** @description How long, for an address or domain. Empty means without an end */
+            days?: number;
+            /** @description Only allow an address although these lists have it. Empty means all lists */
+            lists?: string[];
         };
         ThreatDecisionResult: {
             /** @description What was done */
@@ -13333,11 +13447,61 @@ export interface components {
             lists?: string[];
             /** @description Address objects that are never blocked here, also when a list has them. Policies still decide about them */
             exceptions?: string[];
+            /** @description How single lists differ. A list without a rule blocks both directions in all zones */
+            rules?: components["schemas"]["ThreatRule"][];
+            /** @description Single addresses, networks and domains to allow or block, whatever the lists say. Allow always wins */
+            overrides?: components["schemas"]["ThreatOverride"][];
             /**
              * @description Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
              * @enum {string}
              */
             earlyDrop?: "auto" | "off";
+        };
+        ThreatRule: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description The list that this is about */
+            list: string;
+            /**
+             * @description What happens to its traffic. Alert lets it pass, writes to the log and tells about devices inside. Log only writes to the log. Empty means block
+             * @enum {string}
+             */
+            action?: "block" | "alert" | "log";
+            /**
+             * @description In is connections that listed addresses open, out is connections to them. Both, or empty, is all traffic with them
+             * @enum {string}
+             */
+            direction?: "both" | "in" | "out";
+            /** @description Only connections that come in through these zones. Empty means all */
+            zones?: string[];
+        };
+        ThreatOverride: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description IP address, network, range or domain. A domain also counts for the names below it, and needs the DNS filter */
+            value: string;
+            /**
+             * @description Let it pass or always stop it
+             * @default allow
+             * @enum {string}
+             */
+            action: "allow" | "block";
+            /** @description Only allow it although these lists have it. Empty means all lists. Only for allow, and not for domains */
+            lists?: string[];
+            /** @description Why it is here */
+            reason?: string;
+            /**
+             * Format: date-time
+             * @description When it ends. Empty means never
+             */
+            until?: string;
+            /** @description Who added it */
+            by?: string;
+            /**
+             * Format: date-time
+             * @description When it was added
+             */
+            added?: string;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
         };
         /**
          * @description Scan the files that come in through web connections for malware. Detect only writes to the log,
@@ -19999,6 +20163,52 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ThreatSource"][];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    lookupThreat: {
+        parameters: {
+            query: {
+                /** @description IP address, network, domain, URL, or fingerprint such as SHA-1 */
+                value: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatLookup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    refreshThreatSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the address object */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is downloading */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
