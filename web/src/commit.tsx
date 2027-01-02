@@ -4,6 +4,7 @@ import { type Change, type Problem, client, take, useAction, useRights, useStatu
 import { useSecurityCheck } from "./pages/securitycheck";
 import { scope } from "./scope";
 import { Button, Check, Dialog, Notice, when } from "./ui";
+import { Help } from "./help";
 import { moved as movedTo, usualPort, webOrigin } from "./webport";
 
 const signs = { added: "+", removed: "−", changed: "~", renamed: "~", moved: "↕" };
@@ -150,8 +151,8 @@ function Terms({ value, onChange, placeholder, undo = "Automatic rollback (commi
               {undo} unless confirmed within{" "}
               <input type="number" aria-label="Confirm timeout (minutes)" min={1} max={60} required={value.timed} disabled={!value.timed} className="field mx-1 inline-block w-16 px-2 py-1" value={value.minutes} onChange={(e) => onChange({ ...value, minutes: e.target.valueAsNumber })} /> minutes
             </span>
+            <Help title="Commit confirmed" about={{ doc: "configuration#draft-commit-confirm", text: "Rolls back to the previous version automatically unless you confirm within this time. It restores your access if the change locks you out, for example through a wrong policy or address.\n\nThe default is 5 minutes, and 1 to 60 are possible." }} />
           </div>
-          <p className="mt-1 pl-[26px] text-xs text-soft">Protects you if the change cuts off your own access.</p>
         </div>
     </>
   );

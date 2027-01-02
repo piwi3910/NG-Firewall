@@ -89,7 +89,7 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
             {!!done.ended && ` ${done.ended === 1 ? "One open connection was" : `${done.ended} open connections were`} ended.`}
           </Notice>
           {done.note && <Notice tone="warn">{done.note}</Notice>}
-          <p className="text-sm text-soft">Only this was committed. Other changes in your draft still wait. To take it back, turn the policy off or go back in the history.</p>
+          <p className="text-sm text-soft">Only this rule was committed. Your draft is unchanged.</p>
           <div className="flex justify-end gap-2">
             <Link to={open(done.policy)} className="az-btn az-btn--secondary" onClick={onClose}>
               Open the policy
@@ -159,7 +159,7 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
           {zone("From", from, (v) => setZones({ ...zones, from: v }), names)}
           {zone("To", to, (v) => setZones({ ...zones, to: v }), names)}
         </div>
-        <p className="text-sm text-soft">Applying commits only this rule, at once, and leaves the rest of your draft alone.{action === "block" && " Open connections end."}</p>
+        <p className="text-sm text-soft">Commits only this rule. Your draft is unchanged.{action === "block" && " Open connections end."}</p>
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
           <Button disabled={!ready || make.isPending} onClick={() => make.mutate(false, { onSuccess: (r) => (onClose(), void go(open(r.policy))) })}>

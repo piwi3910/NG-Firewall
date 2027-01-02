@@ -9,6 +9,7 @@ import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, disabledField, nameField, names, offField } from "./collections";
 import { fixedObjects } from "../objects";
+import { texts } from "../texts/telemetry";
 
 type Telemetry = NonNullable<Config["telemetry"]>;
 type List = "logServers" | "flowCollectors";
@@ -25,10 +26,10 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
     fields: [
       nameField,
       descriptionField,
-      { key: "host", label: "Server", net: {}, options: fixedObjects, placeholder: "logs.example.com", help: "Host name or address of a syslog server" },
+      { key: "host", label: "Server", net: {}, options: fixedObjects, placeholder: "logs.example.com", help: texts.host },
       {
         key: "protocol",
-        label: "Transport",
+        label: "Transport", help: texts.protocol,
         type: "choice",
         options: () => [
           { value: "tls", label: "TLS" },
@@ -48,14 +49,14 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
           { value: "leef", label: "LEEF (IBM QRadar)" },
           { value: "ocsf", label: "OCSF (Amazon Security Lake)" },
         ],
-        help: "The format and field names that your security product (SIEM) expects",
+        help: texts.format,
       },
-      { key: "port", label: "Port", type: "number", help: "Empty means 6514 for TLS, 601 for TCP and 514 for UDP" },
-      { key: "certificate", label: "CA certificate", show: is("protocol", "tls"), help: "Only if the server has a certificate of your own authority or one it made itself" },
-      { key: "kinds", label: "Log types", type: "list", only: true, options: kinds, help: "Empty means everything except connection, which is an entry for every connection when it ends" },
+      { key: "port", label: "Port", type: "number", help: texts.port },
+      { key: "certificate", label: "CA certificate", show: is("protocol", "tls"), help: texts.certificate },
+      { key: "kinds", label: "Log types", type: "list", only: true, options: kinds, help: texts.kinds },
       {
         key: "header",
-        label: "Header",
+        label: "Header", help: texts.header,
         type: "choice",
         none: "Default for the format",
         more: true,
@@ -67,7 +68,7 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
       },
       {
         key: "framing",
-        label: "Framing",
+        label: "Framing", help: texts.framing,
         type: "choice",
         none: "Default for the format",
         more: true,
@@ -87,43 +88,43 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
     fields: [
       nameField,
       descriptionField,
-      { key: "host", label: "Collector", net: {}, options: fixedObjects, placeholder: "flows.example.com", help: "Host name or address of a program that reads IPFIX" },
-      { key: "port", label: "UDP port", type: "number", placeholder: "4739" },
+      { key: "host", label: "Collector", net: {}, options: fixedObjects, placeholder: "flows.example.com", help: texts.host2 },
+      { key: "port", label: "UDP port", help: texts.port2, type: "number", placeholder: "4739" },
       disabledField,
     ],
   },
 };
 
 const openTelemetry: Field[] = [
-  { key: "enabled", label: "OTLP export", type: "check" },
-  { key: "url", label: "Endpoint", placeholder: "https://collector.example.com:4318", show: on, help: "For OTLP over HTTP, without /v1/metrics" },
-  { key: "authorization", label: "Authorization header", type: "password", show: on, help: "Value of the Authorization header, such as Bearer and a key" },
-  { key: "certificate", label: "CA certificate", show: on, help: "Only if the service has a certificate of your own authority or one it made itself" },
-  { key: "intervalSeconds", label: "Export interval (seconds)", type: "number", placeholder: "60", show: on },
-  { key: "noMetrics", label: "Do not export metrics", type: "check", show: on },
-  { key: "logs", label: "Log types", type: "list", only: true, options: kinds, show: on, help: "Empty means none" },
+  { key: "enabled", label: "OTLP export", help: texts.enabled, type: "check" },
+  { key: "url", label: "Endpoint", placeholder: "https://collector.example.com:4318", show: on, help: texts.url },
+  { key: "authorization", label: "Authorization header", type: "password", show: on, help: texts.authorization },
+  { key: "certificate", label: "CA certificate", show: on, help: texts.certificate2 },
+  { key: "intervalSeconds", label: "Export interval (seconds)", help: texts.intervalSeconds, type: "number", placeholder: "60", show: on },
+  { key: "noMetrics", label: "Do not export metrics", help: texts.noMetrics, type: "check", show: on },
+  { key: "logs", label: "Log types", type: "list", only: true, options: kinds, show: on, help: texts.logs },
 ];
 
 const snmp: Field[] = [
-  { key: "enabled", label: "SNMP agent", type: "check", help: "Monitoring programs can read the state of the firewall and change nothing" },
-  { key: "zones", label: "Allowed source zones", type: "list", only: true, options: names("zones"), show: on },
-  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), show: on, help: "Empty means everyone in these zones" },
+  { key: "enabled", label: "SNMP agent", type: "check", help: texts.enabled2 },
+  { key: "zones", label: "Allowed source zones", help: texts.zones, type: "list", only: true, options: names("zones"), show: on },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), show: on, help: texts.sources },
   {
     key: "users",
     label: "SNMPv3 users",
     type: "items",
     show: on,
-    help: "Choose SHA-256 and AES-128 in the monitoring program. Without an encryption password, the first one is used for both",
+    help: texts.users,
     fields: [
-      { key: "name", label: "Name" },
-      { key: "password", label: "Password", type: "password" },
-      { key: "encryptionPassword", label: "Privacy password", type: "password" },
+      { key: "name", label: "Name", help: texts.name },
+      { key: "password", label: "Password", help: texts.password, type: "password" },
+      { key: "encryptionPassword", label: "Privacy password", help: texts.encryptionPassword, type: "password" },
       offField,
     ],
   },
-  { key: "community", label: "SNMPv2c community", type: "password", show: on, help: "Travels unencrypted. Use version 3 users where you can" },
-  { key: "location", label: "Location", show: on },
-  { key: "contact", label: "Contact", show: on },
+  { key: "community", label: "SNMPv2c community", type: "password", show: on, help: texts.community },
+  { key: "location", label: "Location", help: texts.location, show: on },
+  { key: "contact", label: "Contact", help: texts.contact, show: on },
 ];
 
 /** Leaves out what is empty, also in entries of a list. */
@@ -206,7 +207,7 @@ export function TelemetryPage() {
   const cloud = status("open-telemetry");
   return (
     <>
-      <PageHead title="Telemetry" about="Syslog, IPFIX, OpenTelemetry and SNMP for your monitoring tools.">
+      <PageHead title="Telemetry" about={texts.telemetry}>
         {operate && (
           <>
             <Button look="main" onClick={() => setOpen({ list: "logServers", item: lists.logServers.fresh, at: -1 })}>
@@ -282,11 +283,9 @@ export function TelemetryPage() {
       <div className="mt-4 space-y-4">
         <Settings name="openTelemetry" title="OpenTelemetry" fields={openTelemetry} config={config} />
         <Settings name="snmp" title="SNMP" fields={snmp} config={config} />
-        <Panel title="Prometheus">
+        <Panel title="Prometheus" about={{ doc: "telemetry", text: "Scrape endpoint in the Prometheus exposition format. It is reachable from zones with `https` in their management access. The scraper needs an API token as a bearer token. Create one on the page Your account with the role metrics, which can read nothing else." }}>
           <div className="space-y-3 p-4 text-sm">
-            <p>Prometheus and programs like it can collect the measurements themselves, from a zone with https access:</p>
-            <p className="font-mono break-all">{scope.kind === "own" ? window.location.origin : "https://<firewall>:4443"}/api/v1/metrics</p>
-            <p className="text-soft">They need an API token. Make one on the page Your account with the role metrics, which can read nothing else.</p>
+              <p className="font-mono break-all">{scope.kind === "own" ? window.location.origin : "https://<firewall>:4443"}/api/v1/metrics</p>
           </div>
         </Panel>
       </div>
