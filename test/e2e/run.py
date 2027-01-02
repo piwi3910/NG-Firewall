@@ -4359,7 +4359,7 @@ def t_remoteradius():
     test = lambda name, **who: api("POST", f"/radius/servers/{name}/test", who)
     def sign_in(name, password):
         who = json.dumps({"username": name, "password": password})
-        return sh(f"curl -sk -m 15 -o /dev/null -w '%{{http_code}}' -H 'Content-Type: application/json' -d '{who}' https://192.168.1.1/api/v1/session", "lan", check=False).stdout
+        return sh(f"curl -sk -m 15 -o /dev/null -w '%{{http_code}}' -H 'Content-Type: application/json' -d '{who}' https://192.168.1.1:4443/api/v1/session", "lan", check=False).stdout
     def f(c):
         # Outside sign-in services need an administrator with a password here.
         next(u for u in c["users"] if u["name"] == "admin")["password"] = "a password of the administrator"
