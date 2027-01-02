@@ -156,6 +156,9 @@ var operational = []command{
 		{word: "threat-center", help: "Threats that all protections found in the last day", args: func(*CLI, []string) []Option {
 			return []Option{{"follow", "Show new threats as they come"}, {"<text>", "Only threats with these words, such as a device, country or signature"}}
 		}},
+		{word: "threat-lookup", help: "Which lists have an address, network, domain, URL or file", args: func(*CLI, []string) []Option {
+			return []Option{{"<value>", "IP address, network, domain, URL, or fingerprint such as SHA-1"}}
+		}},
 		leaf("threat-sources", "Signatures and lists in use, with their number and age"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses, and sources of signatures"),
 		{word: "hardware", help: "Health of the machine itself, or one part of it", next: []command{
@@ -397,6 +400,7 @@ var operational = []command{
 	{word: "threat", help: "Always allow or block what a threat is about, at once", next: []command{
 		{word: "allow", help: "Make an exception", args: threatArgs},
 		{word: "block", help: "Always stop it", args: threatArgs},
+		{word: "refresh", help: "Download an address list now", args: threatFeedArgs},
 	}},
 	{word: "unblock", help: "Let a blocked sender back", args: blockedSenders},
 	{word: "central", help: "Manage firewalls from one place", next: []command{

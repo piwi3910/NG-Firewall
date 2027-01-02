@@ -16,6 +16,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/feeds"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/threatlog"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/traffic"
@@ -41,6 +42,7 @@ type threatCenter struct {
 	countries *feeds.Lookup
 	asked     time.Time
 	questions map[api.DnsRange]asked
+	compared  *comparison
 }
 
 type asked struct {
@@ -217,41 +219,7 @@ func (s *Server) GetThreatSources(ctx context.Context, _ api.GetThreatSourcesReq
 		}
 		out = append(out, t)
 	}
-	block, on := model.Threats(c)
-	members := map[string][]string{}
-	for _, a := range c.Addresses {
-		members[a.Name] = model.List(a.Members)
-	}
-	used := map[string]bool{}
-	var use func(name string)
-	use = func(name string) {
-		if !used[name] {
-			used[name] = true
-			for _, m := range members[name] {
-				use(m)
-			}
-		}
-	}
-	if on {
-		for _, l := range model.List(block.Lists) {
-			use(l)
-		}
-	}
-	for _, a := range c.Addresses {
-		if a.Type != api.AddressTypeFeed {
-			continue
-		}
-		t := api.ThreatSource{Kind: api.ThreatSourceKindAddresses, Name: a.Name, Used: used[a.Name]}
-		if a.Catalog != nil {
-			if f, ok := feeds.Find(string(*a.Catalog)); ok {
-				t.Catalog, t.Title = &f.Name, &f.Title
-			}
-		}
-		for _, o := range s.engine.Objects().Status(a.Name) {
-			t.Entries, t.Updated, t.Error = o.Count, o.Updated, o.Error
-		}
-		out = append(out, t)
-	}
+	out = append(out, s.addressSources(c)...)
 	if s.DnsFilter != nil {
 		if l, err := s.DnsFilter.Lists(ctx); err == nil {
 			for _, g := range l.Categories {
@@ -267,8 +235,72 @@ func (s *Server) GetThreatSources(ctx context.Context, _ api.GetThreatSourcesReq
 	return out, nil
 }
 
+// addressSources tells about the feeds, and the other lists that threat blocking uses.
+func (s *Server) addressSources(c model.Config) []api.ThreatSource {
+	var out []api.ThreatSource
+	used := inForce(c)
+	changes, contents := s.engine.Objects().Changes(), s.engine.Objects().Resolve(c)
+	hits := map[string]int64{}
+	if _, on := model.Threats(c); on && s.Threats != nil {
+		for _, l := range s.Threats.Status(c).Lists {
+			hits[l.Name] = l.PacketsIn + l.PacketsOut
+		}
+	}
+	var names []string
+	for _, a := range c.Addresses {
+		if _, ok := used[a.Name]; ok && a.Type != api.AddressTypeGroup {
+			names = append(names, a.Name)
+		}
+	}
+	t := &s.threatCenter
+	t.mu.Lock()
+	if t.compared == nil || t.compared.changes != changes || len(t.compared.unique) != len(names) ||
+		slices.ContainsFunc(names, func(n string) bool { _, ok := t.compared.unique[n]; return !ok }) {
+		x := compare(names, contents)
+		x.changes, t.compared = changes, &x
+	}
+	compared := *t.compared
+	t.mu.Unlock()
+	for _, a := range c.Addresses {
+		_, on := used[a.Name]
+		if a.Type != api.AddressTypeFeed {
+			continue
+		}
+		t := api.ThreatSource{Kind: api.ThreatSourceKindAddresses, Name: a.Name, Used: on, Entries: len(contents[a.Name])}
+		if a.Catalog != nil {
+			if f, ok := feeds.Find(string(*a.Catalog)); ok {
+				t.Catalog, t.Title = &f.Name, &f.Title
+			}
+		}
+		f := s.engine.Objects().Feed(a.Name)
+		if !f.Updated.IsZero() {
+			t.Updated = &f.Updated
+		}
+		if f.Error != "" {
+			t.Error = &f.Error
+		}
+		if !f.Next.IsZero() {
+			t.Next = &f.Next
+		}
+		if !f.Changed.IsZero() {
+			t.Changed, t.Added = &f.Changed, &f.Added
+		}
+		if n, ok := hits[a.Name]; ok {
+			t.Hits = &n
+		}
+		if on {
+			t.Overlap, t.Unique = model.Ptr(compared.overlap[a.Name]), model.Ptr(compared.unique[a.Name])
+		}
+		if h := hints(c, a, contents[a.Name]); len(h) > 0 {
+			t.Hints = &h
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
 // decide makes the change for a decision about a threat. It returns what it did.
-func (s *Server) decide(c *model.Config, d api.ThreatDecision, local func(netip.Addr) bool) (string, error) {
+func (s *Server) decide(c *model.Config, d api.ThreatDecision, user string, now time.Time, local func(netip.Addr) bool) (string, error) {
 	allow, value := d.Action == api.ThreatDecisionActionAllow, strings.TrimSpace(d.Value)
 	if !d.Action.Valid() {
 		return "", wrong("action", "Choose allow or block")
@@ -309,43 +341,43 @@ func (s *Server) decide(c *model.Config, d api.ThreatDecision, local func(netip.
 		ips.Categories = &l
 		return "Category " + value + " is " + did, nil
 	case api.ThreatDecisionAboutAddress:
-		a, err := netip.ParseAddr(value)
+		r, err := ipset.Parse(value)
 		if err != nil {
-			return "", wrong("value", "%q is not an address", value)
+			return "", wrong("value", "%q is not an address or network", value)
 		}
-		a = a.Unmap()
-		if a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsMulticast() || a.IsUnspecified() || local(a) {
-			return "", wrong("value", "%s is not on the internet. Use quarantine to cut a device off", a)
+		for _, a := range []netip.Addr{r.From, r.To} {
+			if a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsMulticast() || a.IsUnspecified() || local(a) {
+				return "", wrong("value", "%s is not on the internet. Use quarantine to cut a device off", a)
+			}
 		}
 		if _, on := model.Threats(*c); !on {
 			return "", fail(http.StatusConflict, "Threat blocking is off. Turn it on first")
 		}
 		c.ThreatBlocking = model.Ptr(*c.ThreatBlocking)
 		t := c.ThreatBlocking
+		// Earlier versions kept these in two address objects.
 		if allow {
-			t.Lists = drop(c, blockedThreats, a, t.Lists)
-			t.Exceptions = put(c, allowedThreats, a, t.Exceptions)
+			t.Lists = drop(c, blockedThreats, r.String(), t.Lists)
 		} else {
-			t.Exceptions = drop(c, allowedThreats, a, t.Exceptions)
-			t.Lists = put(c, blockedThreats, a, t.Lists)
+			t.Exceptions = drop(c, allowedThreats, r.String(), t.Exceptions)
 		}
-		return a.String() + " is " + did, nil
+		return s.overrule(c, d, r.String(), user, now, did)
 	case api.ThreatDecisionAboutDomain:
-		if !allow {
-			return "", wrong("action", "A domain can only be allowed. Block domains with a list of the DNS filter or with a web filter")
-		}
 		if c.DnsFilter == nil || !model.Bool(c.DnsFilter.Enabled) {
 			return "", fail(http.StatusConflict, "The DNS filter is off")
 		}
 		value = strings.ToLower(strings.TrimSuffix(value, "."))
-		if !model.HostName(value) {
+		if !model.HostName(value) || !strings.Contains(value, ".") {
 			return "", wrong("value", "%q is not a domain", value)
 		}
-		c.DnsFilter = model.Ptr(*c.DnsFilter)
-		if l := model.List(c.DnsFilter.Allow); !slices.Contains(l, value) {
-			c.DnsFilter.Allow = model.Ptr(append(slices.Clone(l), value))
+		if len(model.List(d.Lists)) > 0 {
+			return "", wrong("lists", "Only an address can be allowed for single lists")
 		}
-		return value + " is " + did, nil
+		if l := model.List(c.DnsFilter.Allow); !allow && slices.Contains(l, value) {
+			c.DnsFilter = model.Ptr(*c.DnsFilter)
+			c.DnsFilter.Allow = model.Ptr(slices.DeleteFunc(slices.Clone(l), func(x string) bool { return x == value }))
+		}
+		return s.overrule(c, d, value, user, now, did)
 	}
 	return "", wrong("about", "Choose signature, category, address or domain")
 }
@@ -362,28 +394,88 @@ func ownList(c *model.Config, name string) int {
 	return slices.IndexFunc(c.Addresses, func(x api.Address) bool { return x.Name == name && x.Type == api.AddressTypeStatic })
 }
 
-// put adds a to the object with a name, and that to a list of objects.
-func put(c *model.Config, name string, a netip.Addr, list *[]string) *[]string {
-	c.Addresses = slices.Clone(c.Addresses)
-	if i := ownList(c, name); i < 0 {
-		c.Addresses = append(c.Addresses, api.Address{Name: name, Type: api.AddressTypeStatic, Values: &[]string{a.String()}, Description: model.Ptr("Made from the threat center")})
-	} else if l := model.List(c.Addresses[i].Values); !slices.Contains(l, a.String()) {
-		c.Addresses[i].Values = model.Ptr(append(slices.Clone(l), a.String()))
+// overrule puts a decision in the overrides, in place of an earlier one for the same.
+func (s *Server) overrule(c *model.Config, d api.ThreatDecision, value, user string, now time.Time, did string) (string, error) {
+	if c.ThreatBlocking == nil {
+		c.ThreatBlocking = &api.ThreatBlocking{}
 	}
-	if l := model.List(list); !slices.Contains(l, name) {
-		return model.Ptr(append(slices.Clone(l), name))
+	c.ThreatBlocking = model.Ptr(*c.ThreatBlocking)
+	l := slices.Clone(model.List(c.ThreatBlocking.Overrides))
+	var lists []string
+	used := inForce(*c)
+	for _, x := range model.List(d.Lists) {
+		if top, ok := used[x]; ok {
+			x = top // a feed can be in a group, which is what threat blocking uses
+		}
+		if !slices.Contains(lists, x) {
+			lists = append(lists, x)
+		}
 	}
-	return list
+	if len(lists) > 0 && d.Action != api.ThreatDecisionActionAllow {
+		return "", wrong("lists", "Only an address that is allowed can be for single lists")
+	}
+	o := api.ThreatOverride{Value: value, Action: api.ThreatOverrideAction(d.Action), Added: &now}
+	if user != "" {
+		o.By = &user
+	}
+	if r := strings.TrimSpace(model.Str(d.Reason)); r != "" {
+		o.Reason = &r
+	}
+	if n := d.Days; n != nil {
+		if *n < 1 || *n > 3650 {
+			return "", wrong("days", "Choose 1 to 3650 days")
+		}
+		o.Until = model.Ptr(now.AddDate(0, 0, *n))
+	}
+	i := slices.IndexFunc(l, func(x api.ThreatOverride) bool {
+		if r, err := ipset.Parse(x.Value); err == nil {
+			return r.String() == value
+		}
+		return strings.EqualFold(strings.TrimSuffix(x.Value, "."), value)
+	})
+	if i < 0 {
+		l = append(l, o)
+	} else {
+		old := l[i]
+		if before := model.List(old.Lists); len(lists) > 0 && old.Action == o.Action && model.OverrideActive(old, now) {
+			if len(before) == 0 {
+				lists = nil // it is allowed for all lists already
+			}
+			for _, x := range before {
+				if !slices.Contains(lists, x) {
+					lists = append(lists, x)
+				}
+			}
+		}
+		if model.OverrideActive(old, now) && old.Action == o.Action && old.Until == nil && o.Until == nil && o.Reason == nil && slices.Equal(model.List(old.Lists), lists) {
+			return value + " is " + did, nil // as it was
+		}
+		o.Uuid, o.Value = old.Uuid, old.Value
+		l[i] = o
+	}
+	if len(lists) > 0 {
+		at := &l[len(l)-1]
+		if i >= 0 {
+			at = &l[i]
+		}
+		at.Lists = &lists
+		did = "allowed although it is on " + strings.Join(lists, ", ")
+	}
+	if o.Until != nil {
+		did = strings.Replace(did, "from now on", "until "+o.Until.Format(time.DateOnly), 1)
+	}
+	c.ThreatBlocking.Overrides = &l
+	return value + " is " + did, nil
 }
 
 // drop takes a out of the object with a name. An empty object goes, and leaves the list.
-func drop(c *model.Config, name string, a netip.Addr, list *[]string) *[]string {
+func drop(c *model.Config, name, a string, list *[]string) *[]string {
 	i := ownList(c, name)
 	if i < 0 {
 		return list
 	}
 	old := model.List(c.Addresses[i].Values)
-	l := slices.DeleteFunc(slices.Clone(old), func(v string) bool { return v == a.String() })
+	l := slices.DeleteFunc(slices.Clone(old), func(v string) bool { return v == a })
 	if len(l) == len(old) {
 		return list
 	}
@@ -399,8 +491,9 @@ func drop(c *model.Config, name string, a netip.Addr, list *[]string) *[]string 
 func (s *Server) DecideThreat(ctx context.Context, r api.DecideThreatRequestObject) (api.DecideThreatResponseObject, error) {
 	local := s.look(ctx, s.engine.Effective())
 	var out api.ThreatDecisionResult
+	now := time.Now().UTC().Truncate(time.Second)
 	change := func(c *model.Config) (err error) {
-		out.Text, err = s.decide(c, *r.Body, func(a netip.Addr) bool { return local.local(a) || local.own(a) })
+		out.Text, err = s.decide(c, *r.Body, from(ctx).Name, now, func(a netip.Addr) bool { return local.local(a) || local.own(a) })
 		return err
 	}
 	v, err := s.engine.Change(ctx, from(ctx).Name, "Decision in the threat center", 0, guarded(guarded(change, watch(ctx)), s.managed))

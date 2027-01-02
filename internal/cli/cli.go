@@ -658,6 +658,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showThreats(ctx)
 	case "threat-center":
 		return c.showThreatCenter(ctx, ws[1:])
+	case "threat-lookup":
+		return c.showThreatLookup(ctx, ws[1:])
 	case "threat-sources":
 		return c.showThreatSources(ctx)
 	case "threat-feeds":

@@ -776,6 +776,26 @@ export const cast = [
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
 export const inDoc = {
   "threat-center": more,
+  "threat-blocking": {
+    "/status/threats": () => ({
+      active: true, devices: [{ address: "192.168.1.52", destination: "203.0.113.66", list: "attackers", attempts: 4, last: ago(500) }], ports: [{ name: "eth0", early: true }],
+      lists: [], hours: wave(24, 20, 130).map((n, i) => ({ time: ago((23 - i) * 60), packetsIn: Math.round(n), packetsOut: i === 15 ? 4 : 0 })),
+    }),
+    "/status/threat-center/sources": () => [
+      { kind: "addresses", name: "drop", title: "Spamhaus DROP", catalog: "spamhaus-drop", entries: 1580, used: true, updated: ago(200), next: ago(-1240), hits: 1287, unique: 1402, overlap: [{ list: "partners", entries: 178 }] },
+      { kind: "addresses", name: "attackers", title: "DShield", catalog: "dshield", entries: 20, used: true, updated: ago(40), next: ago(-20), hits: 377, unique: 1, overlap: [{ list: "drop", entries: 19 }] },
+      { kind: "addresses", name: "partners", entries: 9312, used: true, updated: ago(35), next: ago(-25), hits: 64, unique: 9120, overlap: [], hints: ["9.9.9.9 is in it, a public DNS server that many devices use"] },
+    ],
+    "/threat-lookup": () => ({
+      value: "198.51.100.23", kind: "address", verdict: "blocked", by: "drop", country: "US", searched: 29,
+      matches: [
+        { kind: "addresses", list: "drop", title: "Spamhaus DROP", entry: "198.51.100.0/24", used: true, action: "block" },
+        { kind: "addresses", list: "partners", entry: "198.51.100.23", since: ago(3 * day), used: true, action: "log" },
+        { kind: "signatures", list: "emerging-threats", title: "emerging-threats", entry: "ET 3CORESec Poor Reputation IP group 12", signature: "2525011", category: "3coresec", used: true, action: "alert" },
+      ],
+      hits: [{ id: "rep-9", time: ago(2), source: "reputation", blocked: true, title: "Address on the list drop", list: "drop", remote: "198.51.100.23", country: "US", outward: false, port: "tcp 23", event: 9 }],
+    }),
+  },
   "intrusion-prevention": { "/status/ips": more["/status/ips"] },
   "virtual-machines": {
     "/status/container-data": () => [

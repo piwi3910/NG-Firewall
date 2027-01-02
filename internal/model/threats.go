@@ -48,6 +48,7 @@ func (v *checker) threats() {
 			v.add(p("exceptions"), "%q is both blocked and an exception", n)
 		}
 	}
+	v.threatRules(t, known, zones)
 	if t.EarlyDrop != nil && *t.EarlyDrop != "" && !t.EarlyDrop.Valid() {
 		v.add(p("earlyDrop"), "Choose auto or off")
 	}
@@ -55,7 +56,7 @@ func (v *checker) threats() {
 		if len(List(t.Zones)) == 0 {
 			v.add(p("zones"), "Choose the zones where the internet comes in")
 		}
-		if len(List(t.Lists)) == 0 {
+		if len(List(t.Lists)) == 0 && len(List(t.Overrides)) == 0 {
 			v.add(p("lists"), "Choose what to block")
 		}
 	}

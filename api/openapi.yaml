@@ -3487,6 +3487,32 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/ThreatSource' }
         default: { $ref: '#/components/responses/Error' }
+  /threat-lookup:
+    get:
+      operationId: lookupThreat
+      tags: [Protection]
+      summary: Which lists have an address, network, domain, URL or file hash
+      description: Only searches what the firewall already downloaded. Nothing is asked outside.
+      parameters:
+        - { name: value, in: query, required: true, description: 'IP address, network, domain, URL, or fingerprint such as SHA-1', schema: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThreatLookup' }
+        default: { $ref: '#/components/responses/Error' }
+  /threat-sources/{name}/refresh:
+    post:
+      operationId: refreshThreatSource
+      tags: [Protection]
+      summary: Download an address list now
+      description: Lists of makers that limit downloads are not downloaded again within their shortest interval.
+      parameters:
+        - { name: name, in: path, required: true, description: Name of the address object, schema: { type: string } }
+      responses:
+        '204': { description: It is downloading }
+        default: { $ref: '#/components/responses/Error' }
   /threat-decisions:
     post:
       operationId: decideThreat
@@ -6680,13 +6706,54 @@ components:
         added: { type: integer, description: Signatures that the last change brought }
         changed: { type: string, format: date-time, description: When its contents last changed }
         error: { type: string, description: Why the last download failed }
+        next: { type: string, format: date-time, description: When it is downloaded again }
+        hits: { type: integer, format: int64, description: 'Packets that it stopped or logged in the last seven days. Only for address lists' }
+        overlap: { type: array, items: { $ref: '#/components/schemas/ThreatOverlap' }, description: 'Other address lists in use that have the same networks, most first' }
+        unique: { type: integer, description: Networks that no other address list in use has }
+        hints: { type: array, items: { type: string }, description: 'Signs that it stops something harmless, such as the address of a DNS server in use' }
+    ThreatOverlap:
+      type: object
+      required: [list, entries]
+      properties:
+        list: { type: string }
+        entries: { type: integer, description: Networks of this list that the other one also has }
+    ThreatLookup:
+      type: object
+      required: [value, kind, verdict, matches, hits, searched]
+      properties:
+        value: { type: string, description: 'What was searched for, cleaned up. Of a URL that is its host' }
+        kind: { type: string, enum: [address, network, domain, hash] }
+        verdict: { type: string, enum: [allowed, blocked, logged, clear], description: 'What the firewall does with it now. Clear means that no list in force has it' }
+        by: { type: string, description: 'The override, exception or list that decides' }
+        country: { type: string, description: Two letters }
+        override: { $ref: '#/components/schemas/ThreatOverride' }
+        matches: { type: array, items: { $ref: '#/components/schemas/ThreatMatch' } }
+        hits: { type: array, items: { $ref: '#/components/schemas/ThreatEvent' }, description: 'The newest threats about it, at most 20' }
+        searched: { type: integer, description: Lists and signature sources that were searched }
+        notes: { type: array, items: { type: string }, description: What could not be searched }
+    ThreatMatch:
+      type: object
+      required: [kind, list, entry, used]
+      properties:
+        kind: { type: string, enum: [signatures, addresses, domains] }
+        list: { type: string, description: Name of the list or source in the configuration }
+        title: { type: string }
+        entry: { type: string, description: 'The network, name or signature in it that matches' }
+        signature: { type: string, description: Number of the signature }
+        category: { type: string }
+        since: { type: string, format: date-time, description: When the list got this entry. Empty if it had it from the first download }
+        used: { type: boolean, description: False when the list is not in force }
+        action: { type: string, enum: [allow, block, alert, log], description: What the list does }
     ThreatDecision:
       type: object
       required: [action, about, value]
       properties:
         action: { type: string, enum: [allow, block], description: 'Allow makes an exception, block always stops it' }
-        about: { type: string, enum: [signature, category, address, domain], description: 'What the decision is for. A domain can only be allowed, for the DNS filter' }
-        value: { type: string, maxLength: 255, description: 'Number of the signature, name of the category, address outside, or domain' }
+        about: { type: string, enum: [signature, category, address, domain], description: 'What the decision is for. A domain needs the DNS filter' }
+        value: { type: string, maxLength: 255, description: 'Number of the signature, name of the category, address or network outside, or domain' }
+        reason: { type: string, maxLength: 200, description: 'Why, for an address or domain' }
+        days: { type: integer, minimum: 1, maximum: 3650, description: 'How long, for an address or domain. Empty means without an end' }
+        lists: { type: array, items: { type: string }, description: 'Only allow an address although these lists have it. Empty means all lists' }
     ThreatDecisionResult:
       type: object
       required: [text]
@@ -12493,11 +12560,61 @@ components:
           x-ref: [addresses]
           description: Address objects that are never blocked here, also when a list has them. Policies still decide about them
           items: { type: string }
+        rules:
+          type: array
+          x-cli-name: rule
+          x-cli-key: list
+          description: How single lists differ. A list without a rule blocks both directions in all zones
+          items: { $ref: '#/components/schemas/ThreatRule' }
+        overrides:
+          type: array
+          x-cli-name: override
+          x-cli-key: value
+          description: Single addresses, networks and domains to allow or block, whatever the lists say. Allow always wins
+          items: { $ref: '#/components/schemas/ThreatOverride' }
         earlyDrop:
           type: string
           x-cli-name: early-drop
           enum: [auto, 'off']
           description: Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+    ThreatRule:
+      type: object
+      required: [list]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        list: { type: string, x-ref: [addresses], description: The list that this is about }
+        action:
+          type: string
+          enum: [block, alert, log]
+          description: 'What happens to its traffic. Alert lets it pass, writes to the log and tells about devices inside. Log only writes to the log. Empty means block'
+        direction:
+          type: string
+          enum: [both, in, out]
+          description: 'In is connections that listed addresses open, out is connections to them. Both, or empty, is all traffic with them'
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Only connections that come in through these zones. Empty means all
+          items: { type: string }
+    ThreatOverride:
+      type: object
+      required: [value, action]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        value: { type: string, description: 'IP address, network, range or domain. A domain also counts for the names below it, and needs the DNS filter' }
+        action: { type: string, enum: [allow, block], default: allow, description: Let it pass or always stop it }
+        lists:
+          type: array
+          x-cli-name: list
+          x-ref: [addresses]
+          description: 'Only allow it although these lists have it. Empty means all lists. Only for allow, and not for domains'
+          items: { type: string }
+        reason: { type: string, maxLength: 200, description: Why it is here }
+        until: { type: string, format: date-time, description: When it ends. Empty means never }
+        by: { type: string, maxLength: 100, description: Who added it }
+        added: { type: string, format: date-time, description: When it was added }
+        disabled: { type: boolean, description: Turn off without deleting }
     AntivirusMode:
       type: string
       enum: [detect, block]

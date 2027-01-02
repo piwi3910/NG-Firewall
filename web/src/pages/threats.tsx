@@ -6,6 +6,7 @@ import type { Field } from "../form";
 import { scope, live as onFirewall } from "../scope";
 import { Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { addressObjects, names } from "./collections";
+import { FeedList, Lookup, Overrides } from "./threatlists";
 import { Section } from "./system";
 import { texts } from "../texts/threats";
 
@@ -18,8 +19,8 @@ const settings: Field[] = [
     options: names("zones"),
     help: texts.zones,
   },
-  { key: "lists", label: "Custom blocklists (address objects)", type: "list", only: true, options: addressObjects, help: texts.lists },
-  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: addressObjects, help: texts.exceptions },
+  { key: "lists", label: "Active feeds and address objects", type: "list", only: true, options: addressObjects, help: texts.lists },
+  { key: "exceptions", label: "Allowlisted address objects", type: "list", only: true, options: addressObjects, help: texts.exceptions },
   {
     key: "earlyDrop",
     label: "Hardware offload (XDP)",
@@ -83,8 +84,14 @@ export function Threats() {
         }}
       >
       </Feature>
+      <div className="space-y-4">
+        {scope.kind !== "shared" && <Lookup />}
+        <FeedList />
+        <Overrides />
+        <Catalogue title="Predefined feeds" kind="addresses" fresh />
+      </div>
       {s?.active && (
-        <div className="mb-4 space-y-4">
+        <div className="mt-4 space-y-4">
           <Panel title="Packets dropped, last 24 hours">
             <Hours hours={s.hours} />
             {s.ports.length > 0 && (
@@ -97,25 +104,7 @@ export function Threats() {
               </ul>
             )}
           </Panel>
-          <Panel title="Active feeds">
-            <Table sorts head={["Feed", "Entries", "Packets in 7 days", "Updated"]} empty="">
-              {s.lists.map((l) => (
-                <tr key={l.name}>
-                  <Cell className="font-medium">{l.name}</Cell>
-                  <Cell sort={l.entries} className="tabular-nums">{l.entries.toLocaleString()}</Cell>
-                  <Cell sort={l.packetsIn + l.packetsOut} className="tabular-nums">
-                    {l.packetsIn.toLocaleString()} inbound
-                    <p className="text-xs text-soft">{l.packetsOut.toLocaleString()} outbound</p>
-                  </Cell>
-                  <Cell sort={l.updated}>
-                    {l.updated ? when(l.updated) : "—"}
-                    {l.error && <p className="max-w-xs text-xs text-bad">{l.error}</p>}
-                  </Cell>
-                </tr>
-              ))}
-            </Table>
-          </Panel>
-          <Panel title="Potentially compromised devices" className="xl:col-span-2">
+          <Panel title="Potentially compromised devices">
             <Table sorts head={["Device", "Destination", "Feed", "Attempts", "Last seen"]} empty="No internal device contacted a listed address in the last seven days.">
               {s.devices.map((d) => (
                 <tr key={d.address}>
@@ -130,7 +119,6 @@ export function Threats() {
           </Panel>
         </div>
       )}
-      <Catalogue title="Predefined feeds" kind="addresses" />
       <div className="mt-4">
         <Section part={{ key: "threatBlocking", title: "Settings", fields: settings.filter((f) => f.key !== "earlyDrop" || can("early-drop") || t?.earlyDrop) }} config={config} />
       </div>

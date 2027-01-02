@@ -406,6 +406,14 @@ const special = {
     await page.getByRole("button", { name: "ET MALWARE Known botnet check-in" }).last().click();
     await shoot(dialog(), file);
   },
+  /** What a search for an address in all feeds finds. */
+  async _lookup(file) {
+    await open("threats");
+    await page.getByRole("searchbox", { name: "Indicator" }).fill("198.51.100.23");
+    await page.getByRole("button", { name: "Look up" }).click();
+    await page.getByText("first download").waitFor();
+    await shoot(page.locator("section", { has: page.getByRole("heading", { name: "Indicator lookup" }) }), file);
+  },
   /** The question for the key of a source. */
   async _key(file) {
     await open("threat-sources");

@@ -1059,14 +1059,34 @@ def t_threats():
         assert total["blocked"] >= 2 and "192.168.1.10" in [d["value"] for d in total["devices"]], total
         api("POST", "/threat-decisions", {"action": "allow", "about": "address", "value": "198.51.100.8"})
         wait(lambda: reaches("lan", "198.51.100.8") and from_evil(), "the allowed address", 20)
-        commit(lambda c: c["threatBlocking"].update(exceptions=["friend"]))
+        found = api("GET", "/threat-lookup?value=198.51.100.8")
+        assert (found["verdict"], found["by"], found["override"]["by"]) == ("allowed", "overrides", "root"), found
+        commit(lambda c: c["threatBlocking"].update(overrides=[]))
         wait(lambda: not from_evil(), "the address to be blocked again", 20)
+        found = api("GET", "/threat-lookup?value=http://198.51.100.8/x")
+        assert (found["verdict"], found["by"], [m["entry"] for m in found["matches"]]) == ("blocked", "evil", ["198.51.100.7-198.51.100.8"]) and found["hits"], found
+        # A list that only writes to the log lets its traffic pass, also through the driver.
+        commit(lambda c: c["threatBlocking"].update(rules=[{"list": "evil", "action": "log"}]))
+        wait(lambda: from_evil() and reaches("lan", "198.51.100.8"), "the traffic to pass", 20)
+        wait(lambda: any(not t["blocked"] for t in api("GET", "/status/threat-center/events?source=reputation&blocked=false")), "the log of it", 20)
+        # Only one way.
+        commit(lambda c: c["threatBlocking"].update(rules=[{"list": "evil", "direction": "in"}]))
+        wait(lambda: not from_evil() and reaches("lan", "198.51.100.8"), "only senders to be blocked", 20)
+        # An exception for this list, and one that ends by itself.
+        commit(lambda c: c["threatBlocking"].update(rules=[], overrides=[{"value": "198.51.100.8", "action": "allow", "lists": ["evil"]}]))
+        wait(lambda: from_evil() and reaches("lan", "198.51.100.8"), "the address to pass this list", 20)
+        end = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 12))
+        commit(lambda c: c["threatBlocking"].update(lists=[], overrides=[{"value": "198.51.100.8/32", "action": "block", "until": end, "reason": "test"}]))
+        assert not from_evil() and not reaches("lan", "198.51.100.8")
+        wait(lambda: from_evil() and reaches("lan", "198.51.100.8"), "the entry to end", 40)
+        commit(lambda c: c["threatBlocking"].update(lists=["evil"], overrides=[]))
+        wait(lambda: not from_evil(), "the list to block again", 20)
         commit(lambda c: c["threatBlocking"].update(earlyDrop="off"))
         wait(lambda: not api("GET", "/status/threats")["ports"], "the driver to stop", 20)
         assert not from_evil() and from_evil("198.51.100.7")
     finally:
         p.terminate(); server.terminate()
-        commit(lambda c: (c.pop("threatBlocking"), c["policies"].pop(0), c.update(addresses=[a for a in c["addresses"] if a["name"] not in ("evil", "friend", "threat-allowlist")]),
+        commit(lambda c: (c.pop("threatBlocking"), c["policies"].pop(0), c.update(addresses=[a for a in c["addresses"] if a["name"] not in ("evil", "friend")]),
                           next(z for z in c["zones"] if z["name"] == "outside").update(access=[])))
     assert from_evil() is False and reaches("lan", "198.51.100.8")
 

@@ -59,6 +59,10 @@ func withoutOff(c Config) Config {
 		c.Ips.Exceptions = listOn(c.Ips.Exceptions, func(x api.IpsException) *bool { return x.Disabled })
 		c.Ips.Categories = listOn(c.Ips.Categories, func(x api.IpsCategory) *bool { return x.Disabled })
 	}
+	if c.ThreatBlocking != nil {
+		c.ThreatBlocking = Ptr(*c.ThreatBlocking)
+		c.ThreatBlocking.Overrides = listOn(c.ThreatBlocking.Overrides, func(x api.ThreatOverride) *bool { return x.Disabled })
+	}
 	if c.DnsFilter != nil {
 		c.DnsFilter = Ptr(*c.DnsFilter)
 		c.DnsFilter.Rewrites = listOn(c.DnsFilter.Rewrites, func(x api.DnsRewrite) *bool { return x.Disabled })

@@ -6850,6 +6850,99 @@ func (e ThreatFeedPrice) Valid() bool {
 	}
 }
 
+// Defines values for ThreatLookupKind.
+const (
+	ThreatLookupKindAddress ThreatLookupKind = "address"
+	ThreatLookupKindDomain  ThreatLookupKind = "domain"
+	ThreatLookupKindHash    ThreatLookupKind = "hash"
+	ThreatLookupKindNetwork ThreatLookupKind = "network"
+)
+
+// Valid indicates whether the value is a known member of the ThreatLookupKind enum.
+func (e ThreatLookupKind) Valid() bool {
+	switch e {
+	case ThreatLookupKindAddress:
+		return true
+	case ThreatLookupKindDomain:
+		return true
+	case ThreatLookupKindHash:
+		return true
+	case ThreatLookupKindNetwork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatLookupVerdict.
+const (
+	ThreatLookupVerdictAllowed ThreatLookupVerdict = "allowed"
+	ThreatLookupVerdictBlocked ThreatLookupVerdict = "blocked"
+	ThreatLookupVerdictClear   ThreatLookupVerdict = "clear"
+	ThreatLookupVerdictLogged  ThreatLookupVerdict = "logged"
+)
+
+// Valid indicates whether the value is a known member of the ThreatLookupVerdict enum.
+func (e ThreatLookupVerdict) Valid() bool {
+	switch e {
+	case ThreatLookupVerdictAllowed:
+		return true
+	case ThreatLookupVerdictBlocked:
+		return true
+	case ThreatLookupVerdictClear:
+		return true
+	case ThreatLookupVerdictLogged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatMatchAction.
+const (
+	ThreatMatchActionAlert ThreatMatchAction = "alert"
+	ThreatMatchActionAllow ThreatMatchAction = "allow"
+	ThreatMatchActionBlock ThreatMatchAction = "block"
+	ThreatMatchActionLog   ThreatMatchAction = "log"
+)
+
+// Valid indicates whether the value is a known member of the ThreatMatchAction enum.
+func (e ThreatMatchAction) Valid() bool {
+	switch e {
+	case ThreatMatchActionAlert:
+		return true
+	case ThreatMatchActionAllow:
+		return true
+	case ThreatMatchActionBlock:
+		return true
+	case ThreatMatchActionLog:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatMatchKind.
+const (
+	ThreatMatchKindAddresses  ThreatMatchKind = "addresses"
+	ThreatMatchKindDomains    ThreatMatchKind = "domains"
+	ThreatMatchKindSignatures ThreatMatchKind = "signatures"
+)
+
+// Valid indicates whether the value is a known member of the ThreatMatchKind enum.
+func (e ThreatMatchKind) Valid() bool {
+	switch e {
+	case ThreatMatchKindAddresses:
+		return true
+	case ThreatMatchKindDomains:
+		return true
+	case ThreatMatchKindSignatures:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ThreatOrigin.
 const (
 	ThreatOriginBlocklist  ThreatOrigin = "blocklist"
@@ -6886,6 +6979,66 @@ func (e ThreatOrigin) Valid() bool {
 	case ThreatOriginWaf:
 		return true
 	case ThreatOriginWebFilter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatOverrideAction.
+const (
+	ThreatOverrideActionAllow ThreatOverrideAction = "allow"
+	ThreatOverrideActionBlock ThreatOverrideAction = "block"
+)
+
+// Valid indicates whether the value is a known member of the ThreatOverrideAction enum.
+func (e ThreatOverrideAction) Valid() bool {
+	switch e {
+	case ThreatOverrideActionAllow:
+		return true
+	case ThreatOverrideActionBlock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatRuleAction.
+const (
+	ThreatRuleActionAlert ThreatRuleAction = "alert"
+	ThreatRuleActionBlock ThreatRuleAction = "block"
+	ThreatRuleActionLog   ThreatRuleAction = "log"
+)
+
+// Valid indicates whether the value is a known member of the ThreatRuleAction enum.
+func (e ThreatRuleAction) Valid() bool {
+	switch e {
+	case ThreatRuleActionAlert:
+		return true
+	case ThreatRuleActionBlock:
+		return true
+	case ThreatRuleActionLog:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreatRuleDirection.
+const (
+	ThreatRuleDirectionBoth ThreatRuleDirection = "both"
+	ThreatRuleDirectionIn   ThreatRuleDirection = "in"
+	ThreatRuleDirectionOut  ThreatRuleDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the ThreatRuleDirection enum.
+func (e ThreatRuleDirection) Valid() bool {
+	switch e {
+	case ThreatRuleDirectionBoth:
+		return true
+	case ThreatRuleDirectionIn:
+		return true
+	case ThreatRuleDirectionOut:
 		return true
 	default:
 		return false
@@ -19372,6 +19525,12 @@ type ThreatBlocking struct {
 	// Lists Address objects to block, such as feeds
 	Lists *[]string `json:"lists,omitempty"`
 
+	// Overrides Single addresses, networks and domains to allow or block, whatever the lists say. Allow always wins
+	Overrides *[]ThreatOverride `json:"overrides,omitempty"`
+
+	// Rules How single lists differ. A list without a rule blocks both directions in all zones
+	Rules *[]ThreatRule `json:"rules,omitempty"`
+
 	// Zones Zones where the internet comes in. Listed senders are dropped there, and nobody else reaches listed addresses
 	Zones *[]string `json:"zones,omitempty"`
 }
@@ -19393,17 +19552,26 @@ type ThreatCount struct {
 
 // ThreatDecision defines model for ThreatDecision.
 type ThreatDecision struct {
-	// About What the decision is for. A domain can only be allowed, for the DNS filter
+	// About What the decision is for. A domain needs the DNS filter
 	About ThreatDecisionAbout `json:"about"`
 
 	// Action Allow makes an exception, block always stops it
 	Action ThreatDecisionAction `json:"action"`
 
-	// Value Number of the signature, name of the category, address outside, or domain
+	// Days How long, for an address or domain. Empty means without an end
+	Days *int `json:"days,omitempty"`
+
+	// Lists Only allow an address although these lists have it. Empty means all lists
+	Lists *[]string `json:"lists,omitempty"`
+
+	// Reason Why, for an address or domain
+	Reason *string `json:"reason,omitempty"`
+
+	// Value Number of the signature, name of the category, address or network outside, or domain
 	Value string `json:"value"`
 }
 
-// ThreatDecisionAbout What the decision is for. A domain can only be allowed, for the DNS filter
+// ThreatDecisionAbout What the decision is for. A domain needs the DNS filter
 type ThreatDecisionAbout string
 
 // ThreatDecisionAction Allow makes an exception, block always stops it
@@ -19549,10 +19717,115 @@ type ThreatListStatus struct {
 	Updated    *time.Time `json:"updated,omitempty"`
 }
 
+// ThreatLookup defines model for ThreatLookup.
+type ThreatLookup struct {
+	// By The override, exception or list that decides
+	By *string `json:"by,omitempty"`
+
+	// Country Two letters
+	Country *string `json:"country,omitempty"`
+
+	// Hits The newest threats about it, at most 20
+	Hits    []ThreatEvent    `json:"hits"`
+	Kind    ThreatLookupKind `json:"kind"`
+	Matches []ThreatMatch    `json:"matches"`
+
+	// Notes What could not be searched
+	Notes    *[]string       `json:"notes,omitempty"`
+	Override *ThreatOverride `json:"override,omitempty"`
+
+	// Searched Lists and signature sources that were searched
+	Searched int `json:"searched"`
+
+	// Value What was searched for, cleaned up. Of a URL that is its host
+	Value string `json:"value"`
+
+	// Verdict What the firewall does with it now. Clear means that no list in force has it
+	Verdict ThreatLookupVerdict `json:"verdict"`
+}
+
+// ThreatLookupKind defines model for ThreatLookup.Kind.
+type ThreatLookupKind string
+
+// ThreatLookupVerdict What the firewall does with it now. Clear means that no list in force has it
+type ThreatLookupVerdict string
+
+// ThreatMatch defines model for ThreatMatch.
+type ThreatMatch struct {
+	// Action What the list does
+	Action   *ThreatMatchAction `json:"action,omitempty"`
+	Category *string            `json:"category,omitempty"`
+
+	// Entry The network, name or signature in it that matches
+	Entry string          `json:"entry"`
+	Kind  ThreatMatchKind `json:"kind"`
+
+	// List Name of the list or source in the configuration
+	List string `json:"list"`
+
+	// Signature Number of the signature
+	Signature *string `json:"signature,omitempty"`
+
+	// Since When the list got this entry. Empty if it had it from the first download
+	Since *time.Time `json:"since,omitempty"`
+	Title *string    `json:"title,omitempty"`
+
+	// Used False when the list is not in force
+	Used bool `json:"used"`
+}
+
+// ThreatMatchAction What the list does
+type ThreatMatchAction string
+
+// ThreatMatchKind defines model for ThreatMatch.Kind.
+type ThreatMatchKind string
+
 // ThreatOrigin Part of the firewall that found a threat: intrusion prevention, threat blocking by address, DNS filtering, the
 // web filter, malware scanning, the web application firewall, the limits against floods and scans, the honeypot,
 // quarantine, or the automatic blocklist. DNS and the web filter only count categories about security
 type ThreatOrigin string
+
+// ThreatOverlap defines model for ThreatOverlap.
+type ThreatOverlap struct {
+	// Entries Networks of this list that the other one also has
+	Entries int    `json:"entries"`
+	List    string `json:"list"`
+}
+
+// ThreatOverride defines model for ThreatOverride.
+type ThreatOverride struct {
+	// Action Let it pass or always stop it
+	Action ThreatOverrideAction `json:"action"`
+
+	// Added When it was added
+	Added *time.Time `json:"added,omitempty"`
+
+	// By Who added it
+	By *string `json:"by,omitempty"`
+
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Lists Only allow it although these lists have it. Empty means all lists. Only for allow, and not for domains
+	Lists *[]string `json:"lists,omitempty"`
+
+	// Reason Why it is here
+	Reason *string `json:"reason,omitempty"`
+
+	// Until When it ends. Empty means never
+	Until *time.Time `json:"until,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Value IP address, network, range or domain. A domain also counts for the names below it, and needs the DNS filter
+	Value string `json:"value"`
+}
+
+// ThreatOverrideAction Let it pass or always stop it
+type ThreatOverrideAction string
 
 // ThreatPort defines model for ThreatPort.
 type ThreatPort struct {
@@ -19563,6 +19836,32 @@ type ThreatPort struct {
 	// Reason Why the firewall rules drop them instead
 	Reason *string `json:"reason,omitempty"`
 }
+
+// ThreatRule defines model for ThreatRule.
+type ThreatRule struct {
+	// Action What happens to its traffic. Alert lets it pass, writes to the log and tells about devices inside. Log only writes to the log. Empty means block
+	Action *ThreatRuleAction `json:"action,omitempty"`
+
+	// Direction In is connections that listed addresses open, out is connections to them. Both, or empty, is all traffic with them
+	Direction *ThreatRuleDirection `json:"direction,omitempty"`
+
+	// List The list that this is about
+	List string `json:"list"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Zones Only connections that come in through these zones. Empty means all
+	Zones *[]string `json:"zones,omitempty"`
+}
+
+// ThreatRuleAction What happens to its traffic. Alert lets it pass, writes to the log and tells about devices inside. Log only writes to the log. Empty means block
+type ThreatRuleAction string
+
+// ThreatRuleDirection In is connections that listed addresses open, out is connections to them. Both, or empty, is all traffic with them
+type ThreatRuleDirection string
 
 // ThreatSource defines model for ThreatSource.
 type ThreatSource struct {
@@ -19581,12 +19880,27 @@ type ThreatSource struct {
 	// Error Why the last download failed
 	Error *string `json:"error,omitempty"`
 
+	// Hints Signs that it stops something harmless, such as the address of a DNS server in use
+	Hints *[]string `json:"hints,omitempty"`
+
+	// Hits Packets that it stopped or logged in the last seven days. Only for address lists
+	Hits *int64 `json:"hits,omitempty"`
+
 	// Kind For intrusion prevention, threat blocking or DNS filtering
 	Kind ThreatSourceKind `json:"kind"`
 
 	// Name What the configuration calls it
-	Name  string  `json:"name"`
-	Title *string `json:"title,omitempty"`
+	Name string `json:"name"`
+
+	// Next When it is downloaded again
+	Next *time.Time `json:"next,omitempty"`
+
+	// Overlap Other address lists in use that have the same networks, most first
+	Overlap *[]ThreatOverlap `json:"overlap,omitempty"`
+	Title   *string          `json:"title,omitempty"`
+
+	// Unique Networks that no other address list in use has
+	Unique *int `json:"unique,omitempty"`
 
 	// Updated Last download that worked
 	Updated *time.Time `json:"updated,omitempty"`
@@ -22128,6 +22442,12 @@ type OpenTerminalParams struct {
 	Firewall *string `form:"firewall,omitempty" json:"firewall,omitempty"`
 }
 
+// LookupThreatParams defines parameters for LookupThreat.
+type LookupThreatParams struct {
+	// Value IP address, network, domain, URL, or fingerprint such as SHA-1
+	Value string `form:"value" json:"value"`
+}
+
 // TestAlertJSONBody defines body for TestAlert for application/json ContentType.
 type TestAlertJSONBody struct {
 	// Name Name of the alert
@@ -24617,6 +24937,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
 	GetThreatFeeds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupThreat Which lists have an address, network, domain, URL or file hash
+	//
+	// Only searches what the firewall already downloaded. Nothing is asked outside.
+	//
+	// Corresponds with GET /threat-lookup (the `LookupThreat` operationId).
+	LookupThreat(ctx context.Context, params *LookupThreatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefreshThreatSource Download an address list now
+	//
+	// Lists of makers that limit downloads are not downloaded again within their shortest interval.
+	//
+	// Corresponds with POST /threat-sources/{name}/refresh (the `RefreshThreatSource` operationId).
+	RefreshThreatSource(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TestAlertWithBody Send a test message
 	//
@@ -30042,6 +30376,40 @@ func (c *Client) DecideThreat(ctx context.Context, body DecideThreatJSONRequestB
 // Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
 func (c *Client) GetThreatFeeds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetThreatFeedsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupThreat Which lists have an address, network, domain, URL or file hash
+//
+// Only searches what the firewall already downloaded. Nothing is asked outside.
+//
+// Corresponds with GET /threat-lookup (the `LookupThreat` operationId).
+func (c *Client) LookupThreat(ctx context.Context, params *LookupThreatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupThreatRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefreshThreatSource Download an address list now
+//
+// Lists of makers that limit downloads are not downloaded again within their shortest interval.
+//
+// Corresponds with POST /threat-sources/{name}/refresh (the `RefreshThreatSource` operationId).
+func (c *Client) RefreshThreatSource(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshThreatSourceRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -40118,6 +40486,90 @@ func NewGetThreatFeedsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewLookupThreatRequest constructs an http.Request for the LookupThreat method
+func NewLookupThreatRequest(server string, params *LookupThreatParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/threat-lookup"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "value", params.Value, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRefreshThreatSourceRequest constructs an http.Request for the RefreshThreatSource method
+func NewRefreshThreatSourceRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/threat-sources/" + pathParam0 + "/refresh"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewTestAlertRequest calls the generic TestAlert builder with application/json body
 func NewTestAlertRequest(server string, body TestAlertJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -44167,6 +44619,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
 	GetThreatFeedsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatFeedsResponse, error)
+
+	// LookupThreatWithResponse Which lists have an address, network, domain, URL or file hash
+	//
+	// Only searches what the firewall already downloaded. Nothing is asked outside.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /threat-lookup (the `LookupThreat` operationId).
+	LookupThreatWithResponse(ctx context.Context, params *LookupThreatParams, reqEditors ...RequestEditorFn) (*LookupThreatResponse, error)
+
+	// RefreshThreatSourceWithResponse Download an address list now
+	//
+	// Lists of makers that limit downloads are not downloaded again within their shortest interval.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /threat-sources/{name}/refresh (the `RefreshThreatSource` operationId).
+	RefreshThreatSourceWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RefreshThreatSourceResponse, error)
 
 	// TestAlertWithBodyWithResponse Send a test message
 	//
@@ -55566,6 +56036,95 @@ func (r GetThreatFeedsResponse) ContentType() string {
 	return ""
 }
 
+type LookupThreatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ThreatLookup
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LookupThreatResponse) GetJSON200() *ThreatLookup {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r LookupThreatResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r LookupThreatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LookupThreatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LookupThreatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LookupThreatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RefreshThreatSourceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RefreshThreatSourceResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RefreshThreatSourceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RefreshThreatSourceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefreshThreatSourceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefreshThreatSourceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type TestAlertResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -61411,6 +61970,36 @@ func (c *ClientWithResponses) GetThreatFeedsWithResponse(ctx context.Context, re
 		return nil, err
 	}
 	return ParseGetThreatFeedsResponse(rsp)
+}
+
+// LookupThreatWithResponse Which lists have an address, network, domain, URL or file hash
+//
+// Only searches what the firewall already downloaded. Nothing is asked outside.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /threat-lookup (the `LookupThreat` operationId).
+func (c *ClientWithResponses) LookupThreatWithResponse(ctx context.Context, params *LookupThreatParams, reqEditors ...RequestEditorFn) (*LookupThreatResponse, error) {
+	rsp, err := c.LookupThreat(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupThreatResponse(rsp)
+}
+
+// RefreshThreatSourceWithResponse Download an address list now
+//
+// Lists of makers that limit downloads are not downloaded again within their shortest interval.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /threat-sources/{name}/refresh (the `RefreshThreatSource` operationId).
+func (c *ClientWithResponses) RefreshThreatSourceWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RefreshThreatSourceResponse, error) {
+	rsp, err := c.RefreshThreatSource(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefreshThreatSourceResponse(rsp)
 }
 
 // TestAlertWithBodyWithResponse Send a test message
@@ -69831,6 +70420,68 @@ func ParseGetThreatFeedsResponse(rsp *http.Response) (*GetThreatFeedsResponse, e
 	return response, nil
 }
 
+// ParseLookupThreatResponse parses an HTTP response from a LookupThreatWithResponse call
+func ParseLookupThreatResponse(rsp *http.Response) (*LookupThreatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LookupThreatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ThreatLookup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRefreshThreatSourceResponse parses an HTTP response from a RefreshThreatSourceWithResponse call
+func ParseRefreshThreatSourceResponse(rsp *http.Response) (*RefreshThreatSourceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefreshThreatSourceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseTestAlertResponse parses an HTTP response from a TestAlertWithResponse call
 func ParseTestAlertResponse(rsp *http.Response) (*TestAlertResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -71721,6 +72372,12 @@ type ServerInterface interface {
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(w http.ResponseWriter, r *http.Request)
+	// LookupThreat Which lists have an address, network, domain, URL or file hash
+	// (GET /threat-lookup)
+	LookupThreat(w http.ResponseWriter, r *http.Request, params LookupThreatParams)
+	// RefreshThreatSource Download an address list now
+	// (POST /threat-sources/{name}/refresh)
+	RefreshThreatSource(w http.ResponseWriter, r *http.Request, name string)
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(w http.ResponseWriter, r *http.Request)
@@ -77185,6 +77842,65 @@ func (siw *ServerInterfaceWrapper) GetThreatFeeds(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// LookupThreat operation middleware
+func (siw *ServerInterfaceWrapper) LookupThreat(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params LookupThreatParams
+
+	// ------------- Required query parameter "value" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "value", r.URL.Query(), &params.Value, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "value"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "value", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookupThreat(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshThreatSource operation middleware
+func (siw *ServerInterfaceWrapper) RefreshThreatSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshThreatSource(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // TestAlert operation middleware
 func (siw *ServerInterfaceWrapper) TestAlert(w http.ResponseWriter, r *http.Request) {
 
@@ -78381,6 +79097,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threat-center", wrapper.GetThreatSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threat-center/events", wrapper.GetThreatEvents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threat-center/sources", wrapper.GetThreatSources)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-lookup", wrapper.LookupThreat)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/threat-sources/{name}/refresh", wrapper.RefreshThreatSource)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/threat-decisions", wrapper.DecideThreat)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
@@ -87431,6 +88149,78 @@ func (response GetThreatFeedsdefaultJSONResponse) VisitGetThreatFeedsResponse(w 
 	return err
 }
 
+type LookupThreatRequestObject struct {
+	Params LookupThreatParams
+}
+
+type LookupThreatResponseObject interface {
+	VisitLookupThreatResponse(w http.ResponseWriter) error
+}
+
+type LookupThreat200JSONResponse ThreatLookup
+
+func (response LookupThreat200JSONResponse) VisitLookupThreatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupThreatdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response LookupThreatdefaultJSONResponse) VisitLookupThreatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshThreatSourceRequestObject struct {
+	Name string `json:"name"`
+}
+
+type RefreshThreatSourceResponseObject interface {
+	VisitRefreshThreatSourceResponse(w http.ResponseWriter) error
+}
+
+type RefreshThreatSource204Response struct {
+}
+
+func (response RefreshThreatSource204Response) VisitRefreshThreatSourceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RefreshThreatSourcedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RefreshThreatSourcedefaultJSONResponse) VisitRefreshThreatSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type TestAlertRequestObject struct {
 	Body *TestAlertJSONRequestBody
 }
@@ -89561,6 +90351,12 @@ type StrictServerInterface interface {
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(ctx context.Context, request GetThreatFeedsRequestObject) (GetThreatFeedsResponseObject, error)
+	// LookupThreat Which lists have an address, network, domain, URL or file hash
+	// (GET /threat-lookup)
+	LookupThreat(ctx context.Context, request LookupThreatRequestObject) (LookupThreatResponseObject, error)
+	// RefreshThreatSource Download an address list now
+	// (POST /threat-sources/{name}/refresh)
+	RefreshThreatSource(ctx context.Context, request RefreshThreatSourceRequestObject) (RefreshThreatSourceResponseObject, error)
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(ctx context.Context, request TestAlertRequestObject) (TestAlertResponseObject, error)
@@ -95883,6 +96679,58 @@ func (sh *strictHandler) GetThreatFeeds(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetThreatFeedsResponseObject); ok {
 		if err := validResponse.VisitGetThreatFeedsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LookupThreat operation middleware
+func (sh *strictHandler) LookupThreat(w http.ResponseWriter, r *http.Request, params LookupThreatParams) {
+	var request LookupThreatRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LookupThreat(ctx, request.(LookupThreatRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LookupThreat")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LookupThreatResponseObject); ok {
+		if err := validResponse.VisitLookupThreatResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RefreshThreatSource operation middleware
+func (sh *strictHandler) RefreshThreatSource(w http.ResponseWriter, r *http.Request, name string) {
+	var request RefreshThreatSourceRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RefreshThreatSource(ctx, request.(RefreshThreatSourceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RefreshThreatSource")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RefreshThreatSourceResponseObject); ok {
+		if err := validResponse.VisitRefreshThreatSourceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

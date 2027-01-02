@@ -88,7 +88,11 @@ type Manager struct {
 	early   time.Time // when to ask again for views that could not be served yet
 
 	mu        sync.Mutex
-	config    *api.DnsFilter // nothing while it is off
+	config    *api.DnsFilter // nothing while it is off, and with the overrides of now
+	base      *api.DnsFilter // without them
+	overrides []api.ThreatOverride
+	allowed   []string // domains that overrides allow now
+	blocked   []string // and block
 	filtering bool
 	screens   bool
 	settled   bool
@@ -141,7 +145,7 @@ func (m *Manager) Prepare(model.Config) error { return nil }
 func (m *Manager) Running(c model.Config) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.config, m.settled, m.inside = nil, false, nil
+	m.config, m.base, m.overrides, m.settled, m.inside = nil, nil, nil, false, nil
 	if d := model.Str(c.Dns.Domain); d != "" {
 		m.inside = append(m.inside, domain(d))
 	}
@@ -152,10 +156,14 @@ func (m *Manager) Running(c model.Config) {
 	m.reown()
 	if model.DnsFiltering(c) {
 		f := *model.Clone(c).DnsFilter
-		m.config = &f
+		m.base = &f
+		if c.ThreatBlocking != nil {
+			m.overrides = model.List(model.Clone(c).ThreatBlocking.Overrides)
+		}
 	} else {
 		m.filtering, m.screens, m.worked, m.err, m.silent = false, false, false, "", time.Time{}
 	}
+	m.override()
 	if m.filtering {
 		m.direct(true)
 	}
@@ -685,7 +693,7 @@ func (m *Manager) push(ctx context.Context, f api.DnsFilter, now current) error 
 // accepted the terms of a list.
 func (m *Manager) take(ctx context.Context, now current, user string, terms bool) error {
 	change := func(f api.DnsFilter) api.DnsFilter {
-		f = adopt(f, now.Config)
+		f = adopt(f, m.without(now.Config, f))
 		if terms {
 			f.AcceptTerms = model.Ptr(true)
 		}
