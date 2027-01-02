@@ -49,7 +49,7 @@ type devices struct {
 	look      func(model.Config) []hardware.HostDevice
 	plugins   *deviceplugin.Plugins
 	mount     func() error
-	mknod     func(path string, f hardware.DeviceFile) error
+	mknod     func(path string, f hardware.DeviceFile, mode uint32) error
 	given     map[string]attached // by the name in the configuration
 	before    map[string]attached // what the last look saw, until it is the same twice
 	here      map[string]bool     // what is connected now
@@ -74,13 +74,11 @@ func mountDevices() error {
 	return err
 }
 
-func mknod(path string, f hardware.DeviceFile) error {
-	if err := unix.Mknod(path, unix.S_IFCHR|0o666, int(unix.Mkdev(f.Major, f.Minor))); err != nil {
+func mknod(path string, f hardware.DeviceFile, mode uint32) error {
+	if err := unix.Mknod(path, unix.S_IFCHR|mode, int(unix.Mkdev(f.Major, f.Minor))); err != nil {
 		return &fs.PathError{Op: "mknod", Path: path, Err: err}
 	}
-	// The user in a container is another one on the firewall. Nobody else gets to this
-	// file, because only root can enter its directory.
-	return os.Chmod(path, 0o666)
+	return os.Chmod(path, os.FileMode(mode))
 }
 
 // taken lists the devices of c that whole programs or machines get. Containers reach
@@ -174,18 +172,37 @@ func reused(p attached, all []hardware.HostDevice) bool {
 	})
 }
 
-func (d *devices) node(name string, i int) string { return filepath.Join(d.dir, name, fmt.Sprint(i)) }
+// node is a file that opens the device. The user in a container is another one on the
+// firewall, so everybody may open it, but only root can enter its directory.
+func (d *devices) node(name string, i int) string {
+	return filepath.Join(d.dir, name, "open", fmt.Sprint(i))
+}
+
+// rule is a file that nobody can open. It only tells Kubernetes the number of the device
+// that a container may use. The container itself has to find it, as a user without rights.
+func (d *devices) rule(name string, i int) string {
+	return filepath.Join(d.dir, name, "rule", fmt.Sprint(i))
+}
 
 func (d *devices) makeNodes(name string, p attached) error {
 	if err := d.mount(); err != nil {
 		return err
 	}
 	dir := filepath.Join(d.dir, name)
-	if err := errors.Join(os.RemoveAll(dir), os.Mkdir(dir, 0o700)); err != nil {
+	if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
+	for _, x := range []struct {
+		dir  string
+		mode os.FileMode
+	}{{dir, 0o711}, {filepath.Join(dir, "open"), 0o700}, {filepath.Join(dir, "rule"), 0o711}} {
+		// Mkdir alone leaves out what the umask of this service says.
+		if err := errors.Join(os.Mkdir(x.dir, x.mode), os.Chmod(x.dir, x.mode)); err != nil {
+			return err
+		}
+	}
 	for i, f := range p.Files {
-		if err := d.mknod(d.node(name, i), f); err != nil {
+		if err := errors.Join(d.mknod(d.node(name, i), f, 0o666), d.mknod(d.rule(name, i), f, 0)); err != nil {
 			return err
 		}
 	}
@@ -213,9 +230,11 @@ func (d *devices) forContainer(name string, p attached, own string) *deviceplugi
 	out := &deviceplugin.Answer{}
 	for i, f := range p.Files {
 		at := d.node(name, i)
-		// This allows the program to open it. In the user namespace of a container it
-		// appears where it is on the firewall, so mounts put it where programs look.
-		out.Devices = append(out.Devices, &deviceplugin.File{HostPath: at, ContainerPath: at, Permissions: "rw"})
+		// This allows the program to use the device. In the user namespace of a container
+		// such a file appears where it is on the firewall, and belongs to nobody. So
+		// mounts put one that works where programs look.
+		rule := d.rule(name, i)
+		out.Devices = append(out.Devices, &deviceplugin.File{HostPath: rule, ContainerPath: rule, Permissions: "rw"})
 		for _, to := range append([]string{f.Path}, f.Links...) {
 			if to != own {
 				out.Mounts = append(out.Mounts, &deviceplugin.Mount{HostPath: at, ContainerPath: to})

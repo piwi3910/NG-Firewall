@@ -41,7 +41,7 @@ func testDevices(t *testing.T, connected *[]hardware.HostDevice) *devices {
 	d.given = map[string]attached{}
 	d.mount = func() error { return os.MkdirAll(d.dir, 0o700) }
 	d.look = func(model.Config) []hardware.HostDevice { return *connected }
-	d.mknod = func(p string, f hardware.DeviceFile) error { return os.WriteFile(p, []byte(f.Path), 0o600) }
+	d.mknod = func(p string, f hardware.DeviceFile, _ uint32) error { return os.WriteFile(p, []byte(f.Path), 0o600) }
 	return d
 }
 
@@ -70,7 +70,7 @@ func TestDevicesAfterPluggingIn(t *testing.T) {
 	if look() != "1-2 3" || d.absent(x) != nil {
 		t.Errorf("the stick is not there: %v", d.absent(x))
 	}
-	if b, err := os.ReadFile(filepath.Join(d.dir, "zigbee", "1")); err != nil || string(b) != "/dev/ttyUSB0" {
+	if b, err := os.ReadFile(filepath.Join(d.dir, "zigbee", "open", "1")); err != nil || string(b) != "/dev/ttyUSB0" {
 		t.Errorf("no file for it: %s, %v", b, err)
 	}
 	// The app goes on when somebody pulls it out, or when its driver leaves.
@@ -131,7 +131,7 @@ func TestDevicesInContainers(t *testing.T) {
 	for _, m := range a.Mounts {
 		at[m.ContainerPath] = filepath.Base(m.HostPath)
 	}
-	if len(a.Devices) != 2 || a.Devices[0].Permissions != "rw" || at["/dev/stick"] != "1" || at["/dev/ttyUSB0"] != "1" || at["/dev/serial/by-id/usb-stick"] != "1" || at["/dev/bus/usb/001/003"] != "0" {
+	if len(a.Devices) != 2 || a.Devices[0].Permissions != "rw" || !strings.HasSuffix(a.Devices[0].HostPath, "/zigbee/rule/0") || at["/dev/stick"] != "1" || at["/dev/ttyUSB0"] != "1" || at["/dev/serial/by-id/usb-stick"] != "1" || at["/dev/bus/usb/001/003"] != "0" {
 		t.Errorf("%v, %v", a.Devices, at)
 	}
 	m, err := d.forMachine("key", d.given["key"])

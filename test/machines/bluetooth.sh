@@ -12,7 +12,7 @@ CGO_ENABLED=0 go build -o /usr/lib/kvguard/kvguard-bluetooth ./cmd/kvguard-bluet
 install -m644 packaging/files/bluetooth.conf packaging/files/bluetooth-bus.conf /usr/lib/kvguard/
 install -m644 packaging/files/modprobe.conf /usr/lib/modprobe.d/ngfw.conf
 install -m644 packaging/units/kvguard-bluetooth*.service /etc/systemd/system/
-systemd-sysusers packaging/files/sysusers.conf
+systemd-sysusers "$PWD/packaging/files/sysusers.conf"
 systemctl daemon-reload
 trap 'journalctl -u "kvguard-bluetooth*" --no-pager | tail -40' ERR
 systemctl start kvguard-bluetooth.service

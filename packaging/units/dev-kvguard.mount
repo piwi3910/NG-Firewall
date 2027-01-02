@@ -9,4 +9,4 @@ DefaultDependencies=no
 What=kvguard-devices
 Where=/dev/kvguard
 Type=tmpfs
-Options=mode=0700,nosuid,noexec,size=1m
+Options=mode=0711,nosuid,noexec,size=1m
