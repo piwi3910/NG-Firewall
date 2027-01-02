@@ -73,6 +73,8 @@ In the web interface, they are under **More settings** of a container.
 
 ## Import Docker Compose, Kubernetes and Helm
 
+<!-- pictures: set interface apps type bridge mode static address 192.168.50.1/24; set container blog image docker.io/library/wordpress:6 interface apps address 192.168.50.20 description "From a Helm chart, pod blog/blog, wordpress 24.1.0"; set container blog-mariadb image docker.io/library/mariadb:11 interface apps address 192.168.50.21 description "From a Helm chart, pod blog/blog-mariadb, wordpress 24.1.0" -->
+
 Many programs come with a file for Docker Compose, a manifest for Kubernetes or a Helm chart. The firewall makes its own
 settings of each: containers, server pools, policies and names, which you see in the draft and can change like all others.
 
@@ -102,7 +104,11 @@ settings of each: containers, server pools, policies and names, which you see in
   nothing changes and the firewall says by what.
 - **The same again** updates what was made before: a newer image, another port. What you added to its policies stays, such as a
   sign-in. For Docker Compose and Helm, the name says what belongs together, so containers that are no longer there go too.
-- **To remove it**, choose the bin in **Imported projects**, or `app remove` with its name. Its data stays until you delete it.
+- **To remove it**, choose the bin in **Imported projects**, or `app remove` with its name. The web interface lists what goes
+  and asks whether its volumes go too, like for [one container](virtual-machines.md#delete-one). On the command line, say `app remove blog delete-data`.
+
+    ![Remove a project](images/gui/containers/containers!remove-blog.png)
+
 - Nothing is changed when something is not possible here, and the firewall lists all of it.
 - Images have to come from a registry that needs no password.
 
@@ -203,8 +209,8 @@ or a virtual machine, which versions there are, and where its website, documenta
 - Deleting an app or a container, on any page or with `app remove` or `delete container`, also deletes the policies,
   addresses, objects and services that are only there for it. The web interface lists them first. What also serves something else stays.
   The network `apps` goes with the last app or machine in it.
-- `app remove` keeps the data. `show container-data` lists it, and `clear container-data`
-  deletes it.
+- Its volumes go too if you want, see [Delete one](virtual-machines.md#delete-one). On the command line, say
+  `app remove ntfy delete-data`. The images that nothing else uses are deleted in any case.
 - An app has no more rights than your own containers: no USB, no Bluetooth, no Wi-Fi.
 - UniFi and Omada need a processor with AVX, or ARMv8.2 such as in a Raspberry Pi 5.
 

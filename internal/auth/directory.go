@@ -58,13 +58,20 @@ func (a *Auth) directories(name, password string) (l Login, wrong bool, err erro
 		if model.Bool(p.Disabled) || !model.Directory(p) {
 			continue
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), directoryTime)
+		limit := directoryTime
+		var servers []api.RadiusServer
+		if p.Type == api.ProviderTypeRadius && model.Str(p.Server) == "" {
+			servers, limit = model.SignInServers(c, p), remoteTime
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), limit)
 		var who account
 		var err error
 		if p.Type == api.ProviderTypeLdap {
 			who, err = askLDAP(ctx, p, name, password)
+		} else if model.Str(p.Server) == "" {
+			who, err = a.askServers(ctx, c, servers, name, password)
 		} else {
-			who, err = askRADIUS(ctx, p, c.System.Hostname, name, password)
+			who, err = askRADIUS(ctx, radiusAt{address: model.Str(p.Server), secret: model.Str(p.Secret)}, c.System.Hostname, name, password)
 		}
 		cancel()
 		if errors.Is(err, ErrWrong) {
@@ -128,19 +135,9 @@ func connectLDAP(ctx context.Context, p api.Provider) (*ldap.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	conf := &tls.Config{ServerName: u.Hostname(), MinVersion: tls.VersionTLS12}
-	if s := model.Str(p.Certificate); s != "" {
-		b64, err := model.Certificate(s)
-		if err != nil {
-			return nil, err
-		}
-		der, _ := base64.StdEncoding.DecodeString(b64)
-		cert, err := x509.ParseCertificate(der)
-		if err != nil {
-			return nil, err
-		}
-		conf.RootCAs = x509.NewCertPool()
-		conf.RootCAs.AddCert(cert)
+	conf, err := trusting(u.Hostname(), model.Str(p.Certificate))
+	if err != nil {
+		return nil, err
 	}
 	dialer := &net.Dialer{}
 	if end, ok := ctx.Deadline(); ok {
@@ -159,6 +156,27 @@ func connectLDAP(ctx context.Context, p api.Provider) (*ldap.Conn, error) {
 		}
 	}
 	return conn, nil
+}
+
+// trusting makes the settings to reach host over TLS. Without the certificate of an
+// authority, the public ones count.
+func trusting(host, authority string) (*tls.Config, error) {
+	conf := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
+	if authority == "" {
+		return conf, nil
+	}
+	b64, err := model.Certificate(authority)
+	if err != nil {
+		return nil, err
+	}
+	der, _ := base64.StdEncoding.DecodeString(b64)
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return nil, err
+	}
+	conf.RootCAs = x509.NewCertPool()
+	conf.RootCAs.AddCert(cert)
+	return conf, nil
 }
 
 func askLDAP(ctx context.Context, p api.Provider, name, password string) (account, error) {
@@ -260,8 +278,14 @@ func signature(wire []byte) (at int, ok bool) {
 	return 0, false
 }
 
-func askRADIUS(ctx context.Context, p api.Provider, host, name, password string) (account, error) {
-	secret := []byte(model.Str(p.Secret))
+// radiusAt is where a RADIUS server is. With tls it speaks RadSec.
+type radiusAt struct {
+	address, secret string
+	tls             *tls.Config
+}
+
+func askRADIUS(ctx context.Context, at radiusAt, host, name, password string) (account, error) {
+	secret := []byte(at.secret)
 	q := radius.New(radius.CodeAccessRequest, secret)
 	if err := errors.Join(
 		rfc2869.MessageAuthenticator_Set(q, make([]byte, 16)),
@@ -275,10 +299,13 @@ func askRADIUS(ctx context.Context, p api.Provider, host, name, password string)
 	if err != nil {
 		return account{}, err
 	}
-	at, _ := signature(wire)
-	copy(wire[at:], sign(wire, secret, at))
+	mark, _ := signature(wire)
+	copy(wire[mark:], sign(wire, secret, mark))
+	if at.tls != nil {
+		return askRadSec(ctx, at, wire, name)
+	}
 
-	server := model.Str(p.Server)
+	server := at.address
 	if _, _, err := net.SplitHostPort(server); err != nil {
 		server = net.JoinHostPort(strings.Trim(server, "[]"), "1812")
 	}
@@ -313,24 +340,32 @@ func askRADIUS(ctx context.Context, p api.Provider, host, name, password string)
 				problem = err // perhaps forged, so the real one can still come
 				continue
 			}
-			switch r.Code {
-			case radius.CodeAccessAccept:
-				who := account{name: name}
-				if s := rfc2865.UserName_GetString(r); s != "" {
-					who.name = s
-				}
-				ids, _ := rfc2865.FilterID_GetStrings(r)
-				classes, _ := rfc2865.Class_GetStrings(r)
-				who.groups = append(ids, classes...)
-				return who, nil
-			case radius.CodeAccessReject:
-				return account{}, ErrWrong
-			case radius.CodeAccessChallenge:
-				return account{}, errors.New("the service asks a second question, which is not supported")
+			if who, err, ok := verdict(r, name); ok {
+				return who, err
 			}
 		}
 	}
 	return account{}, problem
+}
+
+// verdict reads an answer to the sign-in of name. ok is false for one of another kind.
+func verdict(r *radius.Packet, name string) (who account, err error, ok bool) {
+	switch r.Code {
+	case radius.CodeAccessAccept:
+		who.name = name
+		if s := rfc2865.UserName_GetString(r); s != "" {
+			who.name = s
+		}
+		ids, _ := rfc2865.FilterID_GetStrings(r)
+		classes, _ := rfc2865.Class_GetStrings(r)
+		who.groups = append(ids, classes...)
+		return who, nil, true
+	case radius.CodeAccessReject:
+		return who, ErrWrong, true
+	case radius.CodeAccessChallenge:
+		return who, errors.New("the service asks a second question, which is not supported"), true
+	}
+	return who, nil, false
 }
 
 // answer checks that a packet answers request and comes from a server that

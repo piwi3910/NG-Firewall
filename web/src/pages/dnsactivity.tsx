@@ -118,7 +118,7 @@ function Questions({ on }: { on: boolean }) {
         </span>
       </div>
       {(log.error ?? verdict.error) && <Notice tone="bad">{(log.error ?? verdict.error)!.message}</Notice>}
-      <Table filtered head={["Time", "Client", "Domain", "Result", "Reason", ""]} empty={!on ? "The questions show here while the filter runs." : log.isPending ? "Loading…" : filtered ? "Nothing matches." : "No device asked for a name yet."}>
+      <Table filtered head={["Time", "Client", "Domain", "Result", "Reason", ""]} empty={!on ? "DNS filtering is disabled." : log.isPending ? "Loading…" : filtered ? "Nothing matches." : "No queries yet."}>
         {rows.map((q, i) => (
           <tr key={`${q.time} ${q.device} ${q.name} ${q.type} ${i}`}>
             <Cell className="text-xs whitespace-nowrap tabular-nums">{time(q.time)}</Cell>

@@ -282,7 +282,7 @@ function Rules() {
       part
       ordered
       name="quarantine.rules"
-      noun="rule"
+      noun="quarantine rule"
       title="Rules"
       about={texts.rules}
       empty="No rules, so only an administrator puts a device in quarantine."

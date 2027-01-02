@@ -299,6 +299,26 @@ export const status = {
     { address: "192.168.1.44", name: "Ann's phone", mac: "02:00:00:00:00:44", interface: "eth1", connections: 9, receiveBitsPerSecond: 0.7e6, sendBitsPerSecond: 0.1e6 },
     { address: "192.168.20.14", name: "Kitchen speaker", mac: "02:00:00:00:00:52", interface: "eth2", connections: 3, receiveBitsPerSecond: 0.3e6, sendBitsPerSecond: 0.02e6 },
   ],
+  "/status/flows": (query) => {
+    const f = (device, deviceName, app, port, host, peer, country, receive, send, more = {}) => ({
+      device, deviceName, direction: "out", app, protocol: "tcp", port, peer, host, country, policy: "inside-to-internet", from: "inside", to: "internet", connections: 2,
+      receiveBitsPerSecond: receive * 1e6, sendBitsPerSecond: send * 1e6, receivedBytes: receive * 9e6, sentBytes: send * 9e6, ...more,
+    });
+    const all = [
+      f("192.168.1.20", "laptop", "steam", 443, "cdn.steam.example.com", "203.0.113.80", "NL", 31.4, 0.4),
+      f("192.168.1.31", "television", "netflix", 443, "video.example.net", "203.0.113.17", "NL", 17.3, 0.2),
+      f("192.168.1.20", "laptop", "microsoft-365", 443, "mail.example.com", "203.0.113.31", "IE", 9.8, 1.2),
+      f("192.168.1.10", "nas", undefined, 22, "backup.example.org", "203.0.113.5", "DE", 0.3, 6.8),
+      f("192.168.1.20", "laptop", undefined, 445, "nas", "192.168.1.10", undefined, 5.9, 0.4, { direction: "between", to: "servers", policy: "no-servers" }),
+      f("192.168.1.44", "Ann's phone", "whatsapp", 443, "chat.example.com", "203.0.113.44", "US", 0.7, 0.1),
+      f("192.168.20.14", "Kitchen speaker", "spotify", 443, "audio.example.net", "203.0.113.52", "SE", 0.32, 0.02, { from: "things", policy: "everything" }),
+      f("192.168.20.15", "Front door", undefined, 443, undefined, "203.0.113.77", "DE", 0.01, 0.2, { from: "things", policy: "camera" }),
+    ];
+    const of = (c, k) => String({ device: c.deviceName, app: c.app ?? `${c.protocol} ${c.port}`, destination: c.host ?? c.peer }[k] ?? c[k] ?? "none");
+    const flows = all.filter((c) => fits(query.get("search"), (k) => (k === "address" ? [c.device, c.peer] : [of(c, k)])));
+    const top = ["device", "user", "app", "destination", "country", "port", "protocol", "policy", "from", "to"].map((field) => ({ field, values: [...new Set(flows.map((c) => of(c, field)))].map((value) => ({ value, count: flows.filter((c) => of(c, field) === value).length })) }));
+    return { total: flows.length, devices: 6, connections: 144, receiveBitsPerSecond: 59.8e6, sendBitsPerSecond: 8.9e6, flows, ...(query.get("values") && { top }) };
+  },
   "/status/connections": (query) => {
     const all = [
       { protocol: "tcp", state: "ESTABLISHED", source: "192.168.1.20", deviceName: "laptop", sourcePort: 50112, destination: "203.0.113.80", destinationPort: 443, translatedSource: "198.51.100.10", sentBytes: 2.1e6, receivedBytes: 734e6, fastPath: true, expiresSeconds: 86300 },
@@ -696,6 +716,9 @@ export const more = {
 const list = (name, title, entries, license, more = {}) => ({ name, title, used: true, entries, updated: ago(95), license, ...more });
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
+/** What a container or virtual machine keeps, which goes with it. */
+export const removal = (name) => ({ data: [{ name, bytes: 21.5e9, usedBytes: 1.9e9, machine: true, inUse: true }], backups: 3 });
+
 /** A short recording of a terminal. */
 export const cast = [
   { version: 2, width: 100, height: 22 },
@@ -707,6 +730,13 @@ export const cast = [
 ].map((x) => JSON.stringify(x)).join("\n") + "\n";
 
 export const inDoc = {
+  "virtual-machines": {
+    "/status/container-data": () => [
+      { name: "debian", bytes: 21.5e9, usedBytes: 1.9e9, machine: true, inUse: true },
+      { name: "home-assistant-os", bytes: 53.7e9, usedBytes: 6.8e9, machine: true, inUse: false },
+      { name: "wiki", bytes: 312e6, usedBytes: 312e6, machine: false, inUse: false },
+    ],
+  },
   "ssh-bastion": {
     "/status/bastion": () => ({
       enabled: true, running: true,

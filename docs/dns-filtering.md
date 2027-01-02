@@ -135,7 +135,7 @@ own names on the page **DNS servers** are easier, and they also work while the f
 
 === "Web interface"
 
-    1. **Network › DNS › DNS zones**: press **Add zone**. Enter the domain and the address of this firewall.
+    1. **Network › DNS › DNS zones**: press **Add DNS zone**. Enter the domain and the address of this firewall.
     2. **Records** next to the zone opens its records.
     3. To sign the zone, turn on **DNSSEC signing**. After the commit, **DS record** shows what your registrar needs.
 
@@ -223,7 +223,7 @@ fw> dns-zone house.example renew-key
   firewall only for your own names,
   devices and domains with other servers. Then the DNS servers of your network, their encryption and the protection against
   outside names with inside addresses no longer count for your devices. The filter has a switch of its own for the last, under
-  **Resolver settings**. On the command line:
+  **Resolver settings**. Tracing of queries is under [Telemetry](telemetry.md#traces-of-dns-queries). On the command line:
 
     ```
     fw# set dns-filter upstream quad9 protocol dot address 9.9.9.9:853 tls-name dns.quad9.net

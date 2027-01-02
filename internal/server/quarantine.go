@@ -197,6 +197,9 @@ func (s *Server) infrastructure(c model.Config) []quarantine.Protected {
 	for _, p := range model.List(c.SignIn.Providers) {
 		add("Authentication server", p.Name, model.Str(p.Server))
 	}
+	for _, r := range model.List(c.RadiusServers) {
+		add("Authentication server", r.Name, r.Address)
+	}
 	if c.Telemetry != nil {
 		for _, l := range model.List(c.Telemetry.LogServers) {
 			add("Log server", l.Name, l.Host)

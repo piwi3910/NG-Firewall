@@ -90,7 +90,7 @@ threshold decides.
 
 === "Web interface"
 
-    **Protection › Quarantine**, part **Rules**: press **Add rule**. Drag the rules to change their order.
+    **Protection › Quarantine**, part **Rules**: press **Add quarantine rule**. Drag the rules to change their order.
 
     ![A rule for scans](images/gui/quarantine/quarantine+guest-scans.png)
 

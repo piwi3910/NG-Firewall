@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { type Config, client, take, useDraft, useEdit, useRights } from "../api";
 import type { Field, Item } from "../form";
+import { radiusServers } from "../objects";
 import type { components } from "../schema";
 import { live } from "../scope";
 import { Button, Cell, duration, Notice, Panel, Table, Tag } from "../ui";
@@ -29,6 +30,7 @@ const is = (role: string) => (i: Item) => i.type === "wifi" && i["wifi.role"] ==
 const ap = is("access-point");
 const own = (i: Item) => ap(i) && !i.parent;
 const wifi = (i: Item) => is("client")(i) || ap(i);
+const enterprise = (i: Item) => ap(i) && i["wifi.security"] === "accounts";
 const needsPassword = (i: Item) => wifi(i) && !["accounts", "open"].includes(String(i["wifi.security"] ?? ""));
 
 /** Keeps a value that is set but that the card cannot do, so that it stays in sight. */
@@ -83,6 +85,8 @@ export function wifiFields(cards: Card[], found: Found[], countries: { value: st
     },
     { key: "wifi.ssid", label: "SSID", help: texts.wifiSsid, show: wifi, options: (_, i) => (is("client")(i) ? found.map((n) => ({ value: n.ssid, label: `${n.ssid} (${n.band} GHz, ${n.signalDbm ?? "?"} dBm)` })) : []) },
     { key: "wifi.security", label: "Security", type: "choice", none: securities["wpa2-wpa3"], show: wifi, options: (_, i) => Object.entries(securities).filter(([v]) => v !== "wpa2-wpa3" && (v !== "accounts" || ap(i))).map(([value, label]) => ({ value, label })), help: texts.wifiSecurity },
+    { key: "wifi.radius", label: "RADIUS server", type: "choice", none: "Default of the firewall", show: enterprise, options: () => [{ value: "built-in", label: "Built-in" }, { value: "remote", label: "Remote" }], then: (v) => (v === "remote" ? {} : { "wifi.radiusServers": undefined }), help: texts.wifiRadius },
+    { key: "wifi.radiusServers", label: "Remote RADIUS servers", type: "list", only: true, any: "Default remote servers", show: (i) => enterprise(i) && i["wifi.radius"] === "remote", options: radiusServers, help: texts.wifiRadiusServers },
     { key: "password", label: "Passphrase", type: "password", show: needsPassword, help: texts.password },
     { key: "wifi.country", label: "Regulatory domain (country)", type: "choice", none: "Choose", show: (i) => wifi(i) && !i.parent, options: () => countries, help: texts.wifiCountry },
     {

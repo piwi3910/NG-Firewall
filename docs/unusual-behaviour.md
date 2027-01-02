@@ -65,7 +65,7 @@ clearest sign, a new country the weakest:
 
 === "Web interface"
 
-    **Protection › Quarantine**, part **Rules**: press **Add rule**, choose **scan** under **Triggers** and **Isolate** as **Action**.
+    **Protection › Quarantine**, part **Rules**: press **Add quarantine rule**, choose **scan** under **Triggers** and **Isolate** as **Action**.
 
     ![Quarantine after a scan](images/gui/unusual-behaviour/quarantine+scans.png)
 

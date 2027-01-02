@@ -91,7 +91,7 @@ name (encrypted client hello) get through. [DNS filtering](dns-filtering.md) hel
 
 ## Suggestions
 
-**Traffic and logs › Reports**, view **Recommendations**, or `show report suggestions month`, points out:
+**Protection › Security posture**, part **Traffic recommendations**, or `show report suggestions month`, points out:
 
 - policies that nothing uses, and policies that allow every service while only a few are used
 - traffic that is refused again and again because no policy matches
@@ -101,7 +101,7 @@ name (encrypted client hello) get through. [DNS filtering](dns-filtering.md) hel
 
 Where a rule helps, a button makes it. Nothing changes by itself.
 
-![Suggestions](images/gui/reports/reports.advice.png)
+![Recommendations from the traffic](images/gui/reports/security-check~traffic-recommendations.png)
 
 ## Get it by email
 
