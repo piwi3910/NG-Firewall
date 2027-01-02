@@ -153,6 +153,8 @@ if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	# As a unit, because an update sees mounts of its own, which end with it.
 	systemd-run --quiet --wait --collect --unit=kvguard-volumes /usr/lib/kvguard/kvguard-update volumes || true
 fi
+# A live update can bring BlueZ for the first time. Ours runs under a name of its own.
+if [ "$1" = configure ] && [ -n "$KVGUARD_LIVE" ]; then systemctl disable bluetooth.service || true; fi
 # A live update starts what changed again itself, once everything is there.
 if [ "$1" = configure ] && [ -d /run/systemd/system ] && [ -z "$KVGUARD_LIVE" ]; then
 	systemctl daemon-reload
