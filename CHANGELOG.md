@@ -4,6 +4,12 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.3.1](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.3.1), 2027-01-02
+
+The firewall has a new home on GitHub, azrtydxb/Kuvryn-Guard, and its docs moved along. Updates come from there. After a restart of the firewall, there is no false alarm any more that a virtual machine does not work. New UniFi OS Server machines download their installer only once.
+
+- Move links and updates to azrtydxb/Kuvryn-Guard ([#214](https://github.com/azrtydxb/Kuvryn-Guard/pull/214))
+
 ## [0.3.0](https://github.com/piwi3910/NG-Firewall/releases/tag/0.3.0), 2027-01-02
 
 The programs, services and folders of the firewall now have the name kvguard. This update needs a restart. The command ngfw and your API tokens go on working, and you can go back to the version before.
