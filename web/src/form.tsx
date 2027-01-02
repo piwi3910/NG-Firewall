@@ -629,12 +629,6 @@ export function Editor({ title, action = "Save to draft", fields, initial, store
               </div>
             )}
             {first >= 0 && <Lines grid={grid} fields={usual.slice(first).filter((f) => !f.at)}>{input}</Lines>}
-            {tabs.length > 0 && (
-              <>
-                <Choice label="Settings" value={tab!} options={tabs.map((t) => ({ value: t, label: t, count: shown.filter((f) => f.tab === t && !changed(f) && problemsOf(f).length).length || undefined }))} onChange={setTab} />
-                <div className="min-h-[23rem]"><Lines grid={grid} fields={shown.filter((f) => f.tab === tab)}>{input}</Lines></div>
-              </>
-            )}
             {more.length > 0 && (
               <details open={expanded || more.some((f) => problemsOf(f).length)} onToggle={(e) => setExpanded(e.currentTarget.open)}>
                 <summary className="cursor-pointer text-sm">
