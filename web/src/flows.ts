@@ -1,6 +1,6 @@
 import {
   Activity, Ban, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarRange, CircleCheck, Clock4, Cloud, Container, CornerDownRight, DatabaseBackup, FileBadge, FileKey, Filter, Fingerprint, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers2, Link2,
-  ListChecks, LockOpen, type LucideIcon, Map as MapIcon, Network, OctagonX, PanelsTopLeft, Radar, RotateCcw, Route, Satellite, Server, Share2, Shield, ShieldAlert, ShieldBan, ShieldCheck, Smartphone, Split, SquareTerminal, Store, Tag, Tags, TriangleAlert, UserCheck, Users, Waypoints, Wifi, Workflow, Wrench, Zap,
+  ListChecks, ListOrdered, LockOpen, type LucideIcon, Map as MapIcon, Network, OctagonX, PanelsTopLeft, Radar, RotateCcw, Route, Satellite, Server, Share2, Shield, ShieldAlert, ShieldBan, ShieldCheck, Smartphone, Split, SquareTerminal, Store, Tag, Tags, TriangleAlert, UserCheck, Users, Waypoints, Wifi, Workflow, Wrench, Zap,
 } from "lucide-react";
 import type { Config } from "./api";
 import type { components } from "./schema";
@@ -129,7 +129,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
   },
   {
     title: "What policies match and apply",
-    pages: ["/addresses", "/services", "/apps", "/time-ranges", "/shaping", "/web-filters"],
+    pages: ["/addresses", "/services", "/apps", "/time-ranges", "/web-filters"],
     draw: (c) => [
       {
         icon: Tags, name: "Match",
@@ -154,6 +154,23 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         ],
       },
     ],
+  },
+  {
+    title: "How traffic is shaped",
+    pages: ["/shaping"],
+    draw(c) {
+      const all = c.bandwidths ?? [];
+      const shaped = on(c.shaping);
+      return [
+        { icon: Shield, name: "Policies", to: "/policies", parts: [count("Traffic shaping", using(c, (p) => p.bandwidth), "/policies"), count("Zone defaults", on(c.standards).filter((s) => s.bandwidth).length, "/policies")] },
+        then("Apply"),
+        { icon: Gauge, name: "Shaping profiles", to: "/shaping", parts: [count("Bandwidth limit", all.filter((b) => b.downloadMbit || b.uploadMbit).length), count("Queue priority", all.filter((b) => b.priority).length)] },
+        then("Queue"),
+        { icon: ListOrdered, name: "Bufferbloat control (SQM)", to: "/shaping", value: shaped.length || "Off", off: shaped.length === 0 },
+        then("Send, receive", true),
+        { icon: Cable, name: "WAN interfaces", to: "/interfaces", parts: shaped.slice(0, 3).map((s) => ({ name: s.interface, value: `${s.downloadMbit}/${s.uploadMbit} Mbit/s` })) },
+      ];
+    },
   },
   {
     title: "How a rule set is evaluated",

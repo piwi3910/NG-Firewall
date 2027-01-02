@@ -8196,7 +8196,7 @@ export interface components {
             timeKeys?: components["schemas"]["TimeKey"][];
             /** @description Pass DHCP requests of an interface on to a server elsewhere */
             dhcpRelay?: components["schemas"]["DhcpRelay"][];
-            /** @description Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full */
+            /** @description Bufferbloat control (SQM) per WAN interface. Shapes it with CAKE slightly below the speed of the line, so that latency stays low while the line is full. Limits for some of the traffic are bandwidths, which policies use */
             shaping?: components["schemas"]["Shaping"][];
             /** @description How much of the lines traffic gets, and what goes first when a line is full. Policies choose one of these */
             bandwidths?: components["schemas"]["Bandwidth"][];
@@ -11801,15 +11801,15 @@ export interface components {
         };
         Shaping: {
             uuid?: components["schemas"]["Uuid"];
-            /** @description Interface of the internet connection */
+            /** @description WAN interface to shape. With PPPoE, the PPPoE interface and not its port */
             interface: string;
             /**
-             * @description Speed to receive with, in Mbit/s. Use 90 to 95 percent of what the line reaches
+             * @description Shaped receive rate in Mbit/s. Use 90 to 95 percent of what test speed measures without it
              * @default 0
              */
             downloadMbit: number;
             /**
-             * @description Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches
+             * @description Shaped send rate in Mbit/s. Use 90 to 95 percent of what test speed measures without it
              * @default 0
              */
             uploadMbit: number;
@@ -12656,7 +12656,7 @@ export interface components {
             server: string;
             /** @description Nobody asked for it */
             scheduled: boolean;
-            /** @description Traffic shaping was on, so the result is not higher than its limits */
+            /** @description Bufferbloat control (SQM) was on, so the result is not higher than its rates */
             shaped: boolean;
             /** @description Others used much of the line at the same time */
             busy: boolean;

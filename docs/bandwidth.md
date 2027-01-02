@@ -7,8 +7,8 @@ says how fast traffic may be and what goes first, and **policies** say which tra
 everything a policy can look at can have one: addresses, zones, devices, users, services, apps,
 priority marks and times. A bandwidth that no policy uses does nothing.
 
-Only the speed of an internet connection belongs to the line itself. It is on the page
-[Speedtest](home-network.md#calls-and-games-on-a-busy-line), and priorities need it.
+Only [bufferbloat control (SQM)](#bufferbloat-control-sqm) belongs to a WAN interface and not to a policy. It is on
+the same page, **Policies and objects › Traffic shaping**, and priorities need it.
 
 ## Limit a download program by its mark
 
@@ -17,8 +17,8 @@ download program on the NAS marks with `cs1`, and lets everything else go first:
 
 === "Web interface"
 
-    1. **Traffic and logs › Speedtest**, part **Bufferbloat control (SQM)**: **Add connection** and enter both speeds.
-    2. **Policies and objects › Traffic shaping**: **Add bandwidth**.
+    1. **Policies and objects › Traffic shaping**, part **Bufferbloat control (SQM)**: **Add SQM interface** and enter both rates.
+    2. On the same page: **Add bandwidth**.
     3. **Policies and objects › Policies**: **Add policy** with the action **Continue**.
     4. Below **Add**, choose **Traffic shaping** and **Match DSCP**.
     5. **Save to draft** puts it above the policies that allow or deny. Then **Review and commit**.
@@ -44,6 +44,40 @@ too. The first matching policy with a bandwidth counts.
 Put it above the policy that allows the traffic, or it is never reached. The web interface does that
 by itself. On the command line a new policy comes last, so move it, such as with
 `move policy marked-downloads before inside-to-internet`.
+
+## Bufferbloat control (SQM)
+
+When a line is full, packets wait in the modem or at the provider, often for hundreds of milliseconds. That is
+bufferbloat, and calls and games suffer from it. Smart queue management (SQM) shapes the WAN interface slightly below the
+speed of the line, so that the queue is in the firewall, which keeps it short.
+
+=== "Web interface"
+
+    1. **Traffic and logs › Speedtest**: **Test now** measures the line. **Apply 95% of measured speed** then puts the
+       result in the draft.
+    2. To enter the rates yourself: **Policies and objects › Traffic shaping**, part **Bufferbloat control (SQM)**,
+       **Add SQM interface**.
+
+    ![SQM on a WAN interface](images/gui/bandwidth/shaping+eth0.png)
+
+    The same settings are in the dialog of the interface, **Network › Interfaces**.
+
+    ![SQM in the dialog of the interface](images/gui/bandwidth/interfaces=eth0.png)
+
+=== "Command line"
+
+    ```
+    fw# set shaping eth0 download-mbit 900 upload-mbit 450
+    ```
+
+- **Rates**: 90 to 95 percent of what the speed test measures without SQM. Higher ones have no effect, lower ones waste
+  bandwidth. Test again afterwards: the latency under load should stay close to the idle latency.
+- **Queue**: CAKE in both directions. It separates flows like fq_codel, shares the line between the hosts behind NAT, and has
+  four classes of priority by DSCP (diffserv4).
+- **Interface**: the one with the address of the internet connection. With PPPoE, that is the PPPoE interface.
+- **Overhead**: `overhead` is what the line adds to each packet in bytes. The default of 44 is safe for all common lines.
+- **Fast path**: all traffic of the physical port goes through the processor, also that of other VLANs on it. A line of
+  1 Gbit/s or more needs one that can keep up.
 
 ## More examples
 
@@ -111,7 +145,7 @@ bandwidth of a policy both counted, and now the first policy does.
   addresses with IPv6, and each counts. To add them up, give the device a bandwidth of its own.
 - **Priority** counts while a shaped connection is full, in both directions: `low` for downloads,
   `high` for video, `highest` for calls. Without one, the marks in the packets decide. It needs
-  the speed of the [internet connection](home-network.md#calls-and-games-on-a-busy-line).
+  [bufferbloat control](#bufferbloat-control-sqm) on the WAN interface.
 - **DSCP values** are read from the first packet of a connection. To write marks, use a [tag](tags.md) with `dscp`.
 - **Limits drop** what is too fast, which makes programs slow down. Some dropped packets are normal.
   Nothing reserves a minimum speed.

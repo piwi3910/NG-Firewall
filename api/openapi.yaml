@@ -7429,7 +7429,7 @@ components:
           x-cli-name: shaping
           x-cli-key: interface
           x-ref: [interfaces]
-          description: Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full
+          description: 'Bufferbloat control (SQM) per WAN interface. Shapes it with CAKE slightly below the speed of the line, so that latency stays low while the line is full. Limits for some of the traffic are bandwidths, which policies use'
           items: { $ref: '#/components/schemas/Shaping' }
         bandwidths:
           type: array
@@ -11103,9 +11103,9 @@ components:
       required: [interface, downloadMbit, uploadMbit]
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
-        interface: { type: string, x-ref: [interfaces], description: Interface of the internet connection }
-        downloadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: download-mbit, description: 'Speed to receive with, in Mbit/s. Use 90 to 95 percent of what the line reaches' }
-        uploadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: upload-mbit, description: 'Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches' }
+        interface: { type: string, x-ref: [interfaces], description: 'WAN interface to shape. With PPPoE, the PPPoE interface and not its port' }
+        downloadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: download-mbit, description: 'Shaped receive rate in Mbit/s. Use 90 to 95 percent of what test speed measures without it' }
+        uploadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: upload-mbit, description: 'Shaped send rate in Mbit/s. Use 90 to 95 percent of what test speed measures without it' }
         overhead: { type: integer, minimum: -64, maximum: 256, description: Bytes the line adds to each packet. The default of 44 is safe for all common lines }
         disabled: { type: boolean, description: Turn off without deleting }
     Bandwidth:
@@ -11826,7 +11826,7 @@ components:
         megabytes: { type: integer, description: Traffic that the test caused }
         server: { type: string }
         scheduled: { type: boolean, description: Nobody asked for it }
-        shaped: { type: boolean, description: 'Traffic shaping was on, so the result is not higher than its limits' }
+        shaped: { type: boolean, description: 'Bufferbloat control (SQM) was on, so the result is not higher than its rates' }
         busy: { type: boolean, description: Others used much of the line at the same time }
         error: { type: string, description: Why it was not completed }
     SpeedTestProgress:
