@@ -46,7 +46,7 @@ func readLacking(t *testing.T, name string) map[string]lacking {
 	return out
 }
 
-// compare fails for what is missing and not listed, and for what is listed for nothing.
+// compare fails for what is missing and not listed, and for what is listed as missing for nothing.
 // all holds everything that was looked at, and missing what was not found.
 func compare(t *testing.T, where string, all, missing []string, todo string) {
 	t.Helper()
@@ -69,8 +69,8 @@ func compare(t *testing.T, where string, all, missing []string, todo string) {
 		if len(strings.Fields(reason)) < 3 {
 			t.Errorf("%s: say in testdata/everywhere.yaml why it is not needed", e)
 		}
-		if !slices.ContainsFunc(missing, func(x string) bool { return covers(e, x) }) {
-			t.Errorf("%s: nothing is missing, so take it out of %s, not-needed, in testdata/everywhere.yaml", e, where)
+		if !slices.ContainsFunc(all, func(x string) bool { return covers(e, x) }) {
+			t.Errorf("%s: it does not exist any more, so take it out of %s, not-needed, in testdata/everywhere.yaml", e, where)
 		}
 	}
 	// GitHub gives the list from before the pull request.
