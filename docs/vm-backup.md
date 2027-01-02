@@ -8,6 +8,8 @@ firewall but no data.
 Without a destination, Velero does not run and uses nothing. With one it takes about 165 MB of memory, and more while
 a backup runs. It needs a firewall with 2 GB of memory or more, like all [modules](modules.md).
 
+Disks on a [storage profile](storage.md) are not included. Use the snapshots of the storage system for those.
+
 ## Set it up
 
 === "Web interface"

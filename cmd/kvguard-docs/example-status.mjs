@@ -172,6 +172,16 @@ export const status = {
     { name: "debian", address: "192.168.60.2", hardwareAddress: "52:54:0a:31:7c:02", state: "running", screen: true, memoryBytes: 2.2e9, cpuPercent: 3.4, diskBytes: 1.9e9 },
     { name: "desk", address: "192.168.60.3", hardwareAddress: "52:54:0a:31:7c:03", state: "starting", message: "Fetching the installer: 41 %", screen: false },
   ],
+  "/status/storage": () => [
+    {
+      name: "nas", type: "nfs", state: "running", sizeBytes: 15.9e12, freeBytes: 9.2e12, disks: [
+        { id: "a1", workload: "gonzo", path: "/downloads", place: "kuvryn-guard/gonzo/downloads", machine: false, inUse: true, ready: true },
+        { id: "a2", workload: "debian", path: "data", place: "kuvryn-guard/debian/data", machine: true, inUse: true, ready: true },
+        { id: "a3", workload: "films", path: "/media", place: "kuvryn-guard/films/media", machine: false, inUse: false, ready: false },
+      ],
+    },
+    { name: "san", type: "iscsi", state: "fault", message: "192.168.1.20 does not answer", initiator: "iqn.2026-12.io.github.azrtydxb:kvguard-0242ac120002", disks: [] },
+  ],
   "/status/host-devices": () => {
     const all = { connected: true, shared: false, forContainers: true, forVirtualMachines: true, usedBy: [], files: [] };
     return [

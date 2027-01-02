@@ -1,0 +1,26 @@
+[Unit]
+Description=Disks on storage systems by Kuvryn Guard
+After=network.target kvguard-rules.service iscsid.service iscsid.socket
+# It stops after everything that can use its disks.
+Before=kvguard-platform.service kvguard-containers.service
+ConditionPathExists=/etc/kvguard/generated/storage.json
+StartLimitIntervalSec=0
+
+# It mounts for the whole system, so it has no file systems of its own. That leaves
+# little of what confines other services.
+[Service]
+Type=notify
+ExecStart=/usr/lib/kvguard/kvguard-storage
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=2
+# Disks stay mounted while this starts again, and it has to find them there.
+RuntimeDirectory=kvguard-storage
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+TimeoutStopSec=90
+KillMode=mixed
+NoNewPrivileges=yes
+RestrictRealtime=yes
+LockPersonality=yes
+OOMScoreAdjust=-100

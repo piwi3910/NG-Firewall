@@ -451,9 +451,9 @@ func (c *CLI) signIn(ctx context.Context, ws []string) error {
 }
 
 func (c *CLI) test(ctx context.Context, ws []string) error {
-	what, err := conf.Pick(arg(ws, 0), []string{"policy", "alert", "backup", "speed", "radius", "website", "report"})
+	what, err := conf.Pick(arg(ws, 0), []string{"policy", "alert", "backup", "speed", "radius", "website", "report", "storage-profile"})
 	if err != nil {
-		return errors.New("use: test policy|alert|backup|speed|radius|website|report ...")
+		return errors.New("use: test policy|alert|backup|speed|radius|website|report|storage-profile ...")
 	}
 	if what == "alert" {
 		if len(ws) != 2 {
@@ -468,6 +468,9 @@ func (c *CLI) test(ctx context.Context, ws []string) error {
 	}
 	if what == "website" {
 		return c.testWebsite(ctx, arg(ws, 1))
+	}
+	if what == "storage-profile" {
+		return c.testStorage(ctx, arg(ws, 1))
 	}
 	if what == "report" {
 		return c.testReport(ctx)

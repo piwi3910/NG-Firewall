@@ -155,6 +155,8 @@ type Server struct {
 	Helm string
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
+	// Storage has the disks that are on a NAS.
+	Storage StorageProfiles
 	// Workloads backs up containers and virtual machines.
 	Workloads *platform.Backups
 	// Updates brings new versions of the software.

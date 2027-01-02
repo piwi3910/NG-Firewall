@@ -145,8 +145,8 @@ var requestCommands = []command{
 }
 
 func (c *CLI) clear(ctx context.Context, ws []string) error {
-	const use = "use: clear connections, clear decryption, clear ssh-session <session>, clear ssh-host-key <server>, clear guest <hardware address>, clear visitor <user>, clear dns-find <device> [domain], or clear container-data <name>"
-	what, err := conf.Pick(arg(ws, 0), []string{"connections", "decryption", "ssh-session", "ssh-host-key", "container-data", "guest", "dns-find", "visitor"})
+	const use = "use: clear connections, clear decryption, clear ssh-session <session>, clear ssh-host-key <server>, clear guest <hardware address>, clear visitor <user>, clear dns-find <device> [domain], clear container-data <name>, or clear storage-disk <profile> <id>"
+	what, err := conf.Pick(arg(ws, 0), []string{"connections", "decryption", "ssh-session", "ssh-host-key", "container-data", "guest", "dns-find", "visitor", "storage-disk"})
 	if err != nil {
 		return errors.New(use)
 	}
@@ -162,7 +162,11 @@ func (c *CLI) clear(ctx context.Context, ws []string) error {
 		r, err := c.Client.DeleteDnsFind(ctx, &api.DeleteDnsFindParams{Device: ws[1], Domain: &ws[2]})
 		return read(r, err, nil)
 	}
-	if len(ws) != 2 {
+	if what == "storage-disk" && len(ws) == 3 {
+		r, err := c.Client.DeleteStorageDisk(ctx, ws[1], ws[2])
+		return read(r, err, nil)
+	}
+	if len(ws) != 2 || what == "storage-disk" {
 		return errors.New(use)
 	}
 	if what == "dns-find" {
@@ -213,6 +217,7 @@ var clearCommands = []command{
 	leaf("connections", "End all tracked connections"),
 	leaf("decryption", "Try again to decrypt what refused it"),
 	{word: "container-data", help: "Delete orphaned data of a container or virtual machine for good", args: dataArg},
+	{word: "storage-disk", help: "Delete an orphaned disk on a storage profile for good, with its data on the storage system", args: orphanedDisks},
 	{word: "dns-find", help: "Forget a device with suspicious DNS questions, and answer its domain again", args: dnsFinds},
 	{word: "ssh-session", help: "End a session of the SSH bastion", args: bastionOptions(func(s api.BastionStatus) []Option {
 		var out []Option

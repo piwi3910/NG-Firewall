@@ -1,6 +1,6 @@
 import {
   Activity, Ban, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarRange, CircleCheck, Clock4, Cloud, Container, CornerDownRight, DatabaseBackup, FileBadge, FileKey, Filter, Fingerprint, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers2, Link2,
-  ListChecks, ListOrdered, LockOpen, type LucideIcon, Map as MapIcon, Network, OctagonX, PanelsTopLeft, Radar, RotateCcw, Route, Satellite, Server, Share2, Shield, ShieldAlert, ShieldBan, ShieldCheck, Smartphone, Split, SquareTerminal, Store, Tag, Tags, TriangleAlert, UserCheck, Users, Waypoints, Wifi, Workflow, Wrench, Zap,
+  HardDrive, ListChecks, ListOrdered, LockOpen, type LucideIcon, Map as MapIcon, Network, OctagonX, PanelsTopLeft, Radar, RotateCcw, Route, Satellite, Server, Share2, Shield, ShieldAlert, ShieldBan, ShieldCheck, Smartphone, Split, SquareTerminal, Store, Tag, Tags, TriangleAlert, UserCheck, Users, Waypoints, Wifi, Workflow, Wrench, Zap,
 } from "lucide-react";
 import type { Config } from "./api";
 import type { components } from "./schema";
@@ -31,6 +31,7 @@ export type Live = Partial<{
   sdwan: Schemas["SdwanStatus"];
   time: Schemas["TimeStatus"];
   vpn: Schemas["VpnStatus"][];
+  storage: Schemas["StorageStatus"][];
   workloads: Schemas["WorkloadBackupStatus"];
 }>;
 
@@ -709,6 +710,23 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         { icon: Network, name: "Shared addresses", to: "/cluster", parts: [{ name: "Interfaces", to: "/interfaces", value: on(c.interfaces).length }, { name: "Connections" }] },
         then("Failover", true),
         member(b, "Second member"),
+      ];
+    },
+  },
+  {
+    title: "How disks get to a storage system",
+    pages: ["/storage"],
+    needs: ["storage"],
+    draw(c, live) {
+      const s = live.storage?.filter((x) => x.state !== "off");
+      const disks = live.storage?.flatMap((x) => x.disks);
+      const used = disks?.filter((d) => d.inUse);
+      return [
+        { icon: Container, name: "Workloads", parts: [count("Virtual machines", on(c.virtualMachines).length, "/virtual-machines"), count("Containers", on(c.containers).length, "/containers")] },
+        then("Mount"),
+        { icon: HardDrive, name: "Disks", ...working(used?.filter((d) => d.ready).length, used?.length ?? 0) },
+        then("NFS, SMB, iSCSI, NVMe/TCP", true),
+        { icon: Server, name: "Storage profiles", to: "/storage", ...working(s?.filter((x) => x.state === "running").length, s?.length ?? on(c.storageProfiles).length) },
       ];
     },
   },

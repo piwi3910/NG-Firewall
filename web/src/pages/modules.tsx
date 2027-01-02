@@ -14,6 +14,7 @@ import { containerDevices } from "./hostdevices";
 import { ofInterface } from "../networks";
 import { fixedObjects, ports } from "../objects";
 import { live as onFirewall } from "../scope";
+import { disksField } from "../storage";
 import { texts } from "../texts/modules";
 
 // Where each is turned on.
@@ -158,6 +159,7 @@ export function Containers() {
         { key: "hostPart", label: "IPv6 interface ID", placeholder: "::10", help: texts.hostPart },
         environment,
         { key: "volumes", label: "Persistent volumes", type: "list", placeholder: "/data", help: texts.volumes },
+        disksField,
         { key: "arguments", label: "Command arguments", type: "list", help: texts.arguments },
         { key: "user", label: "User ID (UID)", type: "number", placeholder: "What the image says", help: texts.user },
         { key: "waitFor", label: "Depends on", placeholder: "192.168.50.11:5432", help: texts.waitFor },
@@ -177,6 +179,7 @@ export function Containers() {
             { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Unlimited", help: texts.memoryMb },
             { key: "user", label: "User ID (UID)", type: "number", placeholder: "As the image says", help: texts.user },
             { key: "volumes", label: "Persistent volumes", type: "list", placeholder: "/data/db", help: texts.volumes },
+            disksField,
             { key: "arguments", label: "Command arguments", type: "list", help: texts.arguments },
             { key: "once", label: "Init container", type: "check", help: texts.once },
             ...rare,
