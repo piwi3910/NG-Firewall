@@ -197,6 +197,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   tags: (i) => (i.number ? `tag-${some(i.number)}` : ""),
   tagging: (i) => (i.tag ? join(["tag", few(i.sources) || i.from, few(i.services) || few(i.destinations) || few(i.dscp), "as", i.tag]) : ""),
   serverPools: (i, c) => {
+    if (i.container || i.service) return word(some(i.container) || some(i.service).split("/").at(-1)!);
     const s = ((i.servers as Item[] | undefined) ?? []).filter((x) => x.address);
     if (!s.length) return "";
     return join([server(s[0]!.address, c), ![80, 443].includes(Number(s[0]!.port)) && s[0]!.port, s.length > 1 && "pool"]);

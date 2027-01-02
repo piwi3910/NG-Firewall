@@ -49,3 +49,15 @@ Limits: a device is known by its hardware address, which can be faked, so this
 keeps honest guests in order and is no lock. Names can be looked up before
 signing in. The buttons of the page are in English. Guests who get their address
 from another router than this firewall cannot use it.
+
+## Text, and withdrawing a voucher
+
+`welcome` is a few words below the title of the page. A voucher can be withdrawn, which also ends the access of its devices:
+
+```
+fw# set guest-access welcome "Ask at the desk for a voucher."
+fw# commit
+fw# exit
+fw> show vouchers
+fw> voucher delete ABCD-EFGH
+```

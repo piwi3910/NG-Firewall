@@ -38,7 +38,7 @@ export const people = making((c) => [...c.users, ...c.groups].map((x) => ({ valu
 export const users = making((c) => c.users.map((x) => ({ value: x.name })), "users");
 export const devices = making((c) => (c.devices ?? []).map((x) => ({ value: x.name })), "devices");
 export const monitors = making((c) => (c.monitors ?? []).map((x) => ({ value: x.name })), "monitors");
-export const certificates = making((c) => (c.certificates ?? []).map((x) => ({ value: x.name })), "certificates");
+export const certificates = making((c) => (c.certificates ?? []).map((x) => ({ value: x.name, note: x.domains.slice(0, 2).join(", ") || undefined })), "certificates");
 /** RADIUS servers elsewhere. */
 export const radiusServers = making((c) => (c.radiusServers ?? []).map((x) => ({ value: x.name, label: `${x.address}  ${x.name}` })), "radiusServers");
 /** Objects that programs, policies and monitors fill. */

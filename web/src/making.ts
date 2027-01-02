@@ -25,6 +25,7 @@ export const nouns = {
   dnsAccounts: "DNS account",
   serverPools: "load balancer",
   reverseProxies: "reverse proxy",
+  kubernetesClusters: "Kubernetes cluster",
   timeRanges: "time range",
   webFilters: "web filter",
   ruleSets: "rule set",

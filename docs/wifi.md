@@ -154,3 +154,12 @@ a zone of its own.
   such as those from Intel, often refuse 5 GHz. The list **Radios** shows it for yours.
 - A card that is built in after the installation may miss its firmware, which updates do
   not bring. The page then says so.
+
+## Isolation and bridges
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `isolate` | Clients of this network cannot reach each other, for example for guests |
+| `four-address` | Lets a client interface be a member of a bridge. The other access point must have 4-address mode or WDS too, which most do not |

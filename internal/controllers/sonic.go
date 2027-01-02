@@ -100,6 +100,7 @@ type sonicPort struct {
 	Name   string `json:"name"`
 	Config struct {
 		Description string `json:"description"`
+		Enabled     *bool  `json:"enabled"`
 	} `json:"config"`
 	State struct {
 		Oper string `json:"oper-status"`
@@ -238,7 +239,7 @@ func (s *sonic) Facts(ctx context.Context) (Facts, error) {
 	}
 	for _, p := range ports {
 		v, _ := p.switched()
-		x := Port{ID: p.Name, Name: p.Config.Description, Up: p.State.Oper == "UP", Uplink: v.VLAN.Config.Trunk.any()}
+		x := Port{ID: p.Name, Name: p.Config.Description, Up: p.State.Oper == "UP", Uplink: v.VLAN.Config.Trunk.any(), CanSwitch: true, Enabled: p.Config.Enabled == nil || *p.Config.Enabled}
 		if v.VLAN.Config.Access > 1 {
 			x.VLAN = v.VLAN.Config.Access
 		}
@@ -406,3 +407,10 @@ func (s *sonic) SetPort(ctx context.Context, f Facts, _, port string, vlan int) 
 func (s *sonic) SetWifi(context.Context, Facts, string, int) error { return ErrUnsupported }
 
 func (s *sonic) Block(context.Context, string, bool) error { return ErrUnsupported }
+
+func (s *sonic) Switch(ctx context.Context, _ Facts, i Interface, on bool) error {
+	return s.patch(ctx, sonicInterfaces+"/interface="+url.PathEscape(i.Port)+"/config", map[string]any{"openconfig-interfaces:config": map[string]any{"enabled": on}})
+}
+
+// Restart is not in the documented API of SONiC.
+func (s *sonic) Restart(context.Context, Equipment) error { return ErrUnsupported }

@@ -34,6 +34,18 @@ func TestReverseProxyIsItsSettings(t *testing.T) {
 	if len(List(a.PublishedServices)) == 0 {
 		t.Fatal("nothing is published")
 	}
+	for i := range *b.PublishedServices {
+		if s := &(*b.PublishedServices)[i]; Str(s.ReverseProxy) != "shop" {
+			t.Errorf("%s does not say where its settings are", s.Name)
+		} else {
+			s.ReverseProxy = nil
+		}
+	}
+	for _, p := range b.Policies {
+		if p.SendTo != nil {
+			p.SendTo.ReverseProxy = nil
+		}
+	}
 	if x, y := asJSON(t, a.PublishedServices), asJSON(t, b.PublishedServices); x != y {
 		t.Errorf("directly:\n%s\nwith a reverse proxy:\n%s", x, y)
 	}

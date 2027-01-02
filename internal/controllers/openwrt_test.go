@@ -25,6 +25,8 @@ type wrtFake struct {
 	// state says what waits for apply and then for confirm.
 	changed, waiting bool
 	lldpd, denies    bool
+	reboots          int
+	started          []string
 }
 
 const wrtMacs = "port no\tmac addr\t\tis local?\tageing timer\n  1\t02:00:00:00:00:01\tno\t\t   0.10\n  1\t02:aa:00:00:00:10\tyes\t\t   0.00\n  3\t02:bb:00:00:00:01\tno\t\t   4.00\n  4\t02:bb:00:00:00:02\tno\t\t   4.00\n"
@@ -74,6 +76,27 @@ func (o *wrtFake) call(object, method string, in map[string]any) (code int, out 
 			return 0, map[string]any{"code": 0, "stdout": "br-lan\n bridge id\t\t8000.02aa00000010\n\nlan1 (1)\n port id\t\t8001\n\nlan2 (4)\n port id\t\t8004\n\nphy0-ap0 (3)\n"}
 		}
 		return 0, map[string]any{"code": 0, "stdout": wrtMacs}
+	case "network.interface dump":
+		var all []any
+		for _, s := range o.files["network"] {
+			if s.kind() == "interface" && !s.on("disabled") {
+				x := map[string]any{"interface": s.name(), "up": !s.off("auto") || slices.Contains(o.started, s.name())}
+				if s.name() == "lan" {
+					x["ipv4-address"] = []any{map[string]any{"address": "127.0.0.1", "mask": 24}}
+				}
+				all = append(all, x)
+			}
+		}
+		return 0, map[string]any{"interface": all}
+	case "network.interface up":
+		o.started = append(o.started, text("interface"))
+		return 0, nil
+	case "system reboot":
+		if o.denies {
+			return 6, nil
+		}
+		o.reboots++
+		return 0, nil
 	case "rc list":
 		return 0, map[string]any{"lldpd": map[string]any{"enabled": o.lldpd, "running": o.lldpd}}
 	case "rc init":
