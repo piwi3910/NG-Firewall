@@ -667,6 +667,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDnsFilter(ctx)
 	case "decryption":
 		return c.showDecryption(ctx)
+	case "tenant-restrictions":
+		return c.showTenants(ctx)
 	case "web-firewall":
 		return c.showWebFirewall(ctx)
 	case "services":

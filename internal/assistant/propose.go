@@ -232,6 +232,8 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			add("Networks are translated in another way, so their devices can be reached at other addresses.")
 		case "webFilters":
 			add("Policies allow other websites, where they use %s.", name)
+		case "tenantRestrictions":
+			add("People can sign in to cloud services with other accounts than before, where policies or the proxy use %s.", name)
 		case "timeRanges":
 			add("Policies hold at other times, where they use %s.", name)
 		case "addresses":

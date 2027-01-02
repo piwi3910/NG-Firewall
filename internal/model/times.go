@@ -305,7 +305,8 @@ func (v *checker) calendar(p api.TimePeriod, where func(string) []string) {
 }
 
 // UserPolicies lists the policies whose traffic depends on who sends it, also
-// those that leave the decision to others.
+// those that leave the decision to others. Who is left out from tenant
+// restrictions is among them, each as a policy of its own.
 func UserPolicies(c Config) []api.Policy {
 	var out []api.Policy
 	add := func(name string, users *[]string) {
@@ -324,6 +325,9 @@ func UserPolicies(c Config) []api.Policy {
 	}
 	for _, r := range c.DestinationNat {
 		add(r.Name, r.Users)
+	}
+	for _, b := range Bypasses(c) {
+		add(b.Name, b.Users)
 	}
 	return out
 }

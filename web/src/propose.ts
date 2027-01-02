@@ -259,6 +259,11 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   "aiGateway.toolServers": (i, c) => server(i.address, c),
   apps: (i) => few(i.domains, (v) => word(v.replace(/^\*\./, ""))),
   webFilters: (i) => (i.onlyAllowed ? join(["only", few(i.allow) || "allowed"]) : list(i.categories).length || list(i.block).length ? join(["no", few([...list(i.categories), ...list(i.block)])]) : ""),
+  tenantRestrictions: (i) => {
+    const services = Array.isArray(i.services) ? (i.services as Item[]) : [];
+    const domain = services.flatMap((s) => list(s.tenants)).find((t) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(t));
+    return domain ? join([word(domain.split(".").at(-2)!), "accounts"]) : services.length ? join([few(services.map((s) => s.service)), "accounts"]) : "";
+  },
   "webFirewall.profiles": (i) => join([few(i.apps), i.level && `level-${some(i.level)}`]),
   containers: (i) => word(some(i.image).split("@")[0]!.split("/").at(-1)!.split(":")[0]),
   virtualMachines: (i) => word(some(i.image || i.installer).split(/[?#]/)[0]!.split("/").at(-1)!.replace(/\.[a-z0-9]{2,5}$/i, "")).split("-").slice(0, 2).join("-"),

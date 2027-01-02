@@ -36,6 +36,7 @@ export const reverseProxies = making((c) => (c.reverseProxies ?? []).map((p) => 
 export const profiles = making((c) => (c.webFirewall?.profiles ?? []).map((p) => ({ value: p.name })), "webFirewall.profiles");
 export const timeRanges = making((c) => (c.timeRanges ?? []).map((t) => ({ value: t.name })), "timeRanges");
 export const webFilters = making((c) => (c.webFilters ?? []).map((f) => ({ value: f.name })), "webFilters");
+export const tenantRestrictions = making((c) => (c.tenantRestrictions ?? []).map((t) => ({ value: t.name })), "tenantRestrictions");
 export const ruleSets = making((c) => (c.ruleSets ?? []).map((t) => ({ value: t.name })), "ruleSets");
 
 export const bandwidths = making((c) => (c.bandwidths ?? []).map((b) => ({ value: b.name })), "bandwidths");
@@ -311,13 +312,12 @@ const parts: Part[] = [
     links: () => [{ label: "Open AI gateway", to: "/ai" }],
   },
   {
-    key: "companyAccounts",
+    key: "tenantRestriction",
     title: "Tenant restrictions",
     about: texts.tenantRestrictions,
     fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
-    start: { companyAccounts: true },
-    fields: [{ key: "companyAccounts", label: "Enforce tenant restrictions", help: texts.companyAccounts, type: "check" }],
-    links: () => [{ label: "Open tenant restrictions", to: "/company-accounts" }],
+    fields: [{ key: "tenantRestriction", label: "Tenant restriction", help: texts.tenantRestriction, type: "choice", none: "None", options: tenantRestrictions }],
+    links: (i) => [i.tenantRestriction ? { label: `Open ${String(i.tenantRestriction)}`, to: openAt("/company-accounts", "tenantRestrictions", i.tenantRestriction) } : { label: "Open tenant restrictions", to: "/company-accounts" }],
   },
   {
     key: "bandwidth",
@@ -425,7 +425,7 @@ const without = (i: Item, drop: (key: string) => boolean) => Object.fromEntries(
 /** What an action has no use for. A refused connection goes nowhere, and a rule set has its own policies. */
 function fitting(i: Item): Item {
   if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
-  const no = refuses(i) ? ["sendTo.address", "sendTo.pool", "reverseProxy", "webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "companyAccounts", "bandwidth", "wayOut", "sender", "guard", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "companyAccounts", "setTag", "addSourceTo"] : [];
+  const no = refuses(i) ? ["sendTo.address", "sendTo.pool", "reverseProxy", "webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "tenantRestriction", "bandwidth", "wayOut", "sender", "guard", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "tenantRestriction", "setTag", "addSourceTo"] : [];
   const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
   // Only for a pool does the firewall answer itself.
   const forwarded = !pooled(i) && !!i["sendTo.address"];

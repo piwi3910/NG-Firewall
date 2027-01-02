@@ -87,7 +87,7 @@ const pages: Record<string, Page> = {
     label: "Tenant restrictions",
     // The service refuses private accounts, so the log only has the connections to it.
     ask: (c) => {
-      const used = c.policies.filter((p) => p.companyAccounts).map((p) => p.name);
+      const used = c.policies.filter((p) => p.tenantRestriction).map((p) => p.name);
       return used.length ? connections(c, `policy:${used.join(",")}`) : undefined;
     },
     hint: logs,

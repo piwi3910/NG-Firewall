@@ -5863,6 +5863,96 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
     assert "dport 4000" not in sh("nft list ruleset", "fw").stdout
 
 
+def t_tenant_restrictions():
+    "each cloud service has its own switch, tenants and bypass, also for what comes through the proxy"
+    d, seven = tempfile.mkdtemp(dir=tmp), "198.51.100.7"
+    os.chmod(tmp, 0o755); os.chmod(d, 0o755)
+    ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
+    sh(f"openssl req -x509 {ec} -days 2 -subj /CN=real -addext keyUsage=critical,keyCertSign,cRLSign -keyout {d}/ca.key -out {d}/real.pem")
+    sh(f"openssl req {ec} -subj /CN=site -keyout {d}/site.key -out {d}/site.csr")
+    open(d + "/ext", "w").write("subjectAltName=DNS:www.google.com,DNS:app.slack.com,DNS:github.com\nauthorityKeyIdentifier=keyid\nsubjectKeyIdentifier=hash")
+    sh(f"openssl x509 -req -in {d}/site.csr -CA {d}/real.pem -CAkey {d}/ca.key -CAcreateserial -days 2 -extfile {d}/ext -out {d}/site.pem")
+    code = f"""
+import http.server, ssl
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        b = "|".join(v for k, v in self.headers.items() if k.lower() in ("x-googapps-allowed-domains", "x-slack-allowed-workspaces", "sec-github-allowed-enterprise")).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+s = http.server.ThreadingHTTPServer(("", 443), H)
+c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain("{d}/site.pem", "{d}/site.key")
+s.socket = c.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
+s.serve_forever()
+"""
+    running = [spawn([sys.executable, "-c", code], "wan", "tenants")]
+    wait(lambda: reaches("fw", seven, 443), "the services", 30)
+    def ask(host, proxy=""):
+        "What the service is told, or closed when the firewall leaves the connection alone."
+        for trust in ("ours", "real"):
+            r = sh(f"curl -s -m 10 {proxy} --cacert {d}/{trust}.pem --resolve {host}:443:{seven} --connect-to {host}:443:{seven}:443 https://{host}/", "lan", check=False)
+            if r.returncode == 0: return r.stdout if trust == "ours" else "closed" + r.stdout
+        return f"curl {r.returncode}"
+    service = lambda c, name: next(s for s in c["tenantRestrictions"][0]["services"] if s["service"] == name)
+    gen = f"{tmp}/root/etc/kvguard/generated"
+    def change(f):
+        commit(f)
+        decrypt.send_signal(signal.SIGHUP)
+        time.sleep(1)
+    def f(c):
+        c["decryption"] = {"enabled": True}
+        c["addresses"] += [{"name": "tr-laptop", "type": "static", "values": ["192.168.1.10"]}]
+        c["users"] = (c.get("users") or []) + [{"name": "tr-ann"}]
+        c["devices"] = (c.get("devices") or []) + [{"name": "tr-device", "macs": [mac], "user": "tr-ann"}]
+        c["tenantRestrictions"] = [{"name": "work", "services": [{"service": "google", "tenants": ["example.com"]}, {"service": "slack", "tenants": ["T1AB"]}, {"service": "github", "tenants": ["7"], "disabled": True}]}]
+        c["policies"].insert(0, {"name": "tr", "from": "inside", "to": "outside", "action": "allow", "tenantRestriction": "work"})
+    states = lambda: {s["service"]: s["state"] for s in api("GET", "/status/tenant-restrictions")[0]["services"]}
+    mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    try:
+        commit(f)
+        for x in ("kvguard-decrypt", "kvguard-forward"): os.makedirs(f"{tmp}/root/run/{x}", exist_ok=True)
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/ours.pem http://kvguard/api/v1/decryption/authority/pem")
+        decrypt = spawn(["env", f"SSL_CERT_FILE={d}/real.pem", f"{bins}/kvguard-decrypt", "-config", f"{gen}/decrypt.json",
+                         "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/kvguard-decrypt/control.sock"], "fw", "decrypt")
+        running.append(decrypt)
+        wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
+        def told(want, proxy=""):
+            got = [ask(h, proxy) for h in ("www.google.com", "app.slack.com", "github.com")]
+            assert got == want, f"{got}, not {want}"
+        # Each service is told its own tenants, and what is off stays closed.
+        told(["example.com", "T1AB", "closed"])
+        assert states() == {"google": "enforced", "slack": "enforced", "github": "disabled"}, states()
+        # A bypass counts for one service, by address and by user.
+        change(lambda c: service(c, "google").update(bypassSources=["tr-laptop"]))
+        told(["closed", "T1AB", "closed"])
+        change(lambda c: (service(c, "google").update(bypassSources=[]), service(c, "slack").update(bypassUsers=["tr-ann"])))
+        told(["example.com", "closed", "closed"])
+        # Off and on again, one by one.
+        change(lambda c: (service(c, "google").update(disabled=True), service(c, "slack").update(bypassUsers=[]), service(c, "github").update(disabled=False)))
+        told(["closed", "T1AB", "7"])
+        # The proxy has one for its clients, and only for them.
+        def through(c):
+            next(p for p in c["policies"] if p["name"] == "tr").pop("tenantRestriction")
+            c["proxy"] = {"enabled": True, "from": ["inside"], "tenantRestriction": "work"}
+        change(through)
+        running.append(spawn([f"{bins}/kvguard-forward", "-config", f"{gen}/forward.json", "-socket", f"{tmp}/root/run/kvguard-forward/control.sock"], "fw", "forward"))
+        wait(lambda: api("GET", "/status/proxy")["running"], "the proxy for devices", 30)
+        told(["closed", "closed", "closed"])
+        told(["closed", "T1AB", "7"], "-x http://192.168.1.1:3128")
+        change(lambda c: service(c, "slack").update(bypassSources=["tr-laptop"]))
+        told(["closed", "closed", "7"], "-x http://192.168.1.1:3128")
+    finally:
+        def undo(c):
+            c["decryption"] = c["tenantRestrictions"] = c["proxy"] = None
+            c["policies"] = [p for p in c["policies"] if p["name"] != "tr"]
+            c["devices"] = [x for x in c["devices"] if x["name"] != "tr-device"]
+            c["users"] = [x for x in c["users"] if x["name"] != "tr-ann"]
+            c["addresses"] = [x for x in c["addresses"] if x["name"] != "tr-laptop"]
+        try:
+            commit(undo)
+        finally:
+            for p in running: p.kill(); p.wait()
+
+
 def t_ai_on_the_way():
     "requests to AI services go through the gateway without any setting in the program, and only company accounts get in"
     d, seven, state = tempfile.mkdtemp(dir=tmp), "198.51.100.7", f"{tmp}/root/var/lib/kvguard-ai"
@@ -5898,7 +5988,7 @@ s.serve_forever()
     status = lambda: api("GET", "/status/ai-gateway")
     def f(c):
         c["decryption"] = {"enabled": True}
-        c["companyAccounts"] = {"google": ["example.com"]}
+        c["companyAccounts"] = {"google": ["example.com"]}  # the earlier form, which becomes a tenant restriction
         c["aiGateway"] = {"enabled": True, "from": ["inside"], "providers": [{"name": "far", "type": "other", "address": "http://203.0.113.1:8066/v1"}],
                           "models": [{"name": "small", "targets": ["far/small-1"]}], "profiles": [{"name": "all", "models": ["small"]}]}
         c["policies"].insert(0, {"name": "ai", "from": "inside", "to": "outside", "action": "allow", "ai": "gateway-only", "companyAccounts": True, "log": True})
@@ -5940,7 +6030,7 @@ s.serve_forever()
     finally:
         shutil.rmtree("/etc/netns/fw", ignore_errors=True)
         def undo(c):
-            c["aiGateway"] = c["companyAccounts"] = c["decryption"] = None
+            c["aiGateway"] = c["tenantRestrictions"] = c["decryption"] = None
             c["policies"] = [p for p in c["policies"] if p["name"] != "ai"]
         try:
             commit(undo)

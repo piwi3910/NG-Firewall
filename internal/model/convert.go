@@ -20,6 +20,7 @@ import (
 func Modernize(c *Config) {
 	Normalize(c)
 	convertAssistant(c)
+	convertTenants(c)
 	convert(c)
 	for _, s := range SharedConfigs(*c) {
 		if s.Config != nil {

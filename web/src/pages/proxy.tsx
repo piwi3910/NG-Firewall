@@ -6,6 +6,7 @@ import { LogLink } from "../logs";
 import { live as onFirewall } from "../scope";
 import { Cell, Notice, PageHead, Panel, Table, when } from "../ui";
 import { names, tagOptions } from "./collections";
+import { tenantRestrictions } from "../policy";
 import { Section } from "./system";
 import { texts } from "../texts/proxy";
 
@@ -29,6 +30,7 @@ const settings: Field[] = [
   { key: "socksPort", label: "SOCKS port", help: texts.socksPort, type: "number", placeholder: "1080", more: true },
   { key: "ftpPort", label: "FTP port", help: texts.ftpPort, type: "number", placeholder: "2121", more: true },
   { key: "tag", label: "Traffic tag", options: tagOptions, more: true, help: texts.tag },
+  { key: "tenantRestriction", label: "Tenant restriction", type: "choice", none: "None", options: tenantRestrictions, help: texts.tenantRestriction },
 ];
 
 /** On, it needs a zone. The first one whose devices ask the firewall for names is a good start. */

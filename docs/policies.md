@@ -287,7 +287,7 @@ What else a policy can do:
 | `web-filter` | Chooses which websites it allows | [Web filter](web-filter.md) |
 | `tls` | Checks certificates, or opens encrypted connections for that | [SSL inspection](decryption.md) |
 | `ai` | Takes requests to AI services to the AI gateway | [AI gateway](ai-gateway.md#programs-that-you-dont-set-up) |
-| `company-accounts` | Tenant restrictions: lets only accounts of your company in | [Tenant restrictions](company-accounts.md) |
+| `tenant-restriction` | Lets only accounts of your company in to cloud services, set for each service | [Tenant restrictions](company-accounts.md) |
 | `way-out` | Policy routing: chooses the line, router or tunnel | [Routing](routing.md), [SD-WAN](sd-wan.md) |
 | `sender` | Source NAT: changes the address that the other side sees | [Below](#source-nat) |
 | `guard` | DoS protection: limits each source, against floods and scans | [Floods and port scans](limits.md) |

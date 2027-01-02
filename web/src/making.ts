@@ -27,6 +27,7 @@ export const nouns = {
   kubernetesClusters: "Kubernetes cluster",
   timeRanges: "time range",
   webFilters: "web filter",
+  tenantRestrictions: "tenant restriction",
   ruleSets: "rule set",
   bandwidths: "bandwidth",
   "webFirewall.profiles": "profile",
