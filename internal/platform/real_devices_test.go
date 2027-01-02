@@ -73,9 +73,8 @@ func TestRealDevices(t *testing.T) {
 	if strings.Contains(said, "_two") || strings.Contains(said, "ttyACM1") || strings.Contains(said, "it makes") || strings.Contains(said, "it reads") || !strings.Contains(said, "_one") {
 		t.Errorf("it has more or less than its stick:\n%s", said)
 	}
-	if s := l.m.Containers()[0]; s.Message != nil {
-		t.Errorf("with its stick it says %s", *s.Message)
-	}
+	// Its state is from a look at Kubernetes that can be older than what it wrote.
+	l.wait("nothing is missing any more", time.Minute, func() bool { return l.m.Containers()[0].Message == nil })
 
 	// Out, and into another port.
 	one.pullOut(t)
