@@ -551,7 +551,7 @@ def hardened(con):
     out = check("ss -Hltnp | grep -v -e '127.0.0' -e '\\[::1\\]'", "nothing listens")
     print(out, flush=True)
     who = set(re.findall(r'users:\(\("([^"]+)"', out))
-    assert who <= {"kvguardd", "sshd", "systemd", "dnsmasq", "haproxy", "charon-systemd", "bgpd", "ospfd", "zebra", "k3s", "tailscaled", "unbound"}, who
+    assert who <= {"kvguardd", "sshd", "systemd", "dnsmasq", "haproxy", "charon-systemd", "bgpd", "ospfd", "zebra", "k3s", "tailscaled", "unbound", "zerotier-one"}, who
     # DNS64 listens everywhere, because questions are redirected to it. Nobody
     # reaches it another way, and unbound listens for nothing else.
     ports = {l.split()[3].rsplit(":", 1)[1] for l in out.splitlines() if '"unbound"' in l}
@@ -1454,8 +1454,13 @@ def main():
             # Neither gets out: nothing answers there, and the zone has no policy.
             {"name": "ts0", "type": "tailscale", "mode": "none", "tailscale": {"serverUrl": "http://192.168.1.2:9"}},
             {"name": "cf0", "type": "cloudflared", "mode": "static", "addresses": ["10.255.77.1/30"], "cloudflared": {"token": base64.b64encode(json.dumps(
-                {"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()}}]
-        draft["config"]["zones"].append({"name": "vpn", "interfaces": ["vpn0", "site0", "users0", "ovpn0", "ts0", "cf0"], "access": ["dns"]})
+                {"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()}},
+            {"name": "zt0", "type": "zerotier", "mode": "none", "zerotier": {"networkId": "8056c2e21c000001", "networks": ["10.147.17.0/24"]}},
+            {"name": "pg0", "type": "pangolin", "mode": "static", "addresses": ["10.255.78.1/30"], "pangolin": {
+                "endpoint": "https://192.168.1.2:9", "siteId": "testsite", "secret": "testsecret"}},
+            {"name": "ng0", "type": "ngrok", "mode": "static", "addresses": ["10.255.79.1/30"], "ngrok": {
+                "authtoken": "testtoken1", "endpoints": [{"name": "web", "address": "192.168.1.1", "port": 80}]}}]
+        draft["config"]["zones"].append({"name": "vpn", "interfaces": ["vpn0", "site0", "users0", "ovpn0", "ts0", "cf0", "zt0", "pg0", "ng0"], "access": ["dns"]})
         # Plain tunnels, a VRF, a policy route and routing protocols.
         far = {"remote": "192.168.1.2", "local": "192.168.1.1"}
         draft["config"]["interfaces"] += [
@@ -1485,6 +1490,9 @@ def main():
                         "systemctl is-active kvguard-openvpn@ovpn0 && ip addr show ovpn0 | grep 10.10.0.1/24", "ps -o user= -C openvpn | grep -vx root",
                         "systemctl is-active kvguard-tailscale && ip link show ts0", "systemctl restart systemd-networkd; sleep 3; ip rule | grep 'lookup 52'",
                         "ip netns exec kvguard-cloudflared ping -c 1 -W 2 10.255.77.1 || ping -c 1 -W 2 10.255.77.2", "journalctl -b -u kvguard-cloudflared | grep 'Starting tunnel'",
+                        "ip netns exec kvguard-pangolin ping -c 1 -W 2 10.255.78.1", "journalctl -b -u kvguard-pangolin | grep 'Newt version'",
+                        "ip netns exec kvguard-ngrok ping -c 1 -W 2 10.255.79.1", "journalctl -b -u kvguard-ngrok | grep 'cannot connect to ngrok'",
+                        "systemctl is-active kvguard-zerotier && ss -Hlunp | grep ':9993 .*zerotier-one'",
                         "ip -d link show site1 | grep 'gre remote 192.168.1.2'", "ip -d link show vx0 | grep 'master lab'", "ip link show l2tp0",
                         "ip rule | grep 'fwmark.*blackhole'", "ip rule | grep -c 'fwmark.*lookup' | grep -vx 0", "systemctl is-active frr",
                         "vtysh -c 'show bgp summary json' | grep -c '10.40.0.[23]\"' | grep -x 2", "vtysh -c 'show ip ospf interface site1' | grep -i 'is up'",
@@ -1499,6 +1507,8 @@ def main():
             assert code == 0, "FRRouting fills the log: " + con.run("journalctl -b -u frr --since -5s --no-pager | tail -30")[1]
             server = next(x for x in api("GET", "/status/vpn", token=token) if x["interface"] == "ovpn0")
             assert not server.get("error"), f"OpenVPN does not answer: {server}"
+            member = next(x for x in api("GET", "/status/vpn", token=token) if x["interface"] == "zt0")
+            assert member.get("nodeId"), f"ZeroTier does not answer: {member}"
             st = api("GET", "/status", token=token)
             assert not st.get("fault"), st
 

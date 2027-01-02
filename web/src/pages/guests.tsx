@@ -8,7 +8,7 @@ import { type Field, Input, type Item } from "../form";
 import type { components } from "../schema";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { certificates, devices, people } from "../objects";
-import { names } from "./collections";
+import { addressObjects, names } from "./collections";
 import { live as onFirewall } from "../scope";
 import { Section } from "./system";
 import { texts } from "../texts/guests";
@@ -45,7 +45,7 @@ const settings: Field[] = [
     options: certificates,
     help: texts.certificate,
   },
-  { key: "allow", label: "Walled garden", type: "list", only: true, options: names("addresses"), help: texts.allow },
+  { key: "allow", label: "Walled garden", type: "list", only: true, options: addressObjects, help: texts.allow },
   { key: "devices", label: "MAC bypass list", type: "list", only: true, options: devices, help: texts.devices },
 ];
 

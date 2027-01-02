@@ -250,7 +250,7 @@ function bring(c: Config, item: Item) {
   const file = readWireguard(String(item.file ?? ""));
   const taken: string[] = [];
   const peers = file.peers.map((p) => {
-    const name = propose("vpnPeers", p, c, taken) || `server${taken.length || ""}`;
+    const name = propose("vpnPeers", p, c, taken);
     taken.push(name);
     return { ...p, name };
   });

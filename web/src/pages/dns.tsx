@@ -20,6 +20,7 @@ const servers: Field[] = [
     key: "encryptedForwarders",
     label: "Upstream servers (DoT/DoH)",
     type: "items",
+    of: "dns.encryptedForwarders",
     help: texts.encryptedForwarders,
     fields: [
       { key: "name", label: "Name", help: texts.name, placeholder: "dns.quad9.net" },
@@ -46,6 +47,7 @@ const ownNames: Field[] = [
     key: "hosts",
     label: "Local DNS records",
     type: "items",
+    of: "dns.hosts",
     help: texts.hosts,
     fields: [
       { key: "name", label: "Name", help: texts.name3, placeholder: "nas" },

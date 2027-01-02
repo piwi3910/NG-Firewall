@@ -1,0 +1,12 @@
+[Unit]
+Description=Network of the Pangolin connector of Kuvryn Guard
+After=systemd-networkd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=NS=kvguard-pangolin
+# Already gone when it stops for good.
+EnvironmentFile=-/etc/kvguard/generated/pangolin.env
+ExecStart=/usr/lib/kvguard/cloudflared-net up
+ExecStop=/usr/lib/kvguard/cloudflared-net down

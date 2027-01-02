@@ -1,0 +1,12 @@
+[Unit]
+Description=Network of the ngrok agent of Kuvryn Guard
+After=systemd-networkd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=NS=kvguard-ngrok
+# Already gone when it stops for good.
+EnvironmentFile=-/etc/kvguard/generated/ngrok.env
+ExecStart=/usr/lib/kvguard/cloudflared-net up
+ExecStop=/usr/lib/kvguard/cloudflared-net down

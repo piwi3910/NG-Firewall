@@ -5,7 +5,7 @@ any policy looks at it. It is off until you turn it on:
 
 === "Web interface"
 
-    1. **Protection › Threat blocking**: choose **On**. This picks the recommended lists and the zones where the firewall hides inside addresses.
+    1. **Protection › Threat center › Threat blocking**: choose **On**. This picks the recommended lists and the zones where the firewall hides inside addresses.
     2. Change the lists under **Predefined feeds**, and the zones where the internet comes in under **Settings**. Each list becomes an address object.
 
     ![The page Threat blocking](images/gui/threat-blocking/threats.png)
@@ -24,7 +24,8 @@ any policy looks at it. It is off until you turn it on:
 - `show threat-feeds` describes the ready-made lists, who makes them and their
   terms. The firewall downloads them from their makers, not more often than they
   allow. Any other list with one address per line works too, with `url` instead of
-  `catalog`, and so do dynamic objects.
+  `catalog`, and so do dynamic objects. Feeds that need a key, TAXII and MISP are
+  described under [threat center](threat-center.md#add-a-source).
 - A list is an address object, so policies can use it as well. `tor-exits` is
   meant for that: it is not dangerous as such.
 - Senders are judged in the zones you name, where the internet comes in.

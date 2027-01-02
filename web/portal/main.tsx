@@ -1,18 +1,22 @@
-import { ArrowLeft, ExternalLink, Globe, LogOut, Monitor, Moon, Search, SquareTerminal, Sun, TriangleAlert, UserRound } from "lucide-react";
-import { type FormEvent, type ReactNode, StrictMode, useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ExternalLink, FolderOpen, Globe, KeyRound, LogOut, Monitor, Moon, Search, SquareTerminal, Sun, UserRound } from "lucide-react";
+import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Console } from "../src/console";
 import "../src/index.css";
 import { applyTheme, useTheme } from "../src/theme";
-import { useVnc } from "../src/vnc";
+import { Code } from "./code";
+import { Desktop } from "./desktop";
+import { Files } from "./files";
+import { type App, Warning } from "./parts";
+import { Screen } from "./screen";
+import { Joined, Shell } from "./shell";
 
-type App = { kind: "website" | "ssh" | "vnc"; name: string; label: string; description?: string; link?: string };
-type Page = { title: string; user: string; until: string; apps: App[] };
+type Page = { title: string; user: string; until: string; apps: App[]; ssh?: boolean };
 
 const kinds = {
   website: { icon: Globe, text: "Website" },
   ssh: { icon: SquareTerminal, text: "Terminal" },
   vnc: { icon: Monitor, text: "Screen" },
+  rdp: { icon: Monitor, text: "Remote desktop" },
 };
 
 /** What the user may open. It looks again now and then, because an administrator can change it. */
@@ -52,22 +56,6 @@ function useHash() {
 
 const placeOf = (a: App) => `${a.kind}/${encodeURIComponent(a.name)}`;
 
-function Warning({ children, again }: { children: ReactNode; again?: () => void }) {
-  return (
-    <div role="alert" className="az-alert az-alert--warn text-ink">
-      <TriangleAlert size={16} aria-hidden className="mt-0.5 shrink-0 text-warn" />
-      <div className="az-alert__body flex flex-wrap items-center gap-3 break-words">
-        <span className="flex-1">{children}</span>
-        {again && (
-          <button type="button" className="az-btn az-btn--secondary" onClick={again}>
-            Reconnect
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function Head({ page }: { page: Page }) {
   const { theme, toggle } = useTheme();
   return (
@@ -78,6 +66,11 @@ function Head({ page }: { page: Page }) {
         <button type="button" className="az-iconbtn" onClick={toggle} aria-label={theme === "dark" ? "Use light colours" : "Use dark colours"} title={theme === "dark" ? "Light" : "Dark"}>
           {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
         </button>
+        {page.ssh && (
+          <a href="/?ssh" className="az-iconbtn" aria-label="Sign in to SSH with a code" title="Sign in to SSH with a code">
+            <KeyRound size={16} />
+          </a>
+        )}
         <a href="/.ngfw/account" className="az-btn az-btn--ghost max-w-44" title="Your account">
           <UserRound size={16} aria-hidden /> <span className="sr-only">Your account:</span> <span className="truncate max-sm:sr-only">{page.user}</span>
         </a>
@@ -106,7 +99,7 @@ function Tile({ app }: { app: App }) {
       <span className="min-w-0 flex-1">
         <span className="block font-medium break-words text-ink">{app.label}</span>
         {app.description && <span className="mt-0.5 line-clamp-2 block text-sm break-words text-ink-2">{app.description}</span>}
-        <span className="mt-1 block text-xs text-soft">{kind.text}</span>
+        <span className="mt-1 block text-xs text-soft">{app.kind === "ssh" && app.files ? "Terminal and files" : kind.text}</span>
       </span>
       {site && <ExternalLink size={14} role="img" aria-label="Opens in a new tab" className="mt-1 shrink-0 text-soft" />}
     </a>
@@ -143,60 +136,9 @@ function Apps({ page }: { page: Page }) {
 
 const leave = () => (window.location.hash = "");
 
-function Terminal({ app }: { app: App }) {
-  return <Console address={`/api/ssh?${new URLSearchParams({ name: app.name })}`} onExit={leave} trouble={(text, again) => <Warning again={again}>{text}</Warning>} />;
-}
-
-const words: Record<string, string> = { username: "Username", password: "Password", target: "Target" };
-
-function Screen({ app }: { app: App }) {
-  const box = useRef<HTMLDivElement>(null);
-  const { screen, state, wants, answer, again } = useVnc(box, `/api/vnc?${new URLSearchParams({ name: app.name })}`, "The connection to the computer is closed.");
-  const open = state === "open";
-  const send = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    answer(Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v)])));
-  };
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-      {wants.length > 0 ? (
-        <form onSubmit={send} className="mx-auto mt-10 w-full max-w-sm space-y-4 rounded-lg border border-line bg-panel p-5">
-          <p className="text-sm text-ink-2">{app.label} asks for its own password.</p>
-          {wants.map((w, n) => (
-            <label key={w} className="block text-sm">
-              <span className="font-medium">{words[w] ?? w}</span>
-              <input name={w} type={w === "password" ? "password" : "text"} required autoFocus={n === 0} autoComplete="off" className="az-input mt-1 w-full" />
-            </label>
-          ))}
-          <button type="submit" className="az-btn az-btn--primary">
-            Open the screen
-          </button>
-        </form>
-      ) : state === "opening" ? (
-        <p className="text-soft">Opening…</p>
-      ) : (
-        !open && <Warning again={again}>{state}</Warning>
-      )}
-      <div ref={box} className={`min-h-0 flex-1 overflow-hidden ${open ? "" : "hidden"}`} />
-      {open && (
-        <div>
-          <button
-            type="button"
-            className="az-btn az-btn--secondary"
-            onClick={() => {
-              screen.current?.sendCtrlAltDel();
-              screen.current?.focus();
-            }}
-          >
-            Send Ctrl Alt Del
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function Opened({ app }: { app: App }) {
+  // Both stay open, so that a look at the files does not end the terminal.
+  const [files, setFiles] = useState<boolean>();
   return (
     <div className="flex h-dvh flex-col">
       <div className="flex items-center gap-2 border-b border-line bg-panel px-3 py-2">
@@ -204,11 +146,27 @@ function Opened({ app }: { app: App }) {
           <ArrowLeft size={16} aria-hidden /> Back
         </a>
         <h1 className="min-w-0 flex-1 truncate font-medium">{app.label}</h1>
+        {app.kind === "ssh" && app.files && (
+          <button type="button" className="az-btn az-btn--secondary" onClick={() => setFiles(!files)}>
+            {files ? <SquareTerminal size={16} aria-hidden /> : <FolderOpen size={16} aria-hidden />} {files ? "Terminal" : "Files"}
+          </button>
+        )}
         <a href={`#${placeOf(app)}`} target="_blank" rel="noopener noreferrer" className="az-iconbtn" aria-label="Open another one in a new tab" title="Open another one in a new tab">
           <ExternalLink size={16} />
         </a>
       </div>
-      {app.kind === "ssh" ? <Terminal app={app} /> : <Screen app={app} />}
+      {app.kind === "vnc" && <Screen app={app} />}
+      {app.kind === "rdp" && <Desktop app={app} />}
+      {app.kind === "ssh" && (
+        <div className={files ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+          <Shell app={app} onExit={leave} />
+        </div>
+      )}
+      {files !== undefined && (
+        <div className={files ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          <Files app={app} />
+        </div>
+      )}
     </div>
   );
 }
@@ -216,10 +174,13 @@ function Opened({ app }: { app: App }) {
 function Portal() {
   const { page, error } = usePage();
   const hash = useHash();
+  const query = new URLSearchParams(window.location.search);
+  const key = query.get("join");
   const app = page?.apps.find((a) => a.kind !== "website" && placeOf(a) === hash);
   const title = [app?.label, page?.title ?? "Portal"].filter(Boolean).join(" · ");
   useEffect(() => void (document.title = title), [title]);
   if (!page) return <div className="p-6">{error ? <Warning>{error}</Warning> : <p className="text-soft">Loading…</p>}</div>;
+  if (key) return <Joined at={key} />;
   if (app) return <Opened key={hash} app={app} />;
   return (
     <div className="flex min-h-dvh flex-col">
@@ -229,7 +190,7 @@ function Portal() {
           <Warning>{error}</Warning>
         </div>
       )}
-      <Apps page={page} />
+      {query.has("ssh") ? <Code user={page.user} /> : <Apps page={page} />}
     </div>
   );
 }

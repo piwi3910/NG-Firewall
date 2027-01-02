@@ -96,7 +96,7 @@ export function VirtualMachines() {
         { key: "sshKeys", label: "SSH authorized keys", type: "paragraphs", more: true, placeholder: "ssh-ed25519 AAAA… me", help: texts.sshKeys },
         { key: "setup", label: "Cloud-init user data", type: "file", more: true, help: texts.setup },
         {
-          key: "disks", label: "Additional disks", help: texts.disks, type: "items", more: true, fresh: { name: "", sizeGb: 20 }, entry: "disk",
+          key: "disks", label: "Additional disks", help: texts.disks, type: "items", more: true, fresh: { name: "", sizeGb: 20 }, of: "virtualMachines.disks",
           fields: [{ key: "name", label: "Name", help: texts.name3, placeholder: "data" }, sizeField],
         },
         {

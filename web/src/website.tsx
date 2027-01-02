@@ -6,7 +6,7 @@ import { Editor, type Field, type Item } from "./form";
 import type { About } from "./help";
 import { making } from "./making";
 import { certificates } from "./objects";
-import { names } from "./pages/collections";
+import { addressObjects } from "./pages/collections";
 import { clusters } from "./pages/kubernetesclusters";
 import { pools } from "./policy";
 import { live as onFirewall } from "./scope";
@@ -20,7 +20,7 @@ const explained = (fields: Field[], help: Record<string, About>): Field[] => fie
 const https = (i: Item) => (i.mode || "https") === "https";
 const reads = (i: Item) => i.mode !== "tls-passthrough";
 const list = (v: unknown) => (v as string[] | undefined) ?? [];
-const addresses = names("addresses");
+const addresses = addressObjects;
 const ownAuthorities = making((c: Config) => (c.authorities ?? []).filter((a) => a.type === "own").map((a) => ({ value: a.name })), { kind: "authorities", with: { type: "own" } });
 
 const limitFields = (at: Partial<Field>): Field[] => [
@@ -156,6 +156,7 @@ function Routes({ value, onChange, config }: { value: Item[]; onChange: (v: Item
           initial={open < 0 ? { name: "" } : value[open]!}
           config={config}
           keyField="name"
+          of="reverseProxies.routes"
           taken={value.filter((_, k) => k !== open).map((r) => String(r.name))}
           onClose={() => setOpen(null)}
           onSave={async (r) => onChange(open < 0 ? [...value, r] : value.map((x, k) => (k === open ? r : x)))}
@@ -260,7 +261,7 @@ export const websiteFields: Field[] = explained([
     ],
   },
   { key: "visitorAddress.trusted", tab: "Access", label: "Trusted proxies", type: "list", only: true, any: "Choose address objects", options: addresses, show: (i) => Boolean(i["visitorAddress.from"]) },
-  { key: "accounts", tab: "Access", label: "Basic authentication", type: "items", show: reads, fields: [{ key: "name", label: "User" }, { key: "password", label: "Password", type: "password" }] },
+  { key: "accounts", tab: "Access", label: "Basic authentication", type: "items", of: "reverseProxies.accounts", show: reads, fields: [{ key: "name", label: "User" }, { key: "password", label: "Password", type: "password" }] },
   { key: "compression", tab: "Performance", label: "gzip compression", type: "check", show: reads },
   { key: "cacheMegabytes", tab: "Performance", label: "Cache size (MB)", type: "number", placeholder: "Off", show: reads },
   { key: "cacheSeconds", tab: "Performance", label: "Cache TTL (s)", type: "number", placeholder: "60", show: (i) => reads(i) && Boolean(i.cacheMegabytes) },

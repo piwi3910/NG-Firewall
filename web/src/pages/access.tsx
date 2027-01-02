@@ -102,6 +102,7 @@ export function Users() {
               key: "sshKeys",
               label: "SSH keys",
               type: "items",
+              of: "users.sshKeys",
               help: texts.sshKeys,
               fields: [
                 { key: "name", label: "Name", help: texts.name3, placeholder: "laptop" },

@@ -32,6 +32,12 @@ func (s *System) RestartInterface(ctx context.Context, i api.Interface, dial fun
 		return restart(render.OpenvpnUnit(i.Name))
 	case api.InterfaceTypeCloudflared:
 		return restart(render.CloudflaredUnit)
+	case api.InterfaceTypeZerotier:
+		return restart(render.ZerotierUnit)
+	case api.InterfaceTypePangolin:
+		return restart(render.PangolinUnit)
+	case api.InterfaceTypeNgrok:
+		return restart(render.NgrokUnit)
 	case api.InterfaceTypeIpsec:
 		return s.restartIPsec(ctx, i.Name)
 	}

@@ -168,11 +168,13 @@ var features = []func(v *checker){
 	(*checker).decryption,
 	(*checker).antivirus,
 	(*checker).proxyServer,
-	(*checker).companyAccounts,
+	(*checker).aiPolicies,
+	(*checker).tenantRestrictions,
 	(*checker).guests,
 	(*checker).quarantine,
 	(*checker).decoy,
 	(*checker).behaviour,
+	(*checker).incidents,
 	(*checker).blockAttackers,
 	(*checker).apps,
 	(*checker).webFilters,
@@ -505,7 +507,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 					}
 				}
 			}
-		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale, api.InterfaceTypeCloudflared, api.InterfaceTypeOpenvpn:
+		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale, api.InterfaceTypeCloudflared, api.InterfaceTypeOpenvpn, api.InterfaceTypeZerotier, api.InterfaceTypePangolin, api.InterfaceTypeNgrok:
 			if i.Mode == api.InterfaceModeDhcp {
 				v.add(p("mode"), "A VPN tunnel has a fixed address or none")
 			}
@@ -637,8 +639,16 @@ func (v *checker) addresses(addrs map[string]api.Address, ifaces map[string]api.
 		if a.Catalog != nil && *a.Catalog != "" && a.Type != api.AddressTypeFeed {
 			v.add(p("catalog"), "Only a feed can be a ready-made list")
 		}
+		if a.Type != api.AddressTypeFeed && (Str(a.Key)+Str(a.Username)+Str(a.KeyHeader) != "" || a.Format != nil && *a.Format != "") {
+			v.add(p("key"), "Only a feed has an account, a key or a format")
+		}
 		if a.RefreshMinutes != nil && (*a.RefreshMinutes < 1 || *a.RefreshMinutes > 10080) {
 			v.add(p("refreshMinutes"), "Refresh between every 1 and 10080 minutes")
+		}
+		if h := Int(a.HitHours); a.HitHours != nil && (h < 1 || h > 720) {
+			v.add(p("hitHours"), "Use 1 to 720 hours")
+		} else if h > 0 && a.Type != api.AddressTypeHoneypot {
+			v.add(p("hitHours"), "Only a honeypot object has hit-hours")
 		}
 		switch a.Type {
 		case api.AddressTypeStatic:
@@ -668,19 +678,13 @@ func (v *checker) addresses(addrs map[string]api.Address, ifaces map[string]api.
 				v.add(p("members"), "The group contains itself")
 			}
 		case api.AddressTypeFeed:
-			if a.Catalog != nil && *a.Catalog != "" {
-				if !a.Catalog.Valid() {
-					v.add(p("catalog"), "There is no ready-made list %q", *a.Catalog)
-				}
-				if Str(a.Url) != "" {
-					v.add(p("url"), "Use either a ready-made list or a URL")
-				}
+			if v.feed(a); a.Catalog != nil && *a.Catalog != "" {
 				break
 			}
 			if u, err := url.Parse(Str(a.Url)); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 				v.add(p("url"), "Enter an http or https address")
 			}
-		case api.AddressTypeDynamic, api.AddressTypeInterface, api.AddressTypeZone, api.AddressTypeDevice, api.AddressTypeUser, api.AddressTypeTag, api.AddressTypeCountry: // see tags.go
+		case api.AddressTypeDynamic, api.AddressTypeInterface, api.AddressTypeZone, api.AddressTypeDevice, api.AddressTypeUser, api.AddressTypeTag, api.AddressTypeCountry, api.AddressTypeHoneypot: // see tags.go
 		default:
 			v.add(p("type"), "%q is not an object type", a.Type)
 		}
@@ -832,6 +836,8 @@ func (v *checker) staticRoutes(vrf string, routes []api.Route, addrs map[string]
 				v.add(p("interface"), "%s uses another routing table", out)
 			} else if ok && i.Type == api.InterfaceTypeTailscale {
 				v.add(p("interface"), "Tailscale makes its own routes. Turn on accept-routes on %s instead", out)
+			} else if ok && i.Type == api.InterfaceTypeZerotier {
+				v.add(p("interface"), "ZeroTier makes its own routes. Add a managed route on the controller and accept it on %s instead", out)
 			}
 			if r.Gateway != "" {
 				v.add(p("gateway"), "Give a gateway or an interface, not both")
