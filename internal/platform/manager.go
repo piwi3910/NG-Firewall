@@ -244,6 +244,7 @@ func (m *Manager) Run(ctx context.Context) {
 		return
 	}
 	go emptyTrash(render.VolumesDir)
+	go commitReleased(ctx, render.VolumesDir)
 	t := time.NewTicker(tick)
 	defer t.Stop()
 	for {

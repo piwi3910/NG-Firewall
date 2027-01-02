@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -111,13 +112,16 @@ type room struct {
 	slack bool              // it gets a bit more, to clean up
 	ids   map[string]string // the quota group of each directory
 	quota string            // where the kernel shows what each group uses
+
+	tidying *atomic.Bool
 }
 
-// reserve is how much of a disk containers must leave: a tenth, 1 to 20 GB, but not more
-// than a quarter.
+// reserve is how much of a disk containers must leave: a tenth, 3 to 20 GB, but not more
+// than a quarter. Btrfs hands out a disk in pieces of up to 1 GB, and some of those must
+// always be left, see scarce.
 func reserve(total int64) int64 {
 	const gb = 1 << 30
-	return min(max(total/10, gb), 20*gb, total/4)
+	return min(max(total/10, 3*gb), 20*gb, total/4)
 }
 
 // limits returns how much may be used by volumes and by everything in the group, which also
@@ -153,7 +157,7 @@ func (r *room) usage(id string) (quotaUse, error) {
 
 // setUp makes the group and finds out where the kernel shows its use.
 func (r *room) setUp(ctx context.Context, volumes, kubernetes string) error {
-	r.ids = map[string]string{}
+	r.ids, r.tidying = map[string]string{}, &atomic.Bool{}
 	for _, dir := range []string{volumes, kubernetes} {
 		out, err := btrfs(ctx, "inspect-internal", "rootid", dir)
 		if err != nil {
@@ -207,6 +211,87 @@ func fileSystem(dir string) (string, error) {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:]), nil
 }
 
+// allocation is how Btrfs divided the disk: what is for files and how much of that is empty,
+// how much the names and small files can still grow where they are, and what is for neither.
+type allocation struct{ files, loose, names, open int64 }
+
+func allocated(quota string, total int64) (allocation, error) {
+	var errs []error
+	read := func(file string) int64 {
+		b, err := os.ReadFile(filepath.Join(filepath.Dir(quota), "allocation", file))
+		if err == nil {
+			var n int64
+			if n, err = strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64); err == nil {
+				return n
+			}
+		}
+		errs = append(errs, err)
+		return 0
+	}
+	files := read("data/disk_total")
+	return allocation{files, read("data/total_bytes") - read("data/bytes_used"), read("metadata/total_bytes") - read("metadata/bytes_used"),
+		total - files - read("metadata/disk_total") - read("system/disk_total")}, errors.Join(errs...)
+}
+
+// scarce reports how much room there is for names and small files, of which Btrfs keeps two
+// copies. Without any, it makes the whole disk read-only, also when there is a lot of room
+// for large files.
+func (a allocation) scarce(total int64) (volumes, all bool) {
+	room := a.names + max(a.open, 0)/2
+	return room < reserve(total)/8, room < reserve(total)/16
+}
+
+// commitReleased writes everything to the disk as soon as Btrfs gives up room that was for
+// files. It counts that room as free at once, but can only use it after that. An app that
+// empties a full disk and then writes many small files would make the disk read-only.
+func commitReleased(ctx context.Context, dir string) {
+	var s unix.Statfs_t
+	if unix.Statfs(dir, &s) != nil || s.Type != unix.BTRFS_SUPER_MAGIC {
+		return
+	}
+	uuid, err := fileSystem(dir)
+	if err != nil {
+		slog.Warn("cannot watch how the disk is divided", "error", err)
+		return
+	}
+	before := int64(0)
+	t := time.NewTicker(time.Second / 2)
+	defer t.Stop()
+	for {
+		if a, err := allocated(filepath.Join("/sys/fs/btrfs", uuid, "qgroups"), 0); err == nil {
+			if a.files < before {
+				if f, err := os.Open(dir); err == nil {
+					_ = unix.Syncfs(int(f.Fd()))
+					_ = f.Close()
+				}
+			}
+			before = a.files
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// tidy moves files together, which gives back the pieces of the disk that are nearly empty.
+// Btrfs itself only does that with those that are quite empty.
+func (r *room) tidy(a allocation) {
+	if a.loose < 2<<30 && a.loose < a.files/8 || !r.tidying.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer r.tidying.Store(false)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		// One at a time, as the least full ones come first.
+		if _, err := btrfs(ctx, "balance", "start", "-dusage=85,limit=1", r.from); err != nil {
+			slog.Warn("cannot move files together on the disk", "error", err)
+		}
+	}()
+}
+
 // keep sets the limits again when the free space changed for another reason than what
 // counts towards them.
 func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
@@ -240,6 +325,21 @@ func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
 	}
 	total, free := int64(s.Blocks)*s.Bsize, int64(s.Bavail)*s.Bsize
 	forVolumes, forAll := limits(total, free, one.used, all.used)
+	a, err := allocated(r.quota, total)
+	if err != nil {
+		return err
+	}
+	// Nothing may be added then, only deleted.
+	scarce, very := a.scarce(total)
+	if scarce {
+		forVolumes = one.used
+	}
+	if very {
+		forAll = all.used
+	}
+	if scarce {
+		r.tidy(a)
+	}
 	r.full = isFull(all, forAll)
 	step := reserve(total) / 16
 	if r.full {
@@ -253,7 +353,7 @@ func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
 		id       string
 		now, new int64
 	}{{r.ids[volumes], one.limit, forVolumes}, {group, all.limit, forAll}} {
-		if d := l.new - l.now; r.on && max(d, -d) < step {
+		if d := l.new - l.now; r.on && max(d, -d) < step && !scarce {
 			continue
 		}
 		if _, err := btrfs(ctx, "qgroup", "limit", strconv.FormatInt(max(l.new, 1), 10), l.id, r.from); err != nil {

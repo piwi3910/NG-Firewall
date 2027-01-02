@@ -17,7 +17,7 @@ import (
 
 func TestReserve(t *testing.T) {
 	const gb = int64(1) << 30
-	for total, want := range map[int64]int64{2 * gb: gb / 2, 8 * gb: gb, 100 * gb: 10 * gb, 2000 * gb: 20 * gb} {
+	for total, want := range map[int64]int64{2 * gb: gb / 2, 8 * gb: 2 * gb, 16 * gb: 3 * gb, 100 * gb: 10 * gb, 2000 * gb: 20 * gb} {
 		if got := reserve(total); got != want {
 			t.Errorf("reserve of %d GB: %d, want %d", total/gb, got, want)
 		}
@@ -29,6 +29,23 @@ func TestReserve(t *testing.T) {
 	// Logs took it: what is there stays, but nothing may be added.
 	if v, all := limits(100*gb, gb, 20*gb, 30*gb); v != 20*gb || all != 30*gb {
 		t.Errorf("limits without room: %d %d", v/gb, all/gb)
+	}
+}
+
+func TestScarce(t *testing.T) {
+	const gb = int64(1) << 30
+	for _, x := range []struct {
+		a            allocation
+		volumes, all bool
+	}{
+		{allocation{90 * gb, 0, gb / 4, 8 * gb}, false, false},
+		{allocation{98 * gb, 0, gb / 4, gb}, true, false},
+		{allocation{99 * gb, 0, gb / 4, 0}, true, true},
+		{allocation{99 * gb, 0, 2 * gb, -1}, false, false}, // enough where they are
+	} {
+		if v, all := x.a.scarce(100 * gb); v != x.volumes || all != x.all {
+			t.Errorf("%+v: %v %v", x.a, v, all)
+		}
 	}
 }
 
