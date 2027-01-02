@@ -8,7 +8,7 @@ Who starts the connection decides where a VPN is in the web interface, under **R
 | **VPN clients** | This firewall connects to others: another firewall, or a VPN provider |
 
 A WireGuard tunnel with a port of its own is a server, and one without is a client. An IPsec tunnel to another firewall
-is a client when it has the address of that firewall. OpenVPN is a server or a client by its role. Tailscale and Cloudflare Tunnel are in the list of
+is a client when it has the address of that firewall. OpenVPN is a server or a client by its role. Tailscale, Headscale, ZeroTier, Cloudflare Tunnel, Pangolin and ngrok are in the list of
 **Network › Interfaces**, next to GRE and IPIP. On the command line all of them are interfaces.
 
 Users who only need a few websites, terminals or screens can do without a VPN program: see the
@@ -60,7 +60,7 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 
 === "Web interface"
 
-    1. **Remote access › VPN servers**: **Add tunnel** with its zone.
+    1. **Remote access › VPN servers**: **Add VPN server** with its zone.
     2. **Policies and objects › Policies**: allow what the zone may reach.
     3. **Add peer** or **Add firewall** at the tunnel, and commit.
 
@@ -101,7 +101,7 @@ With WireGuard, each side needs the public key of the other. The firewall that o
 
     1. **Remote access › VPN servers**: **Add firewall** at the tunnel. Enter the public key of the other firewall and the
        networks behind it.
-    2. On the other firewall, **Remote access › VPN clients**: **Add tunnel**, then **Add server** at it, with the key that
+    2. On the other firewall, **Remote access › VPN clients**: **Add VPN client**, then **Add server** at it, with the key that
        the first one shows and where to connect to.
 
     When both can reach each other, both can be servers, each with **Remote server** filled in.
@@ -157,7 +157,7 @@ have a second factor, the app asks for the code too:
 
 === "Web interface"
 
-    1. **Remote access › VPN servers**: **Add tunnel** of the type **OpenVPN**, with its zone, its address in the tunnel
+    1. **Remote access › VPN servers**: **Add VPN server** of the type **OpenVPN**, with its zone, its address in the tunnel
        and the internet name of this firewall.
     2. **Add peer** at the tunnel for each device, and choose its user. Give the person the `.ovpn` file, and commit.
     3. **Policies and objects › Policies**: allow what the zone may reach.
@@ -237,7 +237,7 @@ Windows, macOS, iPhones and Android have an IPsec client built in, so nobody has
 
 === "Web interface"
 
-    1. **Remote access › VPN servers**: **Add tunnel** of the type **IPsec remote access**, with the internet name of this firewall and a network for users.
+    1. **Remote access › VPN servers**: **Add VPN server** of the type **IPsec remote access**, with the internet name of this firewall and a network for users.
     2. **Add peer** at the tunnel for each person, which shows the password once.
     3. **Policies and objects › Policies**: allow what the zone may reach.
 
@@ -263,7 +263,7 @@ The firewall can join a Tailscale network. This also works behind a provider tha
 
 === "Web interface"
 
-    1. **Network › Interfaces**: **Add interface** of the type **Tailscale** with its zone. Name the networks that the others may reach, and commit.
+    1. **Network › Interfaces**: **Add interface** of the type **Tailscale / Headscale** with its zone. Name the networks that the others may reach, and commit.
     2. Without an auth key, **Sign in to Tailscale** shows below the list. Click it and sign in.
     3. Approve the networks on the admin page of Tailscale too.
 

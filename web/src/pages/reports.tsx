@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Download, ShieldPlus } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { client, take, useAction, useDraft, useRights } from "../api";
 import { colors, Legend, Ranking, TimeChart } from "../charts";
 import { Feature, turn } from "../feature";
@@ -13,7 +13,7 @@ import { live as onFirewall } from "../scope";
 import type { components } from "../schema";
 import { FilterBar } from "../filters";
 import { both, logPage, toggle, word } from "../search";
-import { Button, Cell, Choice, IconButton, Notice, PageHead, Panel, SortHead, Table, Tag, bytes, when } from "../ui";
+import { Button, Cell, Choice, IconButton, Notice, PageHead, SortHead, Table, bytes, when } from "../ui";
 import { LoadBalancerReport } from "./loadbalancer";
 import { Section } from "./system";
 import { texts } from "../texts/reports";
@@ -21,9 +21,8 @@ import { texts } from "../texts/reports";
 type Schemas = components["schemas"];
 type By = Schemas["ReportField"];
 type Row = Schemas["ReportRow"];
-type Advice = Schemas["ReportAdvice"];
 
-const ranges: { value: Schemas["ReportRange"]; label: string }[] = [
+export const ranges: { value: Schemas["ReportRange"]; label: string }[] = [
   { value: "hour", label: "Last hour" },
   { value: "day", label: "Last 24 hours" },
   { value: "week", label: "Last 7 days" },
@@ -109,8 +108,10 @@ export function Reports() {
     });
   const range = ranges.find((r) => r.value === get("range"))?.value ?? "day";
   const search = get("search");
-  const extra = ["advice", "settings", "load-balancer"].includes(get("view")) ? get("view") : "";
+  const extra = ["settings", "load-balancer"].includes(get("view")) ? get("view") : "";
   const view = views.find((v) => v.value === get("view")) ?? views[0]!;
+  // They were a view of this page.
+  if (get("view") === "advice") return <Navigate to={`/security-check?${new URLSearchParams({ range })}`} replace />;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
   const on = !!config.reporting?.enabled;
@@ -141,15 +142,13 @@ export function Reports() {
         <Select label="Time" className="w-auto!" value={range} onChange={(v) => set({ range: v })} options={ranges} />
       </PageHead>
       <div className="mb-3">
-        <Choice label="Report" value={extra || view.value} options={[...views.map(({ value, label }) => ({ value, label })), { value: "load-balancer", label: "Load balancer" }, { value: "advice", label: "Recommendations" }, { value: "settings", label: "Settings" }]} onChange={(v) => set({ view: v, sort: "" })} />
+        <Choice label="Report" value={extra || view.value} options={[...views.map(({ value, label }) => ({ value, label })), { value: "load-balancer", label: "Load balancer" }, { value: "settings", label: "Settings" }]} onChange={(v) => set({ view: v, sort: "" })} />
       </div>
       {((!on && extra !== "load-balancer") || extra === "settings") && toggleReports}
       {extra === "settings" ? (
         <ReportSettings />
       ) : extra === "load-balancer" ? (
         <LoadBalancerReport range={range === "quarter" || range === "year" ? "month" : range} />
-      ) : extra === "advice" ? (
-        <Suggestions range={range} onRule={operate ? setRule : undefined} />
       ) : (
         <>
           <FilterBar
@@ -348,55 +347,6 @@ function Shown({ view, range, search, onFilter, onView, sort, onSort, onRule }: 
         Countries: <a className="text-link" href="https://db-ip.com" target="_blank" rel="noreferrer">IP Geolocation by DB-IP</a>
       </p>
     </div>
-  );
-}
-
-const tones = { high: "bad", medium: "warn", low: "plain" } as const;
-const weights = { high: "High", medium: "Medium", low: "Info" };
-
-function Suggestions({ range, onRule }: { range: Schemas["ReportRange"]; onRule?: (s: Seen) => void }) {
-  const advice = useQuery({ queryKey: ["reports", "advice", range], queryFn: () => take(client.GET("/reports/advice", { params: { query: { range } } })), refetchInterval: 60_000, placeholderData: keepPreviousData });
-  const act = (a: Advice) => {
-    const { action, apply: _, ...r } = a.rule!;
-    onRule?.({ ...r, action, search: a.search });
-  };
-  return (
-    <Panel title="Policy recommendations">
-      {advice.error && <Notice tone="bad">{advice.error.message}</Notice>}
-      {advice.data?.length ? (
-        <ul className="divide-y divide-line">
-          {advice.data.map((a, i) => (
-            <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-              <div className="min-w-64 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                  {a.title} <Tag tone={tones[a.importance]}>{weights[a.importance]}</Tag>
-                </p>
-                <p className="mt-0.5 max-w-4xl text-sm text-soft">{a.text}</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {a.search && (
-                  <Link className="az-btn az-btn--secondary" to={`/reports?${new URLSearchParams({ view: "devices", range, search: a.search })}`}>
-                    Show traffic
-                  </Link>
-                )}
-                {a.policy && (
-                  <Link className="az-btn az-btn--secondary" to={`/policies?${new URLSearchParams({ open: `policies:${a.policy}` })}`}>
-                    Open the policy
-                  </Link>
-                )}
-                {a.rule && onRule && (
-                  <Button look="main" onClick={() => act(a)}>
-                    {a.rule.action === "block" ? "Block…" : "Allow…"}
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="px-4 py-4 text-center text-sm text-soft">{advice.isPending ? "Loading…" : "Nothing stands out. Policies count as unused after a week of records, so choose a longer time to see those."}</p>
-      )}
-    </Panel>
   );
 }
 
