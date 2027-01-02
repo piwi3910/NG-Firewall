@@ -112,6 +112,8 @@ bandwidth of a policy both counted, and now the first policy does.
 - **Priority** counts while a shaped connection is full, in both directions: `low` for downloads,
   `high` for video, `highest` for calls. Without one, the marks in the packets decide. It needs
   the speed of the [internet connection](home-network.md#calls-and-games-on-a-busy-line).
+- **SD-WAN**: a [steering rule](sd-wan.md#steer-by-tag-and-traffic-shaper) chooses the lines for a bandwidth, and its priority
+  also counts [inside tunnels between sites](sd-wan.md#qos-in-tunnels).
 - **DSCP values** are read from the first packet of a connection. To write marks, use a [tag](tags.md) with `dscp`.
 - **Limits drop** what is too fast, which makes programs slow down. Some dropped packets are normal.
   Nothing reserves a minimum speed.

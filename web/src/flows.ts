@@ -390,8 +390,10 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
       const isUp = (x: { measure: Schemas["SdwanMeasure"] }) => x.measure.state !== "down";
       return [
         { icon: Shield, name: "Policies", to: "/policies", parts: [count("Policy routing", using(c, (p) => p.wayOut?.lines?.length || p.wayOut?.site))] },
+        then("No match"),
+        { icon: Split, name: "Steering rules", value: on(s?.steering).length, parts: [count("Traffic tags", new Set(on(s?.steering).flatMap((r) => r.tags ?? [])).size, "/tags"), count("Traffic shapers", new Set(on(s?.steering).flatMap((r) => r.bandwidths ?? [])).size, "/shaping")] },
         then("Match"),
-        { icon: Gauge, name: "Link quality", value: s?.qualities?.length ?? 0, parts: [{ name: "Latency" }, { name: "Jitter" }, { name: "Loss" }] },
+        { icon: Gauge, name: "SLA profiles", value: s?.qualities?.length ?? 0, parts: [{ name: "Latency" }, { name: "Jitter" }, { name: "Loss" }] },
         then("Select"),
         {
           icon: Workflow, name: "WAN links", to: "/sdwan", ...working(live.sdwan?.lines.filter(isUp).length, live.sdwan?.lines.length ?? lines.length),

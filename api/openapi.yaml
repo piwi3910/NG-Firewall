@@ -9796,6 +9796,11 @@ components:
           x-cli-key: name
           description: What a kind of traffic needs from a line, for policy routes
           items: { $ref: '#/components/schemas/SdwanQuality' }
+        steering:
+          type: array
+          x-cli-key: name
+          description: 'Which lines traffic takes by its tag or its bandwidth. Policies with a way out of their own come first, then the first of these that matches'
+          items: { $ref: '#/components/schemas/SdwanSteering' }
         defaultLines:
           type: array
           x-cli-name: default-line
@@ -9813,6 +9818,7 @@ components:
           description: All sites, this one too. The list is the same on every firewall
           items: { $ref: '#/components/schemas/SdwanSite' }
         acceleration: { $ref: '#/components/schemas/Acceleration' }
+        hideDscp: { type: boolean, x-cli-name: hide-dscp, description: 'Do not copy the priority (DSCP) of traffic to the encrypted packets of tunnels between sites. Then no provider sees it, and no shaper can put calls in a tunnel first' }
         port: { type: integer, minimum: 1024, maximum: 65400, description: First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 }
         intervalMs: { type: integer, minimum: 100, maximum: 60000, x-cli-name: interval-ms, description: Time between two measurements in milliseconds. Empty means 500 }
         failures: { type: integer, minimum: 2, maximum: 100, description: 'Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5' }
@@ -9845,6 +9851,36 @@ components:
         latencyMs: { type: integer, minimum: 1, maximum: 10000, x-cli-name: latency-ms, description: Longest time there and back in milliseconds }
         jitterMs: { type: integer, minimum: 1, maximum: 10000, x-cli-name: jitter-ms, description: Largest variation of that time in milliseconds }
         lossPercent: { type: integer, minimum: 1, maximum: 100, x-cli-name: loss-percent, description: Largest share of lost packets in percent }
+    SdwanSteering:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: 'Skip this rule, without deleting it' }
+        tags:
+          type: array
+          x-cli-name: tag
+          x-ref: [tags]
+          description: 'Traffic with one of these tags, from tagging rules. A tag that a policy sets comes too late'
+          items: { type: string }
+        bandwidths:
+          type: array
+          x-cli-name: bandwidth
+          x-ref: [bandwidths]
+          description: 'Traffic that a policy gives one of these bandwidths. Not by policies that look at apps, because the app shows only after the line is chosen'
+          items: { type: string }
+        lines:
+          type: array
+          x-cli-name: line
+          x-ref: [sdwan.lines]
+          description: 'Lines to choose from, in the order of preference. Traffic to other sites uses the tunnels over them'
+          items: { type: string }
+        site: { type: string, x-ref: [sdwan.sites], description: 'Hub whose internet connection this traffic uses. Without lines, all lines can carry it' }
+        prefer: { type: string, enum: [order, latency, jitter, loss, share], description: 'How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines' }
+        quality: { type: string, x-ref: [sdwan.qualities], description: What a line must offer. A line that does not is only used when no other does }
+        strict: { type: boolean, description: Drop the traffic while none of the lines works. Otherwise it follows the routing table meanwhile }
     SdwanSite:
       type: object
       required: [name]
@@ -9972,7 +10008,8 @@ components:
       type: object
       required: [to, ways, goodEnough]
       properties:
-        policyRoute: { type: string, description: Policy route that chose. Empty for all other traffic }
+        policyRoute: { type: string, description: Policy that chose. Empty for all other traffic }
+        steering: { type: string, description: Steering rule that chose }
         to: { type: string, description: Site or internet }
         ways:
           type: array
@@ -10251,8 +10288,8 @@ components:
         interface: { type: string, x-ref: [interfaces], description: 'PPPoE, mobile or DHCP interface to reconnect' }
         object: { type: string, x-ref: [addresses], description: Dynamic address object to change }
         address: { type: string, description: 'Host, network or range to add to or remove from the object' }
-        kind: { type: string, enum: [interface, policy, standard, network-translation, tagging-rule, route, dhcp-server, dhcp-relay, dns-host, sdwan-line, sdwan-site, shaping, dynamic-dns, container, virtual-machine, monitor, schedule, watchdog-rule, radius-client, network-account, ssh-server, dns-list, ai-model, ai-rule], description: 'For turn-on and turn-off: what kind of entry it is' }
-        item: { type: string, x-ref: [interfaces, policies, standards, networkTranslations, tagging, routes, dhcp, dhcpRelay, dns.hosts, sdwan.lines, sdwan.sites, shaping, dynamicDns, containers, virtualMachines, monitors, schedules, watchdog.rules, radiusClients, networkAccounts, sshServers, dnsFilter.lists, aiGateway.models, aiGateway.rules], description: 'For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface' }
+        kind: { type: string, enum: [interface, policy, standard, network-translation, tagging-rule, route, dhcp-server, dhcp-relay, dns-host, sdwan-line, sdwan-site, sdwan-steering, shaping, dynamic-dns, container, virtual-machine, monitor, schedule, watchdog-rule, radius-client, network-account, ssh-server, dns-list, ai-model, ai-rule], description: 'For turn-on and turn-off: what kind of entry it is' }
+        item: { type: string, x-ref: [interfaces, policies, standards, networkTranslations, tagging, routes, dhcp, dhcpRelay, dns.hosts, sdwan.lines, sdwan.sites, sdwan.steering, shaping, dynamicDns, containers, virtualMachines, monitors, schedules, watchdog.rules, radiusClients, networkAccounts, sshServers, dnsFilter.lists, aiGateway.models, aiGateway.rules], description: 'For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface' }
         controller: { type: string, x-ref: [controllers], description: 'For device-interface-on, device-interface-off and device-reboot: the controller or device' }
         deviceInterface: { type: string, x-cli-name: device-interface, description: 'For device-interface-on and device-interface-off: the interface there, by its ID or name from show controllers' }
         device: { type: string, description: 'For device-reboot: hardware address or name of the device. Empty if the controller has only one' }

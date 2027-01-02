@@ -66,6 +66,7 @@ const (
 	ActionKindSchedule           ActionKind = "schedule"
 	ActionKindSdwanLine          ActionKind = "sdwan-line"
 	ActionKindSdwanSite          ActionKind = "sdwan-site"
+	ActionKindSdwanSteering      ActionKind = "sdwan-steering"
 	ActionKindShaping            ActionKind = "shaping"
 	ActionKindSshServer          ActionKind = "ssh-server"
 	ActionKindStandard           ActionKind = "standard"
@@ -112,6 +113,8 @@ func (e ActionKind) Valid() bool {
 	case ActionKindSdwanLine:
 		return true
 	case ActionKindSdwanSite:
+		return true
+	case ActionKindSdwanSteering:
 		return true
 	case ActionKindShaping:
 		return true
@@ -5308,6 +5311,33 @@ func (e SdwanMeasureState) Valid() bool {
 	case SdwanMeasureStateUp:
 		return true
 	case SdwanMeasureStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SdwanSteeringPrefer.
+const (
+	SdwanSteeringPreferJitter  SdwanSteeringPrefer = "jitter"
+	SdwanSteeringPreferLatency SdwanSteeringPrefer = "latency"
+	SdwanSteeringPreferLoss    SdwanSteeringPrefer = "loss"
+	SdwanSteeringPreferOrder   SdwanSteeringPrefer = "order"
+	SdwanSteeringPreferShare   SdwanSteeringPrefer = "share"
+)
+
+// Valid indicates whether the value is a known member of the SdwanSteeringPrefer enum.
+func (e SdwanSteeringPrefer) Valid() bool {
+	switch e {
+	case SdwanSteeringPreferJitter:
+		return true
+	case SdwanSteeringPreferLatency:
+		return true
+	case SdwanSteeringPreferLoss:
+		return true
+	case SdwanSteeringPreferOrder:
+		return true
+	case SdwanSteeringPreferShare:
 		return true
 	default:
 		return false
@@ -16225,6 +16255,9 @@ type Sdwan struct {
 	// Failures Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5
 	Failures *int `json:"failures,omitempty"`
 
+	// HideDscp Do not copy the priority (DSCP) of traffic to the encrypted packets of tunnels between sites. Then no provider sees it, and no shaper can put calls in a tunnel first
+	HideDscp *bool `json:"hideDscp,omitempty"`
+
 	// IntervalMs Time between two measurements in milliseconds. Empty means 500
 	IntervalMs *int `json:"intervalMs,omitempty"`
 
@@ -16249,6 +16282,9 @@ type Sdwan struct {
 	// Sites All sites, this one too. The list is the same on every firewall
 	Sites *[]SdwanSite `json:"sites,omitempty"`
 
+	// Steering Which lines traffic takes by its tag or its bandwidth. Policies with a way out of their own come first, then the first of these that matches
+	Steering *[]SdwanSteering `json:"steering,omitempty"`
+
 	// Zone Zone of the tunnels to other sites. Policies decide what may pass
 	Zone *string `json:"zone,omitempty"`
 }
@@ -16258,8 +16294,11 @@ type SdwanChoice struct {
 	// GoodEnough False when no line offers the quality that is asked for
 	GoodEnough bool `json:"goodEnough"`
 
-	// PolicyRoute Policy route that chose. Empty for all other traffic
+	// PolicyRoute Policy that chose. Empty for all other traffic
 	PolicyRoute *string `json:"policyRoute,omitempty"`
+
+	// Steering Steering rule that chose
+	Steering *string `json:"steering,omitempty"`
 
 	// To Site or internet
 	To string `json:"to"`
@@ -16405,6 +16444,47 @@ type SdwanStatus struct {
 	PublicKey *string             `json:"publicKey,omitempty"`
 	Tunnels   []SdwanTunnelStatus `json:"tunnels"`
 }
+
+// SdwanSteering defines model for SdwanSteering.
+type SdwanSteering struct {
+	// Bandwidths Traffic that a policy gives one of these bandwidths. Not by policies that look at apps, because the app shows only after the line is chosen
+	Bandwidths *[]string `json:"bandwidths,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this rule, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Lines Lines to choose from, in the order of preference. Traffic to other sites uses the tunnels over them
+	Lines *[]string `json:"lines,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Prefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+	Prefer *SdwanSteeringPrefer `json:"prefer,omitempty"`
+
+	// Quality What a line must offer. A line that does not is only used when no other does
+	Quality *string `json:"quality,omitempty"`
+
+	// Site Hub whose internet connection this traffic uses. Without lines, all lines can carry it
+	Site *string `json:"site,omitempty"`
+
+	// Strict Drop the traffic while none of the lines works. Otherwise it follows the routing table meanwhile
+	Strict *bool `json:"strict,omitempty"`
+
+	// Tags Traffic with one of these tags, from tagging rules. A tag that a policy sets comes too late
+	Tags *[]string `json:"tags,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// SdwanSteeringPrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+type SdwanSteeringPrefer string
 
 // SdwanTunnelStatus defines model for SdwanTunnelStatus.
 type SdwanTunnelStatus struct {

@@ -207,6 +207,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   vrfs: (i) => (list(i.interfaces).length ? join(["vrf", list(i.interfaces)[0]], limits.vrfs) : ""),
   "sdwan.lines": (i) => word(i.interface),
   "sdwan.qualities": (i) => join([i.latencyMs && `delay-${some(i.latencyMs)}`, i.jitterMs && `jitter-${some(i.jitterMs)}`, i.lossPercent !== undefined && i.lossPercent !== "" && `loss-${some(i.lossPercent)}`]),
+  "sdwan.steering": (i) => (list(i.tags).length || list(i.bandwidths).length ? join([few(list(i.tags).length ? i.tags : i.bandwidths), list(i.lines).length || i.site ? "over" : "", list(i.lines)[0] ?? i.site]) : ""),
   "sdwan.sites": (i, c) => (list(i.networks).length ? join(["site", place(list(i.networks)[0]!, c)]) : ""),
   monitors: (i, c) => (i.target ? join([i.type, server(i.target, c), i.type === "tcp" && i.port]) : i.type === "ups" ? "ups" : ""),
   actions: (i, c) => {

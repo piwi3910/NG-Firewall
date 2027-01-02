@@ -106,6 +106,7 @@ const switched: Record<string, { label: string; list: string; key?: string }> = 
   "dns-host": { label: "Local DNS record", list: "dns.hosts" },
   "sdwan-line": { label: "WAN link", list: "sdwan.lines" },
   "sdwan-site": { label: "SD-WAN site", list: "sdwan.sites" },
+  "sdwan-steering": { label: "SD-WAN steering rule", list: "sdwan.steering" },
   shaping: { label: "Traffic shaping", list: "shaping", key: "interface" },
   "dynamic-dns": { label: "Dynamic DNS name", list: "dynamicDns" },
   container: { label: "Container", list: "containers" },

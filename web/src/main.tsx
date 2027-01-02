@@ -156,7 +156,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/routes", label: "Static routes", doc: "routing", icon: RouteIcon, page: <Routes />, share: true, of: ["routes"], words: "gateway default route routing table show ip route lookup rib fib metric next hop" },
   { to: "/routing", label: "Routing protocols", doc: "routing", icon: Waypoints, page: <Protocols />, share: true, of: ["routing"], words: "bgp ospf rip isis bfd router id dynamic routing table learned routes neighbors" },
   { to: "/vrfs", label: "VRFs", doc: "routing", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
-  { to: "/sdwan", label: "SD-WAN", doc: "sd-wan", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"], words: "lines sites failover quality latency wan acceleration" },
+  { to: "/sdwan", label: "SD-WAN", doc: "sd-wan", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"], words: "lines links sites failover quality sla latency wan acceleration steering rules tags qos class dscp" },
   { to: "/discovery", label: "mDNS and IGMP", doc: "home-network#printers-chromecast-and-airplay-in-another-network", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "device discovery and tv television mdns bonjour airplay chromecast iptv igmp multicast" },
   { to: "/vpn", label: "VPN servers", doc: "vpn", icon: Globe, page: <Vpn side="servers" />, group: "Remote access", words: "vpn wireguard openvpn ovpn ipsec ikev2 tunnel phone laptop qr code road warrior dial-in remote access site to site" },
   { to: "/vpn-clients", label: "VPN clients", doc: "vpn#connect-to-a-vpn-provider", icon: Cable, page: <Vpn side="clients" />, words: "vpn wireguard openvpn ipsec ikev2 tunnel provider import file conf ovpn mullvad proton nordvpn surfshark dial-out connect to site to site" },
@@ -205,7 +205,7 @@ const makers: Record<Kind, string> = {
 /** The lists whose entries have a dialog of their own that other dialogs can open, by page. */
 const dialogs: Record<string, string> = {
   ...makers,
-  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/policies", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", ptpServers: "/time", "sdwan.sites": "/sdwan", "aiGateway.rules": "/ai-rules", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
+  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/policies", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", ptpServers: "/time", "sdwan.sites": "/sdwan", "sdwan.steering": "/sdwan", "aiGateway.rules": "/ai-rules", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
   shaping: "/internet-lines", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", virtualMachines: "/virtual-machines", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", portalApps: "/ssl-vpn", controllers: "/switches", backups: "/backups", "workloadBackup.schedules": "/workload-backup",
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */
