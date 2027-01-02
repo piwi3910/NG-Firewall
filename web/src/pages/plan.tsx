@@ -114,10 +114,10 @@ export function AddressPlan() {
         part
         minor
         name="allocations"
-        noun="address"
+        noun="reserved address"
         title="Reserved addresses"
         about={texts.reservedAddresses}
-        empty="No planned addresses yet."
+        empty="No reserved addresses yet."
         fresh={() => ({ name: "", subnet: "", address: "" })}
         columns={[
           nameColumn,

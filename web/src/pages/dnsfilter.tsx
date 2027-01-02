@@ -331,7 +331,7 @@ function Finds() {
   return (
     <Panel title="Detections, last 30 days">
       {error && <Notice tone="bad">{error.message}</Notice>}
-      <Table sorts head={["Device", "Detection", "Last seen", ""]} empty="No device did anything suspicious.">
+      <Table sorts head={["Device", "Detection", "Last seen", ""]} empty="No suspicious activity.">
         {(found.data ?? []).map((f) => (
           <tr key={`${f.device} ${f.domain}`}>
             <Cell className="font-mono">{f.device}</Cell>
@@ -412,8 +412,8 @@ function OwnLists() {
       name="dnsFilter.lists"
       title="Custom lists"
       about={texts.customLists}
-      noun="list"
-      empty="No lists of your own. The categories above do not need any."
+      noun="custom list"
+      empty="No custom lists."
       fresh={() => ({ name: "", kind: "block", url: "" })}
       columns={[
         {
@@ -542,7 +542,7 @@ export function DnsGroups() {
       title="Device groups"
       about={texts.deviceGroups}
       noun="device group"
-      empty="No groups. The rules for everyone count for each device."
+      empty="No device groups. The default rules apply to all devices."
       fresh={() => ({ name: "", networks: [] })}
       columns={[
         nameColumn,
