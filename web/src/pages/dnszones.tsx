@@ -99,18 +99,15 @@ function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, t
     return h;
   };
   return (
-    <Panel>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 not-last:border-b not-last:border-line">
-        <div className="min-w-0 flex-1 basis-72">
-          <h2 className="font-semibold">{title}</h2>
-          <p className="max-w-3xl text-sm text-soft">{about}</p>
-        </div>
-        {operate && (
-          <Button onClick={() => setOpen({ item: { name: "", ...(typeof fresh === "function" ? fresh() : fresh) } })}>
-            <Plus size={16} /> Add {noun}
-          </Button>
-        )}
-      </div>
+    <Panel
+      title={title}
+      about={about}
+      actions={operate && (
+        <Button onClick={() => setOpen({ item: { name: "", ...(typeof fresh === "function" ? fresh() : fresh) } })}>
+          <Plus size={16} /> Add {noun}
+        </Button>
+      )}
+    >
       {edit.error && !open && <Notice tone="bad">{edit.error.message}</Notice>}
       {(empty || items.length > 0) && <Table head={[...columns.map((c) => c.head), ""]} empty={empty ?? ""}>
         {items.map((h) => {
@@ -267,7 +264,7 @@ function Records({ of, onClose }: { of: Hosted; onClose: () => void }) {
           </Table>
         </div>
         {all.length > most && <p className="text-sm text-soft">The first {most} of {all.length.toLocaleString()}. Search to find others.</p>}
-        <div className="flex justify-end gap-2 border-t border-line pt-5">
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>{operate ? "Cancel" : "Close"}</Button>
           {operate && (
             <Button
@@ -307,7 +304,7 @@ function Signatures({ name, onClose }: { name: string; onClose: () => void }) {
   const waiting = z?.keys?.some((k) => k.waiting);
   return (
     <Dialog wide title={`Signatures of ${name}`} onClose={onClose}>
-      <div className="space-y-5 text-sm">
+      <div className="space-y-4 text-sm">
         {run.error && <Notice tone="bad">{run.error.message}</Notice>}
         {!z?.signed ? (
           <p className="text-soft">The zone is not signed yet. Commit first, and wait a moment.</p>
@@ -340,7 +337,7 @@ function Signatures({ name, onClose }: { name: string; onClose: () => void }) {
             {waiting && <Notice tone="warn">Once the domain above shows the new DS record, say so here. The old key then goes.</Notice>}
           </>
         )}
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-5">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           {operate && z?.signed && (
             <>
               <Button disabled={run.isPending} onClick={() => run.mutate("renew-key")}>
@@ -495,7 +492,7 @@ export function DnsZones() {
       <div className="mb-4 space-y-2 empty:hidden">
         <FilterNotice off="Zones only answer while the DNS filter runs." />
       </div>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <Hosts
           kind="zone"
           title="Zones"
@@ -715,7 +712,7 @@ function Odoh({ config, now }: { config: Config; now?: Hosted }) {
   const words = [...(s.target_enabled ? ["answers them"] : []), ...(s.proxy_enabled ? ["passes them on"] : [])];
   return (
     <Panel>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
         <div className="min-w-0 flex-1 basis-72">
           <h2 className="flex items-center gap-2 font-semibold">
             Questions without a sender {words.length ? <Tag tone="good">{words.join(", ")}</Tag> : <Tag>off</Tag>}

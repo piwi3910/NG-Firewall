@@ -62,7 +62,7 @@ function Apply({ onClose }: { onClose: () => void }) {
               {n}
             </p>
           ))}
-          <div className="flex justify-end border-t border-line pt-5">
+          <div className="flex justify-end border-t border-line pt-4">
             <Button look="main" onClick={onClose}>
               Close
             </Button>
@@ -75,7 +75,7 @@ function Apply({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Kubernetes file" onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           send(false);
@@ -89,7 +89,7 @@ function Apply({ onClose }: { onClose: () => void }) {
         {fields.map((f) => (
           <Input key={f.key} field={f} item={item} config={draft.data.config} onChange={(v) => setItem((i) => ({ ...i, [f.key]: v }))} />
         ))}
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-5">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>Cancel</Button>
           <Button disabled={apply.isPending || empty} onClick={() => send(true)}>
             Remove what it made
@@ -111,7 +111,7 @@ export function KubernetesFile() {
     <Panel title="Kubernetes file">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
         <p className="max-w-prose text-soft">Its services use the load balancer of this firewall, and its ingresses the reverse proxy.</p>
-        {operate && <Button onClick={() => setOpen(true)}>Use a Kubernetes file</Button>}
+        {operate && <Button onClick={() => setOpen(true)}>Import Kubernetes file</Button>}
       </div>
       {open && <Apply onClose={() => setOpen(false)} />}
     </Panel>

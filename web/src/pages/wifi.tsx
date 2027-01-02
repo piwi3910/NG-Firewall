@@ -140,7 +140,7 @@ export function WifiPanels() {
   const unused = cards.filter((c) => config?.interfaces.find((i) => i.name === c.name)?.type === "ethernet");
   const devices = cards.flatMap((c) => (c.networks ?? []).flatMap((n) => n.devices.map((d) => ({ ...d, ssid: n.ssid }))));
   return (
-    <div className="mt-6 space-y-6">
+    <div className="mt-4 space-y-4">
       {unused.map((c) => (
         <Notice key={c.name} tone="info">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -197,7 +197,7 @@ export function WifiPanels() {
         <Panel title="Wi-Fi networks around">
           <div className="flex flex-wrap items-center gap-3 p-4">
             <Button disabled={scan.isFetching} onClick={() => void scan.refetch()}>
-              <Search size={16} /> {scan.isFetching ? "Looking around…" : "Look around"}
+              <Search size={16} /> {scan.isFetching ? "Scanning…" : "Scan"}
             </Button>
             <span className="text-sm text-soft">Shows which networks a client can join, and which channels the neighbors use.</span>
           </div>

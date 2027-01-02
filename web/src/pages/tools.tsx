@@ -1,9 +1,10 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Pause, Play } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { base, client, take, useAction, useDraft, useRights } from "../api";
 import { choices, type Field, Input, type Item } from "../form";
+import { Lines } from "../lines";
 import { ColumnFilter, FilterBar, type FilterField, type Filters } from "../filters";
 import { asks, logPage, toggle, word } from "../search";
 import { Button, bytes, Cell, Dialog, Notice, PageHead, Panel, rate, SortHead, Switch, Table, Tag } from "../ui";
@@ -27,7 +28,7 @@ function EndAll() {
           <p>Calls, downloads and games in progress stop. Most programs connect again by themselves.</p>
           <p className="mt-2 text-sm text-soft">A commit decides about new connections. Those already allowed go on until they close. End them all to make them pass the policies again.</p>
           {clear.error && <Notice tone="bad">{clear.error.message}</Notice>}
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-4 flex justify-end gap-2">
             <Button onClick={() => setAsking(false)}>Cancel</Button>
             <Button look="danger" disabled={clear.isPending} onClick={() => clear.mutate(undefined, { onSuccess: () => setAsking(false) })}>
               End connections
@@ -198,6 +199,7 @@ const outcomes: Record<string, { tone: "good" | "bad"; text: string }> = {
 };
 
 function WhichPolicy() {
+  const form = useId();
   const draft = useDraft();
   const [item, setItem] = useState<Item>({ source: "", destination: "", protocol: "tcp", port: 443 });
   const test = useMutation({
@@ -230,28 +232,29 @@ function WhichPolicy() {
   const { config } = draft.data;
   const outcome = test.data && outcomes[test.data.action];
   return (
-    <Panel title="Which policy decides?">
+    <Panel
+      title="Which policy decides?"
+      about="Shows what the firewall would do with a connection. Nothing is sent."
+      actions={
+        <Button look="main" type="submit" form={form} disabled={test.isPending || !item.source || !item.destination}>
+          Check
+        </Button>
+      }
+    >
       <form
-        className="space-y-5 p-5"
+        id={form}
+        className="@container space-y-3 px-4 py-3"
         onSubmit={(e) => {
           e.preventDefault();
           test.mutate();
         }}
       >
-        <p className="text-sm text-soft">Shows what the firewall would do with a connection. Nothing is sent.</p>
-        {fields
-          .filter((f) => f.show?.(item) ?? true)
-          .map((f) => (
-            <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem({ ...item, [f.key]: v })} />
-          ))}
-        <div className="flex justify-end">
-          <Button look="main" type="submit" disabled={test.isPending || !item.source || !item.destination}>
-            Check
-          </Button>
-        </div>
+        <Lines fields={fields.filter((f) => f.show?.(item) ?? true)}>
+          {(f) => <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem({ ...item, [f.key]: v })} />}
+        </Lines>
         {test.error && <Notice tone="bad">{test.error.message}</Notice>}
         {test.data && (
-          <div role="status" className="border-t border-line pt-5">
+          <div role="status" className="border-t border-line pt-4">
             <p className="flex flex-wrap items-center gap-2">
               <Tag tone={outcome?.tone}>{outcome?.text ?? test.data.action}</Tag>
               {test.data.from && test.data.to && (
@@ -302,6 +305,7 @@ function save(name: string, parts: Uint8Array<ArrayBuffer>[]) {
 }
 
 function Capture() {
+  const form = useId();
   const draft = useDraft();
   const [item, setItem] = useState<Item>({ interface: "", format: "text", seconds: 30, packets: 1000 });
   const [lines, setLines] = useState<string[]>([]);
@@ -345,34 +349,39 @@ function Capture() {
   if (!draft.data) return null;
   const { config } = draft.data;
   return (
-    <Panel title="Record packets">
-      <form
-        className="space-y-5 p-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run.mutate();
-        }}
-      >
-        <p className="text-sm text-soft">Recording on a VLAN, bridge or PPPoE interface turns the fast path off meanwhile, so a busy line can be slower.</p>
-        {fields.map((f) => (
-          <Input key={f.key} field={f} item={item} config={config} disabled={run.isPending} onChange={(v) => setItem({ ...item, [f.key]: v })} />
-        ))}
-        <div className="flex items-center justify-end gap-4">
+    <Panel
+      title="Record packets"
+      about="Recording on a VLAN, bridge or PPPoE interface turns the fast path off meanwhile, so a busy line can be slower."
+      actions={
+        <>
           {!run.isIdle && !run.error && <span className="text-sm text-soft">{size ? `${bytes(size)} received` : run.isPending ? "Waiting for packets…" : "No packets"}</span>}
           {run.isPending ? (
             <Button key="stop" onClick={() => stop.current?.abort()}>
               Stop
             </Button>
           ) : (
-            <Button key="record" type="submit" disabled={!item.interface}>
+            <Button key="record" type="submit" form={form} disabled={!item.interface}>
               Record
             </Button>
           )}
-        </div>
+        </>
+      }
+    >
+      <form
+        id={form}
+        className="@container space-y-3 px-4 py-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run.mutate();
+        }}
+      >
+        <Lines fields={fields}>
+          {(f) => <Input key={f.key} field={f} item={item} config={config} disabled={run.isPending} onChange={(v) => setItem({ ...item, [f.key]: v })} />}
+        </Lines>
         {run.error && <Notice tone="bad">{run.error.message}</Notice>}
       </form>
       {lines.length > 0 && (
-        <pre className="max-h-96 overflow-auto border-t border-line p-5 font-mono text-xs text-ink-2" tabIndex={0} aria-label="Packets">
+        <pre className="max-h-96 overflow-auto border-t border-line p-4 font-mono text-xs text-ink-2" tabIndex={0} aria-label="Packets">
           {lines.join("\n")}
         </pre>
       )}
@@ -385,7 +394,7 @@ export function Troubleshoot() {
   return (
   <>
     <PageHead title="Troubleshoot" />
-    <div className="grid items-start gap-5 xl:grid-cols-2">
+    <div className="space-y-4">
       <WhichPolicy />
       {manage && <Capture />}
     </div>

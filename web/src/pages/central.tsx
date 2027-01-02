@@ -42,7 +42,7 @@ function StartServer() {
   return (
     <Panel title="Manage other firewalls from here">
       <form
-        className="space-y-5 p-5"
+        className="space-y-4 p-4"
         onSubmit={(e) => {
           e.preventDefault();
           void change((c) => Object.assign(c, { role: "server", addresses: item.addresses })).catch(() => {});
@@ -67,7 +67,7 @@ function Join() {
   return (
     <Panel title="Let a central server manage this firewall">
       <form
-        className="space-y-5 p-5"
+        className="space-y-4 p-4"
         onSubmit={(e) => {
           e.preventDefault();
           join.mutate(undefined);
@@ -93,7 +93,7 @@ function Join() {
 
 function Facts({ of }: { of: [string, ReactNode][] }) {
   return (
-    <dl className="grid gap-x-8 gap-y-3 p-5 sm:grid-cols-[max-content_1fr]">
+    <dl className="grid gap-x-8 gap-y-3 p-4 sm:grid-cols-[max-content_1fr]">
       {of.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-soft">{label}</dt>
@@ -116,7 +116,7 @@ function Client() {
   if (!s) return <p className="text-soft">Connecting…</p>;
   const global = useGlobal();
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {leave.error && <Notice tone="bad">{leave.error.message}</Notice>}
       {!s.connected && <Notice tone="warn">The server cannot be reached{s.error ? `: ${s.error}` : ""}. This firewall keeps working with what it has and tries again.</Notice>}
       {s.refused && <Notice tone="bad">Newer shared configurations are not in force: {s.refused}</Notice>}
@@ -169,7 +169,7 @@ function Client() {
       {asking && (
         <Dialog title="Leave the central server?" onClose={() => setAsking(false)}>
           <p>What the server shared stays in force here and can be changed here from then on. To join again you need a new code. This works at once.</p>
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-4 flex justify-end gap-2">
             <Button onClick={() => setAsking(false)}>Cancel</Button>
             <Button look="danger" disabled={leave.isPending} onClick={() => leave.mutate(undefined, { onSettled: () => setAsking(false) })}>
               Leave
@@ -189,7 +189,7 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
   return (
     <Dialog title={given ? `New code for ${given}` : "Add a firewall"} onClose={onClose}>
       {code ? (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <p>On the other firewall, open Central management and paste this code, or type it in the command line as shown. It works once, until {when(invite.data?.expires ?? "")}.</p>
           <p data-private className="rounded-md border border-line bg-panel p-3 font-mono text-sm break-all select-all">central join {code}</p>
           <div className="flex justify-end gap-2">
@@ -204,7 +204,7 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
         </div>
       ) : (
         <form
-          className="space-y-5"
+          className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             invite.mutate(undefined);
@@ -220,7 +220,7 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
           </div>
           <div className="flex justify-end">
             <Button look="main" type="submit" disabled={!name || invite.isPending}>
-              Make a code
+              Create code
             </Button>
           </div>
         </form>
@@ -241,7 +241,7 @@ function Preview({ onClose }: { onClose: () => void }) {
       {preview.error && <Notice tone="bad">{preview.error.message}</Notice>}
       {!preview.data && !preview.error && <p className="text-soft">Asking the firewalls…</p>}
       {preview.data?.length === 0 && <p className="text-soft">Nothing. Every firewall already has this.</p>}
-      <div className="space-y-8">
+      <div className="space-y-4">
         {preview.data?.map((p) => (
           <section key={p.firewall} className="space-y-3">
             <h3 className="font-semibold">{p.firewall}</h3>
@@ -308,7 +308,7 @@ function Server() {
     }).catch(() => {});
   };
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {error && <Notice tone="bad">{error.message}</Notice>}
       {problems
         .filter((p) => p.path[0] === "central")
@@ -393,7 +393,7 @@ function Server() {
             </tr>
           ))}
         </Table>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-4">
           <p className="text-xs text-soft">When two shared configurations say something different, the upper one counts.</p>
           <div className="flex flex-wrap gap-2">
             {shared.length > 0 && (
@@ -474,7 +474,7 @@ export function Central() {
       ) : role === "client" ? (
         <Client />
       ) : manage ? (
-        <div className="grid items-start gap-5 xl:grid-cols-2">
+        <div className="space-y-4">
           <StartServer />
           <Join />
         </div>

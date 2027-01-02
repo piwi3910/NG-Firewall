@@ -265,19 +265,18 @@ export function Sdwan() {
           <Pencil size={16} /> Settings
         </Button>
       </PageHead>
-      <div className="space-y-6">
+      <div className="space-y-4">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
         {shownSettings.flatMap((f) => wrong([f.key]))}
         {live.data && <Now status={live.data} />}
         {shownLists.map((list) => (
-          <Panel key={list.key}>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-              <div>
-                <h2 className="font-semibold">{list.title}</h2>
-                <p className="text-sm text-soft">{list.about}</p>
-              </div>
-              <div className="flex flex-wrap items-start gap-2">
+          <Panel
+            key={list.key}
+            title={list.title}
+            about={list.about}
+            actions={
+              <>
                 {list.key === "sites" && shared && <Collect />}
                 {list.key === "sites" && own && (
                   <Button onClick={() => setOpen({ title: "Add this firewall", list, item: ownSite() })}>
@@ -287,8 +286,9 @@ export function Sdwan() {
                 <Button onClick={() => setOpen({ title: `Add ${list.noun}`, list, item: { name: "" } })}>
                   <Plus size={16} /> Add {list.noun}
                 </Button>
-              </div>
-            </div>
+              </>
+            }
+          >
             <Table head={[...list.columns.map((c) => c.head), ""]} empty={list.empty}>
               {itemsOf(list).map((item) => {
                 const key = String(item.name);
@@ -322,19 +322,16 @@ export function Sdwan() {
             </Table>
           </Panel>
         ))}
-        <Panel>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-            <div>
-              <h2 className="font-semibold">
-                Acceleration {config.sdwan?.acceleration?.enabled ? <Tag tone="good">on</Tag> : <Tag>off</Tag>}
-              </h2>
-              <p className="text-sm text-soft">Makes connections between sites faster on lines that are slow, long or lose packets</p>
-              {wrong(["acceleration"])}
-            </div>
+        <Panel
+          title={<>Acceleration {config.sdwan?.acceleration?.enabled ? <Tag tone="good">on</Tag> : <Tag>off</Tag>}</>}
+          about="Makes connections between sites faster on lines that are slow, long or lose packets"
+          actions={
             <Button onClick={() => setOpen({ title: "Acceleration between sites", acceleration: true, item: (now.acceleration ?? {}) as Item })}>
               <Pencil size={16} /> Change
             </Button>
-          </div>
+          }
+        >
+          {wrong(["acceleration"]).map((p) => <div key={p.key} className="px-4 pb-2">{p}</div>)}
           {!shared && <Accelerated />}
         </Panel>
       </div>
@@ -351,7 +348,7 @@ function Accelerated() {
   const s = live.data;
   if (!s?.enabled || s.reserve) return null;
   return (
-    <div className="space-y-3 border-t border-line px-5 py-4 text-sm">
+    <div className="space-y-3 border-t border-line px-4 py-4 text-sm">
       {!s.running && <Notice tone="warn">It is not running. Connections pass without it.</Notice>}
       <p className="flex flex-wrap items-center gap-1.5">
         {s.sites.map((x) => (

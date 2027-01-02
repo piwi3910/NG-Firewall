@@ -44,14 +44,14 @@ function Create() {
   };
   return (
     <Panel title="Make a cluster with this firewall">
-      <form className="space-y-5 p-5" onSubmit={submit(() => create.mutate(undefined))}>
+      <form className="space-y-4 p-4" onSubmit={submit(() => create.mutate(undefined))}>
         <p>This firewall becomes the first member and keeps its configuration. The second one gets the same. This works at once, without a commit.</p>
         {create.error && <Notice tone="bad">{create.error.message}</Notice>}
         <NameInput value={name} onChange={setName} placeholder="fw-1" help="Name for this firewall in the cluster" />
         <Input field={link} item={item} config={draft.data.config} onChange={(v) => setItem({ link: v })} />
         <div className="flex justify-end">
           <Button look="main" type="submit" disabled={!name || !item.link || create.isPending}>
-            Make the cluster
+            Create cluster
           </Button>
         </div>
       </form>
@@ -64,7 +64,7 @@ function Join() {
   const join = useAction(() => take(client.POST("/cluster/join", { body: { code } })));
   return (
     <Panel title="Join the cluster of another firewall">
-      <form className="space-y-5 p-5" onSubmit={submit(() => join.mutate(undefined))}>
+      <form className="space-y-4 p-4" onSubmit={submit(() => join.mutate(undefined))}>
         <p>Connect the cable first. On the other firewall, open Cluster and add a member, then paste the code it shows.</p>
         <Notice tone="warn">The configuration of the cluster replaces the one of this firewall, including the users. This works at once. The old one stays in the history.</Notice>
         {join.error && <Notice tone="bad">{join.error.message}</Notice>}
@@ -92,7 +92,7 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
   return (
     <Dialog title={given ? `New code for ${given}` : "Add the second firewall"} onClose={onClose}>
       {code ? (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <p>Connect the cable between the two. On the other firewall, open Cluster and paste this code, or type it in the command line as shown. It works once, until {when(invite.data?.expires ?? "")}.</p>
           <p data-private className="rounded-md border border-line bg-panel p-3 font-mono text-sm break-all select-all">cluster join {code}</p>
           <div className="flex justify-end gap-2">
@@ -105,13 +105,13 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
           </div>
         </div>
       ) : (
-        <form className="space-y-5" onSubmit={submit(() => invite.mutate(undefined))}>
+        <form className="space-y-4" onSubmit={submit(() => invite.mutate(undefined))}>
           {invite.error && <Notice tone="bad">{invite.error.message}</Notice>}
           <p>The other firewall needs network ports with the same names and the same software version.</p>
           <NameInput value={name} onChange={setName} placeholder="fw-2" help="Letters, digits, dashes and underscores" />
           <div className="flex justify-end">
             <Button look="main" type="submit" disabled={!name || invite.isPending}>
-              Make a code
+              Create code
             </Button>
           </div>
         </form>
@@ -124,7 +124,7 @@ function Confirm({ title, action, run, onClose, children }: { title: string; act
   const act = useAction(run);
   return (
     <Dialog title={title} onClose={onClose}>
-      <div className="space-y-5">
+      <div className="space-y-4">
         <p>{children}</p>
         {act.error && <Notice tone="bad">{act.error.message}</Notice>}
         <div className="flex justify-end gap-2">
@@ -194,7 +194,7 @@ function Members({ settings }: { settings: Settings }) {
   const shared = members[1]?.interfaces?.length || members[1]?.addresses?.length;
   const change = (f: (c: Settings) => void) => edit.mutateAsync((c) => c.cluster && f(c.cluster));
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {status.data.problem && <Notice tone="warn">{status.data.problem}</Notice>}
       {[standby.error, edit.error].map((e) => e && <Notice key={e.message} tone="bad">{e.message}</Notice>)}
       {problems
@@ -234,7 +234,7 @@ function Members({ settings }: { settings: Settings }) {
                     {operate && both && (
                       <>
                         <Button look="quiet" onClick={() => setEdited(m as Item)}>
-                          Work
+                          Edit
                         </Button>
                         <Button look="quiet" disabled={!s?.online || standby.isPending} onClick={() => s && standby.mutate(s)}>
                           {s?.standby ? "End standby" : "Standby"}
@@ -259,13 +259,13 @@ function Members({ settings }: { settings: Settings }) {
             );
           })}
         </Table>
-        <p className="border-t border-line px-5 py-4 text-xs text-soft">
+        <p className="border-t border-line px-4 py-4 text-xs text-soft">
           The cable is on <span className="font-mono">{settings.link}</span>. Standby takes the work away from a member before an update or repair, until it restarts.
         </p>
       </Panel>
       {both && (
         <Panel title="Taking work back">
-          <div className="p-5">
+          <div className="p-4">
             <Input
               field={failback}
               item={{ failback: settings.failback == null ? "" : settings.failback ? "yes" : "no" }}
@@ -323,7 +323,7 @@ function Removed() {
   const { manage } = useRights();
   const [asking, setAsking] = useState(false);
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Notice tone="warn">This firewall was removed from the cluster. It has the configuration of the cluster and serves none of its addresses.</Notice>
       {manage && (
         <Button look="danger" onClick={() => setAsking(true)}>
@@ -355,7 +355,7 @@ export function Cluster() {
       ) : status.data.members.length > 0 && settings ? (
         <Members settings={settings} />
       ) : manage && scope.kind === "own" ? (
-        <div className="grid items-start gap-5 xl:grid-cols-2">
+        <div className="space-y-4">
           <Create />
           <Join />
         </div>

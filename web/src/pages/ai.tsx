@@ -433,7 +433,7 @@ function Programs({ config }: { config: Config }) {
   ];
   return (
     <Panel title="Set up your programs">
-      <div className="space-y-4 p-5 text-sm">
+      <div className="space-y-4 p-4 text-sm">
         <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           {lines.map((l) => (
             <div key={l.title} className="min-w-0">
@@ -501,7 +501,7 @@ export function Ai() {
       >
         {on && <Steps config={config} />}
       </Feature>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <Section part={{ key: "aiGateway", title: "Where it is", fields: settings }} config={config} />
         <Programs config={config} />
         {on && (

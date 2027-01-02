@@ -151,7 +151,7 @@ function Questions({ on }: { on: boolean }) {
       {log.hasNextPage && (
         <div className="border-t border-line p-3 text-center">
           <Button disabled={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>
-            Older questions
+            Show older
           </Button>
         </div>
       )}

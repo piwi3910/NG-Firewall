@@ -87,7 +87,7 @@ addresses and see each other.
 
 === "Web interface"
 
-    1. **Network › Interfaces**: **Look around** below the list shows the networks in reach.
+    1. **Network › Interfaces**: **Scan** below the list shows the networks in reach.
     2. Edit the Wi-Fi card. Under **What the card does**, choose **Client**. Choose the network and enter its password.
     3. **Policies and objects › Zones**: put the card in the zone **outside** when the network leads to the internet. Then commit.
 

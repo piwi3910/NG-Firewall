@@ -78,8 +78,8 @@ const settings = (usb: boolean): Part => ({
 
 function State() {
   const { data: s, error } = useQuery({ queryKey: ["ups"], queryFn: () => take(client.GET("/status/ups")), refetchInterval: 3000 });
-  if (!s) return <p className="p-5 text-sm text-soft">{error?.message ?? "Loading…"}</p>;
-  if (!s.configured) return <p className="p-5 text-sm text-soft">No UPS is set up in the running configuration.</p>;
+  if (!s) return <p className="p-4 text-sm text-soft">{error?.message ?? "Loading…"}</p>;
+  if (!s.configured) return <p className="p-4 text-sm text-soft">No UPS is set up in the running configuration.</p>;
   const rows: [string, string | undefined][] = [
     ["Model", s.model],
     ["Battery", s.batteryPercent === undefined ? undefined : `${s.batteryPercent}%`],
@@ -88,7 +88,7 @@ function State() {
     ["Input", s.inputVoltage === undefined ? undefined : `${s.inputVoltage} V`],
   ];
   return (
-    <div className="space-y-5 p-5">
+    <div className="space-y-4 p-4">
       {s.shuttingDown && <Notice tone="bad">The battery is nearly empty. The firewall shuts down.</Notice>}
       {s.replaceBattery && <Notice tone="warn">The UPS asks for a new battery.</Notice>}
       {s.error && <Notice tone="bad">{s.error}</Notice>}
@@ -115,7 +115,7 @@ export function Ups() {
   return (
     <>
       <PageHead title="UPS" about="Shuts the firewall down before the battery is empty." />
-      <div className="grid items-start gap-5 xl:grid-cols-[3fr_1fr]">
+      <div className="space-y-4">
         <Section part={settings(can("ups"))} config={data.config} />
         <Panel title="State">
           <State />
