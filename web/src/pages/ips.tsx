@@ -45,6 +45,7 @@ const lists = (feeds: Feed[]): Field[] => [
     key: "sources",
     label: "Rule sources",
     type: "items",
+    of: "ips.sources",
     help: texts.sources,
     fields: [
       { key: "name", label: "Name", help: texts.name },

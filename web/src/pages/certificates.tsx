@@ -3,7 +3,7 @@ import { Download, Pencil, RefreshCw, ShieldOff } from "lucide-react";
 import { type FormEvent, type ReactNode, useContext, useRef, useState } from "react";
 import { base, client, type Config, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, UsedIn, Words } from "../collection";
-import { Editor, type Field, Input, type Item } from "../form";
+import { Editor, type Field, Input, type Item, useNaming } from "../form";
 import { Help } from "../help";
 import { Making, making } from "../making";
 import type { components } from "../schema";
@@ -125,7 +125,7 @@ export function Trust({ config, certificate, brief }: { config: Config; certific
 
 /** Makes a certificate for a device, for websites that ask for one. */
 function DeviceCertificate({ authority }: { authority: string }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(`${authority}-device`);
   const [password, setPassword] = useState("");
   const make = useAction(async () => {
     const file = await take(client.POST("/authorities/{name}/client-certificate", { params: { path: { name: authority } }, body: { name, password, days: 397 }, parseAs: "blob" }));
@@ -378,8 +378,7 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
   const { item, domains, wild, upload, asks, adding } = view(shown);
   const provider = providers.find((p) => p.code === account.provider);
   const taken = (config.certificates ?? []).map((x) => x.name);
-  const wishFor = (x: ReturnType<typeof view>) => free(x.upload ? "uploaded" : (x.domains[0] ?? ""), taken);
-  const wish = wishFor(view(shown));
+  const naming = useNaming({ of: "certificates", config, taken });
   const set = (change: Item) => {
     setError("");
     latest.current = { ...latest.current, ...change };
@@ -413,7 +412,7 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
     const { item, domains, wild, upload, asks, adding } = now;
     const why = missing(now);
     if (why) return setError(why);
-    const name = String(item.name || wishFor(now));
+    const name = naming.name(item);
     if (taken.includes(name)) return setError(`${name} already exists`);
     if (asks && step < 2) {
       if (step === 0) set({ challenge: wild ? "dns" : item.challenge });
@@ -448,7 +447,7 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
     }
   };
 
-  const nameInput = input({ key: "name", label: "Name", placeholder: wish, help: texts.name });
+  const nameInput = naming.wrap({ key: "name", label: "Name", help: texts.name }, item, (f, shown) => input(f, shown));
   const usual = wanted.filter((f) => !f.more);
   const rare = wanted.filter((f) => f.more);
   const more = (

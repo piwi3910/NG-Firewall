@@ -779,6 +779,7 @@ export function Dhcp() {
           key: "reservations",
           label: "Reservations",
           type: "items",
+          of: "dhcp.reservations",
           dense: true,
           help: texts.reservations,
           fields: [

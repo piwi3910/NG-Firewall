@@ -87,8 +87,8 @@ export type Field = {
   fresh?: Item;
   /** For type items whose entries hold lists themselves: the other inputs of an entry share one line. */
   dense?: boolean;
-  /** For type items: new entries get this and a number as their name. */
-  entry?: string;
+  /** For type items: the list in propose.ts that says how a new entry is named, such as "serverPools.servers". */
+  of?: string;
 };
 
 export const choices = (...values: string[]) => () => values.map((value) => ({ value }));
@@ -166,12 +166,6 @@ function NewOnes({ value, iface }: { value: string[]; iface?: string }) {
   return value.filter((v) => !first.current.includes(v)).map((v) => <InUse key={v} address={v.split("/")[0]} iface={iface} />);
 }
 
-const next = (base: string, of: Item[]) => {
-  let n = 1;
-  while (of.some((x) => x.name === `${base}${n}`)) n++;
-  return `${base}${n}`;
-};
-
 function Items({ field, value, onChange, config }: { field: Field; value: Item[]; onChange: (v: Item[]) => void; config: Config }) {
   const around = useContext(Around);
   const many = (field.fields?.length ?? 0) > 3; // needs two lines for each entry
@@ -183,6 +177,23 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
     : many
       ? "grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-2"
       : "flex min-w-0 flex-1 flex-wrap items-end gap-2";
+  const fields = field.fields ?? [];
+  /** The name that fits an entry. Without a list in of, entries have none of their own. */
+  const suggest = (e: Item, all: Item[]) => (field.of ? propose(field.of, { ...flatten(e, fields), name: undefined }, config, all.filter((x) => x !== e).map((x) => String(x.name ?? ""))) : "");
+  // A new entry keeps the suggestion until somebody types a name. One that was saved has an id, and keeps its name.
+  const follows = (e: Item) => Boolean(field.of) && !e.uuid && (!e.name || e.name === suggest(e, value));
+  const change = (i: number, f: Field, v: unknown) => {
+    const e = value[i]!;
+    const free = f.key !== "name" && follows(e);
+    const before = free ? { ...e, name: "" } : e;
+    const after = unflatten({ ...flatten(before, fields), [f.key]: v, ...f.then?.(v, before, around) }, fields);
+    const all = value.map((x, j) => (j === i ? after : x));
+    onChange(free && !after.name ? all.map((x) => (x === after ? { ...after, name: suggest(after, all) } : x)) : all);
+  };
+  const add = () => {
+    const e = field.fresh ?? Object.fromEntries(fields.map((f) => [f.key, f.type === "list" || f.type === "items" ? [] : f.type === "check" ? undefined : ""]));
+    onChange([...value, field.of ? { ...e, name: suggest(e, value) } : e]);
+  };
   return (
     <div className={many ? "space-y-4" : "space-y-2"}>
       {value.map((entry, i) => (
@@ -190,8 +201,13 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
           <div className={grid}>
             {field.fields?.filter((f) => f.show?.(flatten(entry, field.fields ?? [])) ?? true).map((f) => ({ ...f, ...f.as?.(flatten(entry, field.fields ?? [])) })).map((f) => (
               // The inputs of a line stand next to each other, however long the labels above and the words below are.
-              <div key={f.key} className={nested ? (f.type === "items" ? "col-span-full min-w-0" : "min-w-0") : !many ? "min-w-24 flex-1" : f.type === "check" ? "row-span-2 min-w-0 self-center" : "row-span-2 grid min-w-0 grid-rows-subgrid pb-2 last:pb-0 [&>div]:contents"}>
-                <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v, ...f.then?.(v, e, around) }, field.fields ?? []) : e)))} />
+              <div
+                key={f.key}
+                // An emptied name gets the suggestion back.
+                onBlur={f.key === "name" && !entry.name && follows(entry) ? () => onChange(value.map((e) => (e === entry ? { ...e, name: suggest(e, value) } : e))) : undefined}
+                className={nested ? (f.type === "items" ? "col-span-full min-w-0" : "min-w-0") : !many ? "min-w-24 flex-1" : f.type === "check" ? "row-span-2 min-w-0 self-center" : "row-span-2 grid min-w-0 grid-rows-subgrid pb-2 last:pb-0 [&>div]:contents"}
+              >
+                <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => change(i, f, v)} />
               </div>
             ))}
           </div>
@@ -200,7 +216,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
           </IconButton>
         </div>
       ))}
-      <Button onClick={() => onChange([...value, field.entry ? { ...field.fresh, name: next(field.entry, value) } : field.fresh ?? Object.fromEntries((field.fields ?? []).map((f) => [f.key, f.type === "list" || f.type === "items" ? [] : f.type === "check" ? undefined : ""]))])}>Add</Button>
+      <Button onClick={add}>Add</Button>
     </div>
   );
 }
@@ -523,7 +539,7 @@ export function Editor({ title, action = "Save to draft", fields, initial, store
   problems?: Problem[];
   path?: string[];
   keyField?: string;
-  /** The list that the entry is in, such as "sdwan.lines". A new entry then gets a name that fits it. */
+  /** The list that the entry is in, such as "sdwan.lines". A new entry then gets a name that fits it. Every Editor with a name needs it. */
   of?: string;
   taken?: string[];
   onSave: (item: Item) => Promise<unknown>;

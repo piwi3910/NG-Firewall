@@ -184,16 +184,21 @@ an object with several addresses stays a host name.
 
 ### Names
 
-On the command line, you give each policy and object its name. The web interface suggests one when you add
-something, from what you choose: a policy from `kids` to `internet` that denies `https` becomes
+On the command line, you give each entry its name. The web interface suggests one wherever you add something with
+a name, from what you choose: a policy from `kids` to `internet` that denies `https` becomes
 `block-kids-to-internet-https`, and an object with the address 192.168.1.10 becomes `host-192-168-1-10`, or `nas`
 if the firewall knows that address under this name.
+
+Entries inside another one get a name too, such as the servers of a load balancer, the routes of a reverse proxy, SSH
+keys and DHCP reservations. So do API keys, imported projects and the members of a cluster. While you have not chosen
+anything that says more, the name is a number, such as `zone1`.
 
 The suggestion changes along with your choices. Type over it to use a name of your own, which then stays. Empty
 the field to get the suggestion back. A name that exists already gets a number at its end. What is saved keeps its
 name, also when you change its settings later.
 
-There is no suggestion where the name itself matters, such as for a network port, a domain or a group of people.
+There is no suggestion where something else decides the name, such as for a network port, a domain, an HTTP header or
+an environment variable.
 
 ![A new policy with the name that the firewall suggests](images/gui/policies/_suggested-name.png)
 

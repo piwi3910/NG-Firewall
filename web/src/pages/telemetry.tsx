@@ -114,6 +114,7 @@ const snmp: Field[] = [
     key: "users",
     label: "SNMPv3 users",
     type: "items",
+    of: "telemetry.snmp.users",
     show: on,
     help: texts.users,
     fields: [
