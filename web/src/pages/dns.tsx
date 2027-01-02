@@ -11,17 +11,19 @@ import { Button, PageHead, Panel } from "../ui";
 import { FilterNotice } from "./dnsfilter";
 import { disabledField, offField } from "./collections";
 import { Section } from "./system";
+import { type About, Help } from "../help";
+import { texts } from "../texts/dns";
 
 const servers: Field[] = [
-  { key: "forwarders", label: "Upstream servers", type: "list", options: fixedObjects, placeholder: "9.9.9.9", help: "They answer the names that this firewall does not know" },
+  { key: "forwarders", label: "Upstream servers", type: "list", options: fixedObjects, placeholder: "9.9.9.9", help: texts.forwarders },
   {
     key: "encryptedForwarders",
     label: "Upstream servers (DoT/DoH)",
     type: "items",
-    help: "DNS over TLS. The provider cannot see or change the questions. The servers above are then only used to find the time servers",
+    help: texts.encryptedForwarders,
     fields: [
-      { key: "name", label: "Name", placeholder: "dns.quad9.net" },
-      { key: "addresses", label: "Addresses", type: "list", options: fixedObjects, placeholder: "9.9.9.9" },
+      { key: "name", label: "Name", help: texts.name, placeholder: "dns.quad9.net" },
+      { key: "addresses", label: "Addresses", help: texts.addresses, type: "list", options: fixedObjects, placeholder: "9.9.9.9" },
       offField,
     ],
   },
@@ -29,33 +31,33 @@ const servers: Field[] = [
     key: "domains",
     label: "Conditional forwarding",
     type: "items",
-    help: "Such as the domain of an office behind a VPN",
+    help: texts.domains,
     fields: [
-      { key: "name", label: "Domain", placeholder: "corp.example" },
-      { key: "servers", label: "Servers", net: {}, type: "list", options: fixedObjects, placeholder: "10.0.0.53" },
+      { key: "name", label: "Domain", help: texts.name2, placeholder: "corp.example" },
+      { key: "servers", label: "Servers", help: texts.servers, net: {}, type: "list", options: fixedObjects, placeholder: "10.0.0.53" },
       offField,
     ],
   },
 ];
 
 const ownNames: Field[] = [
-  { key: "domain", label: "Local domain (search domain)", placeholder: "home.arpa", help: "Devices are found as nas and as nas.home.arpa" },
+  { key: "domain", label: "Local domain (search domain)", placeholder: "home.arpa", help: texts.domain },
   {
     key: "hosts",
     label: "Local DNS records",
     type: "items",
-    help: "*.example.com stands for every name below example.com. Devices that got their address from this firewall are known by their name already",
+    help: texts.hosts,
     fields: [
-      { key: "name", label: "Name", placeholder: "nas" },
-      { key: "address", label: "Address", net: {}, options: fixedObjects },
-      { key: "ipv6", label: "AAAA address", net: { only: "ipv6" }, options: fixedObjects },
+      { key: "name", label: "Name", help: texts.name3, placeholder: "nas" },
+      { key: "address", label: "Address", help: texts.address, net: {}, options: fixedObjects },
+      { key: "ipv6", label: "AAAA address", help: texts.ipv6, net: { only: "ipv6" }, options: fixedObjects },
       offField,
     ],
   },
 ];
 
 const itself: Field[] = [
-  { key: "dnsServers", label: "Upstream servers", type: "list", options: fixedObjects, placeholder: "Same as your network", help: "Asked without encryption. Local names and domains with servers of their own are still found. If these servers do not answer, the firewall asks like your network" },
+  { key: "dnsServers", label: "Upstream servers", type: "list", options: fixedObjects, placeholder: "Same as your network", help: texts.dnsServers2 },
 ];
 
 /** One stop of a question on its way. */
@@ -117,11 +119,12 @@ function Path({ config }: { config: Config }) {
   );
 }
 
-function Group({ title, about, children }: { title: string; about: string; children: ReactNode }) {
+function Group({ title, about, children }: { title: string; about: About; children: ReactNode }) {
   return (
     <section aria-label={title} className="mb-4">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="mt-1 mb-4 max-w-2xl text-sm text-soft">{about}</p>
+      <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+        {title} <Help title={title} about={about} />
+      </h2>
       <div className="space-y-4">{children}</div>
     </section>
   );
@@ -131,10 +134,10 @@ function Group({ title, about, children }: { title: string; about: string; child
 // ---- how the filter itself looks names up ----
 
 const upstreamFields: Field[] = [
-  { key: "name", label: "Name", placeholder: "quad9" },
+  { key: "name", label: "Name", help: texts.name4, placeholder: "quad9" },
   {
     key: "protocol",
-    label: "Protocol",
+    label: "Protocol", help: texts.protocol,
     type: "choice",
     options: () => [
       { value: "udp", label: "Plain DNS (UDP)" },
@@ -143,11 +146,11 @@ const upstreamFields: Field[] = [
       { value: "doh", label: "DNS over HTTPS (DoH)" },
     ],
   },
-  { key: "address", label: "Address and port", placeholder: "9.9.9.9:53", help: "DNS over TLS usually has port 853", show: (i) => i.protocol !== "doh" },
-  { key: "tlsName", label: "TLS server name", placeholder: "dns.quad9.net", show: (i) => i.protocol === "dot" },
-  { key: "url", label: "URL", placeholder: "https://dns.quad9.net/dns-query", show: (i) => i.protocol === "doh" },
-  { key: "timeout", label: "Timeout (ms)", type: "number", placeholder: "2000", more: true },
-  { key: "ca", label: "CA certificate", type: "file", help: "In PEM format. Only for a server of your own", more: true, show: (i) => i.protocol === "dot" || i.protocol === "doh" },
+  { key: "address", label: "Address and port", placeholder: "9.9.9.9:53", help: texts.address2, show: (i) => i.protocol !== "doh" },
+  { key: "tlsName", label: "TLS server name", help: texts.tlsName, placeholder: "dns.quad9.net", show: (i) => i.protocol === "dot" },
+  { key: "url", label: "URL", help: texts.url, placeholder: "https://dns.quad9.net/dns-query", show: (i) => i.protocol === "doh" },
+  { key: "timeout", label: "Timeout (ms)", help: texts.timeout, type: "number", placeholder: "2000", more: true },
+  { key: "ca", label: "CA certificate", type: "file", help: texts.ca, more: true, show: (i) => i.protocol === "dot" || i.protocol === "doh" },
   { key: "disabled", label: "Disabled", type: "check" },
 ];
 const ways: Record<string, string> = { udp: "plain DNS", tcp: "plain DNS over TCP", dot: "DNS over TLS (DoT)", doh: "DNS over HTTPS (DoH)" };
@@ -159,7 +162,7 @@ const Upstreams = () => (
     part
     name="dnsFilter.upstreams"
     title="Upstream resolvers of the DNS filter"
-    about="Asked in this order, instead of the DNS servers of your network above."
+    about={texts.upstreamResolversOfTheDns}
     noun="upstream server"
     ordered
     empty="None, so the filter asks the DNS servers of your network."
@@ -179,7 +182,7 @@ const ForwardZones = () => (
     name="dnsFilter.forwardZones"
     keyField="domain"
     title="Forward zones of the DNS filter"
-    about="Only for devices on your network. Here the filter can also check signatures."
+    about={texts.forwardZonesOfTheDns}
     noun="forward zone"
     empty="None."
     fresh={() => ({ domain: "", addresses: [] })}
@@ -189,9 +192,9 @@ const ForwardZones = () => (
       { head: "DNSSEC", cell: (i) => (i.validate ? "checked" : <span className="text-soft">not validated</span>) },
     ]}
     fields={[
-      { key: "domain", label: "Domain", placeholder: "corp.example" },
-      { key: "addresses", label: "Server addresses and ports", type: "list", placeholder: "10.0.0.53:53" },
-      { key: "validate", label: "DNSSEC validation", type: "check" },
+      { key: "domain", label: "Domain", help: texts.domain2, placeholder: "corp.example" },
+      { key: "addresses", label: "Server addresses and ports", help: texts.addresses2, type: "list", placeholder: "10.0.0.53:53" },
+      { key: "validate", label: "DNSSEC validation", help: texts.validate, type: "check" },
       disabledField,
     ]}
   />
@@ -202,7 +205,7 @@ const Rewrites = () => (
     part
     name="dnsFilter.rewrites"
     title="DNS rewrites"
-    about="For one device group, or to lead a name to another one. Names for everybody belong in Own names."
+    about={texts.dnsRewrites}
     noun="DNS rewrite"
     empty="None."
     fresh={() => ({ name: "", type: "A", domain: "", value: "" })}
@@ -213,12 +216,12 @@ const Rewrites = () => (
       { head: "Clients", cell: (i) => (i.group ? String(i.group) : <span className="text-soft">all clients</span>) },
     ]}
     fields={[
-      { key: "name", label: "Name", placeholder: "nas-for-guests", help: "Without spaces" },
-      { key: "domain", label: "Hostname", placeholder: "nas.example.com", help: "*.example.com stands for every name below it" },
-      { key: "type", label: "Record type", type: "choice", options: () => [{ value: "A", label: "A (IPv4)" }, { value: "AAAA", label: "AAAA (IPv6)" }, { value: "CNAME", label: "CNAME (alias)" }] },
-      { key: "value", label: "Answer", placeholder: "192.168.1.10" },
-      { key: "group", label: "Client scope", type: "choice", none: "All clients", options: groups },
-      { key: "ttl", label: "TTL (seconds)", type: "number", placeholder: "300" },
+      { key: "name", label: "Name", placeholder: "nas-for-guests", help: texts.name5 },
+      { key: "domain", label: "Hostname", placeholder: "nas.example.com", help: texts.domain3 },
+      { key: "type", label: "Record type", help: texts.type, type: "choice", options: () => [{ value: "A", label: "A (IPv4)" }, { value: "AAAA", label: "AAAA (IPv6)" }, { value: "CNAME", label: "CNAME (alias)" }] },
+      { key: "value", label: "Answer", help: texts.value, placeholder: "192.168.1.10" },
+      { key: "group", label: "Client scope", help: texts.group, type: "choice", none: "All clients", options: groups },
+      { key: "ttl", label: "TTL (seconds)", help: texts.ttl, type: "number", placeholder: "300" },
       disabledField,
     ]}
   />
@@ -229,32 +232,32 @@ type Option = Field & { usual: string; /** The input shows the value divided by 
 const validates = (i: Item) => Boolean(i["dnssec.validation"]);
 const recurses = (i: Item) => i["resolution.mode"] === "recursive";
 const options: Option[] = [
-  { key: "resolution.mode", usual: "forward", label: "Resolver mode", type: "choice", options: () => [{ value: "forward", label: "Forwarding" }, { value: "recursive", label: "Recursive" }], help: "By itself, no provider sees all questions, and the first answer takes longer" },
-  { key: "resolver.strategy", usual: "ordered", label: "Upstream selection", type: "choice", options: () => [{ value: "ordered", label: "Failover (in order)" }, { value: "fastest", label: "Lowest latency" }, { value: "parallel", label: "Parallel queries" }], show: (i) => !recurses(i) },
-  { key: "resolver.parallel_max", usual: "0", label: "Maximum parallel queries", type: "number", help: "0 means all", show: (i) => !recurses(i) && i["resolver.strategy"] === "parallel" },
-  { key: "dnssec.validation", usual: "false", label: "DNSSEC validation", type: "check", help: "Refuses forged answers. Names inside your network are usually not signed" },
-  { key: "dnssec.validate_forwarded", usual: "false", label: "Validate forwarded answers", type: "check", show: validates },
-  { key: "dnssec.rfc5011", usual: "false", label: "Automatic trust anchor updates (RFC 5011)", type: "check", show: validates },
-  { key: "resolver.rebind_protection", usual: "false", label: "DNS rebinding protection", type: "check", help: "The firewall does this already for its own servers. Turn it on for servers that only the filter asks" },
-  { key: "resolver.rebind_allow_domains", usual: "", label: "Rebinding protection exceptions", type: "list", placeholder: "corp.example", show: (i) => Boolean(i["resolver.rebind_protection"]) },
-  { key: "access_control.allow_cidrs", usual: "0.0.0.0/0 ::/0", label: "Recursion ACL", net: { take: "network" }, type: "list", placeholder: "192.168.0.0/16", help: "Besides the zones with dns access. Limit this before the zone to the internet gets that access" },
-  { key: "access_control.authoritative_allow_cidrs", usual: "0.0.0.0/0 ::/0", label: "Authoritative query ACL", net: { take: "network" }, type: "list", placeholder: "0.0.0.0/0" },
-  { key: "resolver.cache_max_bytes", usual: String(32 << 20), unit: 1 << 20, label: "Cache size (MB)", type: "number", more: true },
-  { key: "resolver.cache_min_ttl", usual: "0", label: "Minimum TTL (seconds)", type: "number", more: true },
-  { key: "resolver.cache_max_ttl", usual: "86400", label: "Maximum TTL (seconds)", type: "number", more: true },
-  { key: "resolver.cache_negative_max_ttl", usual: "3600", label: "Negative cache TTL (seconds)", type: "number", more: true },
-  { key: "resolver.cache_stale_window", usual: "3600", label: "Serve stale (seconds)", type: "number", more: true },
-  { key: "resolver.block_ttl", usual: "60", label: "TTL of blocked answers (seconds)", type: "number", more: true },
-  { key: "resolution.qname_minimisation", usual: "true", label: "QNAME minimisation", type: "check", more: true, show: recurses },
-  { key: "resolution.aggressive_nsec", usual: "false", label: "Aggressive NSEC caching", type: "check", more: true, show: (i) => recurses(i) && validates(i) },
-  { key: "resolution.max_upstream_queries", usual: "100", label: "Maximum upstream queries per request", type: "number", more: true, show: recurses },
-  { key: "resolution.max_delegation_depth", usual: "32", label: "Maximum delegation depth", type: "number", more: true, show: recurses },
-  { key: "resolution.authority_port", usual: "53", label: "Authoritative server port", type: "number", more: true, show: recurses },
-  { key: "resolution.recursor_cache_max_bytes", usual: String(64 << 20), unit: 1 << 20, label: "Infrastructure cache (MB)", type: "number", more: true, show: recurses },
-  { key: "resolution.root_hints", usual: "[]", label: "Custom root hints (JSON)", more: true, show: recurses },
-  { key: "resolver.otlp_endpoint", usual: "", label: "OTLP trace endpoint", placeholder: "http://192.168.1.20:4317", more: true },
-  { key: "resolver.trace_sample_one_in", usual: "0", label: "Trace sampling (1 in N)", type: "number", help: "0 means none", more: true },
-  { key: "resolver.trace_slow_threshold_us", usual: "100000", unit: 1000, label: "Trace threshold (ms)", type: "number", more: true },
+  { key: "resolution.mode", usual: "forward", label: "Resolver mode", type: "choice", options: () => [{ value: "forward", label: "Forwarding" }, { value: "recursive", label: "Recursive" }], help: texts.resolutionMode },
+  { key: "resolver.strategy", usual: "ordered", label: "Upstream selection", help: texts.resolverStrategy, type: "choice", options: () => [{ value: "ordered", label: "Failover (in order)" }, { value: "fastest", label: "Lowest latency" }, { value: "parallel", label: "Parallel queries" }], show: (i) => !recurses(i) },
+  { key: "resolver.parallel_max", usual: "0", label: "Maximum parallel queries", type: "number", help: texts.resolverParallelMax, show: (i) => !recurses(i) && i["resolver.strategy"] === "parallel" },
+  { key: "dnssec.validation", usual: "false", label: "DNSSEC validation", type: "check", help: texts.dnssecValidation },
+  { key: "dnssec.validate_forwarded", usual: "false", label: "Validate forwarded answers", help: texts.dnssecValidateForwarded, type: "check", show: validates },
+  { key: "dnssec.rfc5011", usual: "false", label: "Automatic trust anchor updates (RFC 5011)", help: texts.dnssecRfc5011, type: "check", show: validates },
+  { key: "resolver.rebind_protection", usual: "false", label: "DNS rebinding protection", type: "check", help: texts.resolverRebindProtection },
+  { key: "resolver.rebind_allow_domains", usual: "", label: "Rebinding protection exceptions", help: texts.resolverRebindAllowDomains, type: "list", placeholder: "corp.example", show: (i) => Boolean(i["resolver.rebind_protection"]) },
+  { key: "access_control.allow_cidrs", usual: "0.0.0.0/0 ::/0", label: "Recursion ACL", net: { take: "network" }, type: "list", placeholder: "192.168.0.0/16", help: texts.accessControlAllowCidrs },
+  { key: "access_control.authoritative_allow_cidrs", usual: "0.0.0.0/0 ::/0", label: "Authoritative query ACL", help: texts.accessControlAuthoritativeAllowCidrs, net: { take: "network" }, type: "list", placeholder: "0.0.0.0/0" },
+  { key: "resolver.cache_max_bytes", usual: String(32 << 20), unit: 1 << 20, label: "Cache size (MB)", help: texts.resolverCacheMaxBytes, type: "number", more: true },
+  { key: "resolver.cache_min_ttl", usual: "0", label: "Minimum TTL (seconds)", help: texts.resolverCacheMinTtl, type: "number", more: true },
+  { key: "resolver.cache_max_ttl", usual: "86400", label: "Maximum TTL (seconds)", help: texts.resolverCacheMaxTtl, type: "number", more: true },
+  { key: "resolver.cache_negative_max_ttl", usual: "3600", label: "Negative cache TTL (seconds)", help: texts.resolverCacheNegativeMaxTtl, type: "number", more: true },
+  { key: "resolver.cache_stale_window", usual: "3600", label: "Serve stale (seconds)", help: texts.resolverCacheStaleWindow, type: "number", more: true },
+  { key: "resolver.block_ttl", usual: "60", label: "TTL of blocked answers (seconds)", help: texts.resolverBlockTtl, type: "number", more: true },
+  { key: "resolution.qname_minimisation", usual: "true", label: "QNAME minimisation", help: texts.resolutionQnameMinimisation, type: "check", more: true, show: recurses },
+  { key: "resolution.aggressive_nsec", usual: "false", label: "Aggressive NSEC caching", help: texts.resolutionAggressiveNsec, type: "check", more: true, show: (i) => recurses(i) && validates(i) },
+  { key: "resolution.max_upstream_queries", usual: "100", label: "Maximum upstream queries per request", help: texts.resolutionMaxUpstreamQueries, type: "number", more: true, show: recurses },
+  { key: "resolution.max_delegation_depth", usual: "32", label: "Maximum delegation depth", help: texts.resolutionMaxDelegationDepth, type: "number", more: true, show: recurses },
+  { key: "resolution.authority_port", usual: "53", label: "Authoritative server port", help: texts.resolutionAuthorityPort, type: "number", more: true, show: recurses },
+  { key: "resolution.recursor_cache_max_bytes", usual: String(64 << 20), unit: 1 << 20, label: "Infrastructure cache (MB)", help: texts.resolutionRecursorCacheMaxBytes, type: "number", more: true, show: recurses },
+  { key: "resolution.root_hints", usual: "[]", label: "Custom root hints (JSON)", help: texts.resolutionRootHints, more: true, show: recurses },
+  { key: "resolver.otlp_endpoint", usual: "", label: "OTLP trace endpoint", help: texts.resolverOtlpEndpoint, placeholder: "http://192.168.1.20:4317", more: true },
+  { key: "resolver.trace_sample_one_in", usual: "0", label: "Trace sampling (1 in N)", type: "number", help: texts.resolverTraceSampleOneIn, more: true },
+  { key: "resolver.trace_slow_threshold_us", usual: "100000", unit: 1000, label: "Trace threshold (ms)", help: texts.resolverTraceSlowThresholdUs, type: "number", more: true },
 ];
 
 const shownValue = (o: Option, v: string): unknown => (o.type === "check" ? v === "true" : o.type === "number" ? Number(v) / (o.unit ?? 1) : o.type === "list" ? v.split(/\s+/).filter(Boolean) : v);
@@ -283,15 +286,16 @@ function Options({ config }: { config: Config }) {
     <Panel part="dnsFilter">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5" data-field="options">
         <div className="min-w-0">
-          <h2 className="font-semibold">Resolver settings</h2>
-          <p className="text-sm text-soft">Signatures (DNSSEC), looking names up without a provider, who may ask, and what it remembers.</p>
+          <h2 className="flex items-center gap-1.5 font-semibold">
+            Resolver settings <Help title="Resolver settings" about={{ doc: "dns-filtering#good-to-know", text: "Settings of the resolver in the DNS filter: forwarding or recursion, DNSSEC validation, access control, cache and tracing. By default it forwards to the DNS servers of the network, without DNSSEC validation." }} />
+          </h2>
         </div>
         <Button disabled={!operate} onClick={() => setOpen(true)}>
           <Pencil size={15} /> Change
         </Button>
       </div>
       <dl className="grid gap-x-8 gap-y-3 border-t border-line px-4 py-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
-        {set.length === 0 && <p className="col-span-full text-soft">Everything is as the firewall usually has it: it asks the servers of your network, and does not check signatures.</p>}
+        {set.length === 0 && <p className="col-span-full text-soft">Default settings</p>}
         {set.map((s) => {
           const o = options.find((x) => x.key === s.name);
           return (
@@ -358,12 +362,12 @@ export function Dns() {
       </div>
       <Path config={config} />
       <div className="my-4 space-y-4">
-        <Section part={{ key: "dns", title: "DNS servers", about: "For devices in a zone with dns access, and for the firewall unless it has its own below.", fields: servers }} config={config} />
+        <Section part={{ key: "dns", title: "DNS servers", about: texts.dnsServers, fields: servers }} config={config} />
         <Section part={{ key: "dns", title: "Local DNS records", fields: ownNames }} config={config} look="plain" />
         {onFirewall && <Section part={{ key: "system", title: "System DNS servers", fields: itself }} config={config} look="plain" />}
       </div>
       {shown ? (
-        <Group title="DNS filter resolver" about="Optional. The filter uses the servers above.">
+        <Group title="DNS filter resolver" about={texts.dnsFilterResolver}>
           <Options config={config} />
           <Upstreams />
           <ForwardZones />
@@ -371,7 +375,7 @@ export function Dns() {
         </Group>
       ) : (
         <p className="text-sm text-soft">
-          Checking signatures (DNSSEC), looking names up without a provider and different answers for some devices come with <Link to="/dns-filtering">DNS filtering</Link>.
+          DNSSEC validation, recursion and DNS rewrites need <Link to="/dns-filtering">DNS filtering</Link>.
         </p>
       )}
     </>

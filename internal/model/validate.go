@@ -94,7 +94,8 @@ func Forwards(c Config, r api.DestinationNat, port int) bool {
 }
 
 type checker struct {
-	c        Config
+	c        Config // what the features see
+	raw      Config // what people entered
 	problems []api.Problem
 }
 
@@ -175,6 +176,7 @@ var features = []func(v *checker){
 	(*checker).apps,
 	(*checker).webFilters,
 	(*checker).containers,
+	(*checker).kubernetes,
 	(*checker).machines,
 	(*checker).published,
 	(*checker).assistant,
@@ -227,7 +229,7 @@ func Validate(c Config) []api.Problem {
 
 // validate checks c, which is what the features see of raw.
 func validate(raw, c Config) []api.Problem {
-	v := &checker{c: c, problems: []api.Problem{}}
+	v := &checker{c: c, raw: raw, problems: []api.Problem{}}
 	v.names(raw)
 	if z := Str(c.System.Timezone); z != "" && !timezone(z) {
 		v.add(at("system", "timezone"), "%q is not a time zone, such as Europe/Brussels", z)
@@ -348,6 +350,21 @@ func withoutFiles(c Config) map[string]any {
 			s := *o
 			s.SharedKey, s.Authority, s.Certificate, s.PrivateKey = nil, nil, nil, nil
 			c.Interfaces[i].Openvpn = &s
+		}
+	}
+	c.ReverseProxies = Ptr(slices.Clone(List(c.ReverseProxies)))
+	for i, r := range *c.ReverseProxies { // checked in website
+		if r.Tls != nil {
+			t := *r.Tls
+			t.ClientAuthorityCertificates = nil
+			(*c.ReverseProxies)[i].Tls = &t
+		}
+		if r.Routes != nil {
+			routes := slices.Clone(*r.Routes)
+			for j := range routes {
+				routes[j].Text = nil
+			}
+			(*c.ReverseProxies)[i].Routes = &routes
 		}
 	}
 	return toMap(c)

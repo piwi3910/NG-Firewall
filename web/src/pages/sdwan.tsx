@@ -16,6 +16,8 @@ import { mono } from "./live";
 import { ofInterface } from "../networks";
 import { fixedObjects, zoneOf } from "../objects";
 import { serviceOptions } from "../services";
+import type { About } from "../help";
+import { texts } from "../texts/sdwan";
 
 type Status = components["schemas"]["SdwanStatus"];
 type Measure = components["schemas"]["SdwanMeasure"];
@@ -34,13 +36,13 @@ const described = (i: Item) => (
 );
 const unit = (value: unknown, unit: string) => (value ? `${value} ${unit}` : "any");
 
-type List = { key: "lines" | "qualities" | "sites"; title: string; about: string; noun: string; empty: string; columns: Column[]; fields: Field[] };
+type List = { key: "lines" | "qualities" | "sites"; title: string; about: About; noun: string; empty: string; columns: Column[]; fields: Field[] };
 
 const lists: List[] = [
   {
     key: "lines",
     title: "WAN links",
-    about: "Measured all the time",
+    about: texts.wanLinks,
     noun: "WAN link",
     empty: "No lines. Add each internet connection of this firewall.",
     columns: [
@@ -53,18 +55,18 @@ const lists: List[] = [
     fields: [
       { ...nameField, placeholder: "fiber" },
       descriptionField,
-      { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
-      { key: "gateway", label: "Gateway", net: { from: ofInterface }, options: fixedObjects, placeholder: "198.51.100.1", help: "Leave this empty for PPPoE and DHCP" },
-      { key: "targets", label: "Probe targets", type: "list", options: fixedObjects, placeholder: "9.9.9.9", help: "Addresses on the internet that answer ping. The line works while one of them answers. Two from different owners are best" },
-      { key: "number", label: "Link ID", type: "number", placeholder: "1", help: "From 1 to 4, the same as in the entry of this site below. Traffic between sites prefers the lowest. Not needed without other sites" },
-      { key: "weight", label: "Weight", type: "number", placeholder: "1", help: "Where connections are divided over lines, a line with 3 gets three times as many as one with 1" },
+      { key: "interface", label: "Interface", help: texts.interface, type: "choice", options: names("interfaces") },
+      { key: "gateway", label: "Gateway", net: { from: ofInterface }, options: fixedObjects, placeholder: "198.51.100.1", help: texts.gateway },
+      { key: "targets", label: "Probe targets", type: "list", options: fixedObjects, placeholder: "9.9.9.9", help: texts.targets },
+      { key: "number", label: "Link ID", type: "number", placeholder: "1", help: texts.number },
+      { key: "weight", label: "Weight", type: "number", placeholder: "1", help: texts.weight },
       disabledField,
     ],
   },
   {
     key: "qualities",
     title: "SLA profiles",
-    about: "Policies choose a line by these",
+    about: texts.slaProfiles,
     noun: "SLA profile",
     empty: "No quality is asked for. Lines are used while they work at all.",
     columns: [
@@ -76,15 +78,15 @@ const lists: List[] = [
     fields: [
       { ...nameField, placeholder: "voice" },
       descriptionField,
-      { key: "latencyMs", label: "Maximum latency, RTT (ms)", type: "number", placeholder: "Any", help: "Calls need about 150 or less" },
-      { key: "jitterMs", label: "Maximum jitter (ms)", type: "number", placeholder: "Any", help: "Calls need about 30 or less" },
-      { key: "lossPercent", label: "Maximum packet loss (%)", type: "number", placeholder: "Any" },
+      { key: "latencyMs", label: "Maximum latency, RTT (ms)", type: "number", placeholder: "Any", help: texts.latencyMs },
+      { key: "jitterMs", label: "Maximum jitter (ms)", type: "number", placeholder: "Any", help: texts.jitterMs },
+      { key: "lossPercent", label: "Maximum packet loss (%)", help: texts.lossPercent, type: "number", placeholder: "Any" },
     ],
   },
   {
     key: "sites",
     title: "Sites",
-    about: "Enter the same list on every firewall, with this one in it",
+    about: texts.sites,
     noun: "site",
     empty: "No sites. Add this firewall and the others to connect them.",
     columns: [
@@ -96,19 +98,19 @@ const lists: List[] = [
     fields: [
       { ...nameField, placeholder: "warehouse" },
       descriptionField,
-      { key: "publicKey", label: "Public key", help: "This page shows it on the firewall of that site" },
-      { key: "networks", label: "Advertised networks", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "10.1.0.0/16" },
-      { key: "hub", label: "Hub priority", type: "number", placeholder: "Not a hub", help: "From 1 to 4. All sites connect to the hubs, which pass traffic on between them. The lowest number is preferred, the others take over" },
-      { key: "direct", label: "Direct spoke-to-spoke tunnels", type: "check", show: (i) => !i.hub, help: "Otherwise traffic to them goes through a hub" },
+      { key: "publicKey", label: "Public key", help: texts.publicKey },
+      { key: "networks", label: "Advertised networks", help: texts.networks, net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "10.1.0.0/16" },
+      { key: "hub", label: "Hub priority", type: "number", placeholder: "Not a hub", help: texts.hub },
+      { key: "direct", label: "Direct spoke-to-spoke tunnels", type: "check", show: (i) => !i.hub, help: texts.direct },
       {
         key: "lines",
         label: "WAN endpoints",
         type: "items",
         fields: [
-          { key: "number", label: "Link ID", placeholder: "1" },
-          { key: "address", label: "Public endpoint (hostname or IP)", options: fixedObjects, placeholder: "None of its own" },
+          { key: "number", label: "Link ID", help: texts.number2, placeholder: "1" },
+          { key: "address", label: "Public endpoint (hostname or IP)", help: texts.address, options: fixedObjects, placeholder: "None of its own" },
         ],
-        help: "Leave the address empty for a line that cannot be reached from the internet, such as 4G. Of two sites that connect, one needs an address",
+        help: texts.lines,
       },
       disabledField,
     ],
@@ -116,21 +118,21 @@ const lists: List[] = [
 ];
 
 const settings: Field[] = [
-  { key: "defaultLines", label: "Default WAN links", type: "list", only: true, options: sdwanLines, help: "The first that works carries everything no policy route asks for, also of the firewall itself. Empty leaves the routes alone" },
-  { key: "name", label: "Local site", options: of("sites"), help: "Leave this empty to use the lines only for the internet" },
-  { key: "zone", label: "Tunnel zone", type: "choice", none: "None", options: names("zones"), show: (i) => !!i.name, help: "Policies from and to this zone decide what may pass between sites" },
-  { key: "siteQuality", label: "SLA profile for site-to-site traffic", type: "choice", none: "No SLA, any link up", options: sdwanQualities, show: (i) => !!i.name },
-  { key: "port", label: "Base UDP port", type: "number", placeholder: "51900", show: (i) => !!i.name, help: "80 ports from here are used. The same on every firewall" },
-  { key: "intervalMs", label: "Probe interval (ms)", type: "number", placeholder: "500" },
-  { key: "failures", label: "Failure threshold (probes)", type: "number", placeholder: "5" },
+  { key: "defaultLines", label: "Default WAN links", type: "list", only: true, options: sdwanLines, help: texts.defaultLines },
+  { key: "name", label: "Local site", options: of("sites"), help: texts.name },
+  { key: "zone", label: "Tunnel zone", type: "choice", none: "None", options: names("zones"), show: (i) => !!i.name, help: texts.zone },
+  { key: "siteQuality", label: "SLA profile for site-to-site traffic", help: texts.siteQuality, type: "choice", none: "No SLA, any link up", options: sdwanQualities, show: (i) => !!i.name },
+  { key: "port", label: "Base UDP port", type: "number", placeholder: "51900", show: (i) => !!i.name, help: texts.port },
+  { key: "intervalMs", label: "Probe interval (ms)", help: texts.intervalMs, type: "number", placeholder: "500" },
+  { key: "failures", label: "Failure threshold (probes)", help: texts.failures, type: "number", placeholder: "5" },
 ];
 
 const acceleration: Field[] = [
-  { key: "enabled", label: "WAN optimization", type: "check", help: "For TCP, on lines that are slow, long or lose packets. The firewall of the other site needs this too" },
-  { key: "uncompressed", label: "Disable compression", type: "check", show: (i) => !!i.enabled, help: "Saves processor time on fast lines. Encrypted data is never compressed" },
-  { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled, help: "Empty means all TCP connections" },
-  { key: "exceptServices", label: "Excluded services", type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled },
-  { key: "exceptAddresses", label: "Excluded addresses", type: "list", only: true, options: names("addresses"), show: (i) => !!i.enabled },
+  { key: "enabled", label: "WAN optimization", type: "check", help: texts.enabled },
+  { key: "uncompressed", label: "Disable compression", type: "check", show: (i) => !!i.enabled, help: texts.uncompressed },
+  { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled, help: texts.services },
+  { key: "exceptServices", label: "Excluded services", help: texts.exceptServices, type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled },
+  { key: "exceptAddresses", label: "Excluded addresses", help: texts.exceptAddresses, type: "list", only: true, options: names("addresses"), show: (i) => !!i.enabled },
 ];
 
 // What belongs to one firewall is not part of a shared configuration.
@@ -260,7 +262,7 @@ export function Sdwan() {
   if (asked) return createPortal(dialogs, document.body);
   return (
     <>
-      <PageHead title="SD-WAN" about="Several internet lines as one, and sites connected over the best line.">
+      <PageHead title="SD-WAN" about={texts.sdWan}>
         <Button onClick={() => setOpen({ title: "SD-WAN settings", item: now })}>
           <Pencil size={16} /> Settings
         </Button>
@@ -325,7 +327,7 @@ export function Sdwan() {
         <Panel
           title="WAN optimization"
           state={config.sdwan?.acceleration?.enabled ? <Tag tone="good">on</Tag> : <Tag>off</Tag>}
-          about="Makes connections between sites faster on lines that are slow, long or lose packets"
+          about={texts.wanOptimization}
           actions={
             <Button onClick={() => setOpen({ title: "WAN optimization", acceleration: true, item: (now.acceleration ?? {}) as Item })}>
               <Pencil size={16} /> Change

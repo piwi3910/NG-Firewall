@@ -1,0 +1,88 @@
+# What is not in all of the API, the web interface, the command line and the documentation.
+# everywhere_test.go compares them and fails for anything new that is missing and not here.
+#
+# not-needed: it does not belong there, with the reason. An entry also stands for all below it.
+# missing: it belongs there and nobody has made it yet. Do not add to it: make what is missing in
+# the same pull request as the feature. go test -v tells which entries are no longer missing.
+
+operations-on-the-command-line:
+  not-needed:
+    completeSetup: The setup assistant of the web interface uses it. Whoever can use the command line is past that
+    finishSamlSignIn: Signing in through another service happens in a browser
+    finishSignIn: Signing in through another service happens in a browser
+    getApiDescription: The page API documentation and programs read it. Here ? and help explain the commands
+    getDesk: Dashboards and favourites belong to the web interface
+    getKnownAddresses: show objects lists them
+    getMetrics: For Prometheus, which collects it
+    getNetworks: Forms fill in addresses with it. Here free-address and the completion do
+    getSamlMetadata: Signing in through another service happens in a browser
+    getSetup: The setup assistant of the web interface uses it. Whoever can use the command line is past that
+    getSignInOptions: Signing in through another service happens in a browser
+    openTerminal: It opens this command line in the web interface
+    openVirtualMachineScreen: A screen needs a browser. The guide says to use SSH otherwise
+    replaceKubernetesCluster: The operator in the cluster calls it. People see the result with show kubernetes
+    replaceObject: For programs that know all entries of an object. People use set, or block
+    setChangelogSeen: The web interface shows news by itself after an update. Here show changelog does when asked
+    setDesk: Dashboards and favourites belong to the web interface
+    startSignIn: Signing in through another service happens in a browser
+  missing: []
+
+operations-in-the-web-interface:
+  not-needed:
+    finishSamlSignIn: The other service sends the browser there
+    finishSignIn: The other service sends the browser there
+    getSamlMetadata: The other service reads it. The page Sign-in shows its address to copy
+    replaceKubernetesCluster: The operator in the cluster calls it. The page Kubernetes clusters shows the result
+    replaceObject: For programs that fill dynamic objects. The page Address objects edits them
+    setUserPassword: The dialog of a user has a password, which takes effect with a commit
+    updateObject: For programs that fill dynamic objects. The page Address objects edits them
+  missing: []
+
+settings-in-the-web-interface:
+  not-needed:
+    address catalog: The page takes the ready-made lists from the firewall
+    address country: The list of countries comes from the firewall
+    ai-gateway model balance in-order: The same as no choice, which the menu has in words
+    ai-gateway rule balance in-order: The same as no choice, which the menu has in words
+    authority key-type ec256: The same as no choice, which the menu has in words
+    backup token: Signing in to the cloud service fills it in
+    bandwidth share together: The same as no choice, which the menu has in words
+    central server-key: Joining fills it in, nobody types it
+    certificate key-type ec256: The same as no choice, which the menu has in words
+    cluster secret: Joining fills it in, nobody types it
+    interface ipsec post-quantum preferred: The same as no choice, which the menu has in words
+    interface wifi country: The list of countries comes from the firewall
+    interface wifi width 160: The menu makes the widths from numbers
+    policy decrypt: Earlier way to write tls open, which pages offer
+    ptp-server delay end-to-end: The same as no choice, which the menu has in words
+    ptp-server transport ipv4: The same as no choice, which the menu has in words
+    reverse-proxy tls minimum 1.2: The same as no choice, which the menu has in words
+    rule-set policy decrypt: Earlier way to write tls open, which pages offer
+    sdwan private-key: The firewall makes the key itself
+    server-pool balance round-robin: The same as no choice, which the menu has in words
+    threat-blocking early-drop auto: The same as no choice, which the menu has in words
+    time-source delay end-to-end: The same as no choice, which the menu has in words
+    time-source transport ipv4: The same as no choice, which the menu has in words
+    user recovery-codes: Made by the firewall when a user turns it on. The page Account does that
+    user token hash: Made by the firewall when a user turns it on. The page Account does that
+    user two-factor: Made by the firewall when a user turns it on. The page Account does that
+    web-filter category: The page takes the categories from the firewall
+    workload-backup destination token: Signing in to the cloud service fills it in
+  missing: []
+
+settings-in-the-documentation:
+  not-needed:
+    central server-key: Joining fills it in, nobody types it
+    rule-set policy: The same settings as a policy outside a rule set
+    user recovery-codes: Made by the firewall, nobody types it
+    user token hash: Made by the firewall, nobody types it
+    vrf routing: The same settings as routing, which the guide explains
+  missing: []
+
+commands-in-the-documentation:
+  not-needed: {}
+  missing: []
+
+pages-in-the-documentation:
+  not-needed: {}
+  missing: []

@@ -12,6 +12,7 @@ import { addressAsIp, addressColumn, descriptionField, disabledField, nameColumn
 import { ofInterface } from "../networks";
 import { fixedObjects, ports } from "../objects";
 import { live as onFirewall } from "../scope";
+import { texts } from "../texts/modules";
 
 // Where each is turned on.
 const pages: Record<string, string> = { platform: "/catalog", ips: "/ips", antivirus: "/antivirus", "dns-filter": "/dns-filtering", "ai-gateway": "/ai", backup: "/workload-backup" };
@@ -52,7 +53,7 @@ const environment: Field = {
   key: "environment",
   label: "Environment variables",
   type: "items",
-  help: "Values are stored as secrets",
+  help: texts.environment,
   fields: [
     { key: "name", label: "Name" },
     { key: "value", label: "Value", type: "password" },
@@ -60,15 +61,15 @@ const environment: Field = {
 };
 
 // What the files for Docker Compose and Kubernetes can say, and few others need.
-const command: Field = { key: "command", label: "Command", type: "list", help: "Program to start, with its first arguments, one on each line, such as /bin/sh and -c. It overrides the entrypoint of the image. Empty: the entrypoint of the image" };
-const workingDirectory: Field = { key: "workingDirectory", label: "Working directory", placeholder: "As the image says", help: "Absolute path in which the program starts, such as /app. Empty: WORKDIR of the image" };
-const group: Field = { key: "group", label: "Group ID (GID)", type: "number", placeholder: "As the image says", help: "Primary group of the process, 0 to 65535. Empty: the group of the image. The pod has a user namespace, so 0 has no rights on the firewall" };
-const readOnly: Field = { key: "readOnly", label: "Read-only root file system", type: "check", help: "Mounts the file system of the image read-only. Only the persistent and shared volumes stay writable. Off by default" };
+const command: Field = { key: "command", label: "Command", type: "list", help: texts.command };
+const workingDirectory: Field = { key: "workingDirectory", label: "Working directory", placeholder: "As the image says", help: texts.workingDirectory };
+const group: Field = { key: "group", label: "Group ID (GID)", type: "number", placeholder: "As the image says", help: texts.group };
+const readOnly: Field = { key: "readOnly", label: "Read-only root file system", type: "check", help: texts.readOnly };
 const files: Field = {
   key: "files",
   label: "Config files",
   type: "items",
-  help: "Files mounted read-only into the container, such as /etc/nginx/nginx.conf. Up to 1 MB each. The content is stored as a secret and is never shown again. A file that begins with #! is executable. A change restarts the pod",
+  help: texts.files,
   fields: [
     { key: "path", label: "Mount path", placeholder: "/etc/nginx/nginx.conf" },
     { key: "text", label: "Content", type: "file" },
@@ -78,7 +79,7 @@ const sharedDirectories: Field = {
   key: "sharedDirectories",
   label: "Shared volumes",
   type: "items",
-  help: "Persistent volumes that several containers of this pod mount. The same name is the same volume. Subpath mounts only a directory in it, such as uploads. The data stays on this firewall when the pod is replaced",
+  help: texts.sharedDirectories,
   fields: [
     { key: "path", label: "Mount path", placeholder: "/data" },
     { key: "name", label: "Name", placeholder: "data" },
@@ -91,7 +92,7 @@ const hosts: Field = {
   label: "Host aliases",
   type: "items",
   more: true,
-  help: "Entries in /etc/hosts of this pod: a hostname such as db and its IPv4 address or address object. Other devices do not resolve them",
+  help: texts.hosts,
   fields: [
     { key: "name", label: "Hostname", placeholder: "db" },
     { key: "address", label: "Address", options: fixedObjects, placeholder: "192.168.50.11" },
@@ -139,30 +140,30 @@ export function Containers() {
         { head: "CPU", live: true, cell: (i) => <span className="tabular-nums">{cpu(find(i.name)?.cpuPercent)}</span> },
       ]}
       fields={[
-        { ...nameField, help: "Small letters, digits and dashes" },
+        { ...nameField, help: texts.name },
         descriptionField,
-        { key: "image", label: "Image", placeholder: "docker.io/library/nginx:1.29", help: "Name the version, so that it only changes when you say so" },
+        { key: "image", label: "Image", placeholder: "docker.io/library/nginx:1.29", help: texts.image },
         {
           key: "interface",
           label: "Bridge",
           type: "choice",
           options: making((c) => ports(c, c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static")), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
-          help: "A bridge with a fixed address. One without members keeps containers apart from your other devices",
+          help: texts.interface,
         },
-        { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: "auto takes a free one in the network of the bridge. Policies for the container follow when you change it" },
-        { key: "hostPart", label: "IPv6 interface ID", placeholder: "::10", help: "The beginning is the IPv6 network of the bridge. Empty means an address of its own choice" },
+        { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: texts.address },
+        { key: "hostPart", label: "IPv6 interface ID", placeholder: "::10", help: texts.hostPart },
         environment,
-        { key: "volumes", label: "Persistent volumes", type: "list", placeholder: "/data", help: "Where the program stores its data. It stays on this firewall when the container is replaced" },
-        { key: "arguments", label: "Command arguments", type: "list", help: "Only when the instructions of the image ask for them" },
-        { key: "user", label: "User ID (UID)", type: "number", placeholder: "What the image says", help: "Only when the program may not write to its directories. 0 is root in the container, and nobody special on the firewall" },
-        { key: "waitFor", label: "Depends on", placeholder: "192.168.50.11:5432", help: "Address and port of a database that has to answer first. For one that runs together with this container, 127.0.0.1 and its port" },
+        { key: "volumes", label: "Persistent volumes", type: "list", placeholder: "/data", help: texts.volumes },
+        { key: "arguments", label: "Command arguments", type: "list", help: texts.arguments },
+        { key: "user", label: "User ID (UID)", type: "number", placeholder: "What the image says", help: texts.user },
+        { key: "waitFor", label: "Depends on", placeholder: "192.168.50.11:5432", help: texts.waitFor },
         { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Unlimited" },
         {
           key: "companions",
           label: "Sidecar containers",
           type: "items",
           more: true,
-          help: "More containers in the same pod, such as the database of an app. They share its address and reach each other at 127.0.0.1",
+          help: texts.companions,
           fresh: { name: "", image: "" },
           entry: "companion",
           fields: [
@@ -172,7 +173,7 @@ export function Containers() {
             { key: "user", label: "User ID (UID)", type: "number", placeholder: "As the image says" },
             { key: "volumes", label: "Persistent volumes", type: "list", placeholder: "/data/db" },
             { key: "arguments", label: "Command arguments", type: "list" },
-            { key: "once", label: "Init container", type: "check", help: "Runs to completion before the following sidecar containers and the main container start, such as a database migration. Off: it keeps running" },
+            { key: "once", label: "Init container", type: "check", help: texts.once },
             ...rare,
             environment,
           ],

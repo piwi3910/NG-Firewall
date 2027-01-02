@@ -86,3 +86,13 @@ To connect sites, give every firewall the same list of them. It holds no secrets
 - Limits: four lines for each site and four hubs. No VRFs. What a policy
   route sends into a tunnel does not use the fast path. IPv6 connections to the internet change to another
   provider only with `strict`, because their addresses belong to one provider.
+
+## Measurements and quality between sites
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `interval-ms` | Time between two measurements of a line, 500 milliseconds unless set |
+| `site-quality` | Quality that traffic between sites needs. Policies can ask for another one |
+| `acceleration uncompressed` | Do not compress what this site sends. Saves processor time on fast lines |

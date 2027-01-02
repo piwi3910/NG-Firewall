@@ -300,9 +300,16 @@ func (c *CLI) showDeviceTraffic(ctx context.Context, device string) error {
 	return nil
 }
 
-func (c *CLI) findDevices(ctx context.Context, ws []string) error {
-	if _, err := conf.Pick(arg(ws, 0), []string{"devices"}); err != nil {
+func (c *CLI) find(ctx context.Context, ws []string) error {
+	what, err := conf.Pick(arg(ws, 0), []string{"devices", "address", "telegram-chats"})
+	if err != nil {
 		return err
+	}
+	switch what {
+	case "address":
+		return c.findAddress(ctx, ws[1:])
+	case "telegram-chats":
+		return c.findTelegramChats(ctx, arg(ws, 1))
 	}
 	r, err := c.Client.SearchDevices(ctx)
 	if err := read(r, err, nil); err != nil {

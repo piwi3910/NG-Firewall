@@ -7,6 +7,7 @@ import { certificates, ports } from "../objects";
 import type { components } from "../schema";
 import { Button, Cell, Choice, Dialog, IconButton, Notice, Panel, Table } from "../ui";
 import { names } from "./collections";
+import { texts } from "../texts/kubernetes";
 
 type Result = components["schemas"]["KubernetesResult"];
 type Kind = "compose" | "kubernetes" | "helm";
@@ -17,30 +18,30 @@ const kinds: { value: Kind; label: string }[] = [
   { value: "helm", label: "Helm chart" },
 ];
 
-const name: Field = { key: "name", label: "Project name", placeholder: "From the file or chart", help: "Prefix of its pods, up to 20 lowercase letters, digits and dashes, such as wiki. Importing the same name again updates the project: services that are no longer in it are removed, volumes stay. Empty: the name in the file or of the chart" };
+const name: Field = { key: "name", label: "Project name", placeholder: "From the file or chart", help: texts.name };
 const fields: Record<Kind, Field[]> = {
   compose: [
-    { key: "text", label: "Compose file", type: "file", placeholder: "services:\n  web:\n    image: ...", help: { text: "compose.yaml or docker-compose.yml. Services become pods with an address each. Images have to come from a registry, as build is not supported", doc: "containers#docker-compose" } },
+    { key: "text", label: "Compose file", type: "file", placeholder: "services:\n  web:\n    image: ...", help: texts.text },
     name,
-    { key: "values", label: "Environment file (.env)", type: "file", placeholder: "NAME=value", help: "Values for ${NAME} in the Compose file, one NAME=value on each line" },
+    { key: "values", label: "Environment file (.env)", type: "file", placeholder: "NAME=value", help: texts.values },
   ],
-  kubernetes: [{ key: "text", label: "Manifest", type: "file", placeholder: "apiVersion: apps/v1\nkind: Deployment\n...", help: { text: "YAML, with --- between resources. Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and PersistentVolumeClaim are supported", doc: "containers#kubernetes-manifests" } }],
+  kubernetes: [{ key: "text", label: "Manifest", type: "file", placeholder: "apiVersion: apps/v1\nkind: Deployment\n...", help: texts.manifest }],
   helm: [
-    { key: "chart", label: "Chart", placeholder: "oci://registry-1.docker.io/bitnamicharts/redis", help: { text: "OCI reference such as oci://registry-1.docker.io/bitnamicharts/redis, URL of a .tgz archive, or the name of a chart in the repository, such as grafana. Only public registries", doc: "containers#helm-charts" } },
+    { key: "chart", label: "Chart", placeholder: "oci://registry-1.docker.io/bitnamicharts/redis", help: texts.chart },
     { key: "repository", label: "Repository URL", placeholder: "https://grafana.github.io/helm-charts", show: (i) => !String(i.chart ?? "").includes("://") },
-    { key: "version", label: "Version", placeholder: "Latest", help: "Chart version, such as 28.3.20. Empty: the latest stable version" },
+    { key: "version", label: "Version", placeholder: "Latest", help: texts.version },
     name,
-    { key: "values", label: "Values", type: "file", placeholder: "service:\n  type: LoadBalancer", help: "Overrides for values.yaml of the chart, in YAML. Empty: its defaults" },
+    { key: "values", label: "Values", type: "file", placeholder: "service:\n  type: LoadBalancer", help: texts.overrides },
   ],
 };
 
 const rest: Field[] = [
-  { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: "Zones that reach its published ports, LoadBalancer and NodePort services and ingresses. Adds a policy per zone. Required if it publishes any" },
-  { key: "firewallAddress", label: "Port mapping on the firewall address", type: "check", help: "On: destination NAT from the addresses of the firewall in the allowed zones, such as 192.168.1.1:8080. Off: each service gets a virtual IP of its own from IPAM. Ingresses always use the reverse proxy" },
-  { key: "certificate", label: "Certificate", type: "choice", none: "By ingress hostname", options: certificates, help: "TLS certificate for its ingresses. Empty: the certificate that matches the hostname or secretName of the ingress" },
+  { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: texts.from },
+  { key: "firewallAddress", label: "Port mapping on the firewall address", type: "check", help: texts.firewallAddress },
+  { key: "certificate", label: "Certificate", type: "choice", none: "By ingress hostname", options: certificates, help: texts.certificate },
   {
     key: "interface",
-    label: "Bridge",
+    label: "Bridge", help: texts.interface,
     type: "choice",
     none: "Container network",
     options: making((c) => ports(c, c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static")), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
@@ -238,7 +239,7 @@ export function KubernetesFile() {
     made.set(m[2]!, entry);
   }
   return (
-    <Panel title="Imported projects" className="mt-4" about={{ text: "Pods, policies and virtual IPs made from a Docker Compose file, a Kubernetes manifest or a Helm chart. They are ordinary settings in the draft, not objects in Kubernetes. Importing the same project name again updates it. Removing a project keeps its volumes.", doc: "containers#import-docker-compose-kubernetes-and-helm" }} actions={operate && <Button onClick={() => setOpen(true)}>Import project</Button>}>
+    <Panel title="Imported projects" className="mt-4" about={texts.about} actions={operate && <Button onClick={() => setOpen(true)}>Import project</Button>}>
       <Table head={["Project", "Source", "Pods", ""]} empty="No Docker Compose file, Kubernetes manifest or Helm chart imported.">
         {[...made].map(([n, m]) => (
           <tr key={n}>

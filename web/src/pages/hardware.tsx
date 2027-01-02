@@ -402,7 +402,7 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
   const modules = h.ports.filter((p) => p.module);
   return (
     <div className="space-y-3">
-      <Part title="Ports">
+      <Part title="Ports" about={{ doc: "hardware#network-cards", text: "Counters of each network port since the last start.\n- CRC errors: damaged frames, usually a bad cable or transceiver\n- RX missed: the firewall was too busy to take them\n- Dropped: mostly protocols that nobody here uses, which is normal\n- Link flaps: how often the link went down" }}>
         <Table head={["Port", "Link", "Adapter", "RX", "TX", "CRC errors", "RX missed", "Dropped", "Link flaps"]} empty="No network cards.">
           {h.ports.map((p) => (
             <tr key={p.name}>
@@ -441,9 +441,6 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
             </tr>
           ))}
         </Table>
-        <p className="border-t border-line px-4 py-2.5 text-xs text-soft">
-          Counted since the start. Damaged packets point to a cable or module, missed ones to a firewall that is too busy. Dropped ones are mostly protocols that nobody here speaks, which is normal.
-        </p>
       </Part>
       <PacketGraph past={past} h={h} className="h-56" />
       {modules.length > 0 && (
@@ -477,8 +474,7 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
 function Capabilities() {
   const { all } = useHardware();
   return (
-    <Part title="Hardware capabilities">
-      <p className="px-4 py-3 text-sm text-soft">Pages leave out settings for hardware that is not here.</p>
+    <Part title="Hardware capabilities" about={{ doc: "hardware#what-the-firewall-can-do", text: "What the hardware and its drivers support, detected at each start. Pages hide settings for hardware that is not present." }}>
       <Table head={["Capability", "Available", "Found"]} empty="Loading…">
         {all.map((c) => (
           <tr key={c.name}>

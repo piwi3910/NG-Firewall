@@ -166,7 +166,15 @@ func (m *mikrotik) Facts(ctx context.Context) (Facts, error) {
 	if err != nil {
 		return f, err
 	}
-	e := Equipment{Name: or(id["name"], "MikroTik"), Model: about["board-name"], Version: f.Version, Kind: api.ControllerEquipmentKindSwitch, Up: true}
+	all, err := m.maybe(ctx, "/interface")
+	if err != nil {
+		return f, err
+	}
+	off := map[string]bool{}
+	for _, i := range all {
+		off[i["name"]] = i.on("disabled")
+	}
+	e := Equipment{CanRestart: true, Name: or(id["name"], "MikroTik"), Model: about["board-name"], Version: f.Version, Kind: api.ControllerEquipmentKindSwitch, Up: true}
 	if len(s.bridges) > 0 {
 		e.MAC = mac(s.bridges[0]["mac-address"])
 	}
@@ -204,11 +212,14 @@ func (m *mikrotik) Facts(ctx context.Context) (Facts, error) {
 	}
 	for _, p := range ports {
 		if vlan, ok := bridged[p["name"]]; ok {
-			e.Ports = append(e.Ports, Port{ID: p["name"], Name: p["comment"], Up: p.on("running"), VLAN: vlan, Uplink: trunks[p["name"]]})
+			e.Ports = append(e.Ports, Port{ID: p["name"], Name: p["comment"], Up: p.on("running"), VLAN: vlan, Uplink: trunks[p["name"]], CanSwitch: len(all) > 0, Enabled: !off[p["name"]]})
 		}
 	}
 	for _, w := range wireless {
 		f.Wifi = append(f.Wifi, Wifi{ID: w["name"], Name: ssid[w["name"]], Enabled: !w.on("disabled"), VLAN: bridged[w["name"]]})
+	}
+	if f.Interfaces, err = m.interfaces(ctx, e, all, ssid); err != nil {
+		return f, err
 	}
 	f.Equipment = []Equipment{e}
 	f.Networks = append(f.Networks, Network{Name: "untagged", VLAN: 0})
@@ -535,4 +546,80 @@ func (m *mikrotik) Block(ctx context.Context, addr string, on bool) error {
 		return failure
 	}
 	return nil
+}
+
+// interfaces lists those that are neither a port of a bridge nor wireless.
+func (m *mikrotik) interfaces(ctx context.Context, e Equipment, all []row, ssid map[string]string) ([]Interface, error) {
+	own, err := m.maybe(ctx, "/ip/address")
+	if err != nil {
+		return nil, err
+	}
+	vlans, err := m.maybe(ctx, "/interface/vlan")
+	if err != nil {
+		return nil, err
+	}
+	// Without the interface with this address, and those below it, nobody
+	// could turn it on again.
+	here, at := map[string]bool{}, m.addresses(ctx)
+	for _, a := range own {
+		if ip, _, _ := strings.Cut(a["address"], "/"); slices.Contains(at, ip) {
+			here[a["interface"]] = true
+		}
+	}
+	for range vlans {
+		for _, v := range vlans {
+			if here[v["name"]] {
+				here[v["interface"]] = true
+			}
+		}
+	}
+	var out []Interface
+	for _, i := range all {
+		name, kind := i["name"], i["type"]
+		port := slices.ContainsFunc(e.Ports, func(p Port) bool { return p.ID == name })
+		if _, air := ssid[name]; air || port || i.on("dynamic") || kind == "loopback" {
+			continue
+		}
+		x := Interface{ID: name, Name: name, Kind: api.ControllerInterfaceKindNetwork, Equipment: e.MAC, Enabled: !i.on("disabled"), Up: model.Ptr(i.on("running"))}
+		switch {
+		case kind == "ether":
+			x.Kind = api.ControllerInterfaceKindPort
+		case kind == "lte" || strings.HasPrefix(kind, "ppp-"):
+			x.Kind = api.ControllerInterfaceKindMobile
+		case slices.ContainsFunc([]string{"wg", "wireguard", "l2tp", "pptp", "sstp", "ovpn", "ipip", "gre", "eoip", "zerotier", "vxlan"}, func(p string) bool { return strings.HasPrefix(kind, p) }):
+			x.Kind = api.ControllerInterfaceKindVpn
+		}
+		if here[name] {
+			x.Locked = lockedAddress
+		}
+		out = append(out, x)
+	}
+	return out, nil
+}
+
+func (m *mikrotik) Switch(ctx context.Context, _ Facts, i Interface, on bool) error {
+	name := i.ID
+	if i.Port != "" {
+		name = i.Port
+	} else if i.Wifi != "" {
+		name = i.Wifi
+	}
+	all, err := m.rows(ctx, "/interface")
+	if err != nil {
+		return err
+	}
+	for _, r := range all {
+		if r["name"] == name {
+			return m.patch(ctx, "/interface", r[".id"], row{"disabled": map[bool]string{true: "no", false: "yes"}[on]})
+		}
+	}
+	return fmt.Errorf("there is no interface %s", name)
+}
+
+func (m *mikrotik) Restart(ctx context.Context, _ Equipment) error {
+	err := restarting(m.do(ctx, http.MethodPost, "/rest/system/reboot", row{}, nil))
+	if refused(err, 401, 403) {
+		return errors.New("the user may not restart the device. Its group needs the right reboot")
+	}
+	return err
 }
