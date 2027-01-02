@@ -74,7 +74,11 @@ func (m *ruleMaker) change(c *model.Config) error {
 	if !r.Action.Valid() {
 		return wrong("action", "Choose allow or block")
 	}
-	if device+user+site+app+port+address == "" {
+	trapped := model.Bool(r.Honeypot)
+	if trapped && (device != "" || user != "" || model.Bool(r.Incoming)) {
+		return wrong("honeypot", "Choose either the senders of the honeypot or one device or user, as the one who connects")
+	}
+	if device+user+site+app+port+address == "" && !trapped {
 		return wrong("rule", "Say which traffic it is about")
 	}
 	if site != "" && app != "" {
@@ -103,6 +107,11 @@ func (m *ruleMaker) change(c *model.Config) error {
 		if err != nil {
 			return err
 		}
+		*near = &[]string{o}
+		title = append(title, o)
+	}
+	if trapped {
+		o := honeypotObject(c)
 		*near = &[]string{o}
 		title = append(title, o)
 	}
@@ -243,6 +252,17 @@ func addAddress(c *model.Config, title string, a api.Address) string {
 	a.Name = newName(title, named(c.Addresses, func(a api.Address) string { return a.Name }))
 	c.Addresses = append(slices.Clone(c.Addresses), a)
 	return a.Name
+}
+
+// honeypotObject finds or makes the address object with the senders that
+// connected to the honeypot.
+func honeypotObject(c *model.Config) string {
+	for _, x := range c.Addresses {
+		if x.Type == api.AddressTypeHoneypot {
+			return x.Name
+		}
+	}
+	return addAddress(c, "honeypot-senders", api.Address{Type: api.AddressTypeHoneypot})
 }
 
 func staticAddress(c *model.Config, a netip.Addr) string {
@@ -392,8 +412,21 @@ func (s *Server) end(ctx context.Context, d *directory, r api.TrafficRule) (int,
 	if s.Cut == nil {
 		return 0, nil
 	}
-	kind := categories(s.engine.Effective())
+	c := s.engine.Effective()
+	kind := categories(c)
+	var trapped []netip.Addr
+	if model.Bool(r.Honeypot) && s.Honeypot != nil {
+		for _, a := range c.Addresses {
+			if a.Type == api.AddressTypeHoneypot {
+				trapped = s.Honeypot.Senders(ctx, model.HitTime(a))
+				break
+			}
+		}
+	}
 	l, err := s.Cut(ctx, func(t diag.Tracked) bool {
+		if model.Bool(r.Honeypot) && !slices.Contains(trapped, t.Source.Unmap()) {
+			return false
+		}
 		a := s.Traffic.About(traffic.Conn{Protocol: t.Protocol, Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: t.SrcPort, DstPort: t.DstPort})
 		return s.Reports.matches(d, r, t, a, kind)
 	})
@@ -428,7 +461,7 @@ func (r *Reports) matches(d *directory, w api.TrafficRule, t diag.Tracked, a tra
 		return false
 	}
 	// Without the interfaces, the zones are only known by the addresses.
-	return a.In != "" || model.Str(w.Device)+model.Str(w.User)+site+model.Str(w.Address) != ""
+	return a.In != "" || model.Bool(w.Honeypot) || model.Str(w.Device)+model.Str(w.User)+site+model.Str(w.Address) != ""
 }
 
 // UseCut sets how open connections end.

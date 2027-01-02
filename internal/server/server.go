@@ -33,6 +33,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/cluster"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/controllers"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ddns"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decoy"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/diag"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/discover"
@@ -181,6 +182,8 @@ type Server struct {
 	Portal *portal.Broker
 	// Quarantine cuts off devices that attack others.
 	Quarantine *quarantine.Manager
+	// Honeypot remembers who connected to the decoys.
+	Honeypot *decoy.Manager
 	// Power restarts or stops the machine. Nil where that is not ours to do.
 	Power func(verb string) error
 	// OnSetup runs when a setup code may be needed or no longer needed.

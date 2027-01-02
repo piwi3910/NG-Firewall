@@ -408,6 +408,7 @@ const objectKinds = {
   ...kind("device", "Devices", "By name, or all of a kind, such as Android phones"),
   ...kind("user", "Users", "The devices, sign-ins and VPN connections of people"),
   ...kind("country", "Countries", "Networks used in some countries"),
+  ...kind("honeypot", "Honeypot senders", "Who connected to the honeypot lately"),
   ...kind("tag", "Route tags", "The networks of all routes with a tag"),
 };
 
@@ -488,7 +489,7 @@ export function Addresses() {
         {
           head: "Definition",
           cell: (i) =>
-            i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">{live.data?.find((x) => x.name === i.name)?.origin ?? "set by API"}</span> : i.type === "device" ? <Words of={deviceWords(i)} /> : <Words of={i[definedBy[String(i.type)] ?? "values"]} />,
+            i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">{live.data?.find((x) => x.name === i.name)?.origin ?? "set by API"}</span> : i.type === "honeypot" ? <span className="text-soft">last {String(i.hitHours || 24)} hours</span> : i.type === "device" ? <Words of={deviceWords(i)} /> : <Words of={i[definedBy[String(i.type)] ?? "values"]} />,
         },
         {
           head: "Members",
@@ -528,6 +529,7 @@ export function Addresses() {
             { value: "user", label: "User: IP addresses of signed-in users" },
             { value: "tag", label: "Route tag: tagged prefixes" },
             { value: "country", label: "Country (GeoIP)" },
+            { value: "honeypot", label: "Honeypot: senders that connected" },
             { value: "dynamic", label: "Dynamic: set by API" },
           ],
         },
@@ -542,6 +544,7 @@ export function Addresses() {
         { key: "users", label: "Users and groups", help: texts.users, type: "list", only: true, options: people, show: is("user") },
         { key: "tags", label: "Tags", type: "list", only: true, options: tagOptions, show: is("tag"), help: texts.tags2 },
         { key: "countries", label: "Countries", type: "list", only: true, options: () => countries, show: is("country"), help: texts.countries },
+        { key: "hitHours", label: "Entry lifetime (hours)", help: texts.hitHours, type: "number", placeholder: "24", show: is("honeypot") },
         { key: "hostPart", label: "IPv6 interface ID", placeholder: "::10", show: is("interface"), help: texts.hostPart },
         {
           key: "catalog",

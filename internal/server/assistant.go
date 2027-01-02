@@ -74,6 +74,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"guests":           {About: "Guest devices that are signed in", Read: s.guestsWithoutVouchers},
 		"blocked":          {About: "Senders on the internet that are blocked for a while, and why", Log: true, Read: source(s.GetBlocked, api.GetBlockedRequestObject{})},
 		"quarantine":       {About: "Devices that are cut off because they attacked others, and why", Log: true, Read: source(s.GetQuarantine, api.GetQuarantineRequestObject{})},
+		"honeypot":         {About: "Who connected to the honeypot, to which services and what they tried", Log: true, Read: source(s.GetHoneypot, api.GetHoneypotRequestObject{})},
 		"behaviour":        {About: "Devices that did something unusual for them, and what is usual for each device", Log: true, Read: source(s.GetBehaviour, api.GetBehaviourRequestObject{})},
 		"lldp":             {About: "Switches and devices that say who they are on the ports with LLDP", Read: source(s.GetLinkNeighbors, api.GetLinkNeighborsRequestObject{})},
 		"web-firewall":     {About: "Web application firewall: requests to published services that were inspected and stopped", Read: source(s.GetWebFirewallStatus, api.GetWebFirewallStatusRequestObject{})},

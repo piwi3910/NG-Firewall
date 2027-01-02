@@ -204,6 +204,7 @@ const (
 	AddressTypeDynamic   AddressType = "dynamic"
 	AddressTypeFeed      AddressType = "feed"
 	AddressTypeGroup     AddressType = "group"
+	AddressTypeHoneypot  AddressType = "honeypot"
 	AddressTypeInterface AddressType = "interface"
 	AddressTypeStatic    AddressType = "static"
 	AddressTypeTag       AddressType = "tag"
@@ -225,6 +226,8 @@ func (e AddressType) Valid() bool {
 	case AddressTypeFeed:
 		return true
 	case AddressTypeGroup:
+		return true
+	case AddressTypeHoneypot:
 		return true
 	case AddressTypeInterface:
 		return true
@@ -2089,6 +2092,51 @@ func (e Country) Valid() bool {
 	case CountryZM:
 		return true
 	case CountryZW:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DecoyServices.
+const (
+	DecoyServicesFtp     DecoyServices = "ftp"
+	DecoyServicesHttp    DecoyServices = "http"
+	DecoyServicesHttpAlt DecoyServices = "http-alt"
+	DecoyServicesHttps   DecoyServices = "https"
+	DecoyServicesMssql   DecoyServices = "mssql"
+	DecoyServicesMysql   DecoyServices = "mysql"
+	DecoyServicesRdp     DecoyServices = "rdp"
+	DecoyServicesSmb     DecoyServices = "smb"
+	DecoyServicesSsh     DecoyServices = "ssh"
+	DecoyServicesTelnet  DecoyServices = "telnet"
+	DecoyServicesVnc     DecoyServices = "vnc"
+)
+
+// Valid indicates whether the value is a known member of the DecoyServices enum.
+func (e DecoyServices) Valid() bool {
+	switch e {
+	case DecoyServicesFtp:
+		return true
+	case DecoyServicesHttp:
+		return true
+	case DecoyServicesHttpAlt:
+		return true
+	case DecoyServicesHttps:
+		return true
+	case DecoyServicesMssql:
+		return true
+	case DecoyServicesMysql:
+		return true
+	case DecoyServicesRdp:
+		return true
+	case DecoyServicesSmb:
+		return true
+	case DecoyServicesSsh:
+		return true
+	case DecoyServicesTelnet:
+		return true
+	case DecoyServicesVnc:
 		return true
 	default:
 		return false
@@ -7421,6 +7469,9 @@ type Address struct {
 	// Devices Devices for a device object
 	Devices *[]string `json:"devices,omitempty"`
 
+	// HitHours For a honeypot object: how many hours a sender stays in it after its last connection to the honeypot. Empty means 24
+	HitHours *int `json:"hitHours,omitempty"`
+
 	// HostPart For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes
 	HostPart *string `json:"hostPart,omitempty"`
 
@@ -7449,7 +7500,8 @@ type Address struct {
 	// a list, dynamic is filled through the API while the firewall runs, interface follows the
 	// networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
 	// networks behind a zone, device and user follow the addresses that devices, users and groups
-	// have now, tag follows the routes with a tag, country has the networks used in some countries
+	// have now, tag follows the routes with a tag, country has the networks used in some countries,
+	// honeypot has the senders that connected to the honeypot lately
 	Type AddressType `json:"type"`
 
 	// Url Address of a feed. One host, network or range per line
@@ -7477,7 +7529,8 @@ type AddressCatalog string
 // a list, dynamic is filled through the API while the firewall runs, interface follows the
 // networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
 // networks behind a zone, device and user follow the addresses that devices, users and groups
-// have now, tag follows the routes with a tag, country has the networks used in some countries
+// have now, tag follows the routes with a tag, country has the networks used in some countries,
+// honeypot has the senders that connected to the honeypot lately
 type AddressType string
 
 // AddressPlan defines model for AddressPlan.
@@ -10312,9 +10365,19 @@ type Decoy struct {
 	// Enabled Answer on these addresses
 	Enabled *bool `json:"enabled,omitempty"`
 
+	// Exceptions Address objects whose connections do not count, such as a vulnerability scanner. They raise no alert and are not recorded
+	Exceptions *[]string `json:"exceptions,omitempty"`
+
 	// Interface Interface that gets its own address from another router, for addresses in its network. Those of networks with a fixed address need none
 	Interface *string `json:"interface,omitempty"`
+
+	// Services What the decoys seem to offer: ftp (21), ssh (22), telnet (23), http (80), https (443), smb (445),
+	// mssql (1433), mysql (3306), rdp (3389), vnc (5900) and http-alt (8080). Empty means all of them
+	Services *[]DecoyServices `json:"services,omitempty"`
 }
+
+// DecoyServices defines model for Decoy.Services.
+type DecoyServices string
 
 // Decryption Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which
 type Decryption struct {
@@ -12408,6 +12471,66 @@ type HardwareThread struct {
 
 // HistoryRange defines model for HistoryRange.
 type HistoryRange string
+
+// HoneypotHit defines model for HoneypotHit.
+type HoneypotHit struct {
+	// Address Address of the sender
+	Address string `json:"address"`
+
+	// Count Connections
+	Count int `json:"count"`
+
+	// Decoy Address of the decoy
+	Decoy string    `json:"decoy"`
+	First time.Time `json:"first"`
+	Last  time.Time `json:"last"`
+	Port  int       `json:"port"`
+
+	// Service What the port seems to offer, such as SSH
+	Service string `json:"service"`
+
+	// Tried What the sender tried, such as user names, requests and its program. Passwords are never kept
+	Tried []string `json:"tried"`
+}
+
+// HoneypotSender defines model for HoneypotSender.
+type HoneypotSender struct {
+	// Address Address of the last connection
+	Address string `json:"address"`
+
+	// Count Connections
+	Count int       `json:"count"`
+	First time.Time `json:"first"`
+
+	// Hits Each service of each decoy that it connected to, the latest first
+	Hits []HoneypotHit `json:"hits"`
+
+	// Interface Interface where it is
+	Interface *string   `json:"interface,omitempty"`
+	Last      time.Time `json:"last"`
+
+	// Mac Hardware address, unless the sender is behind another router
+	Mac *string `json:"mac,omitempty"`
+
+	// Name Name of the device
+	Name *string `json:"name,omitempty"`
+
+	// Quarantined It is in quarantine now
+	Quarantined *bool `json:"quarantined,omitempty"`
+
+	// Zone Zone of that interface
+	Zone *string `json:"zone,omitempty"`
+}
+
+// HoneypotStatus defines model for HoneypotStatus.
+type HoneypotStatus struct {
+	// Answers Whether the decoys take connections now
+	Answers bool `json:"answers"`
+	Enabled bool `json:"enabled"`
+
+	// Senders Who connected in the last 30 days, the latest first
+	Senders []HoneypotSender `json:"senders"`
+}
 
 // HttpAnswers Answers by the first digit of their status
 type HttpAnswers struct {
@@ -18069,6 +18192,9 @@ type TrafficRule struct {
 	// From Zone where the traffic comes in
 	From string `json:"from"`
 
+	// Honeypot Instead of a device, everyone who connected to the honeypot lately. Uses the first address object of the type honeypot, or makes one
+	Honeypot *bool `json:"honeypot,omitempty"`
+
 	// Incoming Others connect to the device. Otherwise the device connects to others
 	Incoming *bool `json:"incoming,omitempty"`
 
@@ -21962,6 +22088,18 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/history (the `GetMeasurements` operationId).
 	GetMeasurements(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetHoneypot Who connected to the honeypot, where and what they tried
+	//
+	// Corresponds with GET /status/honeypot (the `GetHoneypot` operationId).
+	GetHoneypot(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ForgetHoneypotSender Forget a sender that connected to the honeypot
+	//
+	// It also leaves the address objects of the type honeypot, until it connects again.
+	//
+	// Corresponds with DELETE /status/honeypot/{sender} (the `ForgetHoneypotSender` operationId).
+	ForgetHoneypotSender(ctx context.Context, sender string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInterfaceStatus Network ports present on the machine
 	//
@@ -26419,6 +26557,38 @@ func (c *Client) GetHardwareHistory(ctx context.Context, params *GetHardwareHist
 // Corresponds with GET /status/history (the `GetMeasurements` operationId).
 func (c *Client) GetMeasurements(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMeasurementsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetHoneypot Who connected to the honeypot, where and what they tried
+//
+// Corresponds with GET /status/honeypot (the `GetHoneypot` operationId).
+func (c *Client) GetHoneypot(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHoneypotRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ForgetHoneypotSender Forget a sender that connected to the honeypot
+//
+// It also leaves the address objects of the type honeypot, until it connects again.
+//
+// Corresponds with DELETE /status/honeypot/{sender} (the `ForgetHoneypotSender` operationId).
+func (c *Client) ForgetHoneypotSender(ctx context.Context, sender string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetHoneypotSenderRequest(c.Server, sender)
 	if err != nil {
 		return nil, err
 	}
@@ -34684,6 +34854,67 @@ func NewGetMeasurementsRequest(server string, params *GetMeasurementsParams) (*h
 	return req, nil
 }
 
+// NewGetHoneypotRequest constructs an http.Request for the GetHoneypot method
+func NewGetHoneypotRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/honeypot"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewForgetHoneypotSenderRequest constructs an http.Request for the ForgetHoneypotSender method
+func NewForgetHoneypotSenderRequest(server string, sender string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sender", sender, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/honeypot/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetInterfaceStatusRequest constructs an http.Request for the GetInterfaceStatus method
 func NewGetInterfaceStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -39667,6 +39898,22 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/history (the `GetMeasurements` operationId).
 	GetMeasurementsWithResponse(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*GetMeasurementsResponse, error)
+
+	// GetHoneypotWithResponse Who connected to the honeypot, where and what they tried
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/honeypot (the `GetHoneypot` operationId).
+	GetHoneypotWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHoneypotResponse, error)
+
+	// ForgetHoneypotSenderWithResponse Forget a sender that connected to the honeypot
+	//
+	// It also leaves the address objects of the type honeypot, until it connects again.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/honeypot/{sender} (the `ForgetHoneypotSender` operationId).
+	ForgetHoneypotSenderWithResponse(ctx context.Context, sender string, reqEditors ...RequestEditorFn) (*ForgetHoneypotSenderResponse, error)
 
 	// GetInterfaceStatusWithResponse Network ports present on the machine
 	//
@@ -48210,6 +48457,95 @@ func (r GetMeasurementsResponse) ContentType() string {
 	return ""
 }
 
+type GetHoneypotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *HoneypotStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetHoneypotResponse) GetJSON200() *HoneypotStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetHoneypotResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHoneypotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHoneypotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHoneypotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHoneypotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ForgetHoneypotSenderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ForgetHoneypotSenderResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ForgetHoneypotSenderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ForgetHoneypotSenderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ForgetHoneypotSenderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ForgetHoneypotSenderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInterfaceStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -55212,6 +55548,34 @@ func (c *ClientWithResponses) GetMeasurementsWithResponse(ctx context.Context, p
 	return ParseGetMeasurementsResponse(rsp)
 }
 
+// GetHoneypotWithResponse Who connected to the honeypot, where and what they tried
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/honeypot (the `GetHoneypot` operationId).
+func (c *ClientWithResponses) GetHoneypotWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHoneypotResponse, error) {
+	rsp, err := c.GetHoneypot(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHoneypotResponse(rsp)
+}
+
+// ForgetHoneypotSenderWithResponse Forget a sender that connected to the honeypot
+//
+// It also leaves the address objects of the type honeypot, until it connects again.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/honeypot/{sender} (the `ForgetHoneypotSender` operationId).
+func (c *ClientWithResponses) ForgetHoneypotSenderWithResponse(ctx context.Context, sender string, reqEditors ...RequestEditorFn) (*ForgetHoneypotSenderResponse, error) {
+	rsp, err := c.ForgetHoneypotSender(ctx, sender, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetHoneypotSenderResponse(rsp)
+}
+
 // GetInterfaceStatusWithResponse Network ports present on the machine
 //
 // Returns a wrapper object for the known response body format(s).
@@ -62073,6 +62437,68 @@ func ParseGetMeasurementsResponse(rsp *http.Response) (*GetMeasurementsResponse,
 	return response, nil
 }
 
+// ParseGetHoneypotResponse parses an HTTP response from a GetHoneypotWithResponse call
+func ParseGetHoneypotResponse(rsp *http.Response) (*GetHoneypotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHoneypotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HoneypotStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseForgetHoneypotSenderResponse parses an HTTP response from a ForgetHoneypotSenderWithResponse call
+func ParseForgetHoneypotSenderResponse(rsp *http.Response) (*ForgetHoneypotSenderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ForgetHoneypotSenderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInterfaceStatusResponse parses an HTTP response from a GetInterfaceStatusWithResponse call
 func ParseGetInterfaceStatusResponse(rsp *http.Response) (*GetInterfaceStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -65291,6 +65717,12 @@ type ServerInterface interface {
 	// GetMeasurements Measurements over time, for graphs
 	// (GET /status/history)
 	GetMeasurements(w http.ResponseWriter, r *http.Request, params GetMeasurementsParams)
+	// GetHoneypot Who connected to the honeypot, where and what they tried
+	// (GET /status/honeypot)
+	GetHoneypot(w http.ResponseWriter, r *http.Request)
+	// ForgetHoneypotSender Forget a sender that connected to the honeypot
+	// (DELETE /status/honeypot/{sender})
+	ForgetHoneypotSender(w http.ResponseWriter, r *http.Request, sender string)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(w http.ResponseWriter, r *http.Request)
@@ -69351,6 +69783,46 @@ func (siw *ServerInterfaceWrapper) GetMeasurements(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetHoneypot operation middleware
+func (siw *ServerInterfaceWrapper) GetHoneypot(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHoneypot(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgetHoneypotSender operation middleware
+func (siw *ServerInterfaceWrapper) ForgetHoneypotSender(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sender" -------------
+	var sender string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sender", r.PathValue("sender"), &sender, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sender", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetHoneypotSender(w, r, sender)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInterfaceStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetInterfaceStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -71448,6 +71920,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/quarantine", wrapper.GetQuarantine)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/quarantine", wrapper.AddToQuarantine)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/quarantine/{device}", wrapper.ReleaseFromQuarantine)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/honeypot", wrapper.GetHoneypot)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/honeypot/{sender}", wrapper.ForgetHoneypotSender)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/behaviour", wrapper.GetBehaviour)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/behaviour/findings/{id}", wrapper.AcceptBehaviour)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/behaviour/devices/{device}", wrapper.RelearnBehaviour)
@@ -77821,6 +78295,77 @@ func (response GetMeasurementsdefaultJSONResponse) VisitGetMeasurementsResponse(
 	return err
 }
 
+type GetHoneypotRequestObject struct {
+}
+
+type GetHoneypotResponseObject interface {
+	VisitGetHoneypotResponse(w http.ResponseWriter) error
+}
+
+type GetHoneypot200JSONResponse HoneypotStatus
+
+func (response GetHoneypot200JSONResponse) VisitGetHoneypotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHoneypotdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetHoneypotdefaultJSONResponse) VisitGetHoneypotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetHoneypotSenderRequestObject struct {
+	Sender string `json:"sender"`
+}
+
+type ForgetHoneypotSenderResponseObject interface {
+	VisitForgetHoneypotSenderResponse(w http.ResponseWriter) error
+}
+
+type ForgetHoneypotSender204Response struct {
+}
+
+func (response ForgetHoneypotSender204Response) VisitForgetHoneypotSenderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ForgetHoneypotSenderdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ForgetHoneypotSenderdefaultJSONResponse) VisitForgetHoneypotSenderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetInterfaceStatusRequestObject struct {
 }
 
@@ -81516,6 +82061,12 @@ type StrictServerInterface interface {
 	// GetMeasurements Measurements over time, for graphs
 	// (GET /status/history)
 	GetMeasurements(ctx context.Context, request GetMeasurementsRequestObject) (GetMeasurementsResponseObject, error)
+	// GetHoneypot Who connected to the honeypot, where and what they tried
+	// (GET /status/honeypot)
+	GetHoneypot(ctx context.Context, request GetHoneypotRequestObject) (GetHoneypotResponseObject, error)
+	// ForgetHoneypotSender Forget a sender that connected to the honeypot
+	// (DELETE /status/honeypot/{sender})
+	ForgetHoneypotSender(ctx context.Context, request ForgetHoneypotSenderRequestObject) (ForgetHoneypotSenderResponseObject, error)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(ctx context.Context, request GetInterfaceStatusRequestObject) (GetInterfaceStatusResponseObject, error)
@@ -86225,6 +86776,56 @@ func (sh *strictHandler) GetMeasurements(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeasurementsResponseObject); ok {
 		if err := validResponse.VisitGetMeasurementsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHoneypot operation middleware
+func (sh *strictHandler) GetHoneypot(w http.ResponseWriter, r *http.Request) {
+	var request GetHoneypotRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHoneypot(ctx, request.(GetHoneypotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHoneypot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHoneypotResponseObject); ok {
+		if err := validResponse.VisitGetHoneypotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ForgetHoneypotSender operation middleware
+func (sh *strictHandler) ForgetHoneypotSender(w http.ResponseWriter, r *http.Request, sender string) {
+	var request ForgetHoneypotSenderRequestObject
+
+	request.Sender = sender
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ForgetHoneypotSender(ctx, request.(ForgetHoneypotSenderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgetHoneypotSender")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgetHoneypotSenderResponseObject); ok {
+		if err := validResponse.VisitForgetHoneypotSenderResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -101,6 +101,7 @@ export const texts = {
       "- Device and user: their current addresses\n" +
       "- Route tag: prefixes with a tag\n" +
       "- Country: GeoIP\n" +
+      "- Honeypot: senders that connected to the honeypot lately\n" +
       "- Dynamic: filled by the API, policies or monitors",
   },
   values: { doc: "policies#address-objects", text: "IPv4 and IPv6 hosts, subnets and ranges, such as `10.0.0.5`, `10.0.0.0/22` or `10.0.0.5-10.0.0.9`. Both families can be mixed in one object." },
@@ -117,6 +118,7 @@ export const texts = {
   },
   users: { doc: "users", text: "Current addresses of these users and groups: of their devices, their sign-ins and their VPN connections." },
   tags2: { doc: "tags", text: "Prefixes of all routes with one of these tags, from static routes and from dynamic routing." },
+  hitHours: { doc: "decoy#use-the-senders-in-policies", text: "How long a sender stays in the object after its last connection to the honeypot, 1 to 720 hours. The default is 24.\n\nDevices on connected networks are tracked by MAC address, so the object follows them to another IPv4 or IPv6 address." },
   countries: { doc: "policies#address-objects", text: "GeoIP: networks used in these countries, updated every month. VPNs, mobile networks and cloud services can hide where somebody really is, so this lowers the noise but is no access control." },
   hostPart: { doc: "ipv6", text: "Interface ID of one device, such as `::10`. The object then holds only the address that the current prefix of the interface and this ID make. For a server behind a changing prefix. Empty uses the whole subnets." },
   catalog: { doc: "policies#address-objects", text: "Predefined threat feed or list, such as Spamhaus DROP, DShield, IPsum or Tor exit nodes. Choose Custom URL for a list of your own." },

@@ -37,6 +37,8 @@ func follows(c model.Config, a api.Address) string {
 		return s
 	case api.AddressTypeCountry:
 		return "country " + strings.Join(countryCodes(a), " ")
+	case api.AddressTypeHoneypot:
+		return "honeypot " + model.HitTime(a).String()
 	}
 	return ""
 }

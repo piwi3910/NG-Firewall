@@ -3634,6 +3634,29 @@ paths:
       responses:
         '204': { description: Released }
         default: { $ref: '#/components/responses/Error' }
+  /status/honeypot:
+    get:
+      operationId: getHoneypot
+      tags: [Protection]
+      summary: Who connected to the honeypot, where and what they tried
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HoneypotStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/honeypot/{sender}:
+    delete:
+      operationId: forgetHoneypotSender
+      tags: [Protection]
+      summary: Forget a sender that connected to the honeypot
+      description: It also leaves the address objects of the type honeypot, until it connects again.
+      parameters:
+        - { name: sender, in: path, required: true, description: Address or hardware address of the sender, schema: { type: string } }
+      responses:
+        '204': { description: Forgotten }
+        default: { $ref: '#/components/responses/Error' }
   /status/behaviour:
     get:
       operationId: getBehaviour
@@ -5689,6 +5712,7 @@ components:
         port: { type: string, description: 'Only this protocol and port, such as tcp 443' }
         address: { type: string, description: Only this address on the other side }
         incoming: { type: boolean, description: Others connect to the device. Otherwise the device connects to others }
+        honeypot: { type: boolean, description: 'Instead of a device, everyone who connected to the honeypot lately. Uses the first address object of the type honeypot, or makes one' }
         apply: { type: boolean, description: Commit it now. Otherwise it goes into the draft }
     TrafficRuleResult:
       type: object
@@ -8923,14 +8947,15 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [static, group, dns, feed, dynamic, interface, zone, device, user, tag, country]
+          enum: [static, group, dns, feed, dynamic, interface, zone, device, user, tag, country, honeypot]
           default: static
           description: |
             static lists addresses, group joins other objects, dns follows host names, feed downloads
             a list, dynamic is filled through the API while the firewall runs, interface follows the
             networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
             networks behind a zone, device and user follow the addresses that devices, users and groups
-            have now, tag follows the routes with a tag, country has the networks used in some countries
+            have now, tag follows the routes with a tag, country has the networks used in some countries,
+            honeypot has the senders that connected to the honeypot lately
         values:
           type: array
           x-cli-name: value
@@ -8987,6 +9012,7 @@ components:
           x-cli-name: country
           description: 'Countries for a country object, by their two letters, such as BE. IP Geolocation by DB-IP (https://db-ip.com), updated every month'
           items: { $ref: '#/components/schemas/Country' }
+        hitHours: { type: integer, minimum: 1, maximum: 720, x-cli-name: hit-hours, description: 'For a honeypot object: how many hours a sender stays in it after its last connection to the honeypot. Empty means 24' }
         hostPart: { type: string, x-cli-name: host-part, description: 'For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes' }
         url: { type: string, description: 'Address of a feed. One host, network or range per line' }
         catalog:
@@ -11743,6 +11769,61 @@ components:
           description: 'Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250'
           items: { type: string }
         interface: { type: string, x-ref: [interfaces], description: 'Interface that gets its own address from another router, for addresses in its network. Those of networks with a fixed address need none' }
+        services:
+          type: array
+          x-cli-name: service
+          description: |
+            What the decoys seem to offer: ftp (21), ssh (22), telnet (23), http (80), https (443), smb (445),
+            mssql (1433), mysql (3306), rdp (3389), vnc (5900) and http-alt (8080). Empty means all of them
+          items: { type: string, enum: [ftp, ssh, telnet, http, https, smb, mssql, mysql, rdp, vnc, http-alt] }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-ref: [addresses]
+          description: 'Address objects whose connections do not count, such as a vulnerability scanner. They raise no alert and are not recorded'
+          items: { type: string }
+    HoneypotStatus:
+      type: object
+      required: [enabled, answers, senders]
+      properties:
+        enabled: { type: boolean }
+        answers: { type: boolean, description: Whether the decoys take connections now }
+        senders:
+          type: array
+          description: Who connected in the last 30 days, the latest first
+          items: { $ref: '#/components/schemas/HoneypotSender' }
+    HoneypotSender:
+      type: object
+      required: [address, first, last, count, hits]
+      properties:
+        address: { type: string, description: Address of the last connection }
+        mac: { type: string, description: 'Hardware address, unless the sender is behind another router' }
+        name: { type: string, description: Name of the device }
+        interface: { type: string, description: Interface where it is }
+        zone: { type: string, description: Zone of that interface }
+        quarantined: { type: boolean, description: It is in quarantine now }
+        first: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        count: { type: integer, description: Connections }
+        hits:
+          type: array
+          description: Each service of each decoy that it connected to, the latest first
+          items: { $ref: '#/components/schemas/HoneypotHit' }
+    HoneypotHit:
+      type: object
+      required: [address, decoy, port, service, first, last, count, tried]
+      properties:
+        address: { type: string, description: Address of the sender }
+        decoy: { type: string, description: Address of the decoy }
+        port: { type: integer }
+        service: { type: string, description: 'What the port seems to offer, such as SSH' }
+        first: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        count: { type: integer, description: Connections }
+        tried:
+          type: array
+          description: 'What the sender tried, such as user names, requests and its program. Passwords are never kept'
+          items: { type: string }
     Behaviour:
       type: object
       description: |

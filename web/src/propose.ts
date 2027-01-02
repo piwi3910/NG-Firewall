@@ -136,6 +136,8 @@ function address(i: Item, c: Config): string {
       return few(i.values, (v) => word(host(v)));
     case "feed":
       return word(i.catalog) || (i.url ? join(["list", host(some(i.url))]) : "");
+    case "honeypot":
+      return namesOf(c.addresses).includes("honeypot-senders") ? numbered("honeypot-senders-", namesOf(c.addresses)) : "honeypot-senders";
     case "dynamic":
       return numbered("dynamic", namesOf(c.addresses));
     case "interface":

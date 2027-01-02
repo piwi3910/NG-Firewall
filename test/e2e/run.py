@@ -2279,6 +2279,27 @@ def t_decoy():
         wait(lambda: knock(22) == "SSH-2.0", "the decoy", 15)
         wait(alerts, "the alert")
         assert "192.168.1.10" in alerts()[0]["message"] and "port 22" in alerts()[0]["message"], alerts()
+        seen = lambda: next((s for s in api("GET", "/status/honeypot")["senders"] if s["address"] == "192.168.1.10"), None)
+        wait(seen, "the sender in the list")
+        assert seen()["zone"] == "inside" and seen()["mac"] and seen()["hits"][0]["port"] == 22, seen()
+        sh(f"timeout 5 curl -s -u boss:secret http://{trap}/admin", "lan", check=False)
+        wait(lambda: any("User boss" in h["tried"] and "GET /admin" in h["tried"] for h in seen()["hits"]), "what it tried")
+        assert "secret" not in json.dumps(seen()), "passwords are not kept"
+        assert reaches("lan", "203.0.113.1", 80), "a hit alone blocks nothing"
+        made = api("POST", "/policies/from-traffic", {"action": "block", "from": "inside", "to": "outside", "honeypot": True, "apply": True})
+        assert made["made"], made
+        wait(lambda: not reaches("lan", "203.0.113.1", 80), "the policy to stop the sender", 15)
+        api("DELETE", "/status/honeypot/192.168.1.10")
+        wait(lambda: reaches("lan", "203.0.113.1", 80), "the sender to leave the object", 15)
+        knock(445)
+        wait(lambda: not reaches("lan", "203.0.113.1", 80), "a new hit to count without a commit", 15)
+        commit(lambda c: (c["decoy"].update(exceptions=["tester"], services=["ssh"]), c["addresses"].append({"name": "tester", "type": "static", "values": ["192.168.1.10"]}),
+            c.update(policies=[p for p in c["policies"] if p["name"] != made["policy"]])))
+        api("DELETE", "/status/honeypot/192.168.1.10")
+        assert knock(22) == "SSH-2.0" and not knock(21)
+        time.sleep(1)
+        assert not seen(), "an exempt sender is recorded"
+        commit(lambda c: [c["decoy"].pop(k) for k in ("exceptions", "services")])
         assert not reaches("lan", trap, 53), "a service of the firewall shows on the decoy"
         assert reaches("lan", "192.168.1.1", 443) and reaches("lan", "203.0.113.1", 80)
         assert reaches("guest", trap, 445), "from other zones too"

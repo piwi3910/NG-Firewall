@@ -633,6 +633,11 @@ func (v *checker) addresses(addrs map[string]api.Address, ifaces map[string]api.
 		if a.RefreshMinutes != nil && (*a.RefreshMinutes < 1 || *a.RefreshMinutes > 10080) {
 			v.add(p("refreshMinutes"), "Refresh between every 1 and 10080 minutes")
 		}
+		if h := Int(a.HitHours); a.HitHours != nil && (h < 1 || h > 720) {
+			v.add(p("hitHours"), "Use 1 to 720 hours")
+		} else if h > 0 && a.Type != api.AddressTypeHoneypot {
+			v.add(p("hitHours"), "Only a honeypot object has hit-hours")
+		}
 		switch a.Type {
 		case api.AddressTypeStatic:
 			if len(List(a.Values)) == 0 {
@@ -673,7 +678,7 @@ func (v *checker) addresses(addrs map[string]api.Address, ifaces map[string]api.
 			if u, err := url.Parse(Str(a.Url)); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 				v.add(p("url"), "Enter an http or https address")
 			}
-		case api.AddressTypeDynamic, api.AddressTypeInterface, api.AddressTypeZone, api.AddressTypeDevice, api.AddressTypeUser, api.AddressTypeTag, api.AddressTypeCountry: // see tags.go
+		case api.AddressTypeDynamic, api.AddressTypeInterface, api.AddressTypeZone, api.AddressTypeDevice, api.AddressTypeUser, api.AddressTypeTag, api.AddressTypeCountry, api.AddressTypeHoneypot: // see tags.go
 		default:
 			v.add(p("type"), "%q is not an object type", a.Type)
 		}

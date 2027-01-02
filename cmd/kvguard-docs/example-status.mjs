@@ -322,6 +322,18 @@ export const status = {
     enabled: true,
     devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.31"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
   }),
+  "/status/honeypot": () => ({
+    enabled: true, answers: true,
+    senders: [
+      { address: "192.168.1.31", mac: "02:00:00:00:00:31", name: "television", interface: "eth1", zone: "inside", quarantined: true, first: ago(26), last: ago(12), count: 47,
+        hits: [
+          { address: "192.168.1.31", decoy: "192.168.1.250", port: 23, service: "Telnet", first: ago(26), last: ago(12), count: 38, tried: ["User root", "User admin", "User support", "User guest"] },
+          { address: "192.168.1.31", decoy: "192.168.1.250", port: 22, service: "SSH", first: ago(24), last: ago(13), count: 9, tried: ["User root, password", "Client SSH-2.0-Go"] },
+        ] },
+      { address: "192.168.1.44", mac: "02:00:00:00:00:44", name: "Ann's phone", interface: "eth1", zone: "inside", quarantined: false, first: ago(5 * day), last: ago(190), count: 3,
+        hits: [{ address: "192.168.1.44", decoy: "192.168.1.250", port: 80, service: "HTTP", first: ago(5 * day), last: ago(190), count: 3, tried: ["GET /", "Client Fing/12.4"] }] },
+    ],
+  }),
   "/status/behaviour": () => ({
     enabled: true, waits: false, learnDays: 7,
     findings: [

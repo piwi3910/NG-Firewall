@@ -289,6 +289,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.behaviour(ctx, ws[1:])
 	case "quarantine":
 		return c.quarantine(ctx, ws[1:])
+	case "honeypot":
+		return c.honeypot(ctx, ws[1:])
 	case "load-balancer":
 		return c.turnServer(ctx, ws[1:])
 	case "block":
@@ -637,6 +639,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showSecurityCheck(ctx, ws[1:])
 	case "quarantine":
 		return c.showQuarantine(ctx)
+	case "honeypot":
+		return c.showHoneypot(ctx, arg(ws, 1))
 	case "blocked":
 		return c.showBlocked(ctx)
 	case "threats":

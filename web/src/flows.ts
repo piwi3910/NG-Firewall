@@ -18,6 +18,7 @@ export type Live = Partial<{
   controllers: Schemas["ControllerStatus"][];
   dnsFilter: Schemas["DnsFilterStatus"];
   guests: Schemas["GuestStatus"];
+  honeypot: Schemas["HoneypotStatus"];
   interfaces: Schemas["InterfaceStatus"][];
   monitors: Schemas["MonitorStatus"][];
   neighbors: Schemas["RoutingNeighbor"][];
@@ -320,7 +321,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
   },
   {
     title: "From detection to quarantine",
-    pages: ["/quarantine", "/decoy", "/behaviour"],
+    pages: ["/quarantine", "/behaviour"],
     needs: ["quarantine"],
     draw(c, live) {
       const q = c.quarantine;
@@ -333,6 +334,25 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         { icon: OctagonX, name: "Quarantine", to: "/quarantine", ...(q?.enabled && now ? { value: `${now} isolated`, tone: "warn" } : service(q?.enabled, undefined)), parts: [{ name: "Duration", value: `${q?.minutes || 60} min` }] },
         then("Isolate"),
         { icon: Ban, name: "Enforcement", parts: [{ name: "Firewall", off: !q?.enabled }, { name: "Switches and access points", to: "/switches", off: !(q?.enabled && q.atSwitch) }] },
+      ];
+    },
+  },
+  {
+    title: "From honeypot to policy",
+    pages: ["/decoy"],
+    needs: ["honeypot"],
+    draw(c, live) {
+      const d = c.decoy;
+      const objects = c.addresses.filter((a) => a.type === "honeypot").map((a) => a.name);
+      const used = using(c, (p) => [...(p.sources ?? []), ...(p.destinations ?? [])].some((n) => objects.includes(n)));
+      return [
+        { icon: Radar, name: "Senders", value: live.honeypot ? live.honeypot.senders.length : undefined, tone: live.honeypot?.senders.length ? "warn" : undefined },
+        then("TCP connection"),
+        { icon: Server, name: "Honeypot", to: "/decoy", ...service(d?.enabled, live.honeypot?.answers), parts: [count("Decoys", d?.addresses?.length ?? 0), { name: "Services", value: d?.services?.length || 11 }] },
+        then("Hit"),
+        { icon: OctagonX, name: "Response", parts: [{ name: "Alert", to: "/notifications", off: !d?.enabled }, { name: "Quarantine", to: "/quarantine", off: !(c.quarantine?.enabled && c.quarantine.reasons?.includes("decoy")) }, count("Address objects", objects.length, "/addresses")] },
+        then("Source match"),
+        { icon: Shield, name: "Policies", to: "/policies", value: used, off: used === 0 },
       ];
     },
   },
