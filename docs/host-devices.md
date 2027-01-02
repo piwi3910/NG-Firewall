@@ -53,7 +53,11 @@ A USB device belongs to one container or virtual machine at a time. The firewall
 | Keyboards | no, because they can read what you type on the console | yes |
 
 The firewall keeps what it needs itself: drives with its data, its interfaces, its UPS, receivers that it takes the time from, and its
-console. They are in the list with the reason. Linux needs a driver for a device in a container. If there is none, only programs
+console. They are in the list with the reason:
+
+![Host devices, and what is connected](images/gui/host-devices/host-devices.png)
+
+Linux needs a driver for a device in a container. If there is none, only programs
 that talk to USB directly can use it.
 
 Graphics chips and cards in a slot, and virtual functions of network cards, can't be passed through yet.
