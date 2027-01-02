@@ -98,7 +98,7 @@ var needs = map[string]model.Rights{
 	"GetVisitors":              0, "EndVisitor": model.Manage,
 	"CapturePackets": model.Manage, "TestPolicy": model.Read, "FindFreeAddress": model.Read,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects,
-	"ForgetSshHostKey": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
+	"ForgetSshHostKey": model.Manage, "DecideSshRequest": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
 }
 
 // Operations that a user without the required second factor can still use.

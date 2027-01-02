@@ -25,7 +25,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { uneven } from "./even.mjs";
-import { inDoc, more, status } from "./example-status.mjs";
+import { cast, inDoc, more, status } from "./example-status.mjs";
 
 // make docs installs it there. CHROME names a browser other than the one of the system.
 const { chromium } = createRequire(resolve("build/playwright/x.js"))("playwright-core");
@@ -194,6 +194,24 @@ const special = {
     await page.getByText("Office PC").waitFor();
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: file });
+  },
+  /** A recording of an SSH session, some seconds after it began. */
+  async _player(file) {
+    await page.route("**/status/bastion/recordings/*", (route) => route.fulfill({ contentType: "application/x-asciicast", body: cast }));
+    await open("bastion");
+    await page.getByRole("button", { name: /^Play the recording/ }).first().click();
+    await dialog().locator(".xterm-rows").getByText("active (running)").waitFor();
+    await dialog().getByRole("button", { name: "Pause" }).click();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(150);
+    await dialog().screenshot({ path: file });
+  },
+  /** Users who wait for approval, and who is connected. */
+  async _approvals(file) {
+    await open("bastion");
+    const box = (title) => page.locator("section", { has: page.getByRole("heading", { name: title }) }).boundingBox();
+    const [first, last] = [await box("Pending approvals"), await box("Connected now")];
+    await page.screenshot({ path: file, fullPage: true, clip: { x: first.x, y: first.y, width: first.width, height: last.y + last.height - first.y } });
   },
   /** The dialog that shows what changes before a commit. */
   async _commit(file) {

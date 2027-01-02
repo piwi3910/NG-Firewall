@@ -1369,8 +1369,8 @@ def t_bastion():
     for k in ("host", "other", "ann", "bob"):
         sh(f"ssh-keygen -q -t ed25519 -N '' -f {d}/{k}")
     pub = lambda k: open(f"{d}/{k}.pub").read().strip()
-    def server(key):
-        return spawn(["/usr/sbin/sshd", "-D", "-e", "-f", "/dev/null", "-p", "2200", "-h", f"{d}/{key}", "-o", f"AuthorizedKeysFile={d}/authorized",
+    def server(key, *more):
+        return spawn(["/usr/sbin/sshd", "-D", "-e", "-f", "/dev/null", "-p", "2200", "-h", f"{d}/{key}", *more, "-o", f"AuthorizedKeysFile={d}/authorized",
                       "-o", "UsePAM=yes", "-o", "StrictModes=no", "-o", "PidFile=none", "-o", "PermitRootLogin=yes", "-o", "Subsystem=sftp internal-sftp"], "lan", "sshd")
     host = server("host")
     def f(c):
@@ -1380,7 +1380,8 @@ def t_bastion():
         c["bastion"] = {"enabled": True, "from": ["guest"]}
         c["sshServers"] = [{"name": "nas", "address": "192.168.1.10", "port": 2200, "login": "root", "users": ["admins"], "record": True, "description": "Storage"},
                            {"name": "jump", "address": "192.168.1.10", "port": 2200, "users": ["ann"], "tunnel": True},
-                           {"name": "gone", "address": "192.168.1.10", "port": 2299, "users": ["bob"]}]
+                           {"name": "gone", "address": "192.168.1.10", "port": 2299, "users": ["bob"]},
+                           {"name": "signed", "address": "192.168.1.10", "port": 2200, "login": "root", "users": ["ann"], "certificate": True, "approval": True}]
     commit(f)
     status = lambda: api("GET", "/status/bastion")
     open(f"{d}/authorized", "w").write(status()["publicKey"] + "\n" + pub("ann") + "\n")
@@ -1444,6 +1445,35 @@ def t_bastion():
         commit(lambda c: next(g for g in c["groups"] if g["name"] == "admins").update(members=[]))
         assert "no longer" in p.communicate(timeout=20)[0]
         commit(lambda c: next(g for g in c["groups"] if g["name"] == "admins").update(members=["ann"]))
+        # Each file is in the log.
+        said = open(f"{tmp}/bastion.log").read()
+        assert all(re.search(rf'file transfer.*user=ann server=nas.*action={w} file={d}/copy ok=true', said) for w in ("upload", "download")), said[-3000:]
+        # A session that is watched while it goes on.
+        p = held()
+        watcher = subprocess.Popen(["curl", "-sN", "--unix-socket", f"{tmp}/run/api.sock", f"http://x/api/v1/status/bastion/recordings/{status()['sessions'][0]['id']}?follow=true"], stdout=subprocess.PIPE, text=True)
+        assert json.loads(watcher.stdout.readline())["version"] == 2
+        assert watcher.poll() is None, "the recording does not go on"
+        api("DELETE", f"/status/bastion/sessions/{status()['sessions'][0]['id']}")
+        p.communicate(timeout=20)
+        assert "administrator ended" not in watcher.communicate(timeout=20)[0]
+        # A certificate instead of a key, after somebody approved it.
+        open(f"{d}/ca", "w").write(status()["authority"] + "\n")
+        host.terminate(); host.wait()
+        host = server("host", "-o", f"TrustedUserCAKeys={d}/ca", "-o", "AuthorizedKeysFile=none")
+        wait(lambda: reaches("fw", "192.168.1.10", 2200), "the server with certificates")
+        def decide(body):
+            p = subprocess.Popen(f"ip netns exec guest ssh {opts} -o BatchMode=yes -i {d}/ann -p 2222 ann+signed@192.168.20.1 whoami", shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            r = wait(lambda: status()["requests"], "the request", 20)[0]
+            assert (r["user"], r["server"], r["command"]) == ("ann", "signed", "whoami"), r
+            api("PUT", f"/status/bastion/requests/{r['id']}", body)
+            out, err = p.communicate(timeout=30)
+            return p.returncode, out, err
+        r = decide({"approve": False})
+        assert r[0] == 255 and "denied" in r[2], r
+        r = decide({"approve": True, "minutes": 5})
+        assert r[:2] == (0, "root\n") and "Waiting" in r[2], r
+        assert ssh("ann+signed", "whoami", "ann")[1] == "root\n", "the time that was approved does not count"
+        assert ssh("ann+nas", "whoami", "ann")[0] == 255, "the server takes the fixed key"
         # A server with another key than before.
         host.terminate(); host.wait()
         host = server("other")
