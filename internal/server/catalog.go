@@ -20,18 +20,23 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ipam"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/platform"
-	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 // editDraft changes the draft. It tries again when somebody else was faster.
 func (s *Server) editDraft(ctx context.Context, change func(*model.Config) error) (api.Draft, error) {
+	return s.editDraftAndData(ctx, func(c *model.Config, _ *[]string) error { return change(c) })
+}
+
+// editDraftAndData also changes the names of deleted containers and virtual machines
+// whose data goes.
+func (s *Server) editDraftAndData(ctx context.Context, change func(c *model.Config, erase *[]string) error) (api.Draft, error) {
 	for try := 0; ; try++ {
 		d := s.engine.Draft()
-		c := model.Clone(d.Config)
-		if err := change(&c); err != nil {
+		c, erase := model.Clone(d.Config), slices.Clone(model.List(d.DeleteData))
+		if err := change(&c, &erase); err != nil {
 			return api.Draft{}, err
 		}
-		next, err := s.engine.SetDraft(d.Revision, c, s.guards(ctx)...)
+		next, err := s.engine.SetDraftAndData(d.Revision, c, &erase, s.guards(ctx)...)
 		if !errors.Is(err, engine.ErrConflict) || try == 4 {
 			return next, err
 		}
@@ -196,53 +201,115 @@ func (s *Server) UpdateInstalledApp(ctx context.Context, r api.UpdateInstalledAp
 }
 
 func (s *Server) RemoveInstalledApp(ctx context.Context, r api.RemoveInstalledAppRequestObject) (api.RemoveInstalledAppResponseObject, error) {
-	d, err := s.editDraft(ctx, func(c *model.Config) error {
+	d, err := s.editDraftAndData(ctx, func(c *model.Config, erase *[]string) error {
+		all := catalog.Removes(*c, r.Name)
 		if err := catalog.Remove(c, r.Name); err != nil {
 			return catalogError(err)
+		}
+		if model.Bool(r.Params.DeleteData) {
+			*erase = append(*erase, all...)
 		}
 		return nil
 	})
 	return api.RemoveInstalledApp200JSONResponse(d), err
 }
 
+// stored finds the name of the running configuration for what the draft calls name, which
+// is where its data is. What was never committed has none.
+func stored(draft, running model.Config, name string) (string, bool) {
+	uuid := ""
+	for _, x := range model.Containers(draft) {
+		if x.Name == name {
+			uuid = model.Str(x.Uuid)
+		}
+	}
+	for _, x := range model.Machines(draft) {
+		if x.Name == name {
+			uuid = model.Str(x.Uuid)
+		}
+	}
+	for _, x := range model.Containers(running) {
+		if uuid != "" && model.Str(x.Uuid) == uuid {
+			return x.Name, true
+		}
+	}
+	for _, x := range model.Machines(running) {
+		if uuid != "" && model.Str(x.Uuid) == uuid {
+			return x.Name, true
+		}
+	}
+	return "", false
+}
+
 func (s *Server) GetContainerRemoval(_ context.Context, r api.GetContainerRemovalRequestObject) (api.GetContainerRemovalResponseObject, error) {
-	changes, uses, err := catalog.Goes(s.engine.Draft().Config, r.Name)
+	draft := s.engine.Draft().Config
+	installed := model.Bool(r.Params.Installed)
+	changes, uses, err := catalog.Goes(draft, r.Name, installed)
 	if err != nil {
-		return nil, fail(http.StatusNotFound, "There is no container or virtual machine %q", r.Name)
+		return nil, fail(http.StatusNotFound, "There is no app, container or virtual machine %q", r.Name)
 	}
-	return api.GetContainerRemoval200JSONResponse{Changes: changes, Uses: uses}, nil
-}
-
-// hasContainer reports whether the running configuration or the draft has a
-// container or virtual machine called name.
-func (s *Server) hasContainer(name string) bool {
-	return slices.ContainsFunc(append(slices.Clone(model.Machines(s.engine.View())), model.Machines(s.engine.DraftConfig())...),
-		func(x api.VirtualMachine) bool { return x.Name == name }) ||
-		slices.ContainsFunc(append(slices.Clone(model.Containers(s.engine.View())), model.Containers(s.engine.DraftConfig())...),
-			func(x api.Container) bool { return x.Name == name })
-}
-
-func (s *Server) GetContainerData(context.Context, api.GetContainerDataRequestObject) (api.GetContainerDataResponseObject, error) {
-	data, err := platform.Data(render.VolumesDir)
-	if err != nil {
-		return nil, err
+	out := api.GetContainerRemoval200JSONResponse{Changes: changes, Uses: uses, Data: []api.ContainerData{}}
+	base := s.engine.Base()
+	names := catalog.With(draft, r.Name)
+	if installed {
+		names = catalog.Removes(draft, r.Name)
 	}
-	out := api.GetContainerData200JSONResponse{}
-	for n, b := range data {
-		out = append(out, api.ContainerData{Name: n, Bytes: b, InUse: s.hasContainer(n)})
+	for _, n := range names {
+		on, ok := stored(draft, base, n)
+		if !ok {
+			continue
+		}
+		// All of it goes, also what no configuration names any more.
+		for _, x := range platform.DataOf(s.volumes, on) {
+			x.InUse = true
+			out.Data = append(out.Data, x)
+		}
+		if s.Workloads != nil {
+			out.Backups = max(out.Backups, s.Workloads.Stored(on))
+		}
 	}
-	slices.SortFunc(out, func(a, b api.ContainerData) int { return cmp.Compare(b.Bytes, a.Bytes) })
 	return out, nil
 }
 
-func (s *Server) DeleteContainerData(ctx context.Context, r api.DeleteContainerDataRequestObject) (api.DeleteContainerDataResponseObject, error) {
-	from(ctx).detail = r.Name
-	if s.hasContainer(r.Name) {
-		return nil, fail(http.StatusConflict, "%s still exists. Delete it and commit first", r.Name)
+// keeps are the configurations that can still need data: the running one, the draft, and
+// the one that returns when nobody confirms the last commit.
+func (s *Server) keeps() []model.Config {
+	return []model.Config{s.engine.View(), s.engine.DraftConfig(), s.engine.Base()}
+}
+
+// hasContainer reports whether one of them has a container or virtual machine called name.
+func (s *Server) hasContainer(name string) bool {
+	return slices.ContainsFunc(s.keeps(), func(c model.Config) bool {
+		return slices.ContainsFunc(model.Machines(c), func(x api.VirtualMachine) bool { return x.Name == name }) ||
+			slices.ContainsFunc(model.Containers(c), func(x api.Container) bool { return x.Name == name })
+	})
+}
+
+func (s *Server) GetContainerData(context.Context, api.GetContainerDataRequestObject) (api.GetContainerDataResponseObject, error) {
+	data, err := platform.Data(s.volumes, s.keeps()...)
+	if err != nil {
+		return nil, err
 	}
-	err := platform.DeleteData(render.VolumesDir, r.Name)
+	slices.SortStableFunc(data, func(a, b api.ContainerData) int { return cmp.Compare(b.UsedBytes, a.UsedBytes) })
+	return append(api.GetContainerData200JSONResponse{}, data...), nil
+}
+
+func (s *Server) DeleteContainerData(ctx context.Context, r api.DeleteContainerDataRequestObject) (api.DeleteContainerDataResponseObject, error) {
+	part := model.Str(r.Params.Part)
+	from(ctx).detail = r.Name
+	if part != "" {
+		from(ctx).detail += " " + part
+	}
+	i := slices.IndexFunc(platform.DataOf(s.volumes, r.Name, s.keeps()...), func(x api.ContainerData) bool { return model.Str(x.Part) == part && !x.InUse })
+	if i < 0 && s.hasContainer(r.Name) {
+		return nil, fail(http.StatusConflict, "%s is in use. Delete it first, and confirm that commit", cmp.Or(part, r.Name))
+	}
+	err := fs.ErrNotExist
+	if i >= 0 {
+		err = platform.DeleteData(s.volumes, r.Name, part)
+	}
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fail(http.StatusNotFound, "No container named %q kept data", r.Name)
+		return nil, fail(http.StatusNotFound, "Nothing named %q left data", r.Name)
 	}
 	return api.DeleteContainerData204Response{}, err
 }

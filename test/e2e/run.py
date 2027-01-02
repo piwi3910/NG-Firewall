@@ -4315,6 +4315,59 @@ def t_radius():
     assert not os.path.exists(f"{tmp}/root/etc/kvguard/generated/radius-accounts") and not status()["enabled"]
 
 
+def remote_radius(ns="lan"):
+    """Runs the server of the distribution elsewhere. It knows bob, for passwords and for PEAP."""
+    d = f"{tmp}/remote-radius"
+    shutil.rmtree(d, ignore_errors=True); shutil.copytree("/etc/freeradius/3.0", d)
+    sh(f"openssl req -x509 -newkey rsa:2048 -nodes -keyout {d}/key.pem -out {d}/cert.pem -subj /CN=radius.example.com -addext subjectAltName=DNS:radius.example.com -days 2")
+    def edit(name, f):
+        s = open(f"{d}/{name}").read(); open(f"{d}/{name}", "w").write(f(s))
+    edit("mods-enabled/eap", lambda s: re.sub(r"(private_key_file|certificate_file) = .*", lambda m: f"{m[1]} = {d}/{'key' if 'key' in m[1] else 'cert'}.pem", re.sub(r"\n\s*ca_file = .*", "", s)))
+    edit("mods-config/files/authorize", lambda s: 'bob Cleartext-Password := "password of bob"\n\tFilter-Id = "it"\n' + s)
+    edit("clients.conf", lambda s: '\nclient firewall {\n\tipaddr = 192.168.1.1\n\tsecret = a-shared-secret\n\trequire_message_authenticator = yes\n}\n')
+    edit("radiusd.conf", lambda s: re.sub(r"\n\s*(user|group) = freerad", "", s))
+    p = spawn(["freeradius", "-X", "-d", d], ns, "remote-radius")
+    wait(lambda: ":1812" in sh("ss -lun", ns).stdout, "the remote RADIUS server", 20)
+    return p
+
+
+def t_remoteradius():
+    "people sign in through a remote RADIUS server, also when the first one is down"
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    test = lambda name, **who: api("POST", f"/radius/servers/{name}/test", who)
+    def sign_in(name, password):
+        who = json.dumps({"username": name, "password": password})
+        return sh(f"curl -sk -m 15 -o /dev/null -w '%{{http_code}}' -H 'Content-Type: application/json' -d '{who}' https://192.168.1.1/api/v1/session", "lan", check=False).stdout
+    def f(c):
+        # Outside sign-in services need an administrator with a password here.
+        next(u for u in c["users"] if u["name"] == "admin")["password"] = "a password of the administrator"
+        c["groups"] = [*c.get("groups", []), {"name": "helpers", "role": "viewer", "external": ["it"]}]
+        c["radiusServers"] = [{"name": "down", "address": "192.168.1.99", "secret": "a-shared-secret", "timeoutSeconds": 1},
+                              {"name": "office", "address": "192.168.1.10", "secret": "a-shared-secret"},
+                              {"name": "mistake", "address": "192.168.1.10", "secret": "another-secret", "timeoutSeconds": 1}]
+        c["radius"] = {"use": "remote", "servers": ["down", "office"]}
+        c["signIn"]["providers"] = [{"name": "office", "type": "radius"}]
+    server = remote_radius()
+    try:
+        commit(f)
+        assert api("GET", "/status/radius") | {"running": False} == {"enabled": False, "running": False, "remote": ["down", "office"], "connected": [], "recent": []}, api("GET", "/status/radius")
+        assert "a-shared-secret" not in json.dumps(api("GET", "/config/running")), "the secret shows"
+        x = test("office")
+        assert x["answered"] and not x["accepted"], x
+        x = test("office", username="bob", password="password of bob")
+        assert x["accepted"] and "it" in x["groups"], x
+        x = test("office", username="bob", password="another")
+        assert x["answered"] and not x["accepted"], x
+        for name in ("down", "mistake"):
+            assert not test(name)["answered"], name
+        # The first server is down, so the second one has to answer.
+        assert sign_in("bob", "password of bob") == "200"
+        assert sign_in("bob", "another") == "401"
+    finally:
+        server.terminate(); server.wait()
+        commit(lambda c: (c.clear(), c.update(keep)))
+
+
 def t_ups():
     "a power cut is noticed through the UPS, and the firewall shuts down before the battery is empty"
     def f(c):
@@ -4618,10 +4671,10 @@ def wifi_cards(channels=1):
         if ok:
             running.append(spawn(["hostapd", "/run/kvguard-wifi/wifi0.conf"] if role == "ap" else ["wpa_supplicant", "-D", "nl80211", "-i", "wifi0", "-c", "/run/kvguard-wifi/wifi0.conf"], "fw", "wifi-fw"))
         return r.stderr
-    def join(ns, network, address=None):
+    def join(ns, network, address=None, seconds=60):
         open(f"{tmp}/{ns}.conf", "w").write(f"ctrl_interface={tmp}/{ns}\nsae_pwe=2\nnetwork={{\n{network}\n}}\n")
         running.append(spawn(["wpa_supplicant", "-D", "nl80211", "-i", "radio", "-c", f"{tmp}/{ns}.conf"], ns, f"wifi-{ns}"))
-        wait(lambda: "Connected to" in sh("iw dev radio link", ns, check=False).stdout and "authorized:\tyes" in sh("iw dev radio station dump", ns).stdout, f"{ns} to join", 60)  # slow without KVM
+        wait(lambda: "Connected to" in sh("iw dev radio link", ns, check=False).stdout and "authorized:\tyes" in sh("iw dev radio station dump", ns).stdout, f"{ns} to join", seconds)  # slow without KVM
         if address:
             sh(f"ip addr replace {address} dev radio", ns)
     def sending():
@@ -4723,6 +4776,18 @@ def t_wifi():
         assert pings("air1", "192.168.77.1") and seen_as("air1", "203.0.113.1", 80) == "203.0.113.2", "through the bridge"
         for p in server:
             p.terminate(); p.wait()
+        stop()
+
+        # The same with a RADIUS server elsewhere, after one that does not answer.
+        def remote(c):
+            c["radius"] = {"use": "remote", "servers": ["down", "office"]}
+            c["radiusServers"] = [{"name": "down", "address": "192.168.1.99", "secret": "x"}, {"name": "office", "address": "192.168.1.10", "secret": "a-shared-secret", "accounting": True}]
+        commit(remote)
+        p = remote_radius()
+        drive("ap"); sending()
+        join("air1", f'ssid={ssid.encode().hex()}\nkey_mgmt=WPA-EAP\neap=PEAP\nidentity="bob"\npassword="password of bob"\nphase2="auth=MSCHAPV2"\nca_cert="{tmp}/remote-radius/cert.pem"\ndomain_match="radius.example.com"', "192.168.77.2/24", 180)  # hostapd takes 45 seconds to leave the first server
+        assert pings("air1", "192.168.77.1"), "through the remote RADIUS server"
+        p.terminate(); p.wait()
         stop()
 
 
@@ -5361,6 +5426,99 @@ def t_dhcpv6():
         got = open(f"{tmp}/dhclient6.leases").read()
         assert "iaaddr 2001:db8:2::77" in got, got + r.stderr[-600:]
     finally:
+        if p:
+            p.terminate(); p.wait()
+        commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
+
+
+DHCP_CLIENT = r"""
+import socket, struct, sys
+kind, dev, *more = sys.argv[1:]
+mac = bytes.fromhex(open(f'/sys/class/net/{dev}/address').read().strip().replace(':', ''))
+def show(raw, size):
+    i = 0
+    while i < len(raw) and raw[i] != (255 if size == 1 else -1):
+        if size == 1:
+            if raw[i] == 0: i += 1; continue
+            code, n, at = raw[i], raw[i + 1], i + 2
+        else:
+            (code, n), at = struct.unpack('!HH', raw[i:i + 4]), i + 4
+        print(code, raw[at:at + n].hex()); i = at + n
+if kind == '4':  # more: processor architecture, vendor class, user class
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, dev.encode()); s.bind(('', 68)); s.settimeout(8)
+    asks = bytes([1, 3, 6, 15, 42, 43, 66, 67, 119, 121])
+    o = b'\x35\x01\x01' + bytes([55, len(asks)]) + asks
+    if more: o += b'\x5d\x02' + struct.pack('!H', int(more[0])) + bytes([60, len(more[1])]) + more[1].encode()
+    if len(more) > 2: o += bytes([77, len(more[2])]) + more[2].encode()
+    s.sendto(struct.pack('!BBBBIHH16x16s192x', 1, 1, 6, 0, 7, 0, 0x8000, mac) + b'\x63\x82\x53\x63' + o + b'\xff', ('255.255.255.255', 67))
+    b = s.recv(2000)
+    print('address', socket.inet_ntoa(b[16:20])); print('server', socket.inet_ntoa(b[20:24])); show(b[240:], 1)
+elif kind == '6':
+    s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM); i = socket.if_nametoindex(dev)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('::', 546)); s.settimeout(8)
+    asks = struct.pack('!7H', 23, 24, 31, 42, 56, 59, 200)
+    s.sendto(b'\x0b\x00\x00\x07' + struct.pack('!HHHH', 1, 10, 3, 1) + mac + struct.pack('!HH', 6, len(asks)) + asks, ('ff02::1:2', 547, 0, i))
+    show(s.recv(2000)[4:], 2)
+else:  # a file with TFTP
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(3)
+    s.sendto(b'\0\1' + more[1].encode() + b'\0octet\0', (more[0], 69))
+    b, who = s.recvfrom(600); s.sendto(b'\0\4' + b[2:4], who)
+    print(b[1], b[4:].decode())
+"""
+
+
+def t_dhcp_options():
+    "devices get the DHCP options of their network and their own, and boot from the TFTP server of the firewall"
+    def ask(ns, *args):
+        r = sh(f"{sys.executable} -c {shlex.quote(DHCP_CLIENT)} {' '.join(args)}", ns, check=False)
+        return dict(l.split(" ", 1) for l in r.stdout.strip().splitlines()) or r.stderr[-300:]
+    mac = sh("cat /sys/class/net/v20/address", "guest").stdout.strip()
+    text = lambda s: s.encode().hex()
+    four = lambda *l: "".join(bytes(map(int, a.split("."))).hex() for a in l)
+    def f(c):
+        next(z for z in c["zones"] if "lan0" in z["interfaces"])["access"] = ["dns", "ntp", "ssh", "https", "ping"]
+        c["dhcp"] = [
+            {"interface": "lan0", "start": "192.168.1.100", "end": "192.168.1.150", "gateway": "192.168.1.3", "dnsServers": ["firewall", "9.9.9.9"], "ntpServers": ["firewall", "2001:db8::5"], "domain": "lab.example",
+             "boot": {"bios": "undionly.kpxe", "uefi": "boot/ipxe.efi", "httpUrl": "http://192.168.1.9/ipxe.efi", "ipxe": "http://192.168.1.9/menu.ipxe"},
+             "options": [{"code": "tftp-server", "value": "http://prov.example/p/boot?a=1,b"}, {"code": "unifi-controller", "value": "", "addresses": ["192.168.1.9"]},
+                         {"code": "domain-search", "value": "lab.example, example.com"}, {"code": "static-routes", "value": "10.20.0.0/16 via 192.168.1.2"},
+                         {"code": "224", "type": "text", "value": "1.2.3.4", "always": True}, {"code": "timezone", "value": "Europe/Brussels"}, {"code": "v6-200", "type": "hex", "value": "0102"}]},
+            {"interface": "guest20", "start": "192.168.20.100", "end": "192.168.20.150", "gateway": "none",
+             "options": [{"code": "66", "value": "one"}], "reservations": [{"name": "phone", "mac": mac, "address": "192.168.20.44", "options": [
+                 {"code": "router", "value": "", "addresses": ["192.168.20.7"]}, {"code": "tftp-server", "value": "two"}, {"code": "dns-servers", "value": "", "addresses": ["9.9.9.9"]}]}]}]
+    files = f"{tmp}/root/var/lib/kvguard-tftp"
+    p = None
+    try:
+        commit(f)
+        os.makedirs(f"{files}/boot", exist_ok=True)
+        open(f"{files}/boot/ipxe.efi", "w").write("firmware")
+        p = dnsmasq("fw", generated("dnsmasq.conf").replace("=/var/lib/kvguard-tftp", f"={files}"), "dnsmasq")
+        time.sleep(1)
+        got = ask("lan", "4", "trunk")
+        for code, want in {"3": four("192.168.1.3"), "6": four("192.168.1.1", "9.9.9.9"), "42": four("192.168.1.1"), "15": text("lab.example"), "66": text("http://prov.example/p/boot?a=1,b"), "43": "0104" + four("192.168.1.9"),
+                           "121": "00" + four("192.168.1.3") + "100a14" + four("192.168.1.2"), "224": text("1.2.3.4")}.items():
+            assert got.get(code, "").removesuffix("00" if code == "66" else "-") == want, (code, got)
+        assert "67" not in got and got["119"].startswith("036c6162076578616d706c6500"), got
+        for args, name, server in ((("0", "PXEClient"), "undionly.kpxe", "192.168.1.1"), (("7", "PXEClient"), "boot/ipxe.efi", "192.168.1.1"), (("16", "HTTPClient"), "http://192.168.1.9/ipxe.efi", ""), (("7", "PXEClient", "iPXE"), "http://192.168.1.9/menu.ipxe", "")):
+            got = ask("lan", "4", "trunk", *args)
+            assert bytes.fromhex(got["67"]).strip(b"\0").decode() == name and (not server or got["server"] == server), (args, got)
+            assert args[1] != "HTTPClient" or got["60"] == text("HTTPClient"), got
+        got = ask("guest", "4", "v20")
+        assert got["address"] == "192.168.20.44" and got["3"] == four("192.168.20.7") and got["6"] == four("9.9.9.9") and bytes.fromhex(got["66"]).strip(b"\0") == b"two", got
+        sh("ip link set v20 address 02:00:00:00:20:99", "guest")
+        got = ask("guest", "4", "v20")
+        assert got["address"] != "192.168.20.44" and "3" not in got and bytes.fromhex(got["66"]).strip(b"\0") == b"one", got
+        got = ask("lan", "6", "trunk")
+        own = ipaddress.ip_address("2001:db8:2::1").packed.hex()
+        other = ipaddress.ip_address("2001:db8::5").packed.hex()
+        assert got["23"] == own and got["31"] == own + other and own in got["56"] and other in got["56"] and got["42"] == text("Europe/Brussels") and got["200"] == "0102" and got["24"].startswith("036c6162"), got
+        assert ask("lan", "tftp", "trunk", "192.168.1.1", "boot/ipxe.efi") == {"3": "firmware"}
+        assert "5" in ask("lan", "tftp", "trunk", "192.168.1.1", "../../../../etc/passwd"), "a file outside of the directory"
+        assert "timed out" in ask("guest", "tftp", "v20", "192.168.20.1", "boot/ipxe.efi"), "TFTP where nothing needs it"
+    finally:
+        sh(f"ip link set v20 address {mac}", "guest", check=False)
         if p:
             p.terminate(); p.wait()
         commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))

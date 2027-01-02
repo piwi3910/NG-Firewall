@@ -5,42 +5,18 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	ddns "github.com/azrtydxb/Kuvryn-Guard/internal/ddns/services"
 )
 
-// Options that the firewall sets itself, or that are part of the protocol.
-var ownOptions = map[int]string{
-	0: "", 1: "", 6: "Use the DNS servers setting for these", 50: "", 51: "Use the lease time for this",
-	52: "", 53: "", 54: "", 55: "", 56: "", 57: "", 58: "", 59: "", 61: "", 82: "", 255: "",
-}
-
 func (v *checker) dhcpExtras() {
 	servers := map[string]bool{}
 	for _, d := range v.c.Dhcp {
 		servers[d.Interface] = true
-		seen := map[int]bool{}
-		for _, o := range List(d.Options) {
-			p := at("dhcp", d.Interface, "options", o.Code)
-			n, err := strconv.Atoi(o.Code)
-			if err != nil || strconv.Itoa(n) != o.Code || n < 0 || n > 255 {
-				v.add(p, "%q is not an option number between 1 and 254", o.Code)
-				continue
-			}
-			if why, own := ownOptions[n]; own {
-				v.add(p, "%s", strings.TrimSpace("The firewall sets option "+o.Code+" itself. "+why))
-			}
-			if seen[n] {
-				v.add(p, "Option %d is there twice", n)
-			}
-			seen[n] = true
-			if strings.ContainsAny(o.Value, `"\#`) || len(o.Value) > 255 {
-				v.add(join(p, "value"), `The value can have up to 255 characters, without ", \ and #`)
-			}
-		}
+		i, _ := v.byName(d.Interface)
+		v.dhcpExtra(d, i)
 	}
 	seen := map[string]bool{}
 	for _, r := range List(v.c.DhcpRelay) {

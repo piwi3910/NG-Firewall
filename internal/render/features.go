@@ -33,6 +33,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 var inputRules = []func(c model.Config) []string{
 	prefixRules,
 	relayRules,
+	tftpRules,
 	multicastRules,
 	vpnInput, tunnelInput, evpnInput, routingInput, overlayInput,
 	dnsFilterInput,
