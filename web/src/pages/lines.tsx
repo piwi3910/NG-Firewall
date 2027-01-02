@@ -16,24 +16,24 @@ const speed = (v?: number) => (v ? `${v >= 100 ? Math.round(v) : v} Mbit/s` : "�
 const wait = (v?: number) => (v === undefined ? "—" : `${v >= 10 ? Math.round(v) : v} ms`);
 
 const fields: Field[] = [
-  { key: "interface", label: "Internet connection", type: "choice", options: names("interfaces") },
-  { key: "downloadMbit", label: "Promised download speed (Mbit/s)", type: "number", help: "What the provider promises. Without it, nobody is told when the line is slow" },
-  { key: "uploadMbit", label: "Promised upload speed (Mbit/s)", type: "number" },
+  { key: "interface", label: "WAN interface", type: "choice", options: names("interfaces") },
+  { key: "downloadMbit", label: "Contracted download bandwidth (Mbit/s)", type: "number", help: "What the provider promises. Without it, nobody is told when the line is slow" },
+  { key: "uploadMbit", label: "Contracted upload bandwidth (Mbit/s)", type: "number" },
   {
-    key: "test", label: "Test the speed", type: "choice",
+    key: "test", label: "Test schedule", type: "choice",
     options: () => [
       { value: "daily", label: "Once a day" },
       { value: "six-hourly", label: "Every 6 hours" },
       { value: "hourly", label: "Every hour" },
-      { value: "never", label: "Only when somebody asks" },
+      { value: "never", label: "Manual only" },
     ],
     help: "A test fills the line for about 20 seconds. On 1 Gbit/s it moves about 1 GB, so test a mobile connection rarely",
   },
-  { key: "time", label: "First test of the day", placeholder: "04:30", help: "Empty means a time in the night", show: (i) => i.test !== "never" && !(i.during as string[] | undefined)?.length },
-  { key: "during", label: "Or test in time ranges", type: "list", only: true, options: timeRanges, any: "None", show: (i) => i.test !== "never" && !i.time, help: "When one begins, and then as often as chosen while it lasts" },
-  { key: "alertBelowPercent", label: "Slow below (percent of the promise)", type: "number", placeholder: "70", more: true, help: "Two tests in a row must be slower" },
-  { key: "server", label: "Own LibreSpeed server", placeholder: "https://speed.example.com", more: true, help: "Empty means Cloudflare" },
-  { key: "ping", label: "Address to ask for the delay", placeholder: "9.9.9.9", more: true, help: "Asked every 10 seconds. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer" },
+  { key: "time", label: "Start time", placeholder: "04:30", help: "Empty means a time in the night", show: (i) => i.test !== "never" && !(i.during as string[] | undefined)?.length },
+  { key: "during", label: "Or schedule", type: "list", only: true, options: timeRanges, any: "None", show: (i) => i.test !== "never" && !i.time, help: "When one begins, and then as often as chosen while it lasts" },
+  { key: "alertBelowPercent", label: "Alert threshold (% of contract)", type: "number", placeholder: "70", more: true, help: "Two tests in a row must be slower" },
+  { key: "server", label: "LibreSpeed server URL", placeholder: "https://speed.example.com", more: true, help: "Empty means Cloudflare" },
+  { key: "ping", label: "Latency target", placeholder: "9.9.9.9", more: true, help: "Asked every 10 seconds. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer" },
   disabledField,
 ];
 
@@ -65,7 +65,7 @@ function Progress({ onDone }: { onDone: () => void }) {
     if (!running) onDone();
   }, [running, onDone]);
   if (!running) return null;
-  const words = { delay: "Measuring the delay", download: "Receiving", upload: "Sending" };
+  const words = { delay: "Measuring latency", download: "Download", upload: "Upload" };
   return (
     <Panel title={`Testing ${now.data?.interface}`} className="mt-4">
       <div className="flex items-baseline gap-4 p-4" role="status">
@@ -85,9 +85,9 @@ function Results({ line, tests }: { line: string; tests: Test[] }) {
   const { from, step, of } = graph(tests, range);
   const speeds = [{ label: "Download", color: colors.receive, values: of((t) => t.downloadMbit) }, { label: "Upload", color: colors.send, values: of((t) => t.uploadMbit) }];
   const delays = [
-    { label: "Line idle", color: colors.stopped, values: of((t) => t.milliseconds) },
-    { label: "While receiving", color: colors.receive, values: of((t) => t.downloadMilliseconds) },
-    { label: "While sending", color: colors.send, values: of((t) => t.uploadMilliseconds) },
+    { label: "Idle latency", color: colors.stopped, values: of((t) => t.milliseconds) },
+    { label: "Latency under download load", color: colors.receive, values: of((t) => t.downloadMilliseconds) },
+    { label: "Latency under upload load", color: colors.send, values: of((t) => t.uploadMilliseconds) },
   ];
   const full = Math.max(last?.downloadMilliseconds ?? 0, last?.uploadMilliseconds ?? 0);
   const shaped = draft.data?.config.shaping?.some((s) => s.interface === line);
@@ -118,7 +118,7 @@ function Results({ line, tests }: { line: string; tests: Test[] }) {
       <div className="mt-3 grid gap-4 lg:grid-cols-2">
         {[
           { title: `Speed of ${line}`, series: speeds, format: (v: number) => (v < 10 ? `${+v.toFixed(1)} Mbit/s` : `${Math.round(v)} Mbit/s`) },
-          { title: `Delay of ${line}`, series: delays, format: (v: number) => `${v < 10 ? +v.toFixed(1) : Math.round(v)} ms` },
+          { title: `Latency of ${line}`, series: delays, format: (v: number) => `${v < 10 ? +v.toFixed(1) : Math.round(v)} ms` },
         ].map((g) => (
           <Panel key={g.title} title={g.title}>
             <div className="px-4 pt-3">
@@ -138,9 +138,9 @@ const limits = (
   <CollectionPage
     part
     name="shaping"
-    noun="connection"
+    noun="WAN interface"
     keyField="interface"
-    title="Short delays on a full line"
+    title="Bufferbloat control (SQM)"
     about="Holds the line just below its real speed, so calls stay smooth during downloads. Priorities in policies need this."
     empty="No connection is held below its speed."
     fresh={() => ({ interface: "" })}
@@ -150,10 +150,10 @@ const limits = (
       { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
     ]}
     fields={[
-      { key: "interface", label: "Internet connection", type: "choice", options: names("interfaces"), help: "It does not use the fast path then, so a fast line needs more processor power" },
+      { key: "interface", label: "WAN interface", type: "choice", options: names("interfaces"), help: "It does not use the fast path then, so a fast line needs more processor power" },
       { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", help: "Use 90 to 95 percent of what the line reaches" },
       { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", help: "Use 90 to 95 percent of what the line reaches" },
-      { key: "overhead", label: "Extra bytes per packet", type: "number", placeholder: "44", help: "What the line adds to each packet. 44 is safe for all common lines" },
+      { key: "overhead", label: "Per-packet overhead (bytes)", type: "number", placeholder: "44", help: "What the line adds to each packet. 44 is safe for all common lines" },
       disabledField,
     ]}
   />
@@ -176,7 +176,7 @@ export function InternetLines() {
   return (
     <CollectionPage
       name="internetLines"
-      noun="line"
+      noun="WAN interface"
       keyField="interface"
       title="Speedtest"
       about="Speed, delay and outages of your internet lines."
@@ -188,11 +188,11 @@ export function InternetLines() {
           head: "State", live: true,
           cell: (i) => {
             const l = of(i.interface);
-            return l?.measured ? <Tag tone={l.up ? "good" : "bad"}>{l.up ? "works" : "no internet"}</Tag> : <Tag>not measured</Tag>;
+            return l?.measured ? <Tag tone={l.up ? "good" : "bad"}>{l.up ? "up" : "down"}</Tag> : <Tag>not measured</Tag>;
           },
         },
-        { head: "Delay", live: true, cell: (i) => wait(of(i.interface)?.milliseconds) },
-        { head: "Lost packets", live: true, cell: (i) => (of(i.interface)?.lossPercent === undefined ? "—" : `${of(i.interface)!.lossPercent} %`) },
+        { head: "Latency", live: true, cell: (i) => wait(of(i.interface)?.milliseconds) },
+        { head: "Packet loss", live: true, cell: (i) => (of(i.interface)?.lossPercent === undefined ? "—" : `${of(i.interface)!.lossPercent} %`) },
         {
           head: "Last 30 days", live: true,
           cell: (i) => {
@@ -200,7 +200,7 @@ export function InternetLines() {
             return l?.availablePercent === undefined ? "—" : `${l.availablePercent} %, ${l.outages} ${l.outages === 1 ? "outage" : "outages"}`;
           },
         },
-        { head: "Promised", cell: (i) => (i.downloadMbit || i.uploadMbit ? `${i.downloadMbit ?? "?"} / ${i.uploadMbit ?? "?"} Mbit/s` : "—") },
+        { head: "Contracted", cell: (i) => (i.downloadMbit || i.uploadMbit ? `${i.downloadMbit ?? "?"} / ${i.uploadMbit ?? "?"} Mbit/s` : "—") },
         { head: "Next test", live: true, cell: (i) => (of(i.interface)?.nextTest ? when(of(i.interface)!.nextTest!) : "—") },
         {
           head: "Test", live: true,
@@ -230,14 +230,14 @@ export function InternetLines() {
           <Progress onDone={done} />
           {known.length > 1 && (
             <div className="mt-4">
-              <Choice label="Line" value={line} options={known.map((value) => ({ value, label: value }))} onChange={choose} />
+              <Choice label="WAN" value={line} options={known.map((value) => ({ value, label: value }))} onChange={choose} />
             </div>
           )}
           {line && (
             <>
               <Results line={line} tests={own} />
               <Panel title={`Tests of ${line}`} className="mt-4">
-                <Table sorts head={["Time", "Download", "Upload", "Delay", "While full", "Server", "Notes"]} empty="No test yet.">
+                <Table sorts head={["Time", "Download", "Upload", "Latency", "Latency under load", "Server", "Remarks"]} empty="No test yet.">
                   {own.slice(0, 100).map((t) => (
                     <tr key={t.time}>
                       <Cell sort={t.time}>{when(t.time)}</Cell>
@@ -248,8 +248,8 @@ export function InternetLines() {
                       <Cell>{t.server}</Cell>
                       <Cell>
                         <span className="flex flex-wrap gap-1">
-                          {t.shaped && <Tag>traffic shaping on</Tag>}
-                          {t.busy && <Tag tone="warn">line was in use</Tag>}
+                          {t.shaped && <Tag>shaping enabled</Tag>}
+                          {t.busy && <Tag tone="warn">link was in use</Tag>}
                         </span>
                         {t.error && <p className="max-w-md text-xs break-words text-bad">{t.error}</p>}
                       </Cell>
@@ -258,11 +258,11 @@ export function InternetLines() {
                 </Table>
               </Panel>
               <Panel title={`Outages of ${line}`} className="mt-4">
-                <Table sorts head={["From", "Until", "How long"]} empty="No outage since measuring began.">
+                <Table sorts head={["From", "Until", "Duration"]} empty="No outage since measuring began.">
                   {outages.map((o) => (
                     <tr key={o.start}>
                       <Cell sort={o.start}>{when(o.start)}</Cell>
-                      <Cell sort={o.end}>{o.end ? when(o.end) : <Tag tone="bad">lasts</Tag>}</Cell>
+                      <Cell sort={o.end}>{o.end ? when(o.end) : <Tag tone="bad">ongoing</Tag>}</Cell>
                       <Cell sort={(o.end ? Date.parse(o.end) : Date.now()) - Date.parse(o.start)}>{duration(((o.end ? Date.parse(o.end) : Date.now()) - Date.parse(o.start)) / 1000)}</Cell>
                     </tr>
                   ))}

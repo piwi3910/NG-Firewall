@@ -147,7 +147,7 @@ function Terminal({ app }: { app: App }) {
   return <Console address={`/api/ssh?${new URLSearchParams({ name: app.name })}`} onExit={leave} trouble={(text, again) => <Warning again={again}>{text}</Warning>} />;
 }
 
-const words: Record<string, string> = { username: "User name", password: "Password", target: "Target" };
+const words: Record<string, string> = { username: "Username", password: "Password", target: "Target" };
 
 function Screen({ app }: { app: App }) {
   const box = useRef<HTMLDivElement>(null);

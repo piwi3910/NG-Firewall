@@ -1,4 +1,4 @@
-# Wi-Fi accounts (RADIUS)
+# 802.1X accounts (RADIUS)
 
 <!-- pictures: set user anna -->
 
@@ -8,12 +8,12 @@ account can end without a change for the others. It is off until you turn it on.
 
 === "Web interface"
 
-    1. **Users and devices › Wi-Fi accounts**: choose **On**. Under **Settings**, choose the zone of the access points. **Save to draft**.
+    1. **Users and devices › 802.1X accounts**: choose **On**. Under **Settings**, choose the zone of the access points. **Save to draft**.
     2. **Add access point or switch** with its address and a secret.
     3. **Add account** for each person.
     4. **Users and devices › Devices**: a device can join without a password, with a VLAN of its own.
 
-    ![The page Wi-Fi accounts](images/gui/wifi-accounts/radius.png)
+    ![The page 802.1X accounts](images/gui/wifi-accounts/radius.png)
 
     ![An account](images/gui/wifi-accounts/radius+anna.png)
 
@@ -29,7 +29,7 @@ account can end without a change for the others. It is off until you turn it on.
     fw> show radius
     ```
 
-- **Wi-Fi accounts** in the web interface suggests a password and a secret. Write
+- **802.1X accounts** in the web interface suggests a password and a secret. Write
   them down, as they are not shown again after saving.
 - On the access point, choose WPA2 or WPA3 Enterprise (802.1X on a switch), with
   the address of the firewall on that network, port 1812, port 1813 for

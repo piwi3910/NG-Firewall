@@ -31,12 +31,12 @@ export function SignIn() {
     ? [
         { key: "code", label: "Setup code", help: "The screen connected to the firewall shows it" },
         { key: "password", label: "New password for admin", type: "password", help: "At least 10 characters" },
-        { key: "again", label: "Repeat the password", type: "password" },
+        { key: "again", label: "Confirm password", type: "password" },
       ]
     : [
-        { key: "username", label: "User name" },
+        { key: "username", label: "Username" },
         { key: "password", label: "Password", type: "password" },
-        ...(needsCode ? [{ key: "code", label: "Code from your authenticator app", help: "Or one of your recovery codes" }] : []),
+        ...(needsCode ? [{ key: "code", label: "One-time code (TOTP)", help: "Or one of your recovery codes" }] : []),
       ];
   const value = (k: string) => String(item[k] ?? "");
   const send = async () => {

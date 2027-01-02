@@ -6,8 +6,8 @@ A policy can name apps, on any port, and whole categories of them:
 
 === "Web interface"
 
-    1. **Policies and objects › Policies**: choose **Apps** in a policy. Whole categories are in the list too.
-    2. **Policies and objects › Apps**: **Add app** for something of your own. The page also shows all known apps, by category and with a search.
+    1. **Policies and objects › Policies**: choose **Application control** in a policy. Whole categories are in the list too.
+    2. **Policies and objects › Application control**: **Add app** for something of your own. The page also shows all known apps, by category and with a search.
 
     ![A policy against streaming](images/gui/apps/policies+no-streaming.png)
 
@@ -25,7 +25,7 @@ A policy can name apps, on any port, and whole categories of them:
     ```
 
 The firewall knows over 1,400 apps in 31 categories, from streaming and games to banks, smart homes,
-databases and machines in a factory. In the web interface, **Apps** lists them by category, with a
+databases and machines in a factory. In the web interface, **Application control** lists them by category, with a
 search. On the command line, `show apps` does, and in a policy the Tab key completes the name.
 
 ## How it finds the app

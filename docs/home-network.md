@@ -21,7 +21,7 @@ See [Changing the configuration](configuration.md).
     1. **Network › Interfaces**: edit the internet port `eth0`. Set **IPv4 address** to **None** and **IPv6 address** to **Off**.
     2. **Add interface** with the type **PPPoE** and the login of your provider. It is on `eth0`,
        or on the VLAN of the provider, as in the picture.
-    3. Edit `eth1` and choose `dsl` as **IPv6 network from**, below **Part of the provider's prefix**.
+    3. Edit `eth1` and choose `dsl` as **Track interface (prefix delegation)**, below **Part of the provider's prefix**.
     4. **Policies and objects › Zones**: edit `outside` and replace `eth0` with `dsl`.
 
     ![The new PPPoE interface](images/gui/home-network/interfaces+dsl.png)
@@ -43,7 +43,7 @@ See [Changing the configuration](configuration.md).
     === "Web interface"
 
         **Network › Interfaces**: **Add interface** with the type **VLAN** on the internet port, with **None** as the address.
-        Then edit the PPPoE interface and choose the VLAN under **On interface**.
+        Then edit the PPPoE interface and choose the VLAN under **Parent interface**.
 
         ![The VLAN of the provider](images/gui/home-network/interfaces+wan35.png)
 
@@ -64,7 +64,7 @@ See [Changing the configuration](configuration.md).
 
 === "Web interface"
 
-    1. **Network › Interfaces**: edit `eth0`. Set **IPv4 address** to **Fixed** and enter the address. **IPv6 address** is a
+    1. **Network › Interfaces**: edit `eth0`. Set **IPv4 address** to **Static** and enter the address. **IPv6 address** is a
        choice of its own: **Off** without IPv6, or what your provider offers.
     2. Without IPv6, edit `eth1` and set **IPv6 address** to **Link-local only**.
     3. **Network › Static routes**: choose **Add route** to `0.0.0.0/0` with the gateway of the provider.
@@ -192,7 +192,7 @@ between its ports.
 
     1. **Network › DHCP**: edit the server and add the device under **Reservations**. The list **Leases** on the same page
        shows the hardware address of each device.
-    2. **Network › DNS › DNS servers**: add the name under **Own names**.
+    2. **Network › DNS › DNS servers**: add the name under **Local DNS records**.
 
     ![A reservation for a NAS](images/gui/home-network/dhcp=eth1--reservation.png)
 
@@ -214,7 +214,7 @@ requests on to it instead of answering them:
 === "Web interface"
 
     1. **Network › DHCP**: delete the server of that interface.
-    2. Under **Relay** on the same page, **Add relay** with the interface of the devices and the address of the server.
+    2. Under **DHCP relay** on the same page, **Add relay** with the interface of the devices and the address of the server.
 
     ![Requests go to another server](images/gui/home-network/dhcp+guest--relay.png)
 
@@ -235,10 +235,10 @@ The firewall answers DNS for zones with `dns` access, and asks 9.9.9.9 and 1.1.1
 === "Web interface"
 
     **Network › DNS › DNS servers**: the page shows on top how a name is looked up, for your network and for the firewall itself. Under
-    **DNS servers**, add the servers under **Ask these servers, encrypted** and the domain under **Other servers for some
+    **DNS servers**, add the servers under **Upstream servers (DoT/DoH)** and the domain under **Other servers for some
     domains**. Then **Save to draft**.
 
-    ![How a name is looked up](images/gui/home-network/dns~how-a-name-is-looked-up.png)
+    ![How a name is looked up](images/gui/home-network/dns~resolution-path.png)
     ![The DNS servers](images/gui/home-network/dns~dns-servers.png)
 
 === "Command line"
@@ -258,9 +258,9 @@ every name below a domain, for example when one reverse proxy serves them all:
 
 === "Web interface"
 
-    **Network › DNS › DNS servers**, part **Own names**.
+    **Network › DNS › DNS servers**, part **Local DNS records**.
 
-    ![A name for everything below a domain](images/gui/home-network/dns~own-names.png)
+    ![A name for everything below a domain](images/gui/home-network/dns~local-dns-records.png)
 
 === "Command line"
 
@@ -282,9 +282,9 @@ updates, lists and time servers, but never asks the DNS filter. It can also have
 
 === "Web interface"
 
-    **Network › DNS › DNS servers**, under **DNS servers of the firewall itself**: add them under **Ask other servers**.
+    **Network › DNS › DNS servers**, under **System DNS servers**: add them under **Upstream servers**.
 
-    ![DNS servers of the firewall itself](images/gui/home-network/dns~dns-servers-of-the-firewall-itself.png)
+    ![DNS servers of the firewall itself](images/gui/home-network/dns~system-dns-servers.png)
 
 === "Command line"
 
@@ -328,7 +328,7 @@ The firewall can hold the line just below its real speed. That keeps delays shor
 
 === "Web interface"
 
-    **Traffic and logs › Speedtest**, part **Short delays on a full line**: **Add connection**, choose the internet connection and enter both speeds.
+    **Traffic and logs › Speedtest**, part **Bufferbloat control (SQM)**: **Add connection**, choose the internet connection and enter both speeds.
 
     ![The speed of the internet connection](images/gui/home-network/internet-lines+dsl.png)
 
@@ -405,9 +405,9 @@ date, so the token is stored once. Azure, Google Cloud, TransIP and the interfac
 
 === "Web interface"
 
-    **Network › mDNS and IGMP**, part **Device discovery**: choose the interfaces, then **Save to draft**.
+    **Network › mDNS and IGMP**, part **mDNS repeater**: choose the interfaces, then **Save to draft**.
 
-    ![Device discovery between two networks](images/gui/home-network/discovery~device-discovery.png)
+    ![Device discovery between two networks](images/gui/home-network/discovery~mdns-repeater.png)
 
 === "Command line"
 
@@ -423,12 +423,12 @@ For IPTV that uses multicast, name where it comes in and where the receivers are
 
 === "Web interface"
 
-    1. **Network › mDNS and IGMP**, part **Television from the provider**: choose where it comes in and where the
+    1. **Network › mDNS and IGMP**, part **IGMP proxy**: choose where it comes in and where the
        receivers are. **Save to draft**.
     2. **Policies and objects › Address objects**: add `multicast` with `224.0.0.0/4`.
     3. **Policies and objects › Policies**: add a policy from `outside` to `inside` with this destination.
 
-    ![Television from the provider](images/gui/home-network/discovery~television-from-the-provider.png)
+    ![Television from the provider](images/gui/home-network/discovery~igmp-proxy.png)
 
 === "Command line"
 
