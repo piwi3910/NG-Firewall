@@ -33,7 +33,7 @@ before `access`:
 === "Web interface"
 
     1. **Policies and objects › Address objects**: **Add address object** with the addresses of the administrators.
-    2. **Policies and objects › Policies**: **Add policy** with **This firewall itself** as **To zone** that allows them, and below it one that
+    2. **Policies and objects › Policies**: **Add policy** with **Firewall (local)** as **To zone** that allows them, and below it one that
        rejects the others.
 
     ![Only administrators may open the web interface](images/gui/policies/policies+manage.png)
@@ -229,14 +229,19 @@ tagging rules.
 
 === "Web interface"
 
-    **Policies and objects › Policies**: **Add policy**, or **Add** in a pair of zones. Every pair of zones has its
-    group, also when nothing is allowed there yet. Drag a policy by the dots in front of it to change the
+    **Policies and objects › Policies**: **Add policy**, or **Add** in a zone pair. Every pair of zones has its
+    place, also when nothing is allowed there yet. Drag a policy by the dots in front of it to change the
     order, or press the arrow keys there. A menu that lacks what you need has **New…** at its end.
 
     A policy starts small. The buttons after **Add** add a part, such as servers or intrusion prevention.
     In the list, a click on a part opens its detailed settings, and a link there leads back to the policy.
 
     ![A policy for guests](images/gui/policies/policies+guest-web.png)
+
+    The **Zone map** above the list shows who may reach whom: a line for each zone where traffic comes from, a column
+    for each where it goes. Green names the allowed services, red is denied, and the number is the hit count. Click a
+    field to see only the policies of that pair, or a zone for all from it or to it. Each zone has its own colour in
+    the map and the list. Pairs without policies stand together at the end of the list.
 
     Much can change in the list itself, without the dialog. All of it goes into the draft:
 
@@ -247,7 +252,7 @@ tagging rules.
       that is turned off, show the policy in the log, or delete it.
     - Click a row to choose it, and others with Ctrl, ⌘ or Shift, to turn them all off or delete them.
     - Point at an object or a service to see what is in it.
-    - **In order** shows all policies in one numbered list, as the firewall checks them, instead of by zones.
+    - **By sequence** shows all policies in one numbered list, as the firewall checks them, instead of by zones.
 
     ![The list of policies](images/gui/policies/policies.png)
 
@@ -261,8 +266,8 @@ tagging rules.
     fw# move policy no-servers before guest-web
     ```
 
-- They are checked from top to bottom, and the first match decides. **What matches none is blocked.** The red
-  line at the end of each group says so. Only its logging can be changed, for example when it fills the log.
+- They are checked from top to bottom, and the first match decides. **What matches none is blocked.** The **implicit
+  deny** at the end of each group says so. Only its logging can be changed, for example when it fills the log.
 - `deny` drops silently, `reject` tells the sender. Answers to allowed connections always pass.
 - An empty field means any. Several entries in one field mean one of them.
 - `log` writes an entry for each new connection.
@@ -314,7 +319,7 @@ entries:
 
 === "Web interface"
 
-    **Policies and objects › Policies**: **Add policy** with **Continue**, and a word of your own as **Keyword in the log**.
+    **Policies and objects › Policies**: **Add policy** with **Continue**, and a word of your own as **Log prefix**.
     Then a click on the word in the list opens the log with these entries.
 
     ![A policy that only logs](images/gui/policies/policies+find-printer.png)
@@ -402,10 +407,10 @@ the intrusion prevention. A policy that says something else comes first.
 
 === "Web interface"
 
-    **Policies and objects › Policies**, part **Standards between zones**. The view **NAT** shows
+    **Policies and objects › Policies**, part **Zone defaults**. The view **NAT** shows
     everything that changes addresses, without the other policies. For one exception, add the part **Source NAT** to a policy.
 
-    ![The standards](images/gui/policies/policies~standards-between-zones.png)
+    ![The zone defaults](images/gui/policies/policies~zone-defaults.png)
 
     ![All NAT in one view](images/gui/policies/policies.addresses.png)
 

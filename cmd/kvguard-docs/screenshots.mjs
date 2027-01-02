@@ -276,6 +276,15 @@ const special = {
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
   },
+  /** A request of the API with the answer of this firewall. */
+  async _sent(file) {
+    await open("api-docs");
+    await page.getByLabel("Search the API").fill("config/running");
+    await page.getByRole("button", { name: /config.running/ }).click();
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByRole("region", { name: "Answer" }).getByText("200").waitFor();
+    await whole(file);
+  },
   /** The list of firewalls above the menu. */
   async _firewalls(file) {
     await open("overview");

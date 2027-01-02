@@ -124,4 +124,4 @@ Accepted findings are a part of the configuration, so they are in its history an
 - The report by [email](reports.md) has the five most important open findings.
 - [Prometheus](telemetry.md) can read `ngfw_security_score` and `ngfw_security_findings`. Neither includes the advice on policies.
 - The [assistant](assistant.md) can read the result and explain it.
-- Programs find the same at `/status/security-check` in the [API](reference/api.md).
+- Programs find the same at `/status/security-check` in the [API](api.md).

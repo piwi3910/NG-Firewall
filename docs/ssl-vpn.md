@@ -41,7 +41,7 @@ of the firewall. The portal is off until you turn it on, and uses no memory whil
 | A website inside | **Add app** on the page SSL VPN | In a new tab, under a name of its own such as `nas.vpn.example.com` |
 | The screen of a computer | **Add app**, with **Remote desktop (VNC)** | In the browser |
 | A terminal on a server | A server of the [SSH bastion](ssh-bastion.md), with **Publish on the SSL VPN portal** | In the browser. The bastion itself can stay off |
-| A website that you already publish | A policy with [Pre-authentication](visitor-sign-in.md), with **Show it on the SSL VPN portal** | In a new tab |
+| A website that you already publish | A policy with [Pre-authentication](visitor-sign-in.md), with **Publish on the SSL VPN portal** | In a new tab |
 
 === "Web interface"
 
