@@ -115,7 +115,7 @@ A target can be away for good, and a restart then only does harm. So each rule h
 
 === "Web interface"
 
-    **Alerts and automation › Watchdog**: turn on **Restart the firewall when it hangs**.
+    **Alerts and automation › Watchdog**: turn on **Hardware watchdog timer**.
 
     ![The watchdog](images/gui/watchdog/watchdog.png)
 

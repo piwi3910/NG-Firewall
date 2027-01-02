@@ -7,7 +7,7 @@ it on, and uses nothing until then.
 === "Web interface"
 
     1. **Protection › DNS filtering**: choose **On**.
-    2. Under **What to block**, choose **Everyone** for each kind of sites that nobody should reach. **Groups** means
+    2. Under **Blocked categories**, choose **Everyone** for each kind of sites that nobody should reach. **Groups** means
        only the device groups that name it.
     3. Commit. The page shows when the filter runs, usually after one to two minutes.
 
@@ -36,12 +36,12 @@ The page asks before it uses them. On the command line, this is `accept-terms`.
 === "Web interface"
 
     **Protection › DNS filtering › Activity** shows how many names devices asked for, what was blocked and why, and each
-    question. Click a name, a category or a device to see only its questions. **Never block** next to a blocked name adds it to the
+    question. Click a name, a category or a device to see only its questions. **Add to allowlist** next to a blocked name adds it to the
     exceptions in the draft.
 
     ![The page DNS activity](images/gui/dns-filtering/dns-activity.png)
 
-    The cards **Names asked for** and **Blocked names** show the same on a [dashboard](dashboards.md).
+    The cards **DNS queries** and **Blocked DNS queries** show the same on a [dashboard](dashboards.md).
 
 === "Command line"
 
@@ -91,10 +91,10 @@ device off as well, add the reason `dns` to [quarantine](quarantine.md):
 
 === "Web interface"
 
-    **Protection › DNS filtering**, part **Suspicious questions**: choose what happens, then **Save to draft** and commit. The devices that were
-    found are listed below it. **Never suspicious** is for a program that you know.
+    **Protection › DNS filtering**, part **DGA and DNS tunneling detection**: choose what happens, then **Save to draft** and commit. The devices that were
+    found are listed below it. **Detection exceptions** is for a program that you know.
 
-    ![Suspicious questions](images/gui/dns-filtering/dns-filtering~suspicious-questions.png)
+    ![Suspicious questions](images/gui/dns-filtering/dns-filtering~dga-and-dns-tunneling-detection.png)
 
 === "Command line"
 
@@ -117,7 +117,7 @@ device off as well, add the reason `dns` to [quarantine](quarantine.md):
 
 ### New domains
 
-Many attacks use a domain that was registered days ago. **New domains** under **What to block** adds a list with all of them
+Many attacks use a domain that was registered days ago. **Newly registered domains (NRD)** under **Blocked categories** adds a list with all of them
 from the last seven days. It also stops new websites that are harmless, and has over two million names. By
 Nexora's own measurements, that takes roughly 60 MB of memory, and about 150 MB more while the list is updated:
 
@@ -136,7 +136,7 @@ own names on the page **DNS servers** are easier, and they also work while the f
 
     1. **Network › DNS › DNS zones**: press **Add zone**. Enter the domain and the address of this firewall.
     2. **Records** next to the zone opens its records.
-    3. To sign the zone, turn on **Sign it (DNSSEC)**. After the commit, **DS record** shows what your registrar needs.
+    3. To sign the zone, turn on **DNSSEC signing**. After the commit, **DS record** shows what your registrar needs.
 
     The same page has other answers for some networks (views), copies from and for other servers, their keys, catalogs, response
     policy zones (RPZ) and trusted DNSSEC keys.
@@ -173,7 +173,7 @@ The settings are those of [Nexora's API](https://github.com/azrtydxb/nexora/blob
 
 - Zones answer only while Nexora runs, and the firewall itself does not see them.
 - Everybody who may ask the firewall gets answers from your zones, unless the zone or **Networks that may ask** says otherwise. For questions
-  from the internet, the zone `outside` needs `dns` access. Limit **Networks that may ask about anything** under **How the filter works** to your own networks first, so
+  from the internet, the zone `outside` needs `dns` access. Limit **Recursion ACL** under **Resolver settings** to your own networks first, so
   that strangers get only answers from your zones.
 - Secrets of keys are encrypted in the configuration file. The private keys of a signed zone are not in it. If Nexora loses its
   database, the zone gets new ones, and you must give the new DS record to your registrar.
@@ -194,12 +194,12 @@ The settings are those of [Nexora's API](https://github.com/azrtydxb/nexora/blob
 - The firewall's own DNS server always runs, and Nexora stands in front of it for your devices. Names of your
   own belong to that server (`dns host`), so they also work while Nexora is off. Only an answer for one group of
   devices, or another name as the answer, needs `dns-filter rewrite`.
-- **Network › DNS › DNS servers** has a part **For the DNS filter**: servers that only the filter asks, with DNS over TLS
+- **Network › DNS › DNS servers** has a part **DNS filter resolver**: servers that only the filter asks, with DNS over TLS
   or HTTPS, looking names up without a provider, DNSSEC, who may ask, and its memory. With servers of its own, the filter asks the
   firewall only for your own names,
   devices and domains with other servers. Then the DNS servers of your network, their encryption and the protection against
   outside names with inside addresses no longer count for your devices. The filter has a switch of its own for the last, under
-  **How the filter works**. On the command line:
+  **Resolver settings**. On the command line:
 
     ```
     fw# set dns-filter upstream quad9 protocol dot address 9.9.9.9:853 tls-name dns.quad9.net

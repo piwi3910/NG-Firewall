@@ -66,11 +66,11 @@ export function Services() {
       )}
       <Panel
         className="mt-4"
-        title="Known services"
+        title="Predefined services"
         about="To change one, add a service with the same name."
-        actions={<input aria-label="Search known services" type="search" className="field w-72! max-w-full" placeholder="Search by name, use or port" value={search} onChange={(e) => setSearch(e.target.value)} />}
+        actions={<input aria-label="Search predefined services" type="search" className="field w-72! max-w-full" placeholder="Search by name, use or port" value={search} onChange={(e) => setSearch(e.target.value)} />}
       >
-        <Table filtered head={["Service", "Name in policies", "Protocol and ports"]} empty={known.isPending ? "Loading…" : (known.error?.message ?? "Nothing matches.")}>
+        <Table filtered head={["Service", "Identifier", "Protocol and ports"]} empty={known.isPending ? "Loading…" : (known.error?.message ?? "Nothing matches.")}>
           {found
             .filter((c) => c.of.length)
             .map((c) => (
@@ -84,7 +84,7 @@ export function Services() {
                   <tr key={s.name}>
                     <Cell>
                       {s.title}
-                      {own.has(s.name) && <p className="text-xs text-soft">Yours takes its place</p>}
+                      {own.has(s.name) && <p className="text-xs text-soft">Overridden</p>}
                     </Cell>
                     <Cell className="font-mono text-xs">{s.name}</Cell>
                     <Cell className="font-mono text-xs">{traffic(s, all)}</Cell>

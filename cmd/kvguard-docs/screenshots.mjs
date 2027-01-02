@@ -111,14 +111,14 @@ async function start() {
   page = await context.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(`${home}/`);
-  await page.getByLabel("Setup code").waitFor();
+  await page.getByLabel("Setup code", { exact: true }).waitFor();
 }
 
 async function signIn() {
-  if (await page.getByLabel("Setup code").count()) {
-    await page.getByLabel("Setup code").fill(/setup code: (\w+)/.exec(said)[1]);
-    await page.getByLabel("New password for admin").fill(password);
-    await page.getByLabel("Repeat the password").fill(password);
+  if (await page.getByLabel("Setup code", { exact: true }).count()) {
+    await page.getByLabel("Setup code", { exact: true }).fill(/setup code: (\w+)/.exec(said)[1]);
+    await page.getByLabel("New password for admin", { exact: true }).fill(password);
+    await page.getByLabel("Confirm password", { exact: true }).fill(password);
     await page.keyboard.press("Enter");
     await page.getByRole("link", { name: "Status", exact: true }).first().waitFor();
   }
@@ -343,7 +343,7 @@ const special = {
   async _follow(file) {
     await open("map");
     await page.getByRole("button", { name: /^television/ }).first().click();
-    await page.getByRole("heading", { name: "Where its traffic goes now" }).waitFor();
+    await page.getByRole("heading", { name: "Active destinations" }).waitFor();
     await page.setViewportSize({ width: 1560, height: 900 });
     await page.waitForTimeout(300);
     await page.screenshot({ path: file, clip: await page.locator("main").boundingBox() });
@@ -371,7 +371,7 @@ const special = {
       }),
     );
     await open("switches");
-    await page.getByRole("button", { name: "Check settings" }).first().click();
+    await page.getByRole("button", { name: "Check configuration" }).first().click();
     await dialog().getByRole("button", { name: /^Change \d/ }).waitFor();
     await shoot(dialog(), file);
   },
@@ -383,13 +383,13 @@ const special = {
     await page.screenshot({ path: file });
   },
   /** Two other ways to add a certificate. */
-  _upload: (file) => certificate("Upload one that you have", file),
-  _request: (file) => certificate("Ask the authority of your company", file),
+  _upload: (file) => certificate("Import certificate", file),
+  _request: (file) => certificate("Create CSR for an external CA", file),
   /** The dialog that shows what an earlier version changes. */
   async "_go-back"(file) {
     await open("history");
-    await page.getByRole("button", { name: "Go back to this version" }).first().click();
-    await dialog().getByText("What changes on the firewall").waitFor();
+    await page.getByRole("button", { name: "Roll back to this version" }).first().click();
+    await dialog().getByText("Configuration diff").waitFor();
     await page.setViewportSize({ width: 1280, height: 620 });
     await page.waitForTimeout(150);
     await dialog().screenshot({ path: file });

@@ -12,29 +12,29 @@ import { names } from "./collections";
 import { Section } from "./system";
 
 const settings: Field[] = [
-  { key: "zones", label: "Zones whose devices can go into quarantine", type: "list", only: true, options: names("zones"), help: "Such as the networks of people and their devices. Leave out the zone where the internet comes in" },
+  { key: "zones", label: "Monitored zones", type: "list", only: true, options: names("zones"), help: "Such as the networks of people and their devices. Leave out the zone where the internet comes in" },
   {
     key: "reasons",
-    label: "What puts a device there",
+    label: "Triggers",
     type: "list",
     only: true,
     options: () => [
-      { value: "attack", label: "attack: intrusion prevention finds one in what the device sends" },
-      { value: "threat", label: "threat: it tries to reach an address on a list of threat blocking" },
-      { value: "decoy", label: "decoy: it connects to a decoy" },
-      { value: "dns", label: "dns: it hides data in DNS or tries random names" },
-      { value: "country", label: "country: it is in a country where it never was (unusual behaviour)" },
-      { value: "volume", label: "volume: it sends far more than usual (unusual behaviour)" },
-      { value: "scan", label: "scan: it contacts many devices or ports in a short time" },
-      { value: "flood", label: "flood: it goes over the limits of a policy" },
+      { value: "attack", label: "attack: outbound IPS event" },
+      { value: "threat", label: "threat: connection to a threat feed address" },
+      { value: "decoy", label: "decoy: connection to a honeypot" },
+      { value: "dns", label: "dns: DNS tunneling or DGA" },
+      { value: "country", label: "country: connection to a new country" },
+      { value: "volume", label: "volume: anomalous upload volume" },
+      { value: "scan", label: "scan: host sweep or port scan" },
+      { value: "flood", label: "flood: DoS protection limit exceeded" },
     ],
     help: "Empty means attack. One address on a list can also be a false alarm",
   },
-  { key: "severity", label: "Least severity of an attack", type: "choice", none: "major", options: choices("critical", "minor") },
-  { key: "minutes", label: "Minutes after the last attack", type: "number", placeholder: "60" },
-  { key: "atSwitch", label: "Also block at switches and access points", type: "check", help: "Then it reaches nobody on its own network either, nor this web interface or what it may still reach. Works with what is connected under Network integrations" },
-  { key: "exceptions", label: "Never in quarantine", type: "list", only: true, options: names("addresses"), help: "Address objects, such as servers you cannot miss" },
-  { key: "allow", label: "Still reachable from quarantine", type: "list", only: true, options: names("addresses"), help: "Address objects, such as an update server. A policy must allow it too" },
+  { key: "severity", label: "Minimum IPS severity", type: "choice", none: "major", options: choices("critical", "minor") },
+  { key: "minutes", label: "Quarantine duration (minutes)", type: "number", placeholder: "60" },
+  { key: "atSwitch", label: "Enforce on switches and access points", type: "check", help: "Then it reaches nobody on its own network either, nor this web interface or what it may still reach. Works with what is connected under Network integrations" },
+  { key: "exceptions", label: "Exempt devices", type: "list", only: true, options: names("addresses"), help: "Address objects, such as servers you cannot miss" },
+  { key: "allow", label: "Allowed destinations", type: "list", only: true, options: names("addresses"), help: "Address objects, such as an update server. A policy must allow it too" },
 ];
 
 /** The zones with networks inside, which are those that go out through NAT. */
@@ -44,16 +44,16 @@ function inside(c: Config) {
 }
 
 const fields: Field[] = [
-  { key: "address", label: "Address of the device", net: {}, placeholder: "192.168.1.20", help: "Its IP address or hardware address" },
-  { key: "minutes", label: "Minutes", type: "number", help: "Empty means the time in the settings" },
-  { key: "text", label: "Why" },
+  { key: "address", label: "Device address", net: {}, placeholder: "192.168.1.20", help: "Its IP address or hardware address" },
+  { key: "minutes", label: "Duration (minutes)", type: "number", help: "Empty means the time in the settings" },
+  { key: "text", label: "Reason" },
 ];
 
 function Add({ config, onClose }: { config: Config; onClose: () => void }) {
   const [item, setItem] = useState<Item>({});
   const add = useAction((body: components["schemas"]["QuarantineRequest"]) => take(client.POST("/status/quarantine", { body })));
   return (
-    <Dialog title="Put a device in quarantine" onClose={onClose}>
+    <Dialog title="Quarantine a device" onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -69,7 +69,7 @@ function Add({ config, onClose }: { config: Config; onClose: () => void }) {
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" look="main" disabled={!item.address || add.isPending}>
-            Put in quarantine
+            Quarantine
           </Button>
         </div>
       </form>
@@ -88,10 +88,10 @@ function Live({ config }: { config: Config }) {
       {error && <Notice tone="bad">{error.message}</Notice>}
       {s.data?.enabled && (
         <Panel
-          title="In quarantine now"
+          title="Quarantined devices"
           className="mb-4"
         >
-          <Table sorts head={["Device", "Addresses", "Why", "Since", "Until", ""]} empty="No device is in quarantine.">
+          <Table sorts head={["Device", "Addresses", "Reason", "Since", "Expires", ""]} empty="No device is in quarantine.">
             {s.data.devices.map((d) => (
               <tr key={d.id}>
                 <Cell>
@@ -122,7 +122,7 @@ function Live({ config }: { config: Config }) {
           {operate && (
             <div className="border-t border-line px-4 py-3">
               <Button onClick={() => setAdding(true)}>
-                <Plus className="size-4" /> Add device
+                <Plus className="size-4" /> Quarantine device
               </Button>
             </div>
           )}
@@ -142,7 +142,7 @@ export function Quarantine() {
     <>
       <PageHead title="Quarantine" about="Cuts a device off for a while when it attacks others." />
       <Feature
-        title="Cut off devices that attack"
+        title="Automatic quarantine"
         part="quarantine"
         value={on ? "on" : "off"}
         modes={[

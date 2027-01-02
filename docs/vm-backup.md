@@ -14,7 +14,7 @@ a backup runs. It needs a firewall with 2 GB of memory or more, like all [module
 
     **Apps and modules › VM and pod backup**:
 
-    1. Save a **Password that encrypts the backups**.
+    1. Save a **Repository encryption passphrase**.
     2. **Add destination**: choose the kind of place and how to sign in there.
     3. **Add schedule**: choose what to back up, when, and how many backups to keep. Then commit.
 
@@ -53,7 +53,7 @@ knows object storage such as S3. For the others, the firewall stands in between 
 ### Schedules
 
 - A schedule that names no container and no machine backs up **everything**, also what you add later.
-- **In time ranges** makes it run only then, such as on every third Friday. See [Time ranges](time-ranges.md).
+- **Schedule** makes it run only then, such as on every third Friday. See [Time ranges](time-ranges.md).
 - Each backup holds everything, but later ones only send and store what changed.
 - Older backups than those to keep are deleted. The last complete one always stays. The space at the destination is free a day or
   more later.
@@ -79,7 +79,7 @@ knows object storage such as S3. For the others, the firewall stands in between 
 
 - **One that exists** gets its data replaced. It goes on running until the data is here, stops for a moment, and starts
   with the restored data. Its settings stay as they are.
-- **Under another name** it becomes a second one next to it, with an address of its own. This is a safe way to look at old data.
+- **Restore as** it becomes a second one next to it, with an address of its own. This is a safe way to look at old data.
 - **One that was deleted** comes back with its settings. They go into the draft, so commit them. Policies and address objects for
   it do not come back: take those from an earlier version of the [configuration](configuration.md).
 

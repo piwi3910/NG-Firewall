@@ -29,7 +29,7 @@ You name it in a [policy](policies.md), so it holds for the zones, devices, peop
   `www.example.com`. What is in `allow` is never blocked.
 - `unnamed block` also stops connections that do not say to which website they go, such as those of many games,
   calls and VPNs. Without it they pass.
-- **Test a website** on the page tells which kinds a website belongs to, and what your filters do with it.
+- **URL lookup** on the page tells which kinds a website belongs to, and what your filters do with it.
 
 ## Only some websites on school days
 
@@ -38,7 +38,7 @@ reach only the websites for school until the lessons are over, and more after th
 
 === "Web interface"
 
-    1. **Protection › Web filters**: add `school`, turn on **Block every website that is not allowed below**, and
+    1. **Protection › Web filters**: add `school`, turn on **Allowlist mode: block all other websites**, and
        enter the websites. Add a second filter, `leisure`, for the free time.
     2. **Policies and objects › Time ranges**: add the free time.
     3. **Policies and objects › Policies**: add a policy with the filter `leisure` and the part **Schedule**.

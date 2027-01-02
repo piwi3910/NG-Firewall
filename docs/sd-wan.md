@@ -10,7 +10,7 @@ through it goes on.
 === "Web interface"
 
     1. **Network › SD-WAN**: **Add line** for each internet connection, and **Add quality** for traffic with special needs.
-    2. **Settings** on the same page: choose the **Lines for all other traffic**.
+    2. **Settings** on the same page: choose the **Default WAN links**.
     3. **Policies and objects › Policies**: **Add policy** with the part **Policy routing**, the lines in their order, and the quality.
 
     ![Lines and quality](images/gui/sd-wan/sdwan.png)
@@ -73,7 +73,7 @@ To connect sites, give every firewall the same list of them. It holds no secrets
 - A second hub takes over when the first cannot be reached. Policies at the hub
   decide what may pass from site to site.
 - `way-out site office` in a policy sends traffic to the internet through that hub.
-- **Acceleration** (`set sdwan acceleration enabled`, on both firewalls) makes TCP
+- **WAN optimization** (`set sdwan acceleration enabled`, on both firewalls) makes TCP
   connections between sites faster over slow, long or lossy lines. The firewalls
   take over the connection on the line between them: lost packets do not slow it
   down, the first data goes along with the first packet, and what can be
