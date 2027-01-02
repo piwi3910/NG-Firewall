@@ -14,7 +14,8 @@ export const texts = {
       "- Wi-Fi and cellular: a card or modem in this machine\n" +
       "- GRE, IPIP, 6in4, VXLAN, Geneve, L2TP: tunnels without encryption\n" +
       "- 6rd, DS-Lite, MAP-E, MAP-T: IPv4 and IPv6 transition at an ISP\n" +
-      "- Tailscale and Cloudflare Tunnel: tunnels to these services\n" +
+      "- Tailscale, Headscale and ZeroTier: membership in an overlay network\n" +
+      "- Cloudflare Tunnel, Pangolin and ngrok: publishing without an open port\n" +
       "\n" +
       "WireGuard, IPsec and OpenVPN are under Remote access.",
   },
@@ -59,8 +60,27 @@ export const texts = {
   tailscaleNetworks: { doc: "vpn#tailscale", text: "Subnet router: local networks that devices in the tailnet can reach, such as `192.168.1.0/24`. Approve the routes in the Tailscale admin console too. Policies from the zone still apply." },
   tailscaleAcceptRoutes: { doc: "vpn#tailscale", text: "Installs the subnet routes that other devices in the tailnet advertise. Check that they do not overlap with your own networks." },
   tailscaleExitNode: { doc: "vpn#tailscale", text: "Advertises this firewall as an exit node, so that devices in the tailnet can send all their internet traffic through it. Approve it in the admin console. It also needs a policy from this zone to the internet." },
-  tailscaleAuthKey: { doc: "vpn#tailscale", text: "Auth key from the Tailscale admin console, to join without interaction. Empty shows a URL on this page after the commit, where an administrator of the tailnet signs in." },
-  tailscaleServerUrl: { doc: "vpn#tailscale", text: "URL of your own control server, such as `https://headscale.example.com`. Empty uses the service of Tailscale." },
+  tailscaleAuthKey: { doc: "vpn#tailscale", text: "Auth key from the Tailscale admin console, or from `headscale preauthkeys create`, to join without interaction. Empty shows a URL on this page after the commit, where an administrator of the tailnet signs in." },
+  tailscaleServerUrl: { doc: "vpn#headscale", text: "URL of your Headscale server, such as `https://headscale.example.com`. Its certificate must come from a public authority." },
+  controlServer: { doc: "vpn#headscale", text: "Server that authenticates the devices of the network and distributes their keys and routes. Headscale is one that you host yourself." },
+  pangolinEndpoint: { doc: "vpn#pangolin", text: "HTTPS URL of the Pangolin server, without a path. Newt, the connector on this firewall, connects to it. Its certificate must come from a public authority." },
+  pangolinSiteId: { doc: "vpn#pangolin", text: "ID of the site. Pangolin shows it together with the secret when you create a site of the type Newt. The zone needs `dns` in its management access, a policy to the server for TCP port 443 and UDP ports 51820 and 21820, and policies to the servers that you publish." },
+  pangolinSecret: { doc: "vpn#pangolin", text: "Secret of the site. Pangolin shows it only once, when you create the site." },
+  ngrokAuthtoken: { doc: "vpn#ngrok", text: "Authtoken from the ngrok dashboard. The zone needs `dns` in its management access, a policy to the internet for TCP port 443, and policies to the servers that you publish." },
+  ngrokEndpoints: { doc: "vpn#ngrok", text: "Services to publish. Without authentication in the ngrok dashboard, everybody on the internet reaches them." },
+  ngrokName: { doc: "vpn#ngrok", text: "Name of the endpoint on this firewall. The status shows its public URL under this name." },
+  ngrokUrl: { doc: "vpn#ngrok", text: "Public address, such as `https://shop.example.com` or `tcp://1.tcp.ngrok.io:12345`. Reserve it in the ngrok dashboard first. Only your other ngrok endpoints reach a name that ends with `.internal`. Empty lets ngrok assign one." },
+  ngrokProtocol: { doc: "vpn#ngrok", text:
+      "How ngrok passes the traffic on.\n" +
+      "- HTTP: to a web server without encryption\n" +
+      "- HTTPS, verify certificate: to a web server with a certificate of a public authority for its upstream address\n" +
+      "- HTTPS, do not verify: accepts any certificate, also a self-signed one\n" +
+      "- TCP: any TCP service\n" +
+      "- TLS passthrough: the server terminates TLS itself" },
+  ngrokAddress: { doc: "vpn#ngrok", text: "Host name, IP address or address object of the server. A policy from this zone must allow the connection." },
+  ngrokPort: { doc: "vpn#ngrok", text: "TCP port on which the server listens." },
+  zerotierNetworkId: { doc: "vpn#zerotier", text: "ID of the network, 16 hexadecimal digits. The first 10 are the node ID of its controller. After the commit, authorize the node ID of this firewall there." },
+  zerotierNetworks: { doc: "vpn#zerotier", text: "The network of the ZeroTier addresses, and networks behind other members. Addresses and routes outside of them are ignored, so the controller cannot redirect other traffic." },
   mode: { doc: "home-network", text: 
       "IPv4 addressing:\n" +
       "- Static: the addresses below\n" +

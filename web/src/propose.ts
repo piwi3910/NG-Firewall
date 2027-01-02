@@ -158,7 +158,7 @@ function address(i: Item, c: Config): string {
   return "";
 }
 
-const tunnels: Record<string, string> = { bridge: "bridge", bond: "bond", pppoe: "pppoe", vxlan: "vxlan", geneve: "geneve", gre: "gre", ipip: "ipip", sit: "sit", "6rd": "sixrd", dslite: "dslite", "map-e": "mape", "map-t": "mapt", l2tp: "l2tp", wireguard: "vpn", tailscale: "tailscale", cloudflared: "cloudflare", users: "users" };
+const tunnels: Record<string, string> = { bridge: "bridge", bond: "bond", pppoe: "pppoe", vxlan: "vxlan", geneve: "geneve", gre: "gre", ipip: "ipip", sit: "sit", "6rd": "sixrd", dslite: "dslite", "map-e": "mape", "map-t": "mapt", l2tp: "l2tp", wireguard: "vpn", tailscale: "tailscale", zerotier: "zerotier", cloudflared: "cloudflare", pangolin: "pangolin", ngrok: "ngrok", users: "users" };
 
 /** The form for tunnels says kind, the one for interfaces says type. */
 function port(i: Item, c: Config): string {

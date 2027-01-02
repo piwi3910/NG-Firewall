@@ -521,6 +521,14 @@ export const status = {
       interface: "office0", type: "openvpn", addresses: ["10.71.0.6"], offered: ["10.70.0.0/16"],
       peers: [{ name: "vpn.example.net:1194", connected: true, endpoint: "198.51.100.40:1194", addresses: ["10.70.0.0/16"], since: ago(95), rxBytes: 1.2e9, txBytes: 88e6 }],
     },
+    {
+      interface: "zt0", type: "zerotier", nodeId: "1c33c1ced0", addresses: ["10.147.17.1/24"],
+      peers: [{ name: "8056c2e21c (controller)", connected: true, endpoint: "203.0.113.30:9993", addresses: [], rxBytes: 0, txBytes: 0 }],
+    },
+    {
+      interface: "ng0", type: "ngrok",
+      peers: [{ name: "wiki", connected: true, endpoint: "https://wiki.example.com", addresses: [], rxBytes: 21e6, txBytes: 640e6 }],
+    },
   ],
   "/web-filter/categories": () => {
     const list = (name, title, description, domains) => ({ name, title, description, used: !!domains, ...(domains ? { domains, updated: ago(180) } : {}) });

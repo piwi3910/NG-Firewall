@@ -8164,14 +8164,16 @@ export interface components {
         };
         VpnStatus: {
             interface: string;
-            /** @description wireguard, ipsec, openvpn, tailscale or cloudflared */
+            /** @description wireguard, ipsec, openvpn, tailscale, cloudflared, zerotier, pangolin or ngrok */
             type: string;
-            /** @description Addresses that the Tailscale network or the OpenVPN server gave this firewall */
+            /** @description Addresses that the Tailscale or ZeroTier network or the OpenVPN server gave this firewall */
             addresses?: string[];
             /** @description Networks that the OpenVPN server offers to its clients. They are not used unless they are set as remote networks */
             offered?: string[];
             /** @description Open this address to add the firewall to the Tailscale network */
             loginUrl?: string;
+            /** @description ID of this firewall as a member of a ZeroTier network. Authorize it on the controller of the network */
+            nodeId?: string;
             /** @description Key that WireGuard peers need for this firewall */
             publicKey?: string;
             /** @description Why the state is not known */
@@ -9726,7 +9728,7 @@ export interface components {
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "wifi" | "mobile" | "gre" | "ipip" | "sit" | "6rd" | "dslite" | "map-e" | "map-t" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared" | "openvpn";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "wifi" | "mobile" | "gre" | "ipip" | "sit" | "6rd" | "dslite" | "map-e" | "map-t" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared" | "openvpn" | "zerotier" | "pangolin" | "ngrok";
             /** @description Interface that carries this VLAN or PPPoE connection. For wifi, the Wi-Fi card that sends this network as well as its own. Empty for the card itself */
             parent?: string;
             /** @description VLAN number */
@@ -9781,6 +9783,9 @@ export interface components {
             ipsec?: components["schemas"]["IpsecSettings"];
             tailscale?: components["schemas"]["TailscaleSettings"];
             cloudflared?: components["schemas"]["CloudflaredSettings"];
+            zerotier?: components["schemas"]["ZerotierSettings"];
+            pangolin?: components["schemas"]["PangolinSettings"];
+            ngrok?: components["schemas"]["NgrokSettings"];
             openvpn?: components["schemas"]["OpenvpnSettings"];
         };
         /** @description Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface */
@@ -9829,14 +9834,62 @@ export interface components {
              */
             token?: string;
         };
-        /** @description Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes */
+        /** @description Settings of a site of Pangolin, a self-hosted reverse proxy on a server of your own. It publishes services without an open port. Its connector, Newt, lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface */
+        PangolinSettings: {
+            /** @description Web address of the Pangolin server, such as https://pangolin.example.com */
+            endpoint?: string;
+            /** @description ID of the site. Pangolin shows it as Newt ID when it creates a site */
+            siteId?: string;
+            /**
+             * Format: password
+             * @description Secret of the site. Pangolin shows it once when it creates a site
+             */
+            secret?: string;
+        };
+        /** @description Settings of an ngrok agent, which publishes services on the cloud of ngrok without an open port. The agent lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface */
+        NgrokSettings: {
+            /**
+             * Format: password
+             * @description Authtoken from the ngrok dashboard
+             */
+            authtoken?: string;
+            /** @description Services to publish */
+            endpoints?: components["schemas"]["NgrokEndpoint"][];
+        };
+        NgrokEndpoint: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Public address, such as https://shop.example.com, tcp://1.tcp.ngrok.io:12345 or tls://shop.example.com. With https://shop.internal only other endpoints of the ngrok account reach it. Empty lets ngrok choose one */
+            url?: string;
+            /**
+             * @description How ngrok passes the traffic on. http and https carry websites. With https the server needs a certificate of a public authority for its address, https-no-verify accepts any. tcp carries any TCP service. tls leaves the encryption to the server
+             * @default http
+             * @enum {string}
+             */
+            protocol: "http" | "https" | "https-no-verify" | "tcp" | "tls";
+            /**
+             * @description Host name or IP address of the server
+             * @default
+             */
+            address: string;
+            /** @description TCP port of the server */
+            port: number;
+        };
+        /** @description Settings of the membership in a ZeroTier network. Its controller gives the interface its addresses and routes */
+        ZerotierSettings: {
+            /** @description ID of the network, 16 hexadecimal digits */
+            networkId?: string;
+            /** @description Managed routes to accept, such as 10.147.17.0/24. The firewall ignores addresses and routes outside of them, so the controller cannot redirect other traffic. The network with the address of this firewall must be among them */
+            networks?: string[];
+        };
+        /** @description Settings of the connection to a Tailscale network, or to one of Headscale. That network gives the interface its addresses and routes */
         TailscaleSettings: {
             /**
              * Format: password
-             * @description Key from the Tailscale admin page. Without one an administrator signs in at the address that the status shows
+             * @description Key from the admin page of Tailscale, or from headscale preauthkeys create. Without one an administrator signs in at the address that the status shows
              */
             authKey?: string;
-            /** @description Address of your own coordination server, such as https://headscale.example.com. Empty means Tailscale */
+            /** @description Address of your own Headscale server, such as https://headscale.example.com. Empty means Tailscale */
             serverUrl?: string;
             /** @description Networks behind this firewall that the Tailscale network can reach. Approve them there too */
             networks?: string[];

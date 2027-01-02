@@ -1,24 +1,26 @@
 #!/bin/sh
-# Gives the Cloudflare Tunnel a network of its own behind an interface of the
-# firewall, so that its traffic passes the policies like that of any machine.
-# Usage: cloudflared-net up|down, with INTERFACE, OWN and PROGRAM set.
+# Gives a program that publishes services, such as the Cloudflare Tunnel, a
+# network of its own behind an interface of the firewall, so that its traffic
+# passes the policies like that of any machine.
+# Usage: cloudflared-net up|down, with INTERFACE, OWN and PROGRAM set, and NS
+# for another program than cloudflared.
 set -eu
-ns=kvguard-cloudflared
+ns=${NS:-kvguard-cloudflared}
 down() {
-	ip -n $ns link del eth0 2>/dev/null || true # takes the other end along
-	ip netns del $ns 2>/dev/null || true
+	ip -n "$ns" link del eth0 2>/dev/null || true # takes the other end along
+	ip netns del "$ns" 2>/dev/null || true
 }
 [ "$1" = up ] || { down; exit 0; }
 down
-ip netns add $ns
-ip link add "$INTERFACE" type veth peer name eth0 netns $ns
-ip -n $ns link set lo up
-ip -n $ns addr add "$PROGRAM" dev eth0
-ip -n $ns link set eth0 up
+ip netns add "$ns"
+ip link add "$INTERFACE" type veth peer name eth0 netns "$ns"
+ip -n "$ns" link set lo up
+ip -n "$ns" addr add "$PROGRAM" dev eth0
+ip -n "$ns" link set eth0 up
 ip link set "$INTERFACE" up
-ip -n $ns route add default via "${OWN%/*}"
+ip -n "$ns" route add default via "${OWN%/*}"
 # Only the firewall may ask for its state.
-ip netns exec $ns nft -f - <<RULES
+ip netns exec "$ns" nft -f - <<RULES
 table inet kvguard {
   chain input {
     type filter hook input priority filter; policy drop;

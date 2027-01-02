@@ -22,6 +22,8 @@ test:
 	cd dnsproof && go vet ./... && go test ./...
 	cd helm && go vet ./... && go test ./...
 	cd operator && go vet ./... && go test ./...
+	cd ngrok && go vet ./...
+	cd pangolin && go vet ./...
 
 # Checks real traffic between network namespaces. Needs root.
 e2e:
@@ -30,6 +32,13 @@ e2e:
 	packaging/build-mlkem.sh build/kvguard-mlkem.so
 	CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
 	CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
+	CGO_ENABLED=0 go build -C pangolin -o ../build/newt github.com/fosrl/newt
+	CGO_ENABLED=0 go build -C pangolin -o ../build/pangolin-standin ./standin
+	CGO_ENABLED=0 go build -C ngrok -o ../build/kvguard-ngrok .
+	CGO_ENABLED=0 go build -C ngrok -o ../build/ngrok-standin ./standin
+	packaging/build-zerotier.sh build/zerotier-one
+	CONTROLLER=yes packaging/build-zerotier.sh build/zerotier-controller
+	CGO_ENABLED=0 go build -C test/headscale -o ../../build/ github.com/juanfont/headscale/cmd/headscale
 	CGO_ENABLED=0 go build -C dnsproof -o ../build/kvguard-dnsproof .
 	CGO_ENABLED=0 go build -C helm -o ../build/kvguard-helm .
 	CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
