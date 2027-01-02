@@ -17,7 +17,7 @@ export const texts = {
       "- `admin`: full access\n" +
       "- `operator`: read and write, except users, authentication and the SSH bastion\n" +
       "- `viewer`: read-only\n" +
-      "- `updater`: changes members of dynamic address objects only\n" +
+      "- `updater`: changes members of dynamic address objects and reports the state of Kubernetes clusters, nothing else\n" +
       "- `metrics`: reads metrics only\n" +
       "\n" +
       "Without a role the user cannot administer the firewall, but can still use a VPN, the portal or the bastion and match policies. One local administrator with a password always has to exist.",

@@ -2341,6 +2341,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/flows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What passes the firewall now, by device, app and destination
+         * @description Measuring starts with the first request and stops half a minute after the last, so the first
+         *     answer is empty. Connections with the same device, app, destination and policy are one entry,
+         *     and those that carry nothing at the moment are not there. What the firewall itself does is left out.
+         */
+        get: operations["getFlows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/history": {
         parameters: {
             query?: never;
@@ -4818,6 +4840,71 @@ export interface components {
          * @enum {string}
          */
         DeviceSystem: "android" | "ios" | "macos" | "windows" | "linux" | "chromeos";
+        FlowList: {
+            /** @description Entries that fit the search, also beyond the 500 in the list */
+            total: number;
+            /** @description Devices with traffic now, whatever the search asks for */
+            devices: number;
+            /** @description Connections that carry something now, whatever the search asks for */
+            connections: number;
+            /** @description What the entries have most in common. Only when asked for with values */
+            top?: components["schemas"]["EventTop"][];
+            /**
+             * Format: int64
+             * @description From the internet to all devices. Traffic between inside networks does not count
+             */
+            receiveBitsPerSecond: number;
+            /**
+             * Format: int64
+             * @description From all devices to the internet
+             */
+            sendBitsPerSecond: number;
+            flows: components["schemas"]["Flow"][];
+        };
+        Flow: {
+            /** @description Address of the device */
+            device: string;
+            deviceName?: string;
+            user?: string;
+            /** @enum {string} */
+            direction: "out" | "in" | "between" | "firewall";
+            app?: string;
+            protocol: string;
+            port?: number;
+            /** @description Address on the other side, the busiest when there are several */
+            peer: string;
+            /** @description Name of the website or server, if it is known and reports may keep sites */
+            host?: string;
+            /** @description Country of the other side, as two letters */
+            country?: string;
+            /** @description Policy that allowed it, if it is known */
+            policy?: string;
+            /** @description Zone of the device */
+            from?: string;
+            /** @description Zone on the other side, if it is known, or firewall for the firewall itself */
+            to?: string;
+            connections: number;
+            /**
+             * Format: int64
+             * @description Towards the device
+             */
+            receiveBitsPerSecond: number;
+            /**
+             * Format: int64
+             * @description From the device
+             */
+            sendBitsPerSecond: number;
+            /**
+             * Format: int64
+             * @description Since these connections began
+             */
+            receivedBytes: number;
+            /**
+             * Format: int64
+             * @description Since these connections began
+             */
+            sentBytes: number;
+        };
         DeviceFlow: {
             /** @description Address on the other side */
             peer: string;
@@ -17374,6 +17461,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceTraffic"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getFlows: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only entries that fit these words, in the language of the search in the log. The fields are device, user,
+                 *     app, destination, country, address, port, protocol, policy, from, to, receive, send and speed. Without a
+                 *     known app, app has the protocol and port, such as `tcp 443`. Speeds are in bits per second and
+                 *     can be compared, such as `receive:>10M`.
+                 */
+                search?: string;
+                /** @description Field to sort by, with - in front for the largest first. The busiest come first unless you say otherwise */
+                sort?: string;
+                /** @description Count this many values of each field, for choosing a filter */
+                values?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The busiest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowList"];
                 };
             };
             default: components["responses"]["Error"];
