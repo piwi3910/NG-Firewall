@@ -11,7 +11,7 @@ import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { mono } from "./live";
 import { learned, RoutingTable } from "./routes";
-import { descriptionField, disabledField, nameColumn, nameField, names, offField, routeTunnels, tagOptions, tagWords, text } from "./collections";
+import { addressObjects, descriptionField, disabledField, nameColumn, nameField, names, offField, routeTunnels, tagOptions, tagWords, text } from "./collections";
 import { fixedObjects, monitors } from "../objects";
 import { live as onFirewall } from "../scope";
 import type { About } from "../help";
@@ -137,8 +137,8 @@ const parts: Part[] = [
           descriptionField,
           { key: "as", label: "Local AS number (ASN)", help: texts.as2, type: "number" },
           secret,
-          { key: "accept", label: "Import prefix list", type: "list", only: true, options: names("addresses"), help: texts.accept },
-          { key: "announce", label: "Export prefix list", type: "list", only: true, options: names("addresses"), help: texts.announce },
+          { key: "accept", label: "Import prefix list", type: "list", only: true, options: addressObjects, help: texts.accept },
+          { key: "announce", label: "Export prefix list", type: "list", only: true, options: addressObjects, help: texts.announce },
           { key: "tag", label: "Set tag on import", type: "choice", none: "No tag", options: tagOptions, help: texts.tag2 },
           { key: "acceptTags", label: "Import only tags", type: "list", only: true, options: tagOptions, help: texts.acceptTags },
           { key: "announceTags", label: "Export only tags", help: texts.announceTags, type: "list", only: true, options: tagOptions },

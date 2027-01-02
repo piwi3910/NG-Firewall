@@ -8,7 +8,7 @@ import type { Field } from "../form";
 import { castAt, Player } from "../player";
 import { timeRanges } from "../policy";
 import { bytes, Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { descriptionField, nameColumn, nameField, names } from "./collections";
+import { addressObjects, descriptionField, nameColumn, nameField, names } from "./collections";
 import { fixedObjects, people } from "../objects";
 import { live as onFirewall } from "../scope";
 import { Select } from "../picker";
@@ -18,7 +18,7 @@ import { texts } from "../texts/bastion";
 
 const settings: Field[] = [
   { key: "from", label: "Allowed source zones", help: texts.from, type: "list", only: true, options: names("zones") },
-  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), help: texts.sources },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: addressObjects, help: texts.sources },
   { key: "port", label: "Port", help: texts.port, type: "number", placeholder: "2222" },
   { key: "idleMinutes", label: "Idle timeout (minutes)", help: texts.idleMinutes, type: "number", placeholder: "never" },
   { key: "recordingDays", label: "Recording retention (days)", help: texts.recordingDays, type: "number", placeholder: "90" },

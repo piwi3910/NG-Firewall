@@ -6,7 +6,7 @@ import { Editor, type Field, type Item } from "./form";
 import type { About } from "./help";
 import { making } from "./making";
 import { certificates } from "./objects";
-import { names } from "./pages/collections";
+import { addressObjects } from "./pages/collections";
 import { clusters } from "./pages/kubernetesclusters";
 import { pools } from "./policy";
 import { live as onFirewall } from "./scope";
@@ -20,7 +20,7 @@ const explained = (fields: Field[], help: Record<string, About>): Field[] => fie
 const https = (i: Item) => (i.mode || "https") === "https";
 const reads = (i: Item) => i.mode !== "tls-passthrough";
 const list = (v: unknown) => (v as string[] | undefined) ?? [];
-const addresses = names("addresses");
+const addresses = addressObjects;
 const ownAuthorities = making((c: Config) => (c.authorities ?? []).filter((a) => a.type === "own").map((a) => ({ value: a.name })), { kind: "authorities", with: { type: "own" } });
 
 const limitFields = (at: Partial<Field>): Field[] => [

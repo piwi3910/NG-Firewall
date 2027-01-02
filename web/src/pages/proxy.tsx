@@ -5,7 +5,7 @@ import type { Field } from "../form";
 import { LogLink } from "../logs";
 import { live as onFirewall } from "../scope";
 import { Cell, Notice, PageHead, Panel, Table, when } from "../ui";
-import { names, tagOptions } from "./collections";
+import { addressObjects, names, tagOptions } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/proxy";
 
@@ -18,7 +18,7 @@ const short: Record<string, string> = { http: "HTTP and HTTPS", socks: "SOCKS", 
 
 const settings: Field[] = [
   { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: texts.from },
-  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), help: texts.sources },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: addressObjects, help: texts.sources },
   { key: "protocols", label: "Protocols", type: "list", only: true, options: () => protocols, help: texts.protocols },
   { key: "signIn", label: "Require authentication", type: "check", help: texts.signIn },
   { key: "announce", label: "Auto-configuration (WPAD and PAC)", type: "check", help: texts.announce },

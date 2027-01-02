@@ -5,7 +5,7 @@ import { Catalogue, toggleFeed, useFeeds } from "../feeds";
 import type { Field } from "../form";
 import { scope, live as onFirewall } from "../scope";
 import { Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { names } from "./collections";
+import { addressObjects, names } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/threats";
 
@@ -18,8 +18,8 @@ const settings: Field[] = [
     options: names("zones"),
     help: texts.zones,
   },
-  { key: "lists", label: "Custom blocklists (address objects)", type: "list", only: true, options: names("addresses"), help: texts.lists },
-  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: names("addresses"), help: texts.exceptions },
+  { key: "lists", label: "Custom blocklists (address objects)", type: "list", only: true, options: addressObjects, help: texts.lists },
+  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: addressObjects, help: texts.exceptions },
   {
     key: "earlyDrop",
     label: "Hardware offload (XDP)",

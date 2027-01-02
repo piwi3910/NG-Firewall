@@ -287,6 +287,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   browser, which looks different on each system. `Suggest` is for text with suggestions.
 - `ports()` in `objects.ts`: options that are interfaces. Their menus show the zone and whether it is connected. Give
   an option that uses an interface, such as an SD-WAN line, its `port` and `zone`.
+- `addressObjects` in `collections.tsx`: options for every setting that names an address object. They have the subnets and addresses of
+  IPAM too (`ipam.ts`) and can add one. `fixedObjects` in `objects.ts` is for typed addresses that a name can stand for.
 - `known.ts`: the ready-made address objects of `internal/model/addresses.txt`. Look up an object by name with
   `addressNamed`, which also finds those.
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or

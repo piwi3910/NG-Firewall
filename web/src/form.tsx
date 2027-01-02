@@ -8,7 +8,7 @@ import { AddressInput, InUse } from "./address";
 import { type Make, Makers, Making, nouns, type Option, type Options } from "./making";
 import { type About, Help, onF1, plain } from "./help";
 import { offers, useNetworks, type Wants } from "./networks";
-import { Picker, PortState, Suggest } from "./picker";
+import { Picker, PortState, Select, Suggest } from "./picker";
 import { propose } from "./propose";
 import { scope } from "./scope";
 import { weakness } from "./weak";
@@ -96,7 +96,7 @@ export const choices = (...values: string[]) => () => values.map((value) => ({ v
 const additions = (makes: Make[], onMake: (m: Make) => void) => makes.map((m) => ({ label: `New ${nouns[m.kind]}…`, onPick: () => onMake(m) }));
 
 /** The dialog of another page on top of this one, to add what a menu lacks. */
-function NewEntry({ make, onDone }: { make: Make; onDone: (name?: string) => void }) {
+export function NewEntry({ make, onDone }: { make: Make; onDone: (name?: string) => void }) {
   const page = useContext(Makers)(make.kind);
   return createPortal(
     // Events pass from here to the form around it, which must not take them for its own.
@@ -388,7 +388,18 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
           </label>
           {mark}
         </span>
-        {beside.map((m) => (
+        {beside.length > 1 && (
+          <Select
+            value=""
+            label={`New entry for: ${field.label}`}
+            title="New"
+            className="flex shrink-0 items-center gap-1 text-xs text-link hover:underline"
+            trigger={<><Plus size={13} aria-hidden /> New</>}
+            options={beside.map((m) => ({ value: m.kind, label: `New ${nouns[m.kind]}…` }))}
+            onChange={(kind) => setMaking(beside.find((m) => m.kind === kind)!)}
+          />
+        )}
+        {beside.length === 1 && beside.map((m) => (
           <button key={m.kind} type="button" title={`New ${nouns[m.kind]}`} aria-label={`New ${nouns[m.kind]} for: ${field.label}`} className="flex shrink-0 items-center gap-1 text-xs text-link hover:underline" onClick={() => setMaking(m)}>
             <Plus size={13} aria-hidden /> New
           </button>
@@ -398,7 +409,7 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
         {input}
         {making && (
           <NewEntry
-            make={{ ...making, with: field.with ? { ...making.with, ...field.with(item) } : making.with }}
+            make={{ ...making, with: making.kind === "allocations" ? (net?.from && networks[0]?.subnet ? { subnet: networks[0].subnet } : undefined) : field.with ? { ...making.with, ...field.with(item) } : making.with }}
             onDone={(name) => {
               setMaking(null);
               if (name) onChange(field.type === "list" ? [...((value as string[]) ?? []).filter((v) => v !== name), name] : name);
@@ -547,7 +558,9 @@ export function Editor({ title, action = "Save to draft", fields, initial, store
   /** Without what the chosen type does not use. */
   const keep = (item: Item): Item => Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && (shown.some((f) => f.key === k) || !fields.some((f) => f.key === k))));
   const keyed = keyField ? fields.find((f) => f.key === keyField) : undefined;
-  const naming = useNaming({ of: keyed && !initial[keyed.key] ? of : undefined, key: keyField, config, taken, options: keyed?.options });
+  // The destination of a route is an address and not a name, so nothing can be suggested for it.
+  const addressed = keyed?.options?.makes?.some((m) => m.kind === "addresses");
+  const naming = useNaming({ of: keyed && !addressed && !initial[keyed.key] ? of : undefined, key: keyField, config, taken, options: keyed?.options });
   const save = async () => {
     // A list takes the typed value when it loses the focus.
     (document.activeElement as HTMLElement | null)?.blur();

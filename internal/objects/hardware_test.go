@@ -86,4 +86,8 @@ func TestOrigin(t *testing.T) {
 	if a, b := m.Status("pods")[0], m.Status("bad")[0]; a.Origin != "Filled by k8s through the API" || b.Origin != "Filled by the policy scan" {
 		t.Error(a.Origin, b.Origin)
 	}
+	m.Define(model.Effective(model.Config{Subnets: &[]api.Subnet{{Name: "lan", Prefix: "10.1.0.0/24"}}, Allocations: &[]api.Allocation{{Name: "nas", Subnet: "lan", Address: "10.1.0.10"}}}))
+	if a, b := m.Status("lan")[0], m.Status("nas")[0]; a.Origin != "IPAM, as a subnet" || b.Origin != "IPAM, in the subnet lan" {
+		t.Error(a.Origin, b.Origin)
+	}
 }

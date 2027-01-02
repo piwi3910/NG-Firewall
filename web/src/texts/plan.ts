@@ -3,6 +3,7 @@ import type { Topic } from "../help";
 /** Help behind the question marks of pages/plan.tsx. */
 export const texts = {
   ipam: { doc: "address-plan", text: "IP address management: the plan of all subnets, static addresses and DHCP ranges, for all managed firewalls. Interfaces, DHCP, policies, NAT and routes can refer to entries by name." },
+  importObjects: { doc: "address-plan#from-address-objects", text: "Static address objects with a single address, range or prefix that fits in IPAM. Import moves the object to IPAM under the same name, so every policy and setting that refers to it stays as it is. A prefix becomes a subnet, an address a host and a range a reserved range. Hosts also get a DNS record under that name. Objects with several values, and those that overlap an entry of IPAM, stay address objects." },
   subnets: { doc: "address-plan", text: "IPv4 and IPv6 prefixes of your network. They can be nested: a site as a /16, with a /24 for each VLAN in it." },
   prefix: { doc: "address-plan", text: "Prefix in CIDR notation, such as `10.1.0.0/16` or `fd00:1::/48`. Within one VRF it may contain other subnets or lie within one, but not overlap in part." },
   gateway: { doc: "address-plan", text: "Address of the firewall in this subnet, which clients use as their default gateway. Empty reserves the first usable address." },
