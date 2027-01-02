@@ -328,9 +328,9 @@ The firewall can hold the line just below its real speed. That keeps delays shor
 
 === "Web interface"
 
-    **Traffic and logs › Speedtest**, part **Bufferbloat control (SQM)**: **Add connection**, choose the internet connection and enter both speeds.
+    **Policies and objects › Traffic shaping**, part **Bufferbloat control (SQM)**: **Add SQM interface**, choose the internet connection and enter both rates.
 
-    ![The speed of the internet connection](images/gui/home-network/internet-lines+dsl.png)
+    ![The rates of the internet connection](images/gui/home-network/shaping+dsl.png)
 
 === "Command line"
 
@@ -339,7 +339,8 @@ The firewall can hold the line just below its real speed. That keeps delays shor
     ```
 
 Use 90 to 95 percent of what a speed test shows. Shaped traffic does not take the fast path, so a
-line of 1 Gbit/s needs a processor that can keep up. Test the speed again afterwards. To limit
+line of 1 Gbit/s needs a processor that can keep up. Test the speed again afterwards. How it works is in
+[Bufferbloat control (SQM)](bandwidth.md#bufferbloat-control-sqm). To limit
 downloads or let calls go first, see [Bandwidth and priority](bandwidth.md).
 
 ## A name for your address
@@ -481,7 +482,7 @@ In the web interface these are in the same form, rarely used ones under **More s
 | `lease-minutes` | DHCP: how long a device keeps its address |
 | `bond-mode` | Interface of the type `bond`: `lacp` uses all ports and needs a switch with LACP (802.3ad). `active-backup` uses one port and works with any switch |
 | `prefix-id` | Interface with `prefix-from`: which /64 of the delegated prefix it gets. Empty picks the VLAN ID, or a free one |
-| `overhead` | Traffic shaping: bytes that the line adds to each packet. The default of 44 is safe for all common lines |
+| `overhead` | Under `shaping`: bytes that the line adds to each packet. The default of 44 is safe for all common lines |
 | `hostname` | Under `system`: the name of this firewall |
 
 ## What to turn on next

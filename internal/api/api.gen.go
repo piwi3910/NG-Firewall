@@ -9429,7 +9429,7 @@ type Config struct {
 	// Services Named protocols and ports, besides those that every firewall knows. An own service takes the place of a known one with the same name
 	Services []Service `json:"services"`
 
-	// Shaping Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full
+	// Shaping Bufferbloat control (SQM) per WAN interface. Shapes it with CAKE slightly below the speed of the line, so that latency stays low while the line is full. Limits for some of the traffic are bandwidths, which policies use
 	Shaping *[]Shaping `json:"shaping,omitempty"`
 
 	// SignIn How users sign in
@@ -16232,16 +16232,16 @@ type Shaping struct {
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
 
-	// DownloadMbit Speed to receive with, in Mbit/s. Use 90 to 95 percent of what the line reaches
+	// DownloadMbit Shaped receive rate in Mbit/s. Use 90 to 95 percent of what test speed measures without it
 	DownloadMbit int `json:"downloadMbit"`
 
-	// Interface Interface of the internet connection
+	// Interface WAN interface to shape. With PPPoE, the PPPoE interface and not its port
 	Interface string `json:"interface"`
 
 	// Overhead Bytes the line adds to each packet. The default of 44 is safe for all common lines
 	Overhead *int `json:"overhead,omitempty"`
 
-	// UploadMbit Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches
+	// UploadMbit Shaped send rate in Mbit/s. Use 90 to 95 percent of what test speed measures without it
 	UploadMbit int `json:"uploadMbit"`
 
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
@@ -16443,7 +16443,7 @@ type SpeedTest struct {
 	Scheduled bool   `json:"scheduled"`
 	Server    string `json:"server"`
 
-	// Shaped Traffic shaping was on, so the result is not higher than its limits
+	// Shaped Bufferbloat control (SQM) was on, so the result is not higher than its rates
 	Shaped bool      `json:"shaped"`
 	Time   time.Time `json:"time"`
 

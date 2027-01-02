@@ -3,7 +3,7 @@ import { Fragment, type PointerEvent, type ReactNode, useContext, useEffect, use
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { client, type Config, drop, samePath, take, useDraft, textOf, useEdit, useReferences, useRename, useReplace, useRights } from "./api";
+import { client, type Config, type Problem, drop, samePath, take, useDraft, textOf, useEdit, useReferences, useRename, useReplace, useRights } from "./api";
 import { Replaced, useGlobal } from "./central";
 import { Changes } from "./commit";
 import { Editor, type Field, type Item } from "./form";
@@ -67,12 +67,14 @@ export type CollectionProps = {
   convert?: { in: (item: Item, config: Config) => Item; out: (item: Item) => Item };
   /** Changes in other places that saving an entry makes, by what its form said. */
   also?: (config: Config, item: Item) => void;
+  /** Where a problem shows here, if it is about a setting that also saves in another place. */
+  problem?: (p: Problem) => Problem;
 };
 
 const asIs = { in: (i: Item) => i, out: (i: Item) => i };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, ready, columns: all, fields, fresh, empty, part, children, minor, note, known, prefill, onPrefilled, adder, convert = asIs, also }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, ready, columns: all, fields, fresh, empty, part, children, minor, note, known, prefill, onPrefilled, adder, convert = asIs, also, problem }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -111,7 +113,8 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   }, [gone]);
   if (making && making.kind !== name) return children;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
-  const { config, problems, changes } = draft.data;
+  const { config, changes } = draft.data;
+  const problems = problem ? draft.data.problems.map(problem) : draft.data.problems;
   const items = listOf(config, name);
   const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(listOf(c, name, true)));
   const insert = (item: Item) =>
