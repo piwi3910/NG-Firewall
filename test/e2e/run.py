@@ -6242,7 +6242,15 @@ def run_networkd():
                   f"chown -R systemd-network /run/systemd/netif; mount --bind {tmp}/root/etc/systemd/network /etc/systemd/network; mkdir -p /run/udev && mount -t tmpfs tmpfs /run/udev && mkdir /run/udev/data && for i in $(seq 300); do echo I:1 >/run/udev/data/n$i; done; SYSTEMD_LOG_LEVEL=debug exec /lib/systemd/systemd-networkd"], "fw", "networkd")
 
 
-pppd = None
+pppd = pppoe_server = None
+
+
+def provider():
+    """Starts the PPPoE server, or starts it again. It reads the MTU of its port only then."""
+    global pppoe_server
+    if pppoe_server:
+        pppoe_server.terminate(); pppoe_server.wait()
+    pppoe_server = spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
 
 
 def dial(change):
@@ -6256,7 +6264,7 @@ def dial(change):
         shutil.copy(os.path.dirname(os.path.abspath(__file__)) + "/../../packaging/files/ppp-ipv6-up", "/etc/ppp/ipv6-up.d/kvguard")
         open("/etc/ppp/chap-secrets", "a").write('"me@isp" * "p\\"a ss" *\n')
         open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n+ipv6\n")
-        spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
+        provider()
         def add(c):
             c["interfaces"] += [{"name": "isp0", "type": "ethernet", "mode": "none"},
                                 {"name": "dsl", "type": "pppoe", "parent": "isp0", "mode": "none", "username": "me@isp", "password": 'p"a ss'}]
@@ -6293,6 +6301,7 @@ def t_pppoe_full():
         # networkd does this on a real firewall.
         sh("ip link set isp0 mtu 1508", "fw"); sh("ip link set dsl mtu 1508", "wan")
         open(f"{tmp}/pppoe-options", "a").write("mtu 1500\nmru 1500\n")
+        provider()
         dial(None)
         assert mtu() == 1500, mtu()
         assert sh("ping -c1 -W2 -M do -s 1472 100.64.0.1", "fw", check=False).returncode == 0, "a full packet"
