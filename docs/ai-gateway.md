@@ -260,12 +260,12 @@ with those of each class. This happens on the firewall. Nothing is sent anywhere
 
 ## Give AI programs tools
 
-Tool servers (MCP) let AI programs look things up or do something, such as read tickets or switch a light. Programs reach all of
+MCP servers (MCP) let AI programs look things up or do something, such as read tickets or switch a light. Programs reach all of
 them at one address of the firewall. Your keys stay there, and profiles say who may use which server.
 
 === "Web interface"
 
-    1. **Protection › AI gateway › Tool servers**: press **Add tool server**, and enter its address and key.
+    1. **Protection › AI gateway › MCP servers**: press **Add tool server**, and enter its address and key.
     2. **Protection › AI gateway › Access profiles**: choose it under **MCP servers** in a profile. Nobody may use it before that.
     3. Commit. **Client configuration** shows what to enter in them.
 

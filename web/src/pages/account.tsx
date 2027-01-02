@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
+import { Link } from "react-router";
 import { renderSVG } from "uqr";
 import { type Config, home, take, useAction, useSession } from "../api";
 import { type Field, Input, type Item } from "../form";
@@ -145,7 +146,7 @@ function Tokens({ user }: { user: string }) {
     { key: "days", label: "Lifetime (days)", help: texts.days, type: "number", placeholder: "Until you delete it" },
   ];
   return (
-    <Panel title="API tokens">
+    <Panel title="API tokens" actions={<Link to="/api-docs" className="text-sm text-link">API documentation</Link>}>
       <Table head={["Name", "Role", "Expires", "Last used", ""]} empty="None. A token lets a program use the API as you.">
         {(me.data?.tokens ?? []).map((t) => (
           <tr key={t.name}>

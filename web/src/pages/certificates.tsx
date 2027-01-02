@@ -455,7 +455,7 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
           {input(asks ? domainsField : { ...domainsField, label: "Subject alternative names (SAN)", placeholder: "nas.home.arpa or 192.168.1.5", help: texts.whatPeopleTypeToGet })}
           {asks && known(config, "acme").length > 0 && input({ key: "authority", label: "Certificate authority (CA)", help: texts.authority, type: "choice", none: authorityOf(config), options: (c) => known(c, "acme").map((a) => ({ value: a.name })) })}
           {item.source === "own-authority" && known(config, "own").length > 0 && input({ key: "by", label: "Issuer", help: texts.by, type: "choice", options: (c) => [...known(c, "own").map((a) => ({ value: a.name })), { value: newOwn, label: "New CA" }] }, { by: known(config, "own")[0]!.name, ...item })}
-          {item.source === "own-authority" && known(config, "own").length === 0 && <p className="text-sm text-soft">The firewall makes its authority now. Under More authorities you then find the file for your devices.</p>}
+          {item.source === "own-authority" && known(config, "own").length === 0 && <p className="text-sm text-soft">A CA is created with this certificate. Download it under Certificate authorities and install it on your clients.</p>}
           {!asks && nameInput}
           {!asks && more}
         </div>

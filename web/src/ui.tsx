@@ -187,7 +187,7 @@ export function Table({ head, children, empty, filtered, sorts }: { head: ReactN
     <>
       {find && (
         <div className="flex items-center gap-3 border-b border-line px-4 py-2">
-          <input aria-label="Search this list" type="search" className="field max-w-sm py-1.5!" placeholder="Search this list" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input aria-label="Search this list" type="search" className="field max-w-sm" placeholder="Search this list" value={search} onChange={(e) => setSearch(e.target.value)} />
           <span role="status" className="text-xs text-soft tabular-nums">
             {words ? `${left} of ${children.length}` : children.length}
           </span>

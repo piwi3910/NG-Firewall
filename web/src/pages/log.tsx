@@ -476,7 +476,7 @@ export function Log() {
 function Moment({ label, value, onChange }: { label: string; value: string; onChange: (iso: string) => void }) {
   const d = new Date(value);
   const local = Number.isNaN(d.getTime()) ? "" : new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
-  return <input aria-label={label} type="datetime-local" step={1} className="field w-auto! py-1!" value={local} onChange={(e) => onChange(e.target.value && new Date(e.target.value).toISOString())} />;
+  return <input aria-label={label} type="datetime-local" step={1} className="field w-auto! compact" value={local} onChange={(e) => onChange(e.target.value && new Date(e.target.value).toISOString())} />;
 }
 
 /** Everything about one event. Each value can become a filter. */

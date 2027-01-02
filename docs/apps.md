@@ -7,7 +7,7 @@ A policy can name apps, on any port, and whole categories of them:
 === "Web interface"
 
     1. **Policies and objects › Policies**: choose **Application control** in a policy. Whole categories are in the list too.
-    2. **Policies and objects › Apps**: **Add app** for something of your own. The page also shows all known apps, by category and with a search.
+    2. **Policies and objects › Application control**: **Add app** for something of your own. The page also shows all known apps, by category and with a search.
 
     ![A policy against streaming](images/gui/apps/policies+no-streaming.png)
 

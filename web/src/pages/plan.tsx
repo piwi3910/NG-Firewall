@@ -215,7 +215,7 @@ function Unplanned() {
         ))}
       </Table>
       <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3">
-        <p className="text-xs text-soft">Adding one leaves its interface as it is.</p>
+        <span />
         {operate && left.length > 1 && (
           <Button disabled={edit.isPending} onClick={() => add(left)}>
             Add all

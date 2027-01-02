@@ -1,13 +1,12 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Check, FilterX, Pause, Play } from "lucide-react";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { client, type Config, take, useDraft, useEdit, useRights } from "../api";
 import { Part, type Range, ranges, storedRange, storeRange, Tile } from "../card";
 import { colors, Legend, Ranking, Spark, TimeChart } from "../charts";
 import { Select } from "../picker";
 import type { components } from "../schema";
-import { scope } from "../scope";
 import { Button, Cell, Choice, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { categories, categoryName, FilterNotice, FilterState, useFilter } from "./dnsfilter";
 
@@ -103,9 +102,9 @@ function Questions({ on }: { on: boolean }) {
   return (
     <Panel title="Queries">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-        <input aria-label="Domain contains" type="search" className="field max-w-60 py-1.5!" placeholder="Part of a name" value={get("name")} onChange={(e) => set("name", e.target.value.trim())} />
-        <input aria-label="Client address" type="search" className="field max-w-52 py-1.5! font-mono" placeholder="Address of a device" value={get("device")} onChange={(e) => set("device", e.target.value.trim())} />
-        <Select label="Category" className="w-auto! max-w-52 py-1.5!" value={get("category")} onChange={(v) => set("category", v)} options={[{ value: "", label: "Any category" }, ...Object.entries(categories).map(([k, c]) => ({ value: k, label: c.label }))]} />
+        <input aria-label="Domain contains" type="search" className="field max-w-60" placeholder="Domain contains" value={get("name")} onChange={(e) => set("name", e.target.value.trim())} />
+        <input aria-label="Client address" type="search" className="field max-w-52 font-mono" placeholder="Client address" value={get("device")} onChange={(e) => set("device", e.target.value.trim())} />
+        <Select label="Category" className="w-auto! max-w-52" value={get("category")} onChange={(v) => set("category", v)} options={[{ value: "", label: "Any category" }, ...Object.entries(categories).map(([k, c]) => ({ value: k, label: c.label }))]} />
         <Choice label="Result" value={get("result")} options={[{ value: "", label: "All" }, ...results.map((r) => ({ value: r.value as string, label: r.label }))]} onChange={(v) => set("result", v)} />
         <span className="ml-auto flex gap-1">
           {filtered && (
@@ -140,7 +139,7 @@ function Questions({ on }: { on: boolean }) {
             </Cell>
             <Cell className="w-0 py-1">
               {operate && q.result === "blocked" && (
-                <Button look="quiet" className="py-1.5! whitespace-nowrap" disabled={verdict.busy || verdict.allowed(q.name)} onClick={() => verdict.allow(q.name)}>
+                <Button look="quiet" className=" whitespace-nowrap" disabled={verdict.busy || verdict.allowed(q.name)} onClick={() => verdict.allow(q.name)}>
                   <Check size={15} /> {verdict.allowed(q.name) ? "Allowlisted in the draft" : "Add to allowlist"}
                 </Button>
               )}
@@ -184,7 +183,7 @@ export function DnsActivity() {
   ];
   return (
     <>
-      <PageHead title="DNS activity">
+      <PageHead title="DNS activity" about={{ doc: "dns-filtering#see-what-devices-ask-for", text: "Queries that the DNS filter answered: by client, domain, category and result. The last 50,000 are kept in memory and not on disk, so a restart clears them.\n\nTo block a domain for a zone or a user, use a web filter in a policy." }}>
         <FilterState />
         <Choice
           label="Time"
@@ -236,15 +235,6 @@ export function DnsActivity() {
       <div id="questions" className="mt-3 scroll-mt-16">
         <Questions on={on} />
       </div>
-      <p className="mt-3 text-sm text-soft">
-        The last 50,000 questions are kept in memory, not on a drive.
-        {scope.kind === "own" && (
-          <>
-            {" "}
-            To block a name for a zone or a person, use a <Link to="/web-filters">web filter</Link>.
-          </>
-        )}
-      </p>
     </>
   );
 }
