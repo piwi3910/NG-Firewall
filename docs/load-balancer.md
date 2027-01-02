@@ -41,7 +41,8 @@ object. An object stands for all its addresses, and `instances` lets a host name
 | `path` | URI hash | The same server for the same path, such as for caches |
 | `parameter`, `header` | URL parameter hash, Header hash | The same server for the same value. `balance-by` has the name |
 
-With `max-connections`, visitors wait in a queue while all servers are full.
+With `max-connections`, visitors wait in a queue while all servers are full. Of several `backup` servers only the first one works, unless
+`all-backups` is set.
 
 ## Session persistence
 
@@ -64,6 +65,8 @@ With `max-connections`, visitors wait in a queue while all servers are full.
 | `header` | A header of the request |
 | `source` | The address, also for TCP |
 
+`sticky` is the older setting for `persistence cookie`, and still works.
+
 What the firewall remembers survives a commit, and not a restart or a failover in a cluster. A cookie of the firewall survives those too.
 
 ## Health checks
@@ -75,6 +78,9 @@ What the firewall remembers survives a commit, and not a restart or a failover i
 === "Command line"
 
     ```
+    fw# set server-pool app server app1 address 192.168.1.20 port 8080
+    fw# set server-pool app health-type http health-path /ready health-method HEAD health-host app.example.com
+    fw# set server-pool app health-port 8081 health-timeout 2
     fw# set server-pool db server db1 address 192.168.1.40 port 5432
     fw# set server-pool db server db2 address 192.168.1.41 port 5432 backup
     fw# set server-pool db health-type postgresql health-user haproxy health-fall 2 close-when-down
@@ -85,7 +91,9 @@ What the firewall remembers survives a commit, and not a restart or a failover i
 | Setting | What it does |
 | --- | --- |
 | `health-type` | `tcp`, `http`, `tls`, `smtp`, `mysql`, `postgresql`, `redis`, `ldap` or `none` |
+| `health-method`, `health-host` | The method and the Host header of an `http` check |
 | `health-status`, `health-text` | What an `http` check must answer |
+| `health-port`, `health-timeout` | Another port for the checks, and the seconds a server has to answer |
 | `health-fall`, `health-rise` | Checks in a row until a server is down, and up again |
 | `passive-checks` | Errors with real traffic take a server out too |
 | `agent-port` | Asks a HAProxy agent on the server how busy it is |
@@ -125,6 +133,7 @@ every connection.
     ```
     fw# set server-pool web server w1 address 192.168.1.60 port 80
     fw# set server-pool web connect-timeout 3 response-timeout 120 queue-timeout 30
+    fw# set server-pool web idle-timeout 7200
     fw# set server-pool web retries 2 retry-requests
     fw# set server-pool web error-page "<h1>Back soon</h1>"
     ```
@@ -169,6 +178,7 @@ Totals begin again when a commit changes the load balancer.
 
 **Drain** (`drain`) lets visitors finish and sends no new ones. Visitors with `persistence cookie` stay. **Maint**, for maintenance (`off`), sends nothing any more. This works at once
 and for all policies that use the load balancer. It is a version of its own in the history, and other changes in your draft wait.
+In the configuration, `set server-pool shop server web2 draining` does the same as **Drain**, with the next commit.
 
 ## Cards and reports
 
