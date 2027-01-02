@@ -41,6 +41,17 @@ The policy can narrow who may come in, such as with `source` or `during`, and lo
 `web-firewall`. Several policies can share port 443 when they have different host names or paths. To offer a
 website inside as well, add a policy from that zone with the same load balancer.
 
+Load balancers, reverse proxies, the [SSL VPN portal](ssl-vpn.md), certificate challenges and the web interface can all
+use ports 80 and 443 of one address:
+
+- Each zone has listeners of its own. Websites, the portal and TLS passthrough share port 443 by host name.
+  A load balancer in mode `tcp` or `tls` needs a port and address to itself. A commit refuses what does not fit together.
+- The web interface and its API answer only in zones with the access `https`. There, the address of the
+  interface keeps showing them, and websites answer on the other addresses of the firewall. So leave that access off for the internet,
+  and use a [VPN](vpn.md) to manage the firewall from outside. A commit refuses a website for a zone of
+  the internet that has it, unless the website has an address of its own.
+- A commit also refuses a port forward that would take port 443 away from the web interface.
+
 | `mode` | What it does |
 | --- | --- |
 | `https`, `http` | Looks at each request. Host names, paths, cookies and the web application firewall |
