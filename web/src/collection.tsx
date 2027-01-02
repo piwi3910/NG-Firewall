@@ -14,6 +14,7 @@ import { type Kind, Makers, Making, nouns, type Place, Places } from "./making";
 import { Select } from "./picker";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 import { live } from "./scope";
+import { profilesOf } from "./storage";
 import { offRow, setOff, Turn } from "./turn";
 
 type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config] | "webFirewall.profiles" | "securityCheck.accepted" | "aiGateway.providers" | "aiGateway.models" | "aiGateway.profiles" | "aiGateway.rules" | "aiGateway.promptClasses" | "aiGateway.toolServers" | "dnsFilter.lists" | "dnsFilter.groups" | "dnsFilter.rewrites" | "dnsFilter.upstreams" | "dnsFilter.forwardZones" | "watchdog.rules" | "workloadBackup.destinations" | "workloadBackup.schedules";
@@ -613,11 +614,13 @@ function UseList({ paths, open, setOpen }: { paths: string[][]; open: string[] |
 
 /** What goes with a container or virtual machine, and what still names its address afterwards. */
 export function Along({ name, installed, erase, onErase }: { name: string; /** It is an installed app or an imported project. */ installed?: boolean; /** Whether its data goes too. */ erase: boolean; onErase: (erase: boolean) => void }) {
-  const revision = useDraft().data?.revision;
+  const draft = useDraft().data;
+  const revision = draft?.revision;
   const { data, error } = useQuery({ queryKey: ["removal", name, installed, revision], queryFn: () => take(client.GET("/containers/{name}/removal", { params: { path: { name }, query: { installed } } })) });
   const [open, setOpen] = useState<string[] | null>(null);
   if (error) return <Notice tone="bad">{error.message}</Notice>;
   if (!data) return <p className="text-soft">Looking for what belongs to it…</p>;
+  const profiles = draft ? profilesOf(draft.config, name) : [];
   return (
     <div className="space-y-4 text-sm">
       {data.changes.length > 0 ? (
@@ -637,6 +640,7 @@ export function Along({ name, installed, erase, onErase }: { name: string; /** I
         </div>
       )}
       <KeepOrErase data={data.data} backups={data.backups} erase={erase} onChange={onErase} />
+      {profiles.length > 0 && <Notice tone="info">Its data on {profiles.join(", ")} stays there. Delete it under Storage profiles once this is committed.</Notice>}
       <p className="text-soft">It stops with the next commit.</p>
     </div>
   );

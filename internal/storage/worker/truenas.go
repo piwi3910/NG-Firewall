@@ -160,7 +160,7 @@ func (c *csiDriver) start() error {
 			return err
 		}
 		c.parts = append(c.parts, cmd)
-		until := time.Now().Add(30 * time.Second)
+		until := time.Now().Add(time.Minute)
 		for {
 			if x, err := net.Dial("unix", socket); err == nil {
 				_ = x.Close()

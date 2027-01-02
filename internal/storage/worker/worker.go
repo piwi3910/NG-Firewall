@@ -301,7 +301,6 @@ type worker struct {
 
 	// Only loop uses these.
 	settled bool // all disks are as the settings say
-	size    map[string]int
 }
 
 func (w *worker) latest() storage.Profile {

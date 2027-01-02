@@ -30,7 +30,9 @@ func TestStorageProfiles(t *testing.T) {
 			p.Username, p.Password = Ptr("a"), Ptr("short")
 		}},
 		{"a deeper dataset", "directly below the pool", true1, func(p *api.StorageProfile, _ *api.ContainerDisk, _ *Config) { p.Dataset = Ptr("a/b") }},
-		{"a LUN in a cluster", "Only one member", lun, func(_ *api.StorageProfile, _ *api.ContainerDisk, c *Config) { c.Cluster = &api.Cluster{Members: &[]api.ClusterMember{{Name: "one"}, {Name: "two"}}} }},
+		{"a LUN in a cluster", "Only one member", lun, func(_ *api.StorageProfile, _ *api.ContainerDisk, c *Config) {
+			c.Cluster = &api.Cluster{Members: &[]api.ClusterMember{{Name: "one"}, {Name: "two"}}}
+		}},
 		{"twice the same place", "", nfs, func(_ *api.StorageProfile, d *api.ContainerDisk, c *Config) {
 			(*c.Containers)[0].Volumes = &[]string{"/downloads"}
 		}},

@@ -19,6 +19,13 @@ const sharesFiles = (p: StorageProfile) => ["nfs", "smb"].includes(p.type === "t
 /** The storage profiles, for the menu of a disk. */
 export const storageProfiles = making((c: Config) => (c.storageProfiles ?? []).map((p) => ({ value: p.name, note: kindOf(p) + (p.disabled ? ", off" : "") })), "storageProfiles");
 
+/** The profiles that have disks of a container or virtual machine, with its companions. */
+export function profilesOf(c: Config, name: string) {
+  const containers = (c.containers ?? []).filter((x) => x.name === name).flatMap((x) => [x, ...(x.companions ?? [])]);
+  const disks = [...containers, ...(c.virtualMachines ?? []).filter((x) => x.name === name)].flatMap((x): { profile?: string }[] => x.disks ?? []);
+  return [...new Set(disks.flatMap((d) => d.profile ?? []))];
+}
+
 export const profileField: Field = { key: "profile", label: "Storage profile", type: "choice", none: "Local (this firewall)", options: storageProfiles, help: texts.profile };
 
 /** What choosing one of these profiles means for a container. */
