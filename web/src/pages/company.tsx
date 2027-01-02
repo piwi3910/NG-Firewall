@@ -13,7 +13,7 @@ import { live } from "../scope";
 import { setOff, Turn } from "../turn";
 import { Cell, IconButton, Notice, Panel, Switch, Table, Tag, when } from "../ui";
 import { texts } from "../texts/company";
-import { addressObjects, descriptionField, nameColumn, nameField, names } from "./collections";
+import { addressObjects, descriptionField, nameColumn, nameField } from "./collections";
 
 type Restriction = NonNullable<Config["tenantRestrictions"]>[number];
 type Service = NonNullable<Restriction["services"]>[number];
