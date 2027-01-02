@@ -160,6 +160,9 @@ func (d *Disks) Ready(x api.VirtualMachine) (ready bool, note string, err error)
 	}
 	steps := []step{{model.MainDisk, model.DiskGb(x), model.Str(x.Image), model.Str(x.ImageSha256)}}
 	for _, e := range model.List(x.Disks) {
+		if model.Str(e.Profile) != "" {
+			continue // kvguard-storage makes those
+		}
 		steps = append(steps, step{name: e.Name, gb: e.SizeGb})
 	}
 	if model.Str(x.Installer) != "" {

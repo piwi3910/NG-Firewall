@@ -11,6 +11,10 @@ fi
 for unit in networking NetworkManager systemd-resolved nftables dnsmasq unbound tayga igmpproxy strongswan haproxy snmpd conntrackd frr ModemManager freeradius openvpn nut-server nut-monitor nut-driver-enumerator smartmontools timemaster; do
 	systemctl disable "$unit.service" 2>/dev/null || true
 done
+# What connects to storage systems is started when a storage profile needs it.
+for unit in open-iscsi.service iscsid.service iscsid.socket nfs-client.target nfs-blkmap.service rpcbind.service rpcbind.socket nvmf-autoconnect.service; do
+	systemctl disable "$unit" 2>/dev/null || true
+done
 systemctl disable nut-driver-enumerator.path nut.target 2>/dev/null || true
 systemctl enable usr.mount boot.mount systemd-networkd.service kvguard-boot.service kvguard-trial.service kvguard-rules.service kvguardd.service
 # SSDs stay fast when they learn what is free.

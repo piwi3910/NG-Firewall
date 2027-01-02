@@ -38,8 +38,17 @@ type App struct {
 	Parts     []Part
 	// System is instead of Parts for an app that is a virtual machine.
 	System *System
+	// Storage are the volumes with large files, which can be on a NAS.
+	Storage []Storage
 	// Versions has the newest first. Parts and System have its images.
 	Versions []Version
+}
+
+// Storage is a volume with large files.
+type Storage struct {
+	Folder, Title string
+	// Part is the container that has it, if that is not the main one.
+	Part string
 }
 
 // Terms are what the makers of an app ask people to agree to.
@@ -157,7 +166,7 @@ func filled(s string) *string {
 // Info describes the app and says whether this machine can run it.
 func (a App) Info(m Machine) api.ContainerApp {
 	out := api.ContainerApp{Name: a.Name, Title: a.Title, Category: a.Category, About: a.About, Website: a.Website, License: a.License, Source: a.Source,
-		After: a.After, Version: a.Version(), MemoryMb: a.memory(), Ports: a.Ports, Terms: []api.AppTerms{}, Settings: []api.AppSetting{},
+		After: a.After, Version: a.Version(), MemoryMb: a.memory(), Ports: a.Ports, Terms: []api.AppTerms{}, Settings: []api.AppSetting{}, Volumes: a.volumes(),
 		Machine: a.System != nil, HasWeb: a.Web != "", Versions: []api.AppVersion{}}
 	for _, v := range a.Versions {
 		out.Versions = append(out.Versions, api.AppVersion{Version: v.Version, Notes: filled(v.Notes), Added: filled(v.Added), Tested: filled(v.Tested)})
@@ -174,6 +183,63 @@ func (a App) Info(m Machine) api.ContainerApp {
 		out.Warning = model.Ptr(fmt.Sprintf("It may use up to %.1f GB of the %.1f GB of memory in this firewall", float64(need)/1e9, float64(m.Memory)/1e9))
 	}
 	return out
+}
+
+// volumes lists what the app keeps, with the large ones first.
+func (a App) volumes() []api.AppVolume {
+	out := []api.AppVolume{}
+	for _, s := range a.Storage {
+		out = append(out, api.AppVolume{Path: s.Folder, Part: filled(s.Part), Title: filled(s.Title), Bulk: true})
+	}
+	for _, p := range a.Parts {
+		for _, v := range p.Volumes {
+			if !slices.ContainsFunc(a.Storage, func(s Storage) bool { return s.Part == p.Name && s.Folder == v }) {
+				out = append(out, api.AppVolume{Path: v, Part: filled(p.Name)})
+			}
+		}
+	}
+	return out
+}
+
+// onProfiles returns the volumes of a part that stay on the firewall, and the disks on
+// storage profiles that r asks for instead of the others.
+func onProfiles(p Part, r api.InstallRequest) (volumes []string, disks *[]api.ContainerDisk) {
+	var on []api.ContainerDisk
+	for _, v := range p.Volumes {
+		i := slices.IndexFunc(model.List(r.Disks), func(d api.InstallDisk) bool {
+			return d.Path == v && model.Str(d.Part) == p.Name
+		})
+		if i < 0 {
+			volumes = append(volumes, v)
+			continue
+		}
+		d := (*r.Disks)[i]
+		on = append(on, api.ContainerDisk{Path: v, Profile: d.Profile, Folder: d.Folder, SizeGb: d.SizeGb})
+	}
+	if on != nil {
+		disks = &on
+	}
+	return volumes, disks
+}
+
+// checkDisks refuses a request for a volume that the app does not have, or for a profile
+// that does not exist.
+func checkDisks(c model.Config, a App, r api.InstallRequest) error {
+	var seen []string
+	for _, d := range model.List(r.Disks) {
+		part := model.Str(d.Part)
+		if !slices.ContainsFunc(a.Parts, func(p Part) bool { return p.Name == part && slices.Contains(p.Volumes, d.Path) }) {
+			return fmt.Errorf("%s keeps nothing in %s", strings.TrimSpace(a.Title+" "+part), d.Path)
+		}
+		if slices.Contains(seen, part+d.Path) {
+			return fmt.Errorf("%s has more than one disk", d.Path)
+		}
+		seen = append(seen, part+d.Path)
+		if _, ok := model.StorageProfile(c, d.Profile); !ok {
+			return fmt.Errorf("there is no storage profile %q", d.Profile)
+		}
+	}
+	return nil
 }
 
 // Machine is what counts about the computer.
@@ -271,6 +337,9 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		}
 		return out, fmt.Errorf("accept the terms of %s first: %s", a.Title, strings.Join(l, "; "))
 	}
+	if err := checkDisks(*c, a, r); err != nil {
+		return out, err
+	}
 	values := map[string]string{"secret": secret()}
 	if err := settings(a, r, values); err != nil {
 		return out, err
@@ -332,9 +401,10 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		own = nil
 	}
 	list := slices.Clone(model.Containers(*c))
-	configure := func(p Part) (volumes, arguments *[]string, environment *[]api.ContainerSetting) {
-		if len(p.Volumes) > 0 {
-			volumes = &p.Volumes
+	configure := func(p Part) (volumes, arguments *[]string, environment *[]api.ContainerSetting, disks *[]api.ContainerDisk) {
+		local, disks := onProfiles(p, r)
+		if len(local) > 0 {
+			volumes = &local
 		}
 		if len(p.Arguments) > 0 {
 			arguments = &p.Arguments
@@ -348,18 +418,18 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		if env != nil {
 			environment = &env
 		}
-		return volumes, arguments, environment
+		return volumes, arguments, environment, disks
 	}
 	for i, p := range own {
 		x := api.Container{Name: partName(name, p), App: model.Ptr(a.ref(p)), Image: p.Image, Interface: iface, User: p.User, MemoryMb: &p.MemoryMb}
 		x.Address = note(c, x.Name, a.Title, iface, free[i])
-		x.Volumes, x.Arguments, x.Environment = configure(p)
+		x.Volumes, x.Arguments, x.Environment, x.Disks = configure(p)
 		if p.Name == "" {
 			var with []api.ContainerCompanion
 			for _, p := range a.Parts {
 				if p.Companion {
 					y := api.ContainerCompanion{Name: p.Name, Image: p.Image, User: p.User, MemoryMb: &p.MemoryMb}
-					y.Volumes, y.Arguments, y.Environment = configure(p)
+					y.Volumes, y.Arguments, y.Environment, y.Disks = configure(p)
 					with = append(with, y)
 				}
 			}

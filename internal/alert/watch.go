@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"os/exec"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -32,6 +33,7 @@ type State struct {
 	Fault   string
 	Units   []string // services that must run
 	Disks   []string // directories on the disks to watch
+	Guarded []string // ports that BPDU guard shut down
 }
 
 type look struct {
@@ -50,6 +52,7 @@ type Watcher struct {
 	active  func(ctx context.Context, unit string) bool
 	used    func(dir string) int
 	disk    func(dir string) (id uint64, ok bool)
+	guarded []string
 }
 
 // NewWatcher publishes what changes as events.
@@ -143,6 +146,17 @@ func (w *Watcher) Look(ctx context.Context, s State) {
 		}
 		w.check("link", i.Name, w.up(i.Name), what+" is down", what+" is up again")
 	}
+	for _, p := range s.Guarded {
+		if !slices.Contains(w.guarded, p) {
+			w.publish("link-guard-down", p, "BPDU guard shut down port "+p+", because another switch or bridge is connected there")
+		}
+	}
+	for _, p := range w.guarded {
+		if !slices.Contains(s.Guarded, p) {
+			w.publish("link-guard-up", p, "Port "+p+" is in use again after BPDU guard had shut it down")
+		}
+	}
+	w.guarded = s.Guarded
 	for _, u := range s.Units {
 		keep["service "+u] = true
 		n := strings.TrimSuffix(u, ".service")

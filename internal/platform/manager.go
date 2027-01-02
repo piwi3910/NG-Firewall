@@ -25,6 +25,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/machines"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/storage"
 )
 
 const (
@@ -119,6 +120,11 @@ type Manager struct {
 	revived   time.Time         // when it was last started again
 	// velero is also set while it is not known whether it is there.
 	velero bool
+	// stored is how the disks on storage profiles are.
+	stored stored
+
+	// Stored asks for that. Without it there are none.
+	Stored func(context.Context) ([]storage.State, error)
 }
 
 // New creates a manager. When enabled is false, it only remembers what it was
@@ -275,6 +281,7 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 	}
 	m.reconnect(ctx, c)
 	m.limit(ctx)
+	m.readStored(ctx, c)
 	m.devices.keep(ctx, c)
 	pods, err := m.reconcile(ctx, c)
 	m.revive(ctx, err)
@@ -363,7 +370,7 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 			return nil, err
 		}
 	}
-	want := workloads(c, func(n string) string { return images[n] }, m.devices.stamp)
+	want := workloads(c, func(n string) string { return images[n] }, m.stored, m.devices.stamp)
 	if b := m.backups; model.BacksUpWorkloads(c) && b != nil {
 		want = append(want, velero(c, images[backupModule], b.state.Key)...)
 	}
@@ -786,6 +793,11 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 			s.Companions = companions(x, p)
 			if u, ok := m.used[UserNamespace+"/"+p.Metadata.Name]; ok {
 				s.MemoryBytes, s.CpuPercent = &u.memory, &u.cpu
+			}
+		} else if note := m.stored.waiting(model.DisksOf(x)); note != "" {
+			s.Message = &note
+			if late("container "+x.Name, true) {
+				s.State = api.ModuleStateFault
 			}
 		} else if err != nil {
 			s.Message = model.Ptr(err.Error())

@@ -1,12 +1,11 @@
 package platform
 
 import (
-	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
-)
+	"strings"
 
-// hostUsersLabel is on a pod whose root is root of the firewall, because what it works with
-// knows no other users. Only code of the firewall sets it, never a configuration.
-const hostUsersLabel = "kvguard.local/host-users"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/storage"
+)
 
 // guardPolicy is the name of the rules for what runs in UserNamespace.
 const guardPolicy = "kvguard-containers"
@@ -42,10 +41,10 @@ func guard() []object {
 				rule(all+"!has(c.securityContext.procMount) || c.securityContext.procMount == 'Default')", "a container may not see all of /proc"),
 				rule(all+"!has(c.securityContext.seccompProfile) || c.securityContext.seccompProfile.type == 'RuntimeDefault')", "a container may not switch off the filter of system calls"),
 				rule(all+"!has(c.securityContext.appArmorProfile) || c.securityContext.appArmorProfile.type == 'RuntimeDefault')", "a container may not switch off AppArmor"),
-				rule(all+"!has(c.securityContext.capabilities) || !has(c.securityContext.capabilities.add) || (variables.hostUsers && c.securityContext.capabilities.add.all(x, x in ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'FSETID', 'SETUID', 'SETGID', 'KILL', 'NET_BIND_SERVICE'])))",
+				rule(all+"!has(c.securityContext.capabilities) || !has(c.securityContext.capabilities.add) || (variables.hostUsers && c.securityContext.capabilities.add.all(x, x in ['"+strings.Join(needed, "', '")+"'])))",
 					"a container may not get more rights"),
 				rule("variables.all.all(c, !has(c.ports) || c.ports.all(p, !has(p.hostPort) || p.hostPort == 0))", "a container may not open a port of the firewall"),
-				rule("!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath) || ['"+render.VolumesDir+"/', '"+containerFiles+"/', '"+storageDir+"/'].exists(d, v.hostPath.path.startsWith(d)) || v.hostPath.path == '"+render.BluetoothDir+"')",
+				rule("!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath) || ['"+render.VolumesDir+"/', '"+containerFiles+"/', '"+storage.Dir+"/disks/'].exists(d, v.hostPath.path.startsWith(d)) || v.hostPath.path == '"+render.BluetoothDir+"')",
 					"a container may only use its own directories of the firewall"),
 			},
 		}},
@@ -53,6 +52,3 @@ func guard() []object {
 			"spec": object{"policyName": guardPolicy, "validationActions": []string{"Deny"}}},
 	}
 }
-
-// storageDir has what is mounted from other computers.
-const storageDir = "/var/lib/kvguard-storage"

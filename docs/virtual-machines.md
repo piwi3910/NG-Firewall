@@ -169,6 +169,7 @@ for disk and network card. We have not tried Windows.
 - **Powered off** turns it off. A system that shuts itself down starts again, like a
   server after a power cut.
 - **When the firewall restarts**, it asks all machines to shut down first and waits up to 90 seconds.
+- **A disk on a NAS** has a `profile`. See [Storage profiles](storage.md#add-a-disk).
 - **A disk that you take out** of a machine stays as an orphaned volume, until you delete it there.
 
 ## Delete one

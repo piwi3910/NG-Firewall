@@ -210,6 +210,8 @@ func TestRealIsolation(t *testing.T) {
 			"system calls": {good, `"securityContext":{"seccompProfile":{"type":"Unconfined"}}`, "system calls"},
 			"port":         {good, `"ports":[{"containerPort":80,"hostPort":80}]`, "port"},
 			"folder":       {good + `,"volumes":[{"name":"v","hostPath":{"path":"/var/lib/kvguard"}}]`, ``, "directories"},
+			"disk":         {good + `,"volumes":[{"name":"v","hostPath":{"path":"/var/lib/kvguard-storage/disks/p/d"}}]`, ``, ""},
+			"storage":      {good + `,"volumes":[{"name":"v","hostPath":{"path":"/var/lib/kvguard-storage"}}]`, ``, "directories"},
 			"socket":       {good + `,"volumes":[{"name":"v","hostPath":{"path":"/run"}}]`, ``, "directories"},
 		} {
 			more := ""

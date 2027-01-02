@@ -45,7 +45,7 @@ virtual machines. A mistake in one, or an attacker inside, must not stop the fir
 | keeps all processors busy | All containers together get as much processor time as the services of the firewall when both want it. Modules come before your containers |
 | fills the disk | A tenth of the disk, 1 to 20 GB, stays free for logs and settings. An app then gets "Disk quota exceeded". Outside its volumes, a container may write 5 GB. One that leaves Kubernetes itself no room there is stopped for 10 minutes and loses what it wrote there |
 | opens endless connections | 10000 open connections and 500 new ones each second for each app, after the first 5000. What is over that is dropped and logged |
-| wants the firewall itself | No web interface, SSH or API, also when its zone may use them. Kubernetes is never reachable. Root in a container is nobody on the firewall |
+| wants the firewall itself | No web interface, SSH or API, also when its zone may use them. Kubernetes is never reachable. Root in a container is nobody on the firewall. With a [disk on a file share](storage.md) it is root, with only the rights to give files an owner and start as another user |
 | wants another app | On a bridge without members a policy must allow it. The containers of one imported project, and of one app of the catalogue, reach each other without |
 | poses as another device | Packets with another MAC or IP address than its own are dropped, as are its answers as DHCP server or IPv6 router |
 
@@ -97,6 +97,7 @@ Some programs need a second one, such as a database. Put it in the same pod as a
   from that of the main container, and follows when you rename either.
 - A change of one part restarts the whole pod.
 - **Once.** A companion with `once` is an init container: it prepares something and ends, and only then the next ones start.
+- **Disks on a NAS.** `disk /downloads profile nas` keeps a directory on a [storage profile](storage.md#add-a-disk).
 - **Shared volumes.** `shared-directory /data name data` keeps a directory for the whole pod. Companions that use the same
   name have the same files, all of it or only a `directory` in it, and `read-only` if you like.
 

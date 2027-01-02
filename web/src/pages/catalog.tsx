@@ -13,6 +13,8 @@ import type { components } from "../schema";
 import { bytes, Button, Cell, Check, Choice, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
 import { State } from "../feature";
+import { profileField, StorageWarning } from "../storage";
+import { texts as storageTexts } from "../texts/storage";
 import { texts } from "../texts/catalog";
 
 type App = components["schemas"]["ContainerApp"];
@@ -65,6 +67,9 @@ const Logo = ({ app }: { app: App }) => {
 /** A machine takes all its memory, a container only what it needs. */
 const about = (a: App) => (a.machine ? `${a.version === "newest" ? "Newest version" : `Version ${a.version}`}, with ${memory(a.memoryMb)} of memory.` : `Version ${a.version}, up to ${memory(a.memoryMb)} of memory.`);
 
+/** The key of a volume in the form. */
+const at = (v: App["volumes"][number]) => `disk ${v.part ?? ""}:${v.path}`;
+
 function Install({ app, onClose }: { app: App; onClose: () => void }) {
   const draft = useDraft();
   const [item, setItem] = useState<Item>({ from: [] });
@@ -93,6 +98,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
           address: (place && (item.address as string)) || undefined,
           from: item.from as string[],
           settings: app.settings.filter((s) => item[`setting ${s.name}`]).map((s) => ({ name: s.name, value: String(item[`setting ${s.name}`]) })),
+          disks: app.volumes.flatMap((v) => (item[at(v)] ? [{ path: v.path, part: v.part, profile: String(item[at(v)]), sizeGb: (item[`size ${at(v)}`] as number | undefined) ?? undefined }] : [])),
           publish: item.hostName ? { hostName: String(item.hostName), certificate: (item.certificate as string) || undefined, from: (item.publishTo as string[] | undefined) ?? [] } : undefined,
           acceptTerms: accepted,
         },
@@ -138,6 +144,10 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
           },
         ]
       : []),
+    ...app.volumes.flatMap((v): Field[] => [
+      { ...profileField, key: at(v), label: `${v.title ?? "Volume"} (${[v.part, v.path].filter(Boolean).join(":")})`, help: storageTexts.appDisks },
+      ...(config.storageProfiles?.some((p) => p.name === item[at(v)] && p.type === "truenas") ? [{ key: `size ${at(v)}`, label: `Size of ${v.path} (GB)`, type: "number", placeholder: "20", help: storageTexts.sizeGb } satisfies Field] : []),
+    ]),
     { key: "name", label: "Name", help: texts.name },
     ...(app.hasWeb ? [{ key: "hostName", label: "Publish through the reverse proxy", placeholder: `${app.name}.example.com`, help: texts.hostName } satisfies Field] : []),
     ...(item.hostName
@@ -191,6 +201,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
         <div className={app.machine ? "grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3" : "space-y-4"}>
           {fields.map((f) => (f.key === "name" ? naming.wrap(f, { ...item, app: app.name }, input) : input(f, { ...item, place })))}
         </div>
+        <StorageWarning profiles={app.volumes.map((v) => String(item[at(v)] ?? ""))} databases={app.volumes.some((v) => !v.bulk && item[at(v)])} />
         {app.terms.length > 0 && (
           <div className="space-y-3 border-t border-line pt-4 text-sm">
             <p>This app is not open source. Its makers ask you to agree to:</p>

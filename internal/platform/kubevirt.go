@@ -189,21 +189,27 @@ func nameservers(c model.Config, x api.VirtualMachine) ([]string, error) {
 // machine are the objects of a virtual machine: what it does at its first start, and
 // the machine itself. root is where the disks are, and dns is who answers names for it.
 // plugged are the devices of the firewall for it that are connected, with their note.
-func machine(c model.Config, x api.VirtualMachine, root string, dns []string, plugged []object, note string) []object {
+func machine(c model.Config, x api.VirtualMachine, root string, dns []string, stored stored, plugged []object, note string) []object {
 	bus, card := "virtio", "virtio"
 	if x.Devices != nil && *x.Devices == api.VirtualMachineDevicesCommon {
 		bus, card = "sata", "e1000e"
 	}
 	disks, volumes := []object{}, []object{}
-	add := func(name, dir string, how object) {
+	from := func(name, dir string, how object) {
 		how["name"] = name
 		disks = append(disks, how)
-		volumes = append(volumes, object{"name": name, "hostDisk": object{"type": "Disk", "path": filepath.Join(machines.Dir(root, x.Name, dir), machines.File)}})
+		volumes = append(volumes, object{"name": name, "hostDisk": object{"type": "Disk", "path": filepath.Join(dir, machines.File)}})
 	}
+	add := func(name, dir string, how object) { from(name, machines.Dir(root, x.Name, dir), how) }
 	sizes := fmt.Sprint(model.DiskGb(x))
 	add(model.MainDisk, model.MainDisk, object{"disk": object{"bus": bus}, "bootOrder": 1})
 	for _, d := range model.List(x.Disks) {
 		sizes += fmt.Sprint(" ", d.SizeGb)
+		if s, ok := model.MachineDisk(x, d); ok {
+			sizes += fmt.Sprint(" ", stored[s.ID].Generation)
+			from(d.Name, diskDir(c, s), object{"disk": object{"bus": bus}, "serial": d.Name})
+			continue
+		}
 		add(d.Name, d.Name, object{"disk": object{"bus": bus}, "serial": d.Name})
 	}
 	if model.Str(x.Installer) != "" {
