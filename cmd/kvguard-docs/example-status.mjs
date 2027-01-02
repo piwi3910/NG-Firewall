@@ -253,7 +253,7 @@ export const status = {
     const of = (c, f) => String({ port: c.destinationPort, device: c.deviceName }[f] ?? c[f] ?? "none");
     const found = all.filter((c) => fits(query.get("search"), (f) => (f === "address" ? [c.source, c.destination] : [of(c, f)])));
     const top = ["device", "source", "destination", "port", "protocol", "state", "tag", "bandwidth"].map((field) => ({ field, values: [...new Set(found.map((c) => of(c, field)))].map((value) => ({ value, count: found.filter((c) => of(c, field) === value).length })) }));
-    return { total: found.length, connections: found, ...(query.get("values") && { top }) };
+    return { total: found.length, own: 41, connections: found, ...(query.get("values") && { top }) };
   },
   "/status/bandwidths": [{ name: "downloads", downloadBytes: 38.2e9, uploadBytes: 1.1e9, droppedPackets: 48210 }],
   "/certificates": () => [
