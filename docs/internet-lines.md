@@ -63,6 +63,9 @@ The event `line` tells about outages, their end, and a line that is slower than 
 tests in a row. See [Notifications](notifications.md). A message about an outage arrives when some way to the
 internet works again.
 
+`alert-below` of a line sets when two slow tests in a row raise an alert, in percent of the promised speed. It is 70
+unless set.
+
 ## What it remembers
 
 The last 500 tests and 200 outages of each line. They stay on this firewall and are not part of a backup of the

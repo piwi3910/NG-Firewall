@@ -416,9 +416,9 @@ func (c *CLI) signIn(ctx context.Context, ws []string) error {
 }
 
 func (c *CLI) test(ctx context.Context, ws []string) error {
-	what, err := conf.Pick(arg(ws, 0), []string{"policy", "alert", "backup", "speed"})
+	what, err := conf.Pick(arg(ws, 0), []string{"policy", "alert", "backup", "speed", "website", "report"})
 	if err != nil {
-		return errors.New("use: test policy|alert|backup|speed ...")
+		return errors.New("use: test policy|alert|backup|speed|website|report ...")
 	}
 	if what == "alert" {
 		if len(ws) != 2 {
@@ -430,6 +430,12 @@ func (c *CLI) test(ctx context.Context, ws []string) error {
 		}
 		fmt.Fprintln(c.Out, "Sent")
 		return nil
+	}
+	if what == "website" {
+		return c.testWebsite(ctx, arg(ws, 1))
+	}
+	if what == "report" {
+		return c.testReport(ctx)
 	}
 	if what == "backup" {
 		return c.testBackup(ctx, ws[1:])

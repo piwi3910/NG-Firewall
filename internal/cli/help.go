@@ -71,6 +71,7 @@ var operational = []command{
 		}},
 		leaf("bandwidths", "What went through each bandwidth that policies use, since the last commit"),
 		leaf("traffic", "Traffic of each inside device now"),
+		{word: "measurements", help: "Load of the firewall and its interfaces over time", next: historyRanges},
 		{word: "usage", help: "Devices, apps and destinations with the most traffic", next: []command{
 			leaf("hour", "The last hour"),
 			leaf("day", "The last 24 hours"),
@@ -94,6 +95,12 @@ var operational = []command{
 			leaf("system", "Only what happened on the firewall itself"),
 			leaf("service", "What the services say, such as DHCP and VPN. Add part:dhcp for one of them"),
 			leaf("web", "Only suspicious requests to published services"),
+			{word: "summary", help: "How many entries there are, and what they have most in common", args: func(_ *CLI, ws []string) []Option {
+				if len(ws) == 0 {
+					return append([]Option{{strings.Join(eventKinds, "|"), "Only this kind"}}, searchOptions[:2]...)
+				}
+				return searchOptions[:2]
+			}},
 		}, args: func(*CLI, []string) []Option {
 			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|malware|threat|web|system|service", "Only this kind"}, searchOptions[0], searchOptions[1], searchOptions[2]}
 		}},
@@ -101,6 +108,13 @@ var operational = []command{
 		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
+		{word: "ai-models", help: "Models that an AI provider of your own offers", args: func(c *CLI, ws []string) []Option {
+			if len(ws) > 0 {
+				return nil
+			}
+			gateway, _ := c.tree()["aiGateway"].(conf.Tree)
+			return c.entryNames(schema.Root.At("aiGateway.providers"), gateway)
+		}},
 		{word: "ai-prompt-classes", help: "How well the AI gateway tells the kinds of questions apart"},
 		{word: "ai-usage", help: "What the AI gateway was used for, by whom and what it cost", next: []command{
 			leaf("hour", "The last hour"), leaf("day", "The last day, also without a word"), leaf("week", "The last week"), leaf("month", "The last month"),
@@ -116,6 +130,11 @@ var operational = []command{
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
+		{word: "decryption-certificate", help: "The certificate that devices have to trust, or its file", next: []command{
+			leaf("pem", "As text, for Linux and Firefox"),
+			leaf("mobileconfig", "As a profile, for iPhone and iPad"),
+		}},
+		leaf("web-categories", "Categories of websites that web filters can block"),
 		leaf("blocked", "Senders on the internet that are blocked for a while"),
 		leaf("quarantine", "Devices that are cut off, and why"),
 		{word: "behaviour", help: "Devices that behave in another way than usual", next: []command{
@@ -135,6 +154,7 @@ var operational = []command{
 			leaf("sensors", "Temperatures, fans, power and voltages"),
 			leaf("drives", "Health, wear and speed of the drives, and free space"),
 			leaf("ports", "Network cards, their packets and errors, and modules in them"),
+			{word: "history", help: "Measurements of the hardware over time", next: historyRanges},
 		}},
 		leaf("capabilities", "What the hardware can do, and settings that lack it"),
 		leaf("drives", "Drives of the firewall, and whether they are mirrored"),
@@ -152,6 +172,12 @@ var operational = []command{
 		}},
 		leaf("containers", "Your containers"),
 		leaf("virtual-machines", "Your virtual machines"),
+		{word: "removal", help: "What goes along when a container or virtual machine is deleted from the draft", args: func(c *CLI, ws []string) []Option {
+			if len(ws) > 0 {
+				return nil
+			}
+			return append(c.entryNames(schema.Root.ByJSON("containers"), c.tree()), c.entryNames(schema.Root.ByJSON("virtualMachines"), c.tree())...)
+		}},
 		leaf("container-data", "What containers keep on this firewall, also those that are gone"),
 		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
@@ -215,6 +241,10 @@ var operational = []command{
 		}},
 	}},
 	{word: "test", help: "Try something out", next: []command{
+		{word: "website", help: "What the running web filters do with a website", args: func(_ *CLI, ws []string) []Option {
+			return [][]Option{{{"<website>", "Such as www.example.com"}}, nil}[min(len(ws), 1)]
+		}},
+		leaf("report", "Send the report by email now"),
 		{word: "policy", help: "Which rule would this traffic hit?", args: settingOptions(policyTestSettings)},
 		{word: "alert", help: "Send a test message", args: func(c *CLI, _ []string) []Option {
 			return c.entryNames(schema.Root.ByJSON("alerts"), c.tree())
@@ -232,7 +262,25 @@ var operational = []command{
 			return nil
 		}},
 	}},
-	{word: "find", help: "Look for something on the network", next: []command{leaf("devices", "Look for devices now, instead of in a while")}},
+	{word: "find", help: "Look for something on the network", next: []command{
+		leaf("devices", "Look for devices now, instead of in a while"),
+		{word: "address", help: "Which device uses an address. Asks the network", args: func(c *CLI, ws []string) []Option {
+			switch len(ws) {
+			case 0:
+				return []Option{{"<address>", "IPv4 address"}}
+			case 1:
+				return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())
+			}
+			return nil
+		}},
+		{word: "telegram-chats", help: "Chats that wrote to the Telegram bot of an alert lately, to send alerts there", args: func(c *CLI, ws []string) []Option {
+			if len(ws) > 0 {
+				return nil
+			}
+			return c.entryNames(schema.Root.ByJSON("alerts"), c.tree())
+		}},
+	}},
+	{word: "dns-zone", help: "Get a hosted DNS zone again, or change its keys", args: zoneArgs},
 	{word: "controller", help: "Check and change switches and access points", next: controllerCommands},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet in IPAM", args: freeAddressArgs},
 	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
@@ -254,6 +302,10 @@ var operational = []command{
 		{word: "ask", help: "Start a conversation", args: questionArg},
 		{word: "reply", help: "Go on with the last conversation", args: questionArg},
 		leaf("check", "Look for problems in the configuration and the logs"),
+		leaf("models", "Models of the service in the draft. Also shows whether its address and key work"),
+		{word: "delete", help: "Stop and remove a conversation", args: func(*CLI, []string) []Option {
+			return []Option{{"<number>", "From show assistant"}}
+		}},
 		{word: "apply", help: "Use a fix it proposed in the last conversation", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "Proposal, followed by the minutes to confirm, 5 if left out"}}
 		}},
@@ -355,6 +407,13 @@ var configuration = []command{
 	}},
 	{word: "vpn-import", help: "Connect to an OpenVPN server with the .ovpn file it gave you", args: vpnImportArgs},
 	{word: "client-certificate", help: "Make a certificate with which a device shows websites who it is", args: clientCertificateArgs},
+	{word: "certificate-import", help: "Add a certificate and its key from a file", args: certificateImportArgs},
+	{word: "policy-from-traffic", help: "Make a policy for traffic that was seen, with the objects it needs", args: func(c *CLI, ws []string) []Option {
+		if len(ws) == 0 {
+			return []Option{{"allow", "Let such traffic through"}, {"block", "Stop such traffic"}}
+		}
+		return settingOptions(trafficSettings)(c, ws[1:])
+	}},
 	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet in IPAM", args: freeAddressArgs},
 	{word: "app", help: "Add, update or remove a ready-made app from the catalogue", next: appCommands},

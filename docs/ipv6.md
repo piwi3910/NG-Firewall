@@ -118,3 +118,8 @@ A configuration from before this setting has no `ipv6-mode`. It works as it did:
   because Cloudflare takes care of their side.
 
 <!-- pictures: set interface lan prefix-from dsl -->
+
+## Rules of the provider for MAP
+
+`psid-offset` is the offset of the port numbers, 6 unless the provider says otherwise. `draft-address` builds the IPv6
+address as in the draft of the standard, which some providers in Japan use.

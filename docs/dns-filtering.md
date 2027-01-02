@@ -180,6 +180,29 @@ The settings are those of [Nexora's API](https://github.com/azrtydxb/nexora/blob
 - Not saved in the configuration: records that other programs change (dynamic updates), zones with more than 5000 records, and
   response policy files above 256 KiB. They stay in Nexora only.
 
+## Lists, records and servers
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `refresh-minutes` | List: how often to download it. Empty means once a day |
+| `ttl` | Rewrite: seconds that devices may cache the answer. Empty means 300 |
+| `timeout` | Upstream server: milliseconds to wait for an answer. Empty means 2000 |
+| `validate` | Forward zone: check the DNSSEC signatures of its answers |
+| `safe-search` | Filter adult results of `google`, `youtube`, `bing` and `duckduckgo`, for everyone or for a group of devices |
+
+
+Download a list at once, get a secondary zone again, or change the DNSSEC keys of a zone:
+
+```
+fw> update dns-list mine
+fw> dns-zone house.example refresh
+fw> dns-zone house.example renew-key
+```
+
+`renew-main-key` starts with a new key-signing key, whose DS record the registrar has to get. Say `main-key-known` when it has.
+
 ## Good to know
 
 - It is [Nexora](https://github.com/azrtydxb/nexora) in a container. Everything here is part of the configuration, so it counts
