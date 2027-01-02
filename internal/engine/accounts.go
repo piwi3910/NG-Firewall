@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -38,7 +39,43 @@ func (e *Engine) View() model.Config {
 
 // Effective returns the running configuration as the features see it, with the
 // address plan filled in. Changes start from View or Running instead.
-func (e *Engine) Effective() model.Config { return model.Effective(e.View()) }
+func (e *Engine) Effective() model.Config { return e.effective(e.View()) }
+
+// Filler is a Follower that knows something a configuration leaves open, such as the
+// servers behind a service in a Kubernetes cluster. Those change without a commit.
+type Filler interface {
+	// Fill returns c with that put in. It must not change what c refers to, and
+	// nothing happens when it gets what it returned.
+	Fill(c model.Config) model.Config
+}
+
+// effective returns c as the features see it now.
+func (e *Engine) effective(c model.Config) model.Config {
+	for _, f := range e.follow {
+		if x, ok := f.(Filler); ok {
+			c = x.Fill(c)
+		}
+	}
+	return model.Effective(c)
+}
+
+// Refill puts in force what a Filler knows now. Nothing changes if the result is not
+// valid. tell also lets the followers know, which more than other servers needs, such as
+// new websites and certificates.
+func (e *Engine) Refill(ctx context.Context, tell bool) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	r, err := e.check(ctx, e.running.Config)
+	if err != nil {
+		return err
+	}
+	err = e.sys.ApplyFiles(ctx, r)
+	e.setFault(err)
+	if tell {
+		e.tell()
+	}
+	return err
+}
 
 // resolve finds the current contents of all objects, and the addresses of the
 // users in policies.
@@ -52,7 +89,7 @@ func (e *Engine) resolve(c model.Config) objects.Contents {
 
 // Contents returns the current contents of the objects of c and the addresses
 // of the users in its policies, as the rules see them.
-func (e *Engine) Contents(c model.Config) objects.Contents { return e.resolve(model.Effective(c)) }
+func (e *Engine) Contents(c model.Config) objects.Contents { return e.resolve(e.effective(c)) }
 
 // hashPasswords replaces passwords that someone typed by their hashes.
 func hashPasswords(c *model.Config) (changed bool, err error) {

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import type { components } from "../schema";
 import { type Config, type Problem, client, drop, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
-import { Editor, ended, expiresField, type Field, Input, type Item, useNaming } from "../form";
+import { choices, Editor, ended, expiresField, type Field, Input, type Item, useNaming } from "../form";
 import { Words } from "../collection";
 import { Making } from "../making";
 import { OffNote, offRow, setOff, Turn } from "../turn";
@@ -71,6 +71,10 @@ const outer = ["name", "description", "addresses", "mtu"];
 
 const shared = ["wireguard", "ipsec", "openvpn"];
 
+/** An OpenVPN client whose file was read. A new one gets all this from its file. */
+const connects = (i: Item) => is("ovpnClient")(i) && !i.fresh;
+const protects = (i: Item) => connects(i) && Boolean(i.keyProtection) && i.keyProtection !== "off";
+
 const tunnelFields: Field[] = [
   { key: "name", label: "Name", help: texts.name },
   { key: "description", label: "Description" },
@@ -107,7 +111,7 @@ const tunnelFields: Field[] = [
   { key: "localNetworks", label: "Client routes (split tunneling)", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: texts.localNetworks2, show: is("users") },
   { key: "clientDns", label: "Pushed DNS servers", help: texts.clientDns, net: {}, type: "list", options: fixedObjects, show: (i) => serves(i) || is("users")(i) },
   { key: "clientDns", label: "Pushed DNS servers", net: {}, type: "list", options: fixedObjects, help: texts.clientDns2, show: is("ovpnServer"), more: true },
-  { key: "servers", label: "Remote server", type: "list", placeholder: "vpn.example.com:1194", help: texts.servers, show: (i) => is("ovpnClient")(i) && !i.fresh },
+  { key: "servers", label: "Remote server", type: "list", placeholder: "vpn.example.com:1194", help: texts.servers, show: connects },
   { key: "username", label: "Username", help: texts.username, show: is("ovpnClient") },
   { key: "password", label: "Password", help: texts.password, type: "password", show: is("ovpnClient") },
   { key: "remoteNetworks", label: "Remote subnets", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: texts.remoteNetworks2, show: is("ovpnClient") },
@@ -122,8 +126,27 @@ const tunnelFields: Field[] = [
     more: true,
   },
   { key: "port", label: "Listen port", type: "number", placeholder: "1194", help: texts.port, show: is("ovpnServer"), more: true },
-  { key: "serverName", label: "Server certificate name (verify-x509-name)", help: texts.serverName2, show: (i) => is("ovpnClient")(i) && !i.fresh, more: true },
-  { key: "anyCertificate", label: "Skip server certificate EKU check (remote-cert-tls)", type: "check", help: texts.anyCertificate, show: (i) => is("ovpnClient")(i) && !i.fresh, more: true },
+  { key: "serverName", label: "Server certificate name (verify-x509-name)", help: texts.serverName2, show: connects, more: true },
+  { key: "anyCertificate", label: "Skip server certificate EKU check (remote-cert-tls)", type: "check", help: texts.anyCertificate, show: connects, more: true },
+  {
+    key: "keyProtection",
+    label: "TLS control channel protection",
+    type: "choice",
+    none: "Off",
+    options: () => [
+      { value: "tls-auth", label: "tls-auth" },
+      { value: "tls-crypt", label: "tls-crypt" },
+      { value: "tls-crypt-v2", label: "tls-crypt-v2" },
+    ],
+    help: texts.keyProtection,
+    show: connects,
+    more: true,
+  },
+  { key: "sharedKey", label: "Static key", type: "file", placeholder: "-----BEGIN OpenVPN Static key V1-----", help: texts.sharedKey, show: protects, more: true },
+  { key: "keyDirection", label: "Key direction", type: "choice", none: "Bidirectional", options: () => [{ value: "0", label: "0" }, { value: "1", label: "1" }], help: texts.keyDirection, show: (i) => connects(i) && i.keyProtection === "tls-auth", more: true },
+  { key: "ciphers", label: "Data ciphers", type: "list", only: true, any: "AES-GCM and ChaCha20-Poly1305", options: choices("aes-256-gcm", "aes-128-gcm", "chacha20-poly1305", "aes-256-cbc", "aes-192-cbc", "aes-128-cbc"), help: texts.ciphers, show: connects, more: true },
+  { key: "digest", label: "HMAC digest", type: "choice", none: "SHA-1", options: () => ["sha256", "sha384", "sha512"].map((value) => ({ value, label: value.replace("sha", "SHA-") })), help: texts.digest, show: connects, more: true },
+  { key: "framing", label: "Compression framing", type: "check", help: texts.framing, show: connects, more: true },
   {
     key: "encryption",
     label: "Cipher proposals", help: texts.encryption,

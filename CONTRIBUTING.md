@@ -254,6 +254,12 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   not exist. Only what somebody has to know at that moment stays visible: states, errors, and what a button is about to break.
   The texts of a page stand together in `web/src/texts/PAGE.ts`, and the page uses them as `texts.NAME`. Name options in them
   exactly as their labels do, and change both together.
+- `flows.ts`: the diagram below the title of a page, which shows what comes before and after its feature. `PageHead` draws it for the
+  pages in `pages`, and the same diagram serves every page that is a part of it. A box or a part of one has a technical term, how many
+  there are or whether it works, and `to`, its page. What is off or not there yet is pale (`off`). Arrows say in one or two words what
+  happens between. No sentences: those go behind the question mark. Name what it `needs` of the live state in `sources` of `diagram.tsx`,
+  with the query key of the page. It has to fit next to the menu on a screen of 1440 pixels. Leave it out where nothing flows, or where the
+  page draws this itself. `web/test/flows.test.mjs` checks the pages and links.
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
   to.

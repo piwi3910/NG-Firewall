@@ -198,6 +198,14 @@ fw# set policy vault from outside service https action allow send-to reverse-pro
 A [load balancer](load-balancer.md) shares the requests among several servers. Its page describes the algorithms, session persistence,
 health checks, and the live status of frontends, backends and servers.
 
+Instead of a list, the servers can be the pods of a [Kubernetes service](kubernetes.md#services-behind-a-load-balancer) or a
+[container on the firewall](kubernetes.md#containers-on-the-firewall), and Ingresses of a cluster can
+[become websites](kubernetes.md#ingresses-as-websites).
+
+## Health checks
+
+`health-seconds` of a server pool is the time between two health checks, 5 seconds unless set.
+
 ## Limits
 
 - No Brotli, no mirroring of requests, and no static files or FastCGI. Use a web server behind the firewall for those.

@@ -129,7 +129,9 @@ func (v *checker) poolSettings(s api.ServerPool, p func(...string) []string) {
 	case name != "":
 		v.add(p("balanceBy"), "Only the algorithms parameter and header have a name")
 	}
-	if by == api.ServerPoolBalanceFirst && slices.ContainsFunc(s.Servers, func(x api.PublishedServer) bool {
+	if by == api.ServerPoolBalanceFirst && s.Kubernetes != nil {
+		v.add(p("balance"), "The algorithm first needs max-connections for each server, which those of a Kubernetes service or container do not have")
+	} else if by == api.ServerPoolBalanceFirst && slices.ContainsFunc(s.Servers, func(x api.PublishedServer) bool {
 		return x.MaxConnections == nil && !Bool(x.Backup) && !Bool(x.Disabled)
 	}) {
 		v.add(p("balance"), "The algorithm first needs max-connections for each server, because it only goes to the next one when a server is full")

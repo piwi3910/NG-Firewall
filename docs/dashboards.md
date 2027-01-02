@@ -47,6 +47,18 @@ dashboard for it with one button.
 - Ctrl K, or ⌘ K on a Mac, searches pages, settings, objects and devices. Before you type, it lists the
   pages you had open last.
 
+## Diagrams
+
+Many pages have a diagram below their title. It shows where the feature of the page stands, such as from route source to next hop, or
+from client to policy, reverse proxy and server. The box of the open page has a frame.
+
+- Numbers and states are those of this firewall, such as how many BGP neighbors or servers are up. What is off or not set up is pale.
+- Click a name to open its page.
+- **Hide diagram**, the button next to the title, takes it away, and **Show diagram** brings it back. Pages with the same diagram follow.
+  The browser remembers it.
+
+![The diagram of the routing protocols](images/gui/dashboards/routing.png)
+
 ## Help
 
 A question mark stands next to most titles and settings. Point at it to read what the setting

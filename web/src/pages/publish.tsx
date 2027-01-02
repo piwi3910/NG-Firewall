@@ -3,9 +3,11 @@ import { Link } from "react-router";
 import { type Config, client, take } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import type { Field, Item } from "../form";
+import { making } from "../making";
 import { bytes, Tag } from "../ui";
 import { certificates } from "../objects";
 import { names } from "./collections";
+import { clusters, useClusters } from "./kubernetesclusters";
 import { openAt, sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 
@@ -37,12 +39,67 @@ const encrypted = is("serverTls", "verify", "no-verify");
 const seconds = (key: string, label: string, placeholder: string, help: string): Field => ({ key, label: `${label} (seconds)`, type: "number", placeholder, help });
 
 /** The form of a load balancer. Its tabs keep it on one screen. */
-const poolFields: Field[] = [
+const poolFields = (servicesOf: (i: Item) => { name: string; namespace?: string; ports: { port: number; name?: string }[] }[]): Field[] => [
   nameField,
   descriptionField,
+  ...([
+    {
+      key: "source",
+      label: "Server source",
+      type: "choice",
+      none: "Static list",
+      options: making((c) => [{ value: own, label: "Container or VM on this firewall" }, ...clusters(c).map((k) => ({ ...k, label: `Kubernetes cluster ${k.value}` }))], "kubernetesClusters"),
+      show: () => onFirewall,
+      help: {
+        text: "Where the backend servers come from.\n- Static list: the addresses that you enter here. This is the default\n- Container or VM on this firewall: its current address, also after a change\n- A Kubernetes cluster: the ready endpoints of a service, updated by the operator without a commit",
+        doc: "kubernetes#services-behind-a-load-balancer",
+      },
+      then: () => ({ container: undefined, service: undefined, port: undefined, reach: undefined }),
+    },
+    {
+      key: "container",
+      label: "Container or VM",
+      type: "choice",
+      options: (c) => [...(c.containers ?? []), ...(c.virtualMachines ?? [])].map((x) => ({ value: x.name })),
+      show: (i) => i.source === own,
+      path: ["kubernetes", "container"],
+    },
+    {
+      key: "service",
+      label: "Service",
+      placeholder: "shop/web",
+      options: (_, i) => servicesOf(i).map((s) => ({ value: `${s.namespace}/${s.name}` })),
+      show: (i) => !!i.source && i.source !== own,
+      path: ["kubernetes", "service"],
+      help: { text: "Namespace and name of the Kubernetes service, such as shop/web. Without a namespace it is default. Pods that are ready become servers, up to 64, and follow without a commit", doc: "kubernetes#services-behind-a-load-balancer" },
+    },
+    {
+      key: "port",
+      label: "Port",
+      placeholder: "80",
+      options: (_, i) => (servicesOf(i).find((s) => `${s.namespace}/${s.name}` === i.service)?.ports ?? []).map((p) => ({ value: String(p.port), label: p.name })),
+      show: (i) => !!i.source,
+      path: ["kubernetes", "port"],
+      help: { text: "Number or name of the port of the service, such as 80 or http. Empty works when the service has only one. A container or VM needs the number on which it listens", doc: "kubernetes#services-behind-a-load-balancer" },
+    },
+    {
+      key: "reach",
+      label: "Service access",
+      type: "choice",
+      none: "Automatic",
+      options: () => [
+        { value: "node-port", label: "NodePort" },
+        { value: "load-balancer", label: "LoadBalancer address" },
+        { value: "pod", label: "Pod endpoints" },
+      ],
+      show: (i) => !!i.source && i.source !== own,
+      path: ["kubernetes", "reach"],
+      help: { text: "NodePort goes to the nodes where ready pods run. LoadBalancer goes to the address that the cluster gave the service. Pod endpoints need a route to the pod network, such as over BGP. Automatic takes the first of these that the service has", doc: "kubernetes#services-behind-a-load-balancer" },
+    },
+  ] satisfies Field[]),
   ...[
     {
-      key: "servers", label: "Backend servers", type: "items" as const, fresh: { name: "", address: "", port: 80 }, entry: "server",
+      key: "servers", label: "Backend servers", type: "items" as const, show: (i: Item) => !i.source, fresh: { name: "", address: "", port: 80 }, entry: "server",
       fields: [
         { key: "name", label: "Name" },
         {
@@ -140,8 +197,26 @@ const kept = ({ sticky: _, ...i }: Item): Item => ({
   ...i,
   servers: ((i.servers as Item[] | undefined) ?? []).map(({ state, instances, ...s }) => ({ ...s, ...(named(s) && instances ? { instances } : {}), ...(state === "drain" && { draining: true }), ...(state === "off" && { disabled: true }) })),
 });
+/** Where the servers come from, next to the list here. */
+const own = "firewall";
+/** The form asks for a place and then for what is there, and the settings have one object for both. */
+const followed = {
+  in: (i: Item): Item => {
+    const k = i.kubernetes as { cluster?: string; namespace?: string; service?: string; container?: string; port?: string; reach?: string } | undefined;
+    if (!k) return i;
+    return { ...i, source: k.container ? own : k.cluster, container: k.container, service: k.service && `${k.namespace || "default"}/${k.service}`, port: k.port, reach: k.reach };
+  },
+  out: ({ source, container, service, port, reach, ...i }: Item): Item => {
+    if (!source) return { ...i, kubernetes: undefined };
+    const [name, namespace] = String(service ?? "").split("/").reverse();
+    const from = source === own ? { container } : { cluster: source, namespace: namespace || undefined, service: name, reach: reach || undefined };
+    return { ...i, servers: [], kubernetes: { ...from, port: port ? String(port) : undefined } };
+  },
+};
 
 export function ServerPools() {
+  const around = useClusters();
+  const servicesOf = (i: Item) => around.data?.find((k) => k.name === i.source)?.services ?? [];
   const live = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, enabled: onFirewall, retry: false });
   return (
     <CollectionPage
@@ -172,6 +247,8 @@ export function ServerPools() {
                   {now.length > 6 && <li className="text-soft">and {now.length - 6} more</li>}
                 </ul>
               );
+            const k = i.kubernetes as { cluster?: string; namespace?: string; service?: string; container?: string } | undefined;
+            if (k) return k.container ? k.container : <>{k.namespace || "default"}/{k.service} in <Link to={openAt("/kubernetes-clusters", "kubernetesClusters", k.cluster)}>{k.cluster}</Link></>;
             return <Words of={((i.servers as Item[] | undefined) ?? []).map((s) => `${s.address}:${s.port}`)} any="none" />;
           },
         },
@@ -206,8 +283,8 @@ export function ServerPools() {
           },
         },
       ]}
-      convert={{ in: shown, out: kept }}
-      fields={poolFields}
+      convert={{ in: (i) => followed.in(shown(i)), out: (i) => followed.out(kept(i)) }}
+      fields={poolFields(servicesOf)}
     />
   );
 }

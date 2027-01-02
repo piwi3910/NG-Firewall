@@ -77,6 +77,25 @@ func (p *past) begin(boot string, now time.Time) (pause time.Time) {
 	return time.Time{}
 }
 
+// pastFile is in the directory of the service, which each of the two systems has.
+const pastFile = "watchdog.json"
+
+// Rest makes a copy of the running system in root take its first start for what it
+// is. The copy was made while the watchdog watched, so it would count as a hang.
+func Rest(root string) error {
+	file := filepath.Join(root, "var/lib/kvguard-watchdog", pastFile)
+	var p past
+	err := store.ReadJSON(file, &p)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && !p.Watching {
+		return nil
+	}
+	if err != nil {
+		p = past{} // the service cannot read it either
+	}
+	p.Watching, p.Reason = false, ""
+	return store.WriteJSON(file, p)
+}
+
 // dog is a watchdog of the kernel. The machine starts again when nobody writes to
 // it for a while.
 type dog struct {
@@ -296,7 +315,7 @@ func (h Hang) Loop(ctx context.Context) error {
 	if s.Seconds < 30 {
 		return fmt.Errorf("%d seconds are too short", s.Seconds)
 	}
-	file := filepath.Join(h.State, "watchdog.json")
+	file := filepath.Join(h.State, pastFile)
 	var p past
 	if err := store.ReadJSON(file, &p); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		slog.Error("earlier starts are not known", "error", err)

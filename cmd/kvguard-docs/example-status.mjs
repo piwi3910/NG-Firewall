@@ -666,6 +666,24 @@ const list = (name, title, entries, license, more = {}) => ({ name, title, used:
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
 export const inDoc = {
   routing: { "/status/routes": routingTable },
+  kubernetes: {
+    "/status/kubernetes": () => {
+      const service = (namespace, name, port, ready) => ({ namespace, name, ports: [{ name: "http", port, ready, reach: ["node-port", "pod"] }] });
+      const route = (kind, name, host, service, more) => ({ kind, namespace: "shop", name, host, path: "/", service, accepted: true, reverseProxy: "cluster", addresses: ["198.51.100.10"], ...more });
+      return [
+        { name: "firewall", connected: true, services: [], routes: [] },
+        {
+          name: "home", connected: true, updated: ago(0), operator: "0.4.0",
+          services: [service("monitoring", "grafana", 3000, 1), service("shop", "api", 8080, 2), service("shop", "web", 80, 3)],
+          routes: [
+            route("Ingress", "shop", "shop.apps.example.com", "web"),
+            route("HTTPRoute", "api", "api.apps.example.com", "api"),
+            route("Ingress", "bank", "bank.example.net", "web", { accepted: false, reverseProxy: undefined, addresses: undefined, message: "The name is not among the host names that the reverse proxy on the firewall allows" }),
+          ],
+        },
+      ];
+    },
+  },
   "vm-backup": {
     "/status/modules": [
       { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },

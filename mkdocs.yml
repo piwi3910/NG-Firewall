@@ -120,7 +120,7 @@ nav:
       - Containers and apps: containers.md
       - Virtual machines: virtual-machines.md
       - VM and pod backup: vm-backup.md
-      - Kubernetes objects: kubernetes.md
+      - Kubernetes clusters: kubernetes.md
   - Reference:
       - Settings: reference/settings.md
       - Commands: reference/commands.md

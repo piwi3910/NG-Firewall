@@ -171,7 +171,7 @@ func publishedStatus(services []api.PublishedService, rows []statRow) []api.Publ
 	for i, x := range services {
 		at[render.BackendOf(x.Name)] = i
 		p := api.PublishedStatus{Name: x.Name, Mode: model.Ptr(string(x.Mode)), Servers: []api.PublishedServerStatus{}}
-		if x.Pool != nil {
+		if x.Pool != nil && !model.Made(x.Pool.Name) {
 			p.Pool = &x.Pool.Name
 		}
 		out = append(out, p)
@@ -223,7 +223,9 @@ func publishedStatus(services []api.PublishedService, rows []statRow) []api.Publ
 				x.Backup = model.Ptr(true)
 			}
 			if main {
-				if n := render.EntryOf(services[i].Servers, sv); n != "" {
+				// Servers that follow Kubernetes are no entries here, so nobody can turn them off.
+				followed := services[i].Pool != nil && services[i].Pool.Kubernetes != nil
+				if n := render.EntryOf(services[i].Servers, sv); n != "" && !followed {
 					x.Entry = &n
 				}
 			} else {
@@ -267,7 +269,7 @@ func frontends(l []model.Listener, rows []statRow) []api.FrontendStatus {
 			f.Address = model.Ptr(x.Address.String())
 		}
 		if len(x.Services) > 0 {
-			f.Mode = x.Mode()
+			f.Mode = string(x.Mode())
 		}
 		if f.Answers != nil {
 			f.RequestsPerSecond, f.TotalRequests = r.some("req_rate"), r.some("req_tot")

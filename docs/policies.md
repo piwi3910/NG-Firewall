@@ -462,3 +462,13 @@ earlier version cannot read the new file. If you [go back](updates.md), the conf
 Once the policies have allowed a connection, its packets skip most of Linux and go through the flow
 table of the kernel. Traffic that is still being inspected, shaped or limited does not. `show
 connections` lists what is open.
+
+## A policy from traffic that you see
+
+In **Traffic and logs › Live traffic**, the log and the reports, **Block** and **Allow** make a policy with the objects it needs. On the
+command line, say what the traffic is. The policy goes into the draft:
+
+```
+fw# policy-from-traffic block from inside to outside device 192.168.1.31 site example.com
+fw# policy-from-traffic allow from guest to inside address 192.168.1.50 port "tcp 631"
+```

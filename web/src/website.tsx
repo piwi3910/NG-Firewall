@@ -7,7 +7,9 @@ import type { About } from "./help";
 import { making } from "./making";
 import { certificates } from "./objects";
 import { names } from "./pages/collections";
+import { clusters } from "./pages/kubernetesclusters";
 import { pools } from "./policy";
+import { live as onFirewall } from "./scope";
 import { Button, Cell, IconButton, Table, Tag } from "./ui";
 
 // The settings of a reverse proxy, in tabs, and the dialog of a route.
@@ -169,6 +171,8 @@ const certified = (i: Item) => ({ domains: [...new Set(list(i.hostNames))] });
 
 const websiteHelp: Record<string, About> = {
   ...limitHelp,
+  cluster: { doc: "kubernetes#ingresses-as-websites", text: "Cluster whose Ingresses and HTTPRoutes of the class `kuvryn-guard` add hostnames and paths, without a commit. It takes the place of a load balancer.\n\nOnly names that match the hostnames here are taken, such as `*.apps.example.com`. Names that something else on the firewall answers to are refused. The other settings here count for all of them." },
+  clusterCertificates: { doc: "kubernetes#ingresses-as-websites", text: "Presents the TLS secret that an Ingress or Gateway names, such as one of cert-manager. The operator needs the right to read secrets for it. Other names get the certificate below. Default: off." },
   pool: { doc: "published-services#several-servers", text: "Load balancer with the servers that get the requests. It decides about balancing, health checks, sticky sessions and TLS to the servers. Routes can send some requests to another one." },
   mode: { doc: "published-services#tls", text: "Protocol between clients and the firewall.\n\n- HTTPS (TLS offload): the firewall decrypts. Routes, headers, cache and the WAF need this or HTTP. This is the default\n- HTTP: without TLS\n- TLS passthrough: the servers decrypt. The firewall only reads the hostname in the handshake (SNI)\n\nHTTPS and TLS passthrough can share port 443 with different hostnames." },
   hostNames: { doc: "published-services#tls", text: "Hostnames that the reverse proxy answers, such as `www.example.com` or `*.example.com`. Empty means any. A wildcard covers one or more labels, but not the domain itself.\n\nSeveral reverse proxies can share an address and port when their hostnames or path prefixes differ. The DNS names must point to the firewall." },
@@ -198,7 +202,9 @@ const websiteHelp: Record<string, About> = {
 };
 
 export const websiteFields: Field[] = explained([
-  { key: "pool", label: "Backend (load balancer)", type: "choice", options: pools },
+  { key: "pool", label: "Backend (load balancer)", type: "choice", options: pools, show: (i) => !i.cluster },
+  { key: "cluster", label: "Kubernetes Ingress source", type: "choice", none: "None", options: clusters, show: (i) => onFirewall && !i.pool && reads(i) },
+  { key: "clusterCertificates", label: "Use TLS secrets of the cluster", type: "check", show: (i) => Boolean(i.cluster) && https(i) },
   {
     key: "mode",
     label: "Frontend protocol",
@@ -211,7 +217,7 @@ export const websiteFields: Field[] = explained([
   },
   { key: "hostNames", label: "Hostnames", type: "list", placeholder: "Any, or www.example.com" },
   { key: "certificate", label: "Certificate", type: "choice", none: "Automatic (SNI)", options: certificates, show: https, with: certified },
-  { key: "path", label: "Path prefix", placeholder: "Every path", show: reads },
+  { key: "path", label: "Path prefix", placeholder: "Every path", show: (i) => reads(i) && !i.cluster },
   { key: "redirectHttp", label: "Redirect HTTP to HTTPS", type: "check", show: https },
   { key: "http3", label: "HTTP/3 (QUIC)", type: "check", show: https },
   { key: "routes", tab: "Routes", label: "Routes (first match wins)", type: "own", show: reads, edit: (v, set, config) => <Routes value={(v as Item[] | undefined) ?? []} onChange={set} config={config} /> },
