@@ -101,6 +101,9 @@ something that is disabled give no warning.
 | Signature source | `ips.sources.url` | `http://` | HTTP has no encryption. Somebody on the way can change the signatures. Use an https address. |
 | AI provider | `aiGateway.providers.address` | `http://` to a host on the internet | HTTP has no encryption. Everybody on the way can read the key and the prompts. Use an https address. |
 | MCP server | `aiGateway.toolServers.address` | `http://` to a host on the internet | HTTP has no encryption. Everybody on the way can read the key and the data. Use an https address. |
+| Storage profile | `storageProfiles.encryption` | `off` | The files travel in cleartext. Require encryption, which needs SMB 3. |
+| Storage profile | `storageProfiles.serverTls` | `no-verify` | The certificate of TrueNAS is not verified. Another machine can pretend to be it and read the API key. Add the certificate of TrueNAS to the profile and verify it. |
+| Storage profile | `storageProfiles.type` | `nfs`, `iscsi`, `nvme-tcp` | NFS, iSCSI and NVMe over TCP have no encryption. Use a network of its own for storage, or SMB with encryption. |
 
 Uploaded certificates also get a warning under Security posture when they have an RSA key below 2048 bits or a
 signature with SHA-1 or MD5.

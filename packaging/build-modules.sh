@@ -82,6 +82,9 @@ install -Dm644 -t "$root/usr/lib/systemd/system" packaging/modules/platform/*.se
 install -Dm644 -t "$root/etc/cni/net.d" packaging/modules/platform/10-ngfw.conflist
 mkdir -p "$root/opt/cni/bin"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/opt/cni/bin/ngfw-cni" ./cmd/ngfw-cni
+# The service for storage profiles runs it, for disks on TrueNAS.
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C truenas-csi build -trimpath -buildvcs=false -ldflags "-s -w" -o "$bin/truenas-csi" github.com/piwi3910/truenas-csi/cmd/truenas-csi
+install -Dm644 "$(go -C truenas-csi list -m -f '{{.Dir}}' github.com/piwi3910/truenas-csi)/LICENSE" "$root/usr/share/doc/kvguard-platform/truenas-csi.txt"
 ln -s ngfw-cni "$root/opt/cni/bin/loopback"
 image pause ngfw.local/pause:2
 k3s=$(docker run --rm --platform "linux/$arch" kvguard-k3s --version | sed -n 's/^k3s version v\([^ ]*\).*/\1/p')

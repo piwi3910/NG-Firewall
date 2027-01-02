@@ -39,6 +39,7 @@ jobs:
           for d in . dnsproof helm operator; do look $d ./...; done
           look tailscale tailscale.com/cmd/tailscaled
           look cloudflared github.com/cloudflare/cloudflared/cmd/cloudflared
+          look truenas-csi github.com/piwi3910/truenas-csi/cmd/truenas-csi
           exit $bad
 
   code:

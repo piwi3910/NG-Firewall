@@ -60,6 +60,8 @@ export type CollectionProps = {
   minor?: boolean;
   /** More about an entry, in its dialog. */
   note?: (item: Item) => ReactNode;
+  /** What its dialog can do with the entry as it is now, before it is saved. */
+  tools?: (item: Item) => ReactNode;
   /** What the search finds an entry by, besides its settings. */
   known?: (item: Item) => string | undefined;
   /** Another dialog for adding, instead of the form with all fields. It saves by itself. */
@@ -75,7 +77,7 @@ export type CollectionProps = {
 const asIs = { in: (i: Item) => i, out: (i: Item) => i };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, ready, columns: all, fields, fresh, empty, part, children, minor, note, known, prefill, onPrefilled, adder, convert = asIs, also, problem }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, ready, columns: all, fields, fresh, empty, part, children, minor, note, tools, known, prefill, onPrefilled, adder, convert = asIs, also, problem }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -170,6 +172,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         onClose={onClose}
         onSave={(edited) => store(key, edited)}
         onDelete={onDelete}
+        tools={tools}
       >
         {note?.(item)}
         <Uses collection={name} name={key} />
@@ -198,6 +201,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         config={config}
         keyField={keyField}
         of={name}
+        tools={tools}
         taken={items.map((x) => String(x[keyField]))}
         onClose={() => making.onDone()}
         onSave={async (item) => {
@@ -356,7 +360,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       {leaving && <Gone collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
       {open && open.at < 0 && adder && adder({ config, onClose: () => setOpen(null), onDone: () => setOpen(null) })}
       {open && open.at < 0 && !adder && (
-        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item, config)} config={config} problems={problems} keyField={keyField} of={name} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={insert}>
+        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item, config)} config={config} problems={problems} keyField={keyField} of={name} tools={tools} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={insert}>
           {note?.(open.item)}
         </Editor>
       )}

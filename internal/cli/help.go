@@ -182,6 +182,7 @@ var operational = []command{
 			return append(c.entryNames(schema.Root.ByJSON("containers"), c.tree()), c.entryNames(schema.Root.ByJSON("virtualMachines"), c.tree())...)
 		}},
 		leaf("container-data", "What containers and virtual machines keep on this firewall, also orphaned data"),
+		leaf("storage", "State of the storage profiles and their disks, also orphaned ones"),
 		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
 		leaf("vpn-certificate", "Certificate that IPsec clients and devices on Wi-Fi with accounts must trust"),
@@ -274,6 +275,7 @@ var operational = []command{
 			}
 			return nil
 		}},
+		{word: "storage-profile", help: "Connect to the storage system of a profile and disconnect again. Changes nothing there", args: storageProfiles},
 		{word: "speed", help: "Test the speed of an internet connection. Fills it for about 20 seconds", args: func(c *CLI, ws []string) []Option {
 			if len(ws) == 0 {
 				return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())

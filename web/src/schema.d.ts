@@ -3468,6 +3468,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * State of the storage profiles and their disks
+         * @description A disk with inUse false is orphaned. The firewall never deletes a disk on a storage profile together with its
+         *     container or virtual machine.
+         */
+        get: operations["getStorage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/storage/{profile}/disks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an orphaned disk on a storage profile
+         * @description Deletes its data on the storage system. This cannot be undone. Refused for what is in use, and while a commit that
+         *     waits for confirmation can bring it back.
+         */
+        delete: operations["deleteStorageDisk"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storage-profiles/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the connection of a storage profile
+         * @description Connects and disconnects again. Changes nothing on the storage system. Passwords that are masked are those of the
+         *     profile with this name in the draft.
+         */
+        post: operations["testStorageProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/container-apps": {
         parameters: {
             query?: never;
@@ -7059,6 +7122,46 @@ export interface components {
             message?: string;
             restarts?: number;
         };
+        StorageStatus: {
+            /** @description Name of the storage profile */
+            name: string;
+            /** @description Its type, such as `nfs` */
+            type: string;
+            state: components["schemas"]["ModuleState"];
+            /** @description What it waits for, or what is wrong */
+            message?: string;
+            /**
+             * Format: int64
+             * @description Size of the file system. Missing for truenas and while it is not connected
+             */
+            sizeBytes?: number;
+            /**
+             * Format: int64
+             * @description What is free there
+             */
+            freeBytes?: number;
+            /** @description Name of this firewall for the storage system: its IQN or NQN */
+            initiator?: string;
+            disks: components["schemas"]["StorageDisk"][];
+        };
+        StorageDisk: {
+            /** @description What to delete it by */
+            id: string;
+            /** @description Name of the container or virtual machine */
+            workload: string;
+            /** @description Directory in the container, such as `/downloads`, or the name of the disk of a virtual machine */
+            path: string;
+            /** @description Where it is on the storage system: a folder, or a volume of TrueNAS */
+            place?: string;
+            /** @description It is a disk of a virtual machine */
+            machine: boolean;
+            /** @description The running configuration, the draft or the version that an unconfirmed commit returns to has it. Otherwise it is orphaned */
+            inUse: boolean;
+            /** @description It can be used now */
+            ready: boolean;
+            /** @description What is wrong with it */
+            message?: string;
+        };
         ContainerData: {
             /** @description Name of the container or virtual machine */
             name: string;
@@ -7098,6 +7201,8 @@ export interface components {
             /** @description Ports that its users and devices need, such as tcp/443 */
             ports: string[];
             settings: components["schemas"]["AppSetting"][];
+            /** @description Directories that it keeps. Those for bulk data come first */
+            volumes: components["schemas"]["AppVolume"][];
             /** @description Web address of its documentation */
             docs?: string;
             /** @description Web address of its source code */
@@ -7114,6 +7219,16 @@ export interface components {
             problem?: string;
             /** @description What could go wrong on this firewall */
             warning?: string;
+        };
+        AppVolume: {
+            /** @description Directory in the container, such as /downloads */
+            path: string;
+            /** @description Container of the app that has it, if that is not the main one */
+            part?: string;
+            /** @description What is in it */
+            title?: string;
+            /** @description It holds large files and works on a network share. The others can have databases, which break there */
+            bulk: boolean;
         };
         AppVersion: {
             version: string;
@@ -7152,6 +7267,18 @@ export interface components {
             required: boolean;
             secret: boolean;
         };
+        InstallDisk: {
+            /** @description The `path` in `volumes` of the app */
+            path: string;
+            /** @description The `part` in `volumes` of the app, if it has one */
+            part?: string;
+            /** @description Storage profile */
+            profile: string;
+            /** @description Nfs and smb - folder in the share that exists already. Empty means a new one */
+            folder?: string;
+            /** @description Truenas - size of the disk */
+            sizeGb?: number;
+        };
         InstallRequest: {
             /** @description Name of the container. Empty means the name of the app */
             name?: string;
@@ -7170,6 +7297,8 @@ export interface components {
             /** @description Zones whose devices may open it. A policy is added for each. Empty means the zone of the interface where the firewall forwards */
             from?: string[];
             settings?: components["schemas"]["ContainerSetting"][];
+            /** @description Volumes of the app that go on a storage profile. The others stay on the firewall */
+            disks?: components["schemas"]["InstallDisk"][];
             publish?: components["schemas"]["PublishRequest"];
             /** @description The person accepts the terms that the app lists */
             acceptTerms?: boolean;
@@ -8327,6 +8456,8 @@ export interface components {
             containers?: components["schemas"]["Container"][];
             /** @description Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             virtualMachines?: components["schemas"]["VirtualMachine"][];
+            /** @description Storage outside the firewall, such as a NAS, for disks of containers and virtual machines */
+            storageProfiles?: components["schemas"]["StorageProfile"][];
             acme?: components["schemas"]["Acme"];
             /** @description Access to the DNS provider of your domains */
             dnsAccounts?: components["schemas"]["DnsAccount"][];
@@ -13542,6 +13673,8 @@ export interface components {
             files?: components["schemas"]["ContainerFile"][];
             /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
             sharedDirectories?: components["schemas"]["ContainerShare"][];
+            /** @description Directories on a storage profile, such as a NAS, in place of a volume on the firewall */
+            disks?: components["schemas"]["ContainerDisk"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
         };
@@ -13576,6 +13709,8 @@ export interface components {
             files?: components["schemas"]["ContainerFile"][];
             /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
             sharedDirectories?: components["schemas"]["ContainerShare"][];
+            /** @description Directories on a storage profile, such as a NAS, in place of a volume on the firewall */
+            disks?: components["schemas"]["ContainerDisk"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
         };
@@ -13589,6 +13724,22 @@ export interface components {
              * @default
              */
             text: string;
+        };
+        ContainerDisk: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Where the program finds it, such as /downloads */
+            path: string;
+            /**
+             * @description Storage profile that the disk is on
+             * @default
+             */
+            profile: string;
+            /** @description Nfs and smb - folder in the share to use, such as media/films, which has to exist. Empty means a directory of its own in the folder of the profile */
+            folder?: string;
+            /** @description Truenas - size of the disk, 20 GB if empty. It can become larger later, but not smaller. Other profiles have no limit for each disk */
+            sizeGb?: number;
+            /** @description The program may not change the files */
+            readOnly?: boolean;
         };
         ContainerShare: {
             uuid?: components["schemas"]["Uuid"];
@@ -13698,6 +13849,80 @@ export interface components {
              */
             setup?: string;
         };
+        StorageProfile: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Disconnect without deleting. Containers and virtual machines with a disk on it do not start */
+            disabled?: boolean;
+            /**
+             * @description How to reach the storage. Nfs and smb use a share, and iscsi and nvme-tcp a LUN or namespace, that exists already on
+             *     any system. All disks of the profile are in it, each in a directory of its own. Truenas makes a dataset or zvol for each
+             *     disk through the API of TrueNAS 25.10 or newer, and shares it with the protocol in protocol
+             * @enum {string}
+             */
+            type: "nfs" | "smb" | "iscsi" | "nvme-tcp" | "truenas";
+            /** @description Name or address of the storage system. Iscsi, nvme-tcp and truenas can have a port, such as nas.example.com:3260. Without one it is 3260, 4420 and 443 */
+            server?: string;
+            /** @description Nfs - the exported path, such as /volume1/apps. Smb - the name of the share, such as apps */
+            share?: string;
+            /** @description Nfs and smb - folder in the share for the disks, which is made if it is missing. Give each firewall one of its own. Empty means kuvryn-guard */
+            folder?: string;
+            /**
+             * @description Nfs - version of the protocol. With 3, locks only count on this firewall
+             * @default 4
+             * @enum {string}
+             */
+            nfsVersion: "4" | "3";
+            /** @description Iscsi - name of the target, such as iqn.2005-10.org.freenas.ctl:apps. Nvme-tcp - name of the subsystem, such as nqn.2011-06.com.truenas:apps */
+            target?: string;
+            /** @description Iscsi - number of the LUN, 0 if empty. Nvme-tcp - number of the namespace, 1 if empty. It is formatted with ext4 when it is empty. One that has anything else on it is refused, and nothing on it is changed */
+            lun?: number;
+            /** @description Smb - user, in a Windows domain DOMAIN\user. Iscsi - user for CHAP, or empty. Truenas - user that the API key belongs to */
+            username?: string;
+            /**
+             * Format: password
+             * @description Smb - password of the user. Iscsi - secret for CHAP
+             */
+            password?: string;
+            /**
+             * @description Smb - whether the connection must be encrypted, which needs SMB 3
+             * @default required
+             * @enum {string}
+             */
+            encryption: "required" | "off";
+            /**
+             * Format: password
+             * @description Truenas - API key of the user
+             */
+            apiKey?: string;
+            /**
+             * @description Truenas - how the firewall reaches the disks. Smb also needs smbUsername and smbPassword. The service for it must run on TrueNAS
+             * @default nfs
+             * @enum {string}
+             */
+            protocol: "nfs" | "iscsi" | "nvme-tcp" | "smb";
+            /** @description Truenas with smb - user for the shares */
+            smbUsername?: string;
+            /**
+             * Format: password
+             * @description Truenas with smb - password of that user
+             */
+            smbPassword?: string;
+            /** @description Truenas - pool for the disks, such as tank */
+            pool?: string;
+            /** @description Truenas - dataset in the pool that holds the disks. It must exist already, directly below the pool. Give each firewall one of its own, such as kuvryn-guard */
+            dataset?: string;
+            /**
+             * @description Truenas - whether the certificate of the API must be valid. With no-verify, somebody on the way can read the API key
+             * @default verify
+             * @enum {string}
+             */
+            serverTls: "verify" | "no-verify";
+            /** @description Truenas - certificate in PEM format of the authority that signed the one of the API, or that one itself if it made its own. Empty means the public authorities */
+            certificate?: string;
+        };
         VirtualDisk: {
             uuid?: components["schemas"]["Uuid"];
             /** @description Small letters, digits and dashes, such as data */
@@ -13707,6 +13932,8 @@ export interface components {
              * @default 20
              */
             sizeGb: number;
+            /** @description Storage profile that the disk is on. Empty means the firewall itself. Changing it begins with an empty disk, and the earlier one stays where it is */
+            profile?: string;
         };
         /** @description Account at the authority that issues certificates which name no other */
         Acme: {
@@ -18903,6 +19130,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteStorageDisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the storage profile */
+                profile: string;
+                /** @description The `id` of a disk in `/status/storage` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    testStorageProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageProfile"];
+            };
+        };
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description It works */
+                        ok: boolean;
+                        /** @description What was found */
+                        message: string;
+                    };
+                };
             };
             default: components["responses"]["Error"];
         };

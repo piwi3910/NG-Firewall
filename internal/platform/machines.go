@@ -56,8 +56,11 @@ func (m *Manager) runMachines(ctx context.Context, c model.Config, before error)
 	v.disks.Keep(names)
 	// Downloads need nothing of Kubernetes, and take longest.
 	var can []api.VirtualMachine
+	waits := map[string]bool{}
 	for _, x := range on {
-		if ready, note, err := v.disks.Ready(x); err != nil {
+		if note := m.stored.waiting(machineDisks(x)); note != "" {
+			v.disk[x.Name], waits[x.Name] = note, true
+		} else if ready, note, err := v.disks.Ready(x); err != nil {
 			v.bad[x.Name] = err
 		} else if !ready {
 			v.disk[x.Name] = note
@@ -74,6 +77,10 @@ func (m *Manager) runMachines(ctx context.Context, c model.Config, before error)
 			v.err = m.removeKubevirt(ctx)
 		}
 		return
+	}
+	// Without its disk, a machine must not run on.
+	for n := range waits {
+		delete(names, n)
 	}
 	v.err = m.keepMachines(ctx, c, can, names)
 }
@@ -142,7 +149,7 @@ func (m *Manager) keepMachines(ctx context.Context, c model.Config, can []api.Vi
 			v.disk[x.Name] = sentence(err.Error())
 			continue
 		}
-		l := machine(c, x, render.VolumesDir, dns)
+		l := machine(c, x, render.VolumesDir, dns, m.stored)
 		want = append(want, l...)
 		hashes[x.Name] = l[len(l)-1]["spec"].(object)["template"].(object)["metadata"].(object)["annotations"].(object)[hashNote]
 	}

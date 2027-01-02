@@ -18,7 +18,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
-const appUsage = "use: app install <app> [version <version>] [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [publish <host name> [certificate <name>] publish-to <zone>...] [set <setting>=<value>]... [accept-terms], app update <name>, app remove <name> [delete-data | keep-data], app delete-data <name>, app keep-data <name>, app apply <file> or app chart <chart> [repository <address>] [version <version>], both with [name <name>] [values <file>] [from <zone>]... [firewall-address] [interface <bridge>] [certificate <name>]. app apply also takes [remove]"
+const appUsage = "use: app install <app> [version <version>] [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [disk <directory>=<storage profile>]... [publish <host name> [certificate <name>] publish-to <zone>...] [set <setting>=<value>]... [accept-terms], app update <name>, app remove <name> [delete-data | keep-data], app delete-data <name>, app keep-data <name>, app apply <file> or app chart <chart> [repository <address>] [version <version>], both with [name <name>] [values <file>] [from <zone>]... [firewall-address] [interface <bridge>] [certificate <name>]. app apply also takes [remove]"
 
 var appCommands = []command{
 	{word: "install", help: "Add an app to the draft. See: show app-catalog", args: installArgs},
@@ -72,6 +72,23 @@ func installArgs(c *CLI, ws []string) []Option {
 		return c.names("zones")
 	case "certificate":
 		return c.names("certificates")
+	case "disk":
+		l, _ := c.catalog(context.Background())
+		var out []Option
+		for _, a := range l {
+			if a.Name == ws[0] {
+				for _, v := range a.Volumes {
+					at := v.Path
+					if v.Part != nil {
+						at = *v.Part + ":" + at
+					}
+					for _, p := range storageProfiles(c, nil) {
+						out = append(out, Option{at + "=" + p.Word, model.Str(v.Title)})
+					}
+				}
+			}
+		}
+		return out
 	case "publish":
 		return []Option{{"<host name>", "Name to open it with, such as wifi.example.com"}}
 	case "version":
@@ -108,6 +125,7 @@ func installArgs(c *CLI, ws []string) []Option {
 		{"interface", "Give it an address in the network of this interface. Without it, a network of its own for apps"},
 		{"address", "Address of the app. Without it, a free one"},
 		{"from", "Zone whose devices may open it. Can be repeated"},
+		{"disk", "Directory of the app that goes on a storage profile, such as /downloads=nas. Add :films for a folder that is on the share already, or :100gb for the size on TrueNAS. Can be repeated"},
 		{"publish", "Offer its web page under this host name, through the reverse proxy of the firewall"},
 		{"certificate", "Certificate to show there. Without it, http without encryption"},
 		{"publish-to", "Zone whose devices may open that host name. Can be repeated"},
@@ -616,6 +634,13 @@ func (c *CLI) showCatalog(ctx context.Context, name string) error {
 			}
 			line("Setting "+s.Name, s.Title+", "+need)
 		}
+		for _, v := range a.Volumes {
+			s := "can have a database, so keep it on the firewall, or on iSCSI or NVMe/TCP"
+			if v.Bulk {
+				s = "large files, fit for a network share"
+			}
+			line("Keeps "+strings.TrimPrefix(model.Str(v.Part)+":"+v.Path, ":"), strings.TrimPrefix(model.Str(v.Title)+", "+s, ", "))
+		}
 		if a.Problem != nil {
 			line("Problem", *a.Problem)
 		}
@@ -699,8 +724,9 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 	var from []string
 	var settings []api.ContainerSetting
 	var publish api.PublishRequest
+	var disks []api.InstallDisk
 	for i := 2; i < len(ws); i++ {
-		k, err := conf.Pick(ws[i], []string{"version", "name", "firewall-address", "interface", "address", "from", "publish", "certificate", "publish-to", "set", "accept-terms"})
+		k, err := conf.Pick(ws[i], []string{"version", "name", "firewall-address", "interface", "address", "from", "disk", "publish", "certificate", "publish-to", "set", "accept-terms"})
 		if err != nil {
 			return errors.New(appUsage)
 		}
@@ -730,6 +756,12 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 			q.Address = &v
 		case "from":
 			from = append(from, v)
+		case "disk":
+			d, ok := installDisk(v)
+			if !ok {
+				return errors.New(appUsage)
+			}
+			disks = append(disks, d)
 		case "publish":
 			publish.HostName = v
 		case "certificate":
@@ -745,6 +777,9 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 		}
 	}
 	q.From, q.Settings = &from, &settings
+	if disks != nil {
+		q.Disks = &disks
+	}
 	if publish.HostName != "" {
 		if publish.From == nil {
 			publish.From = from

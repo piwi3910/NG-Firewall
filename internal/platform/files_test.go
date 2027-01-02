@@ -25,7 +25,7 @@ func imported() model.Config {
 
 func TestImportedPod(t *testing.T) {
 	c := imported()
-	b, err := json.Marshal(workloads(c, nil))
+	b, err := json.Marshal(workloads(c, nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestImportedPod(t *testing.T) {
 		t.Error("what runs once starts again")
 	}
 	(*(*c.Containers)[0].Files)[0].Text = "b"
-	if next, _ := json.Marshal(workloads(c, nil)); string(next) == string(b) {
+	if next, _ := json.Marshal(workloads(c, nil, nil)); string(next) == string(b) {
 		t.Error("another file does not replace the pod")
 	}
 }

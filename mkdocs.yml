@@ -121,6 +121,7 @@ nav:
       - AI gateway: ai-gateway.md
       - Containers and apps: containers.md
       - Virtual machines: virtual-machines.md
+      - Storage profiles: storage.md
       - VM and pod backup: vm-backup.md
       - Kubernetes clusters: kubernetes.md
   - Reference:

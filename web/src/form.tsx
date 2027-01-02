@@ -500,7 +500,7 @@ export function useNaming({ of, key = "name", config, taken, options }: {
 }
 
 /** Edits one entry in a dialog. onSave returns a promise that rejects when the draft was not stored. */
-export function Editor({ title, action = "Save to draft", fields, initial, stored, config, problems = [], path = [], keyField, of, taken, onSave, onDelete, onClose, children }: {
+export function Editor({ title, action = "Save to draft", fields, initial, stored, config, problems = [], path = [], keyField, of, taken, onSave, onDelete, onClose, children, tools }: {
   title: string;
   /** The main button. */
   action?: string;
@@ -520,6 +520,8 @@ export function Editor({ title, action = "Save to draft", fields, initial, store
   onDelete?: () => unknown;
   onClose: () => void;
   children?: ReactNode;
+  /** What can be done with the entry as it is now, such as a test. */
+  tools?: (item: Item) => ReactNode;
 }) {
   const [item, setItem] = useState(() => {
     const flat = flatten(initial, fields);
@@ -663,6 +665,7 @@ export function Editor({ title, action = "Save to draft", fields, initial, store
           </PartOf>
         </InEntry>
         {children && <div className="mt-4">{children}</div>}
+        {tools && <div className="mt-4">{tools({ ...keep(item), ...(keyField && !item[keyField] ? { [keyField]: naming.name(keep(item)) } : {}) })}</div>}
         <div className="sticky bottom-0 z-10 -mx-6 mt-4 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
           {onDelete && (
             <Button look="danger" className="mr-auto" disabled={saving} onClick={() => void erase()}>

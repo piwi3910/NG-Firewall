@@ -3235,6 +3235,62 @@ paths:
       responses:
         '204': { description: Deleted }
         default: { $ref: '#/components/responses/Error' }
+  /status/storage:
+    get:
+      operationId: getStorage
+      tags: [Apps and modules]
+      summary: State of the storage profiles and their disks
+      description: |
+        A disk with inUse false is orphaned. The firewall never deletes a disk on a storage profile together with its
+        container or virtual machine.
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StorageStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/storage/{profile}/disks/{id}:
+    delete:
+      operationId: deleteStorageDisk
+      tags: [Apps and modules]
+      summary: Delete an orphaned disk on a storage profile
+      description: |
+        Deletes its data on the storage system. This cannot be undone. Refused for what is in use, and while a commit that
+        waits for confirmation can bring it back.
+      parameters:
+        - { name: profile, in: path, required: true, schema: { type: string }, description: Name of the storage profile }
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'The `id` of a disk in `/status/storage`' }
+      responses:
+        '204': { description: Deleted }
+        default: { $ref: '#/components/responses/Error' }
+  /storage-profiles/test:
+    post:
+      operationId: testStorageProfile
+      tags: [Apps and modules]
+      summary: Test the connection of a storage profile
+      description: |
+        Connects and disconnects again. Changes nothing on the storage system. Passwords that are masked are those of the
+        profile with this name in the draft.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StorageProfile' }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, message]
+                properties:
+                  ok: { type: boolean, description: It works }
+                  message: { type: string, description: What was found }
+        default: { $ref: '#/components/responses/Error' }
   /container-apps:
     get:
       operationId: getContainerApps
@@ -6423,6 +6479,32 @@ components:
         state: { $ref: '#/components/schemas/ModuleState' }
         message: { type: string }
         restarts: { type: integer }
+    StorageStatus:
+      type: object
+      required: [name, type, state, disks]
+      properties:
+        name: { type: string, description: Name of the storage profile }
+        type: { type: string, description: 'Its type, such as `nfs`' }
+        state: { $ref: '#/components/schemas/ModuleState' }
+        message: { type: string, description: 'What it waits for, or what is wrong' }
+        sizeBytes: { type: integer, format: int64, description: Size of the file system. Missing for truenas and while it is not connected }
+        freeBytes: { type: integer, format: int64, description: What is free there }
+        initiator: { type: string, description: 'Name of this firewall for the storage system: its IQN or NQN' }
+        disks:
+          type: array
+          items: { $ref: '#/components/schemas/StorageDisk' }
+    StorageDisk:
+      type: object
+      required: [id, workload, path, inUse, ready, machine]
+      properties:
+        id: { type: string, description: What to delete it by }
+        workload: { type: string, description: Name of the container or virtual machine }
+        path: { type: string, description: 'Directory in the container, such as `/downloads`, or the name of the disk of a virtual machine' }
+        place: { type: string, description: 'Where it is on the storage system: a folder, or a volume of TrueNAS' }
+        machine: { type: boolean, description: It is a disk of a virtual machine }
+        inUse: { type: boolean, description: 'The running configuration, the draft or the version that an unconfirmed commit returns to has it. Otherwise it is orphaned' }
+        ready: { type: boolean, description: It can be used now }
+        message: { type: string, description: What is wrong with it }
     ContainerData:
       type: object
       required: [name, bytes, usedBytes, inUse, machine]
@@ -6437,7 +6519,7 @@ components:
         inUse: { type: boolean, description: 'The running configuration, the draft or the version that an unconfirmed commit returns to has it' }
     ContainerApp:
       type: object
-      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings, versions, machine, hasWeb]
+      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings, volumes, versions, machine, hasWeb]
       properties:
         name: { type: string }
         title: { type: string }
@@ -6457,6 +6539,10 @@ components:
         settings:
           type: array
           items: { $ref: '#/components/schemas/AppSetting' }
+        volumes:
+          type: array
+          description: Directories that it keeps. Those for bulk data come first
+          items: { $ref: '#/components/schemas/AppVolume' }
         docs: { type: string, description: Web address of its documentation }
         code: { type: string, description: Web address of its source code }
         logo: { type: string, description: 'Logo as a data address. Missing if its makers do not allow that we use it' }
@@ -6468,6 +6554,14 @@ components:
         hasWeb: { type: boolean, description: It has a web page that can be published }
         problem: { type: string, description: Why it cannot run on this firewall }
         warning: { type: string, description: What could go wrong on this firewall }
+    AppVolume:
+      type: object
+      required: [path, bulk]
+      properties:
+        path: { type: string, description: 'Directory in the container, such as /downloads' }
+        part: { type: string, description: 'Container of the app that has it, if that is not the main one' }
+        title: { type: string, description: What is in it }
+        bulk: { type: boolean, description: 'It holds large files and works on a network share. The others can have databases, which break there' }
     AppVersion:
       type: object
       required: [version]
@@ -6500,6 +6594,15 @@ components:
         placeholder: { type: string }
         required: { type: boolean }
         secret: { type: boolean }
+    InstallDisk:
+      type: object
+      required: [path, profile]
+      properties:
+        path: { type: string, description: 'The `path` in `volumes` of the app' }
+        part: { type: string, description: 'The `part` in `volumes` of the app, if it has one' }
+        profile: { type: string, description: Storage profile }
+        folder: { type: string, description: 'Nfs and smb - folder in the share that exists already. Empty means a new one' }
+        sizeGb: { type: integer, description: Truenas - size of the disk }
     InstallRequest:
       type: object
       properties:
@@ -6520,6 +6623,10 @@ components:
         settings:
           type: array
           items: { $ref: '#/components/schemas/ContainerSetting' }
+        disks:
+          type: array
+          description: Volumes of the app that go on a storage profile. The others stay on the firewall
+          items: { $ref: '#/components/schemas/InstallDisk' }
         publish: { $ref: '#/components/schemas/PublishRequest' }
         acceptTerms: { type: boolean, description: The person accepts the terms that the app lists }
     PublishRequest:
@@ -7589,6 +7696,12 @@ components:
           x-cli-key: name
           description: Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do
           items: { $ref: '#/components/schemas/VirtualMachine' }
+        storageProfiles:
+          type: array
+          x-cli-name: storage-profile
+          x-cli-key: name
+          description: Storage outside the firewall, such as a NAS, for disks of containers and virtual machines
+          items: { $ref: '#/components/schemas/StorageProfile' }
         acme: { $ref: '#/components/schemas/Acme' }
         dnsAccounts:
           type: array
@@ -12766,6 +12879,12 @@ components:
           x-cli-key: path
           description: 'Directories that are kept on the firewall, and that several containers of the same pod can use'
           items: { $ref: '#/components/schemas/ContainerShare' }
+        disks:
+          type: array
+          x-cli-name: disk
+          x-cli-key: path
+          description: 'Directories on a storage profile, such as a NAS, in place of a volume on the firewall'
+          items: { $ref: '#/components/schemas/ContainerDisk' }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
     ContainerCompanion:
       type: object
@@ -12810,6 +12929,12 @@ components:
           x-cli-key: path
           description: 'Directories that are kept on the firewall, and that several containers of the same pod can use'
           items: { $ref: '#/components/schemas/ContainerShare' }
+        disks:
+          type: array
+          x-cli-name: disk
+          x-cli-key: path
+          description: 'Directories on a storage profile, such as a NAS, in place of a volume on the firewall'
+          items: { $ref: '#/components/schemas/ContainerDisk' }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
     ContainerFile:
       type: object
@@ -12818,6 +12943,16 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         path: { type: string, description: 'Where the program finds it, such as /etc/nginx/nginx.conf' }
         text: { type: string, format: password, default: '', description: 'What is in it. It can have passwords, so it is hidden like one' }
+    ContainerDisk:
+      type: object
+      required: [path, profile]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        path: { type: string, description: 'Where the program finds it, such as /downloads' }
+        profile: { type: string, x-ref: [storageProfiles], default: '', description: Storage profile that the disk is on }
+        folder: { type: string, description: 'Nfs and smb - folder in the share to use, such as media/films, which has to exist. Empty means a directory of its own in the folder of the profile' }
+        sizeGb: { type: integer, minimum: 1, maximum: 1048576, x-cli-name: size-gb, description: 'Truenas - size of the disk, 20 GB if empty. It can become larger later, but not smaller. Other profiles have no limit for each disk' }
+        readOnly: { type: boolean, x-cli-name: read-only, description: The program may not change the files }
     ContainerShare:
       type: object
       required: [path, name]
@@ -12876,6 +13011,43 @@ components:
           description: 'Public SSH key that lets this user in, such as "ssh-ed25519 AAAA... me"'
           items: { type: string }
         setup: { type: string, format: password, description: 'What else to do at the first start: a script that starts with #!, or settings for cloud-init that start with #cloud-config. It can hold passwords, so it is hidden like one' }
+    StorageProfile:
+      type: object
+      required: [name, type]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Disconnect without deleting. Containers and virtual machines with a disk on it do not start }
+        type:
+          type: string
+          enum: [nfs, smb, iscsi, nvme-tcp, truenas]
+          description: |
+            How to reach the storage. Nfs and smb use a share, and iscsi and nvme-tcp a LUN or namespace, that exists already on
+            any system. All disks of the profile are in it, each in a directory of its own. Truenas makes a dataset or zvol for each
+            disk through the API of TrueNAS 25.10 or newer, and shares it with the protocol in protocol
+        server: { type: string, description: 'Name or address of the storage system. Iscsi, nvme-tcp and truenas can have a port, such as nas.example.com:3260. Without one it is 3260, 4420 and 443' }
+        share: { type: string, description: 'Nfs - the exported path, such as /volume1/apps. Smb - the name of the share, such as apps' }
+        folder: { type: string, description: 'Nfs and smb - folder in the share for the disks, which is made if it is missing. Give each firewall one of its own. Empty means kuvryn-guard' }
+        nfsVersion: { type: string, enum: ['4', '3'], default: '4', x-cli-name: nfs-version, description: 'Nfs - version of the protocol. With 3, locks only count on this firewall' }
+        target: { type: string, description: 'Iscsi - name of the target, such as iqn.2005-10.org.freenas.ctl:apps. Nvme-tcp - name of the subsystem, such as nqn.2011-06.com.truenas:apps' }
+        lun: { type: integer, minimum: 0, maximum: 16383, description: 'Iscsi - number of the LUN, 0 if empty. Nvme-tcp - number of the namespace, 1 if empty. It is formatted with ext4 when it is empty. One that has anything else on it is refused, and nothing on it is changed' }
+        username: { type: string, description: 'Smb - user, in a Windows domain DOMAIN\user. Iscsi - user for CHAP, or empty. Truenas - user that the API key belongs to' }
+        password: { type: string, format: password, description: 'Smb - password of the user. Iscsi - secret for CHAP' }
+        encryption: { type: string, enum: [required, off], default: required, description: 'Smb - whether the connection must be encrypted, which needs SMB 3' }
+        apiKey: { type: string, format: password, x-cli-name: api-key, description: Truenas - API key of the user }
+        protocol: { type: string, enum: [nfs, iscsi, nvme-tcp, smb], default: nfs, description: 'Truenas - how the firewall reaches the disks. Smb also needs smbUsername and smbPassword. The service for it must run on TrueNAS' }
+        smbUsername: { type: string, x-cli-name: smb-username, description: Truenas with smb - user for the shares }
+        smbPassword: { type: string, format: password, x-cli-name: smb-password, description: Truenas with smb - password of that user }
+        pool: { type: string, description: 'Truenas - pool for the disks, such as tank' }
+        dataset: { type: string, description: 'Truenas - dataset in the pool that holds the disks. It must exist already, directly below the pool. Give each firewall one of its own, such as kuvryn-guard' }
+        serverTls:
+          type: string
+          enum: [verify, no-verify]
+          default: verify
+          x-cli-name: server-tls
+          description: Truenas - whether the certificate of the API must be valid. With no-verify, somebody on the way can read the API key
+        certificate: { type: string, description: 'Truenas - certificate in PEM format of the authority that signed the one of the API, or that one itself if it made its own. Empty means the public authorities' }
     VirtualDisk:
       type: object
       required: [name, sizeGb]
@@ -12883,6 +13055,7 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Small letters, digits and dashes, such as data', pattern: '^[a-z]([a-z0-9-]{0,14}[a-z0-9])?$' }
         sizeGb: { type: integer, minimum: 1, maximum: 65536, x-cli-name: size-gb, default: 20, description: 'It can become larger later, but not smaller' }
+        profile: { type: string, x-ref: [storageProfiles], description: 'Storage profile that the disk is on. Empty means the firewall itself. Changing it begins with an empty disk, and the earlier one stays where it is' }
     Acme:
       type: object
       description: Account at the authority that issues certificates which name no other

@@ -24,6 +24,7 @@ import { Addresses, Dhcp, Interfaces, NetworkTranslation, Routes, Zones } from "
 import { Central } from "./pages/central";
 import { Cluster } from "./pages/cluster";
 import { Backups } from "./pages/backups";
+import { Storage } from "./pages/storage";
 import { WorkloadBackup } from "./pages/workloadbackup";
 import { Bastion } from "./pages/bastion";
 import { RadiusPage } from "./pages/radius";
@@ -173,6 +174,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/containers", label: "Containers", doc: "containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },
   { to: "/kubernetes-clusters", label: "Kubernetes clusters", doc: "kubernetes", icon: ShipWheel, page: <KubernetesClusters />, of: ["kubernetesClusters"], words: "k8s k3s ingress gateway api httproute operator services pods cert-manager node port dynamic" },
   { to: "/virtual-machines", label: "Virtual machines", doc: "virtual-machines", icon: MonitorCog, page: <VirtualMachines />, share: true, of: ["virtualMachines"], needs: "virtual-machines", words: "vm kubevirt kvm qemu hypervisor ubuntu debian windows cloud image iso guest screen vnc console" },
+  { to: "/storage", label: "Storage profiles", doc: "storage", icon: HardDrive, page: <Storage />, share: true, of: ["storageProfiles"], needs: "modules", words: "nas san nfs smb cifs samba iscsi nvme tcp truenas synology qnap unraid csi kubernetes persistent volumes disks share lun" },
   { to: "/workload-backup", label: "VM and pod backup", doc: "vm-backup", icon: ArchiveRestore, page: <WorkloadBackup />, manage: true, of: ["workloadBackup"], needs: "modules", words: "velero kopia kubernetes pods docker virtual machines data disks snapshot schedule destination restore nas smb nfs sftp s3 google drive" },
   { to: "/modules", label: "Modules", doc: "modules", icon: Puzzle, page: <Modules />, needs: "modules", words: "k3s memory optional features" },
   { to: "/notifications", label: "Notifications", doc: "notifications", icon: Bell, page: <Notifications />, share: true, of: ["alerts", "notificationRules"], group: "Alerts and automation", words: "alerts rules email mail microsoft 365 outlook gmail google slack teams whatsapp sms telegram ntfy pushover discord matrix gotify pagerduty webhook phone push" },
@@ -201,7 +203,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", radiusServers: "/radius", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups", "workloadBackup.destinations": "/workload-backup", reverseProxies: "/reverse-proxy", kubernetesClusters: "/kubernetes-clusters",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", radiusServers: "/radius", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups", "workloadBackup.destinations": "/workload-backup", reverseProxies: "/reverse-proxy", kubernetesClusters: "/kubernetes-clusters", storageProfiles: "/storage",
 };
 
 /** The lists whose entries have a dialog of their own that other dialogs can open, by page. */

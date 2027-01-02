@@ -31,6 +31,7 @@ const sources: { [K in keyof Live]-?: { key: string; ask: () => Promise<Live[K]>
   sdwan: { key: "sdwan", ask: () => take(client.GET("/status/sdwan")) },
   time: { key: "time", ask: () => take(client.GET("/status/time")) },
   vpn: { key: "vpn", ask: () => take(client.GET("/status/vpn")) },
+  storage: { key: "storage", ask: () => take(client.GET("/status/storage")) },
   workloads: { key: "workload-backups", ask: () => take(client.GET("/status/workload-backups")) },
 };
 

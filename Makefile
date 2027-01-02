@@ -25,7 +25,7 @@ test:
 
 # Checks real traffic between network namespaces. Needs root.
 e2e:
-	CGO_ENABLED=0 go build -o build/ ./cmd/kvguardd ./cmd/ngfw-cni ./cmd/kvguard-apps ./cmd/kvguard-bastion ./cmd/kvguard-portal ./cmd/kvguard-decrypt ./cmd/kvguard-accelerate ./cmd/kvguard-forward ./cmd/kvguard-webfirewall ./cmd/kvguard-ai-gateway ./cmd/kvguard-wifi ./cmd/kvguard-ptp
+	CGO_ENABLED=0 go build -o build/ ./cmd/kvguardd ./cmd/ngfw-cni ./cmd/kvguard-apps ./cmd/kvguard-bastion ./cmd/kvguard-portal ./cmd/kvguard-decrypt ./cmd/kvguard-accelerate ./cmd/kvguard-forward ./cmd/kvguard-storage ./cmd/kvguard-webfirewall ./cmd/kvguard-ai-gateway ./cmd/kvguard-wifi ./cmd/kvguard-ptp
 	gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
 	packaging/build-mlkem.sh build/kvguard-mlkem.so
 	CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol

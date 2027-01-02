@@ -108,7 +108,7 @@ var needs = map[string]model.Rights{
 	// Devices run these files when they start.
 	"UploadBootFile": model.Manage, "DeleteBootFile": model.Manage,
 	"UploadUpdate": model.Manage, "InstallUpdate": model.Manage, "StartSystem": model.Manage, "MirrorDrive": model.Manage, "RemoveDrive": model.Manage,
-	"BackupConfig": model.Manage, "CopyBackup": model.Manage, "StartWorkloadBackup": model.Manage, "DeleteWorkloadBackup": model.Manage, "RestoreWorkload": model.Manage, "ForgetBackupKey": model.Manage, "StartBackupSignIn": model.Manage, "FinishBackupSignIn": model.Manage, "ControlPower": model.Manage,
+	"BackupConfig": model.Manage, "CopyBackup": model.Manage, "StartWorkloadBackup": model.Manage, "DeleteWorkloadBackup": model.Manage, "DeleteStorageDisk": model.Manage, "TestStorageProfile": model.Manage, "RestoreWorkload": model.Manage, "ForgetBackupKey": model.Manage, "StartBackupSignIn": model.Manage, "FinishBackupSignIn": model.Manage, "ControlPower": model.Manage,
 	// A recording can hold passwords and other private data. A question about
 	// the policies changes nothing.
 	// Whoever knows a voucher can use it.

@@ -155,8 +155,8 @@ func volumePath(x api.ContainerCompanion, pod, dir, d string) string {
 }
 
 // program describes one container of a pod. dir has the data of the pod, and what it
-// uses of the firewall is added to volumes.
-func program(x api.ContainerCompanion, pod, dir string, volumes *[]object) object {
+// uses of the firewall is added to volumes. disks are those on storage profiles.
+func program(x api.ContainerCompanion, pod, dir string, disks []networkDisk, volumes *[]object) object {
 	env, mounts := []object{}, []object{}
 	for _, e := range model.List(x.Environment) {
 		env = append(env, object{"name": e.Name, "value": e.Value})
@@ -182,6 +182,18 @@ func program(x api.ContainerCompanion, pod, dir string, volumes *[]object) objec
 			m["subPath"] = s
 		}
 		if model.Bool(d.ReadOnly) {
+			m["readOnly"] = true
+		}
+		mounts = append(mounts, m)
+	}
+	for _, d := range disks {
+		if d.Part != x.Name && (d.Part != "" || x.Name != pod) {
+			continue
+		}
+		// Only Directory: while the NAS is away there is none, and nothing may be written
+		// to the firewall in its place.
+		m := object{"name": volume(d.dir, "Directory"), "mountPath": d.Path}
+		if d.ReadOnly {
 			m["readOnly"] = true
 		}
 		mounts = append(mounts, m)
@@ -235,10 +247,11 @@ func program(x api.ContainerCompanion, pod, dir string, volumes *[]object) objec
 // userContainer runs a container of the user and its companions, which make one
 // pod. Its root is an unprivileged user on the firewall, and it has no way to reach
 // Kubernetes.
-func userContainer(c model.Config, x api.Container) object {
+func userContainer(c model.Config, x api.Container, stored stored) object {
 	volumes := []object{}
 	dir := path.Join(render.VolumesDir, x.Name)
-	container := program(model.MainProgram(x), x.Name, dir, &volumes)
+	disks := networkDisks(c, x)
+	container := program(model.MainProgram(x), x.Name, dir, disks, &volumes)
 	gateway := ""
 	where := ""
 	if n, ok := model.ContainerNetwork(c, x); ok {
@@ -254,7 +267,7 @@ func userContainer(c model.Config, x api.Container) object {
 	// waits for it, and stops after the container that uses it.
 	first := []object{}
 	for _, y := range model.Companions(x) {
-		p := program(y, x.Name, dir, &volumes)
+		p := program(y, x.Name, dir, disks, &volumes)
 		if !model.Bool(y.Once) {
 			p["restartPolicy"] = "Always"
 		}
@@ -282,13 +295,30 @@ func userContainer(c model.Config, x api.Container) object {
 	if l := hostAliases(x); len(l) > 0 {
 		pod["hostAliases"] = l
 	}
-	return workload("StatefulSet", x.Name, UserNamespace, where, object{
+	shares := model.HostUsers(c, x)
+	if shares {
+		// Linux cannot translate the owners of files on a share, which a pod with users of
+		// its own needs. So these are kept away from what root could do.
+		pod["hostUsers"] = true
+		for _, p := range append(first, container) {
+			restrict(p)
+		}
+	}
+	// A mount that was made again is not in a pod that runs already.
+	for _, d := range disks {
+		where += fmt.Sprint(" ", stored[d.ID].Generation)
+	}
+	w := workload("StatefulSet", x.Name, UserNamespace, where, object{
 		"serviceName": x.Name,
 		// The manager removes a pod that is out of date. Kubernetes itself would
 		// wait forever for a pod that never became ready.
 		"updateStrategy":      object{"type": "OnDelete"},
 		"podManagementPolicy": "Parallel",
 	}, pod)
+	if shares {
+		w["spec"].(object)["template"].(object)["metadata"].(object)["labels"].(object)[hostUsersLabel] = "true"
+	}
+	return w
 }
 
 // hostAliases are the names that only this pod knows, by their address.
@@ -305,8 +335,9 @@ func hostAliases(x api.Container) []object {
 	return out
 }
 
-// workloads lists what has to run for c. image finds the image of a module.
-func workloads(c model.Config, image func(module string) string) []object {
+// workloads lists what has to run for c. image finds the image of a module. A container
+// whose disks are not in stored has to wait for them.
+func workloads(c model.Config, image func(module string) string, stored stored) []object {
 	var out []object
 	for _, m := range model.IpsModes(c) {
 		out = append(out, ips(m, image("ips")))
@@ -321,8 +352,8 @@ func workloads(c model.Config, image func(module string) string) []object {
 		out = append(out, aiGateway(c, image("ai-gateway"), render.AiGatewaySecrets)...)
 	}
 	for _, x := range model.Containers(c) {
-		if !model.Bool(x.Disabled) {
-			out = append(out, userContainer(c, x))
+		if !model.Bool(x.Disabled) && stored.waiting(model.DisksOf(x)) == "" {
+			out = append(out, userContainer(c, x, stored))
 		}
 	}
 	return out

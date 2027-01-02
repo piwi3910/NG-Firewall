@@ -66,6 +66,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/sdwan"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/server"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/servicelog"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/storage"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/strong"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/system"
@@ -193,6 +194,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	clu := cluster.New(o.state, o.run, version, certDir)
 	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/kvguard-bastion")
 	mods := platform.New(sys.Services)
+	disks := storage.NewClient(sys.Root + storage.Socket)
+	mods.Stored = disks.States
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	signatures.Cache = func(mode string) string { return sys.Root + render.IpsCacheDir(mode) }
 	scanner := malware.NewEngine(sys.Root + render.AntivirusSocket)
@@ -328,6 +331,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Alerts().Device = s.DeviceName
 	s.Offsite = offsite.New(filepath.Join(o.state, "backups.json"), e)
 	s.Offsite.Leads = clu.Leads
+	s.Storage = disks
 	s.Workloads = mods.UseBackups(filepath.Join(o.state, "workload-backups.json"), s.Offsite)
 	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
 	for _, f := range []func([]model.Renamed){s.Offsite.Renamed, s.Lines.Renamed, ssh.Renamed, s.RenamedDesks, s.Controllers.Renamed} {

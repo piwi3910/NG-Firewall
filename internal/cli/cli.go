@@ -709,6 +709,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showMachines(ctx)
 	case "container-data":
 		return c.showContainerData(ctx)
+	case "storage":
+		return c.showStorage(ctx)
 	case "app-catalog":
 		return c.showCatalog(ctx, arg(ws, 1))
 	case "address-plan":

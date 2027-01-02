@@ -45,7 +45,7 @@ var ofUnit = map[string]api.LogPart{
 	"kvguard-ipsec": api.LogPartVpn, "kvguard-openvpn": api.LogPartVpn, "kvguard-tailscale": api.LogPartVpn, "kvguard-cloudflared": api.LogPartVpn, "kvguard-cloudflared-net": api.LogPartVpn,
 	"kvguard-bastion": api.LogPartBastion, "kvguard-portal": api.LogPartPortal, "kvguard-proxy": api.LogPartReverseProxy, "kvguard-webfirewall": api.LogPartWebFirewall,
 	"kvguard-forward": api.LogPartProxy, "kvguard-decrypt": api.LogPartDecryption, "kvguard-apps": api.LogPartApps, "kvguard-ai-gateway": api.LogPartAiGateway,
-	"kvguard-platform": api.LogPartModules, "kvguard-containers": api.LogPartContainers,
+	"kvguard-platform": api.LogPartModules, "kvguard-containers": api.LogPartContainers, "kvguard-storage": api.LogPartContainers,
 	"chrony": api.LogPartTime, "kvguard-ptp": api.LogPartTime, "kvguard-ups": api.LogPartUps, "kvguard-ups-driver": api.LogPartUps, "kvguard-ups-snmp": api.LogPartUps,
 	"kvguard-sensors": api.LogPartHardware, "kvguard-drive-health": api.LogPartHardware,
 	"kvguard-watchdog": api.LogPartWatchdog, "kvguard-cluster": api.LogPartCluster, "kvguard-snmp": api.LogPartTelemetry,

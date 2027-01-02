@@ -235,6 +235,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   alerts: (i) => word(i.type),
   notificationRules: (i) => (i.look === "log" || (i.log && !i.look) ? i.log ? join(["log", i.log]) : "" : list(i.events).length ? join([few(i.events), "to", few(i.to)]) : ""),
   "workloadBackup.destinations": (i, c) => makers.backups!(i, c),
+  storageProfiles: (i, c) => join([i.server ? server(i.server, c) : "", i.type]),
   // Two schedules with the same choice differ in when they run.
   "workloadBackup.schedules": (i) => join([few([...list(i.containers), ...list(i.virtualMachines)]) || "all", few(i.during) || daysIn(i.days) || "daily", clock(i.time)]),
   backups: (i, c) => join([i.type, i.bucket || (i.server || i.url ? server(i.server || i.url, c) : "")]),
