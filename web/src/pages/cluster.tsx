@@ -51,7 +51,7 @@ function Create() {
         <Input field={link} item={item} config={draft.data.config} onChange={(v) => setItem({ link: v })} />
         <div className="flex justify-end">
           <Button look="main" type="submit" disabled={!name || !item.link || create.isPending}>
-            Make the cluster
+            Create cluster
           </Button>
         </div>
       </form>
@@ -111,7 +111,7 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
           <NameInput value={name} onChange={setName} placeholder="fw-2" help="Letters, digits, dashes and underscores" />
           <div className="flex justify-end">
             <Button look="main" type="submit" disabled={!name || invite.isPending}>
-              Make a code
+              Create code
             </Button>
           </div>
         </form>
@@ -234,7 +234,7 @@ function Members({ settings }: { settings: Settings }) {
                     {operate && both && (
                       <>
                         <Button look="quiet" onClick={() => setEdited(m as Item)}>
-                          Work
+                          Edit
                         </Button>
                         <Button look="quiet" disabled={!s?.online || standby.isPending} onClick={() => s && standby.mutate(s)}>
                           {s?.standby ? "End standby" : "Standby"}

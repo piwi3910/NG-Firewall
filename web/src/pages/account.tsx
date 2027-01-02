@@ -174,7 +174,7 @@ function Tokens({ user }: { user: string }) {
         ))}
         <div className="flex justify-end">
           <Button type="submit" disabled={!item.name || add.isPending}>
-            Make token
+            Create token
           </Button>
         </div>
       </form>

@@ -174,7 +174,7 @@ export function Decryption() {
                 <>
                   <p>It is made once and stays the same. The private key never leaves the firewall.</p>
                   <Button look="main" disabled={!operate || make.isPending || !live.data} onClick={() => make.mutate()}>
-                    <BadgeCheck size={16} /> Make the certificate
+                    <BadgeCheck size={16} /> Create certificate
                   </Button>
                 </>
               )}
@@ -268,7 +268,7 @@ export function Decryption() {
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3 text-sm text-soft">
                 These did not accept to be opened, so they stay closed for a day.
                 <Button disabled={!operate || forget.isPending} onClick={() => forget.mutate()}>
-                  <RotateCcw size={16} /> Try them again
+                  <RotateCcw size={16} /> Try again
                 </Button>
               </div>
               <Table head={["Server", "Device", "Why", "Until"]} empty="">

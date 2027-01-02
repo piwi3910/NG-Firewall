@@ -111,7 +111,7 @@ export function KubernetesFile() {
     <Panel title="Kubernetes file">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
         <p className="max-w-prose text-soft">Its services use the load balancer of this firewall, and its ingresses the reverse proxy.</p>
-        {operate && <Button onClick={() => setOpen(true)}>Use a Kubernetes file</Button>}
+        {operate && <Button onClick={() => setOpen(true)}>Import Kubernetes file</Button>}
       </div>
       {open && <Apply onClose={() => setOpen(false)} />}
     </Panel>

@@ -292,7 +292,7 @@ export function Found() {
         <input aria-label="Search devices" type="search" className="field min-w-36 flex-1" placeholder="Name, maker or address" value={search} onChange={(e) => setSearch(e.target.value)} />
         {operate && !off && (
           <Button onClick={() => void look()}>
-            <RefreshCw size={16} /> Look now
+            <RefreshCw size={16} /> Refresh
           </Button>
         )}
       </div>
@@ -349,7 +349,7 @@ export function Found() {
                     </Link>
                   )}
                   {operate && (
-                    <IconButton label={`Correct what ${titleOf(d)} is`} onClick={() => setCorrecting(d)}>
+                    <IconButton label={`Edit ${titleOf(d)}`} onClick={() => setCorrecting(d)}>
                       <Pencil size={16} />
                     </IconButton>
                   )}

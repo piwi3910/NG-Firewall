@@ -19,7 +19,7 @@ function Models() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="min-w-0 flex-1 basis-60 text-sm text-soft">Asks the service in the draft which models it has. That also shows whether its address and key work. Nothing else is sent.</p>
           <Button disabled={find.isPending || !data?.config.assistant?.url} onClick={() => find.mutate()}>
-            {find.isPending ? "Asking…" : "Show its models"}
+            {find.isPending ? "Asking…" : "List models"}
           </Button>
         </div>
         {error && <Notice tone="bad">{error}</Notice>}

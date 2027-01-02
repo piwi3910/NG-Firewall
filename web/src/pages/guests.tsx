@@ -152,7 +152,7 @@ function Create({ config, onPrint, onClose }: { config: Config; onPrint: (v: Vou
       </Dialog>
     );
   return (
-    <Dialog title="Make vouchers" onClose={onClose}>
+    <Dialog title="Create vouchers" onClose={onClose}>
       <form
         className="space-y-5"
         onSubmit={(e) => {
@@ -167,7 +167,7 @@ function Create({ config, onPrint, onClose }: { config: Config; onPrint: (v: Vou
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="main" type="submit" disabled={add.isPending}>
-            Make
+            Create
           </Button>
         </div>
       </form>
@@ -199,7 +199,7 @@ function Vouchers() {
             </Button>
           )}
           <Button look="main" onClick={() => setMaking(true)}>
-            Make vouchers
+            Create vouchers
           </Button>
         </div>
       </div>

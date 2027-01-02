@@ -56,7 +56,7 @@ days. For each entry:
 What is unusual does not become normal by itself. While it goes on, there is at most one more alert a day, and
 none for the same country.
 
-Use **Learn anew** for a device that got another task, or `behaviour relearn` with its address in the list.
+Use **Reset** for a device that got another task, or `behaviour relearn` with its address in the list.
 
 ## Cut a device off by itself
 

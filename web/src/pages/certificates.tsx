@@ -324,7 +324,7 @@ function FromFile({ onRead }: { onRead: (parts: { chain: string; key: string }) 
           <input type="password" autoComplete="new-password" className="field" value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         <Button disabled={!file} onClick={() => void read()}>
-          Read it
+          Read file
         </Button>
       </div>
       {says && <p className="mt-2 text-sm text-soft">{says}</p>}

@@ -384,14 +384,14 @@ export function Catalog() {
             <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-soft">
               <span>
                 Catalogue of {when(status.data.built)}. The firewall fetches a newer one every day.
-                {status.data.checked && !status.data.error && ` Last looked ${when(status.data.checked)}.`}
+                {status.data.checked && !status.data.error && ` Last refreshed ${when(status.data.checked)}.`}
               </span>
               {operate && (
                 <Button disabled={refresh.isPending} onClick={() => refresh.mutate()}>
-                  <RefreshCw size={16} /> Look now
+                  <RefreshCw size={16} /> Refresh
                 </Button>
               )}
-              {status.data.error && <p className="w-full text-warn">Looking for a newer one did not work: {status.data.error}</p>}
+              {status.data.error && <p className="w-full text-warn">The refresh failed: {status.data.error}</p>}
               {status.data.leftOut.length > 0 && <p className="w-full">These apps need a newer version of the firewall: {status.data.leftOut.join(", ")}</p>}
             </div>
           )}

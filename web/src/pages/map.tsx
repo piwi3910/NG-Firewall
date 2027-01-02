@@ -305,7 +305,7 @@ function Following({ spot, flows, pending, onClose }: { spot: Spot; flows: Flow[
             <Plus size={16} /> Add to object
           </Button>
         )}
-        {operate && <Button onClick={() => setCorrecting(true)}>Correct what it is</Button>}
+        {operate && <Button onClick={() => setCorrecting(true)}>Edit</Button>}
         {address && (
           <>
             <Link className="az-btn az-btn--secondary" to={`/live?${new URLSearchParams({ address })}`}>

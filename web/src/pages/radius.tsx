@@ -104,7 +104,7 @@ function Live() {
               <Cell className="w-0 py-1">
                 {operate && !x.accepted && !x.account && x.mac && !listed.has(x.mac) && (
                   <Button look="quiet" onClick={() => setAdding({ name: `device-${x.mac!.slice(9).replaceAll(":", "")}`, macs: [x.mac], admit: true })}>
-                    <Plus size={16} /> Let in
+                    <Plus size={16} /> Allow
                   </Button>
                 )}
               </Cell>
