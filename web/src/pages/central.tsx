@@ -13,7 +13,7 @@ type Firewall = NonNullable<ReturnType<typeof useCentral>["data"]>["firewalls"][
 
 const addresses: Field = {
   key: "addresses",
-  label: "Where the other firewalls reach this one",
+  label: "Management address",
   type: "list",
   placeholder: "central.example.com or 203.0.113.5",
   help: "A name or address that works from their location. TCP port 8444 is used unless you add another",
@@ -21,9 +21,9 @@ const addresses: Field = {
 
 const serverRole: Field = {
   key: "serverRole",
-  label: "What people at the server may do here at most",
+  label: "Maximum role from the central server",
   type: "choice",
-  none: "Everything (admin)",
+  none: "Administrator",
   options: choices("operator", "viewer"),
   help: "This goes to the draft. Below admin, the server cannot change groups, sign-in, the SSH bastion, the assistant and backups either",
 };
@@ -40,9 +40,9 @@ function StartServer() {
   const [item, setItem] = useState<Item>({});
   if (!draft.data) return null;
   return (
-    <Panel title="Manage other firewalls from here">
+    <Panel title="Enable central management server">
       <form
-        className="space-y-5 p-5"
+        className="space-y-4 p-4"
         onSubmit={(e) => {
           e.preventDefault();
           void change((c) => Object.assign(c, { role: "server", addresses: item.addresses })).catch(() => {});
@@ -65,9 +65,9 @@ function Join() {
   const [code, setCode] = useState("");
   const join = useAction(() => take(client.POST("/central/join", { body: { code } })));
   return (
-    <Panel title="Let a central server manage this firewall">
+    <Panel title="Join a central management server">
       <form
-        className="space-y-5 p-5"
+        className="space-y-4 p-4"
         onSubmit={(e) => {
           e.preventDefault();
           join.mutate(undefined);
@@ -77,7 +77,7 @@ function Join() {
         {join.error && <Notice tone="bad">{join.error.message}</Notice>}
         <div>
           <label htmlFor="code" className="mb-2 block text-sm font-medium text-ink-2">
-            Code from the server
+            Enrollment token
           </label>
           <input id="code" className="field font-mono" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
         </div>
@@ -93,7 +93,7 @@ function Join() {
 
 function Facts({ of }: { of: [string, ReactNode][] }) {
   return (
-    <dl className="grid gap-x-8 gap-y-3 p-5 sm:grid-cols-[max-content_1fr]">
+    <dl className="grid gap-x-8 gap-y-3 p-4 sm:grid-cols-[max-content_1fr]">
       {of.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-soft">{label}</dt>
@@ -116,10 +116,10 @@ function Client() {
   if (!s) return <p className="text-soft">Connecting…</p>;
   const global = useGlobal();
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {leave.error && <Notice tone="bad">{leave.error.message}</Notice>}
       {!s.connected && <Notice tone="warn">The server cannot be reached{s.error ? `: ${s.error}` : ""}. This firewall keeps working with what it has and tries again.</Notice>}
-      {s.refused && <Notice tone="bad">Newer shared configurations are not in force: {s.refused}</Notice>}
+      {s.refused && <Notice tone="bad">Shared configurations not applied: {s.refused}</Notice>}
       <Panel title="Central server">
         <Facts
           of={[
@@ -132,8 +132,8 @@ function Client() {
           ]}
         />
       </Panel>
-      <Panel title="Only the server can change these">
-        <Table head={["Setting", "This firewall itself had"]} empty="Nothing yet.">
+      <Panel title="Managed settings">
+        <Table head={["Setting", "Local value"]} empty="Nothing yet.">
           {global.paths.map((p) => (
             <tr key={p.join(" ")}>
               <Cell className="font-mono">{p.join(" › ")}</Cell>
@@ -150,15 +150,15 @@ function Client() {
       </Panel>
       {manage && scope.kind === "own" && (
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setLimits(true)}>Limit the server</Button>
+          <Button onClick={() => setLimits(true)}>Restrict server permissions</Button>
           <Button look="danger" onClick={() => setAsking(true)}>
-            Leave the server
+            Leave management server
           </Button>
         </div>
       )}
       {limits && draft.data && (
         <Editor
-          title="Limit the server"
+          title="Restrict server permissions"
           fields={[serverRole]}
           initial={{ serverRole: draft.data.config.central?.serverRole }}
           config={draft.data.config}
@@ -169,7 +169,7 @@ function Client() {
       {asking && (
         <Dialog title="Leave the central server?" onClose={() => setAsking(false)}>
           <p>What the server shared stays in force here and can be changed here from then on. To join again you need a new code. This works at once.</p>
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-4 flex justify-end gap-2">
             <Button onClick={() => setAsking(false)}>Cancel</Button>
             <Button look="danger" disabled={leave.isPending} onClick={() => leave.mutate(undefined, { onSettled: () => setAsking(false) })}>
               Leave
@@ -187,15 +187,15 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
   const invite = useAction(() => take(client.POST("/central/invitations", { body: { name } })));
   const code = invite.data?.code;
   return (
-    <Dialog title={given ? `New code for ${given}` : "Add a firewall"} onClose={onClose}>
+    <Dialog title={given ? `New enrollment token for ${given}` : "Add a firewall"} onClose={onClose}>
       {code ? (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <p>On the other firewall, open Central management and paste this code, or type it in the command line as shown. It works once, until {when(invite.data?.expires ?? "")}.</p>
           <p data-private className="rounded-md border border-line bg-panel p-3 font-mono text-sm break-all select-all">central join {code}</p>
           <div className="flex justify-end gap-2">
             {/* Browsers only allow copying on pages with a trusted certificate or not at all. The text can be selected. */}
             <Button onClick={() => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => {})}>
-              <Copy size={16} /> {copied ? "Copied" : "Copy the code"}
+              <Copy size={16} /> {copied ? "Copied" : "Copy command"}
             </Button>
             <Button look="main" onClick={onClose}>
               Done
@@ -204,7 +204,7 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
         </div>
       ) : (
         <form
-          className="space-y-5"
+          className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             invite.mutate(undefined);
@@ -220,7 +220,7 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
           </div>
           <div className="flex justify-end">
             <Button look="main" type="submit" disabled={!name || invite.isPending}>
-              Make a code
+              Create enrollment token
             </Button>
           </div>
         </form>
@@ -237,18 +237,18 @@ function Preview({ onClose }: { onClose: () => void }) {
     queueMicrotask(() => preview.mutate(undefined));
   }
   return (
-    <Dialog side title="What the draft changes on the firewalls" onClose={onClose}>
+    <Dialog side title="Changes per firewall" onClose={onClose}>
       {preview.error && <Notice tone="bad">{preview.error.message}</Notice>}
       {!preview.data && !preview.error && <p className="text-soft">Asking the firewalls…</p>}
       {preview.data?.length === 0 && <p className="text-soft">Nothing. Every firewall already has this.</p>}
-      <div className="space-y-8">
+      <div className="space-y-4">
         {preview.data?.map((p) => (
           <section key={p.firewall} className="space-y-3">
             <h3 className="font-semibold">{p.firewall}</h3>
             {p.error ? <Notice tone="warn">{p.error}. It gets the change once it is connected and accepts it.</Notice> : <Changes list={p.changes} none="No change." />}
             {p.problems.length > 0 && (
               <Notice tone="bad">
-                <p className="font-semibold">This firewall would refuse it</p>
+                <p className="font-semibold">Validation failed</p>
                 {p.problems.map((x, i) => (
                   <p key={i} className="mt-1">
                     {x.path.join(" › ")}: {x.message}
@@ -265,24 +265,24 @@ function Preview({ onClose }: { onClose: () => void }) {
 
 function State({ f }: { f?: Firewall }) {
   if (!f?.connected) return <Tag tone="warn">offline</Tag>;
-  if (f.refused) return <Tag tone="bad">refused</Tag>;
-  return f.inSync ? <Tag tone="good">up to date</Tag> : <Tag>updating</Tag>;
+  if (f.refused) return <Tag tone="bad">rejected</Tag>;
+  return f.inSync ? <Tag tone="good">up to date</Tag> : <Tag>syncing</Tag>;
 }
 
 const sharedFields: Field[] = [
   { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" },
   { key: "description", label: "Description" },
-  { key: "all", label: "Every firewall gets this", type: "check" },
-  { key: "firewalls", label: "Firewalls that get this", type: "list", only: true, show: (i) => !i.all, options: (c) => (c.central?.firewalls ?? []).map((f) => ({ value: f.name })) },
+  { key: "all", label: "Assign to all firewalls", type: "check" },
+  { key: "firewalls", label: "Assigned firewalls", type: "list", only: true, show: (i) => !i.all, options: (c) => (c.central?.firewalls ?? []).map((f) => ({ value: f.name })) },
   {
     key: "onConflict",
-    label: "When a firewall says something different itself",
+    label: "Conflict resolution",
     type: "choice",
-    none: "This wins, and cannot be changed there",
-    options: () => [{ value: "local", label: "The firewall wins. This only fills gaps" }],
+    none: "Enforce: overrides local settings",
+    options: () => [{ value: "local", label: "Default: local settings take precedence" }],
     help: "Shared policies come before those of the firewall in the first case, and after them in the second",
   },
-  { key: "disabled", label: "Take it away from the firewalls without deleting it", type: "check" },
+  { key: "disabled", label: "Disabled", type: "check" },
 ];
 
 function Server() {
@@ -308,7 +308,7 @@ function Server() {
     }).catch(() => {});
   };
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {error && <Notice tone="bad">{error.message}</Notice>}
       {problems
         .filter((p) => p.path[0] === "central")
@@ -329,7 +329,7 @@ function Server() {
                   <p className="text-xs text-soft">{[f.description, s?.address].filter(Boolean).join(", ")}</p>
                 </Cell>
                 <Cell>
-                  {f.disabled ? <Tag>turned off</Tag> : <State f={s} />}
+                  {f.disabled ? <Tag>disabled</Tag> : <State f={s} />}
                   {[s?.refused, s?.fault].filter(Boolean).map((x) => (
                     <p key={x} className="mt-1 max-w-md text-xs text-bad">
                       {x}
@@ -361,7 +361,7 @@ function Server() {
         </Table>
       </Panel>
       <Panel title="Shared configurations">
-        <Table head={["Name", "For", "On a difference", ""]} empty="None yet. A shared configuration holds policies, objects and settings for several firewalls.">
+        <Table head={["Name", "For", "Precedence", ""]} empty="None yet. A shared configuration holds policies, objects and settings for several firewalls.">
           {shared.map((s) => (
             <tr key={s.name} className={s.disabled ? "opacity-55" : ""}>
               <Cell>
@@ -374,7 +374,7 @@ function Server() {
                 )}
               </Cell>
               <Cell>{s.all ? "every firewall" : <Words of={s.firewalls} any="none" />}</Cell>
-              <Cell>{s.onConflict === "local" ? "the firewall wins" : "this wins"}</Cell>
+              <Cell>{s.onConflict === "local" ? "default" : "enforced"}</Cell>
               <Cell className="w-0 py-1">
                 <div className="flex justify-end gap-1">
                   <Button onClick={() => enter({ kind: "shared", name: s.name }, "/policies")}>Open</Button>
@@ -393,7 +393,7 @@ function Server() {
             </tr>
           ))}
         </Table>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-4">
           <p className="text-xs text-soft">When two shared configurations say something different, the upper one counts.</p>
           <div className="flex flex-wrap gap-2">
             {shared.length > 0 && (
@@ -443,7 +443,7 @@ function Server() {
       {settings && (
         <Editor
           title="Server settings"
-          fields={[addresses, { key: "port", label: "Port to answer on", type: "number", placeholder: "8444" }, { key: "off", label: "Stop managing other firewalls", type: "check", help: "They keep working with what they have" }]}
+          fields={[addresses, { key: "port", label: "Listen port", type: "number", placeholder: "8444" }, { key: "off", label: "Disable central management server", type: "check", help: "They keep working with what they have" }]}
           initial={{ addresses: c.addresses, port: c.port }}
           config={config}
           onClose={() => setSettings(false)}
@@ -474,7 +474,7 @@ export function Central() {
       ) : role === "client" ? (
         <Client />
       ) : manage ? (
-        <div className="grid items-start gap-5 xl:grid-cols-2">
+        <div className="space-y-4">
           <StartServer />
           <Join />
         </div>

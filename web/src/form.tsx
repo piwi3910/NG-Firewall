@@ -1,11 +1,12 @@
 import { Plus, Upload, X } from "lucide-react";
-import { Lines } from "./lines";
+import { Lines, wholeLine } from "./lines";
 import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
 import { AddressInput, InUse } from "./address";
 import { type Make, Makers, Making, nouns, type Option, type Options } from "./making";
+import { type About, Help, onF1, plain } from "./help";
 import { offers, useNetworks, type Wants } from "./networks";
 import { Picker, PortState, Suggest } from "./picker";
 import { propose } from "./propose";
@@ -37,7 +38,8 @@ export type Field = {
   /** The property. In an Editor, "tunnel.remote" is a property of a property. */
   key: string;
   label: string;
-  help?: string;
+  /** What its question mark says. It can have a link into the documentation, see help.tsx. */
+  help?: About;
   type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs" | "time" | "file" | "own";
   /** A choice whose values are numbers. */
   number?: boolean;
@@ -163,12 +165,12 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
   const many = (field.fields?.length ?? 0) > 3; // needs two lines for each entry
   const nested = field.fields?.some((f) => f.type === "items"); // a small form for each entry
   const grid = nested
-    ? "grid min-w-0 flex-1 items-start gap-x-5 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3"
+    ? "grid min-w-0 flex-1 items-start gap-x-4 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3"
     : many
       ? "grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-2"
       : "flex min-w-0 flex-1 flex-wrap items-end gap-2";
   return (
-    <div className={many ? "space-y-5" : "space-y-2"}>
+    <div className={many ? "space-y-4" : "space-y-2"}>
       {value.map((entry, i) => (
         <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"} ${nested ? "rounded-md border border-line p-3" : ""}`}>
           <div className={grid}>
@@ -219,16 +221,20 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
           {p}
         </p>
       ))}
-      {field.help && <p className="mt-1.5 text-xs text-soft">{field.help}</p>}
+      {field.help && <span className="sr-only">{plain(field.help)}</span>}
     </div>
   );
+  const mark = field.help && <Help form title={field.label} about={field.help} />;
   // A shared setting can also be left to each firewall, which is not the same as off.
   if (field.type === "check" && scope.kind === "shared" && !entry) {
     return (
-      <div>
-        <label htmlFor={id} className="mb-2 block text-sm font-medium text-ink-2">
-          {field.label}
-        </label>
+      <div onKeyDown={onF1}>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <label htmlFor={id} className="text-sm font-medium text-ink-2">
+            {field.label}
+          </label>
+          {mark}
+        </div>
         <Picker
           id={id}
           disabled={disabled}
@@ -245,10 +251,13 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
   }
   if (field.type === "check") {
     return (
-      <div>
-        <Check checked={value === true} disabled={disabled} aria-describedby={`${id}-help`} onChange={(e) => onChange(e.target.checked || undefined)}>
-          {field.label}
-        </Check>
+      <div onKeyDown={onF1}>
+        <div className="flex items-center gap-1.5">
+          <Check checked={value === true} disabled={disabled} aria-describedby={`${id}-help`} onChange={(e) => onChange(e.target.checked || undefined)}>
+            {field.label}
+          </Check>
+          {mark}
+        </div>
         {help}
       </div>
     );
@@ -344,12 +353,17 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
   }
   // A menu offers this itself.
   const beside = field.type === "choice" || field.only ? [] : makes;
+  // A list without entries is one line.
+  const bare = field.type === "items" && !((value as Item[] | undefined)?.length);
   return (
-    <div>
-      <div className="mb-2 flex min-w-0 items-end justify-between gap-2">
-        <label htmlFor={id} className="block text-sm font-medium text-ink-2">
-          {field.label}
-        </label>
+    <div onKeyDown={onF1} className={bare ? "flex flex-wrap items-center gap-x-4 [&>div]:m-0 [&>div:last-child]:contents" : undefined}>
+      <div className="mb-1.5 flex min-w-0 items-end justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <label htmlFor={id} className="min-w-0 text-sm font-medium text-ink-2">
+            {field.label}
+          </label>
+          {mark}
+        </span>
         {beside.map((m) => (
           <button key={m.kind} type="button" title={`New ${nouns[m.kind]}`} aria-label={`New ${nouns[m.kind]} for: ${field.label}`} className="flex shrink-0 items-center gap-1 text-xs text-link hover:underline" onClick={() => setMaking(m)}>
             <Plus size={13} aria-hidden /> New
@@ -405,7 +419,9 @@ const given = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== undefined
 
 export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const nameHelp = "Follows what you choose here, until you type a name of your own";
+const nameHelp = "Until you type a name, the firewall suggests one that follows the settings of the entry.";
+
+const named = (help?: About): About => (help ? { ...(typeof help === "string" ? undefined : help), text: `${typeof help === "string" ? help : help.text}\n\n${nameHelp}` } : nameHelp);
 
 /**
  * The name of a new entry. Until somebody types one, it says what the entry does, see
@@ -452,7 +468,7 @@ export function useNaming({ of, key = "name", config, taken, options }: {
           onChange={(e) => setEmptied((e.target as unknown as HTMLInputElement).value === "")}
           onBlur={() => setEmptied(false)}
         >
-          {input({ ...field, placeholder: suggestion || field.placeholder, help: [field.help, nameHelp].filter(Boolean).join(". ") }, emptied || !suggestion ? item : { ...item, [key]: suggestion })}
+          {input({ ...field, placeholder: suggestion || field.placeholder, help: named(field.help) }, emptied || !suggestion ? item : { ...item, [key]: suggestion })}
         </div>
       );
     },
@@ -551,7 +567,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   const changed = (f: Field) => touched.current.has(f.key) && !same(item[f.key], before.current[f.key]);
   const input = (f: Field) => (f === keyed ? naming.wrap(f, keep(item), entry) : entry(f, item));
   const entry = (f: Field, item: Item) => (
-    <div key={`${f.key} ${f.label}`} data-field={f.key} className={f.type === "items" || f.type === "own" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
+    <div key={`${f.key} ${f.label}`} data-field={f.key} className={wholeLine(f) ? "col-span-full" : "min-w-0"}>
       <Input
         field={f}
         item={f.part ? { ...item, [f.key]: valuesOf(f) } : item}
@@ -574,7 +590,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   const first = usual.findIndex((f) => f.at);
   const columns = [...new Set(usual.flatMap((f) => f.at ?? []))];
   const wide = fields.length > 4 || fields.some((f) => f.type === "own");
-  const grid = wide ? "grid gap-x-5 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3" : "space-y-5";
+  const grid = wide ? "grid gap-x-4 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3" : "space-y-4";
   return (
     <Dialog title={title} onClose={onClose} wide={wide}>
       <form
@@ -585,7 +601,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
         }}
       >
         <InEntry value={Boolean(keyField)}>
-          <div className={wide ? "space-y-4 [&_.field]:py-2" : "space-y-5"}>
+          <div className="space-y-4">
             {error && <Notice tone="bad">{error}</Notice>}
             <Lines grid={grid} fields={first < 0 ? usual : usual.slice(0, first)}>{input}</Lines>
             {columns.length > 0 && (
@@ -610,8 +626,8 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
             )}
           </div>
         </InEntry>
-        {children && <div className="mt-5">{children}</div>}
-        <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
+        {children && <div className="mt-4">{children}</div>}
+        <div className="sticky bottom-0 z-10 -mx-6 mt-4 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
           {onDelete && (
             <Button look="danger" className="mr-auto" disabled={saving} onClick={() => void erase()}>
               Delete

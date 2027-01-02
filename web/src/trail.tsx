@@ -55,7 +55,7 @@ export function Trail({ trail, label }: { trail: ReturnType<typeof useTrail>; la
   const { back, next } = trail;
   return (
     <div className="flex shrink-0 items-center">
-      <button type="button" disabled={!back} aria-label={back ? `Back to ${label(back.path)}` : "Back"} title={back && `Back to ${label(back.path)}`} className="flex h-8 items-center gap-1.5 rounded-md px-1.5 text-sm text-soft hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40" onClick={() => back && void go(back.by)}>
+      <button type="button" disabled={!back} aria-label={back ? `Back to ${label(back.path)}` : "Back"} title={back && `Back to ${label(back.path)}`} className="flex h-[var(--control)] items-center gap-1.5 rounded-md px-1.5 text-sm text-soft hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40" onClick={() => back && void go(back.by)}>
         <ArrowLeft size={16} aria-hidden /> {back && <span className="max-w-32 truncate max-xl:hidden">{label(back.path)}</span>}
       </button>
       <IconButton label={next ? `Forward to ${label(next.path)}` : "Forward"} disabled={!next} className="max-md:hidden" onClick={() => next && void go(next.by)}>

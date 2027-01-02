@@ -18134,6 +18134,7 @@ type EventsUntil = time.Time
 
 // GetAuditParams defines parameters for GetAudit.
 type GetAuditParams struct {
+	// Limit At most this many entries
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Before Only entries older than this
@@ -18162,7 +18163,9 @@ type ApplyAdviceJSONBody struct {
 type GetReferencesParams struct {
 	// Collection Such as addresses or sdwan.sites
 	Collection string `form:"collection" json:"collection"`
-	Name       string `form:"name" json:"name"`
+
+	// Name The name of the entry
+	Name string `form:"name" json:"name"`
 
 	// Shared Look in this configuration for several firewalls instead
 	Shared *string `form:"shared,omitempty" json:"shared,omitempty"`
@@ -18323,8 +18326,10 @@ type GetConnectionsParams struct {
 	Values *int `form:"values,omitempty" json:"values,omitempty"`
 
 	// Own Also connections of the firewall with itself, such as between its services
-	Own   *bool `form:"own,omitempty" json:"own,omitempty"`
-	Limit *int  `form:"limit,omitempty" json:"limit,omitempty"`
+	Own *bool `form:"own,omitempty" json:"own,omitempty"`
+
+	// Limit At most this many entries
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetDeviceFlowsParams defines parameters for GetDeviceFlows.
@@ -18355,7 +18360,9 @@ type GetDnsQuestionsParams struct {
 
 	// Range How far back, a day unless you say otherwise
 	Range *DnsRange `form:"range,omitempty" json:"range,omitempty"`
-	Limit *int      `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Limit At most this many entries
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// After For the next page, what the answer before gave as next
 	After *string `form:"after,omitempty" json:"after,omitempty"`
@@ -18412,11 +18419,14 @@ type GetRoutesParams struct {
 
 	// Offset Leave out this many routes from the start
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
-	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Limit At most this many entries
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // FindRouteParams defines parameters for FindRoute.
 type FindRouteParams struct {
+	// Address The IPv4 or IPv6 address to look up
 	Address string `form:"address" json:"address"`
 
 	// Table The name of a VRF. Empty or main asks the main routing table
@@ -18485,6 +18495,7 @@ type FinishBackupSignInJSONBody struct {
 
 // CapturePacketsParams defines parameters for CapturePackets.
 type CapturePacketsParams struct {
+	// Interface The interface to record on
 	Interface string `form:"interface" json:"interface"`
 
 	// Format A file for Wireshark, or one line per packet
@@ -18494,10 +18505,16 @@ type CapturePacketsParams struct {
 	Address *string `form:"address,omitempty" json:"address,omitempty"`
 
 	// Port Only packets from or to this port
-	Port     *int                          `form:"port,omitempty" json:"port,omitempty"`
+	Port *int `form:"port,omitempty" json:"port,omitempty"`
+
+	// Protocol Only packets of this protocol
 	Protocol *CapturePacketsParamsProtocol `form:"protocol,omitempty" json:"protocol,omitempty"`
-	Seconds  *int                          `form:"seconds,omitempty" json:"seconds,omitempty"`
-	Packets  *int                          `form:"packets,omitempty" json:"packets,omitempty"`
+
+	// Seconds Stop after this many seconds
+	Seconds *int `form:"seconds,omitempty" json:"seconds,omitempty"`
+
+	// Packets Stop after this many packets
+	Packets *int `form:"packets,omitempty" json:"packets,omitempty"`
 }
 
 // CapturePacketsParamsFormat defines parameters for CapturePackets.
@@ -18556,6 +18573,7 @@ type RestartVirtualMachineParams struct {
 
 // CheckWebsiteParams defines parameters for CheckWebsite.
 type CheckWebsiteParams struct {
+	// Site The host name of the website
 	Site string `form:"site" json:"site"`
 }
 
@@ -19668,6 +19686,14 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /objects/{name}/entries (the `ReplaceObject` operationId).
 	ReplaceObject(ctx context.Context, name string, body ReplaceObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetApiDescription This documentation as an OpenAPI file
+	//
+	// OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
+	// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+	//
+	// Corresponds with GET /openapi.json (the `GetApiDescription` operationId).
+	GetApiDescription(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangePasswordWithBody Change your password
 	//
@@ -22845,6 +22871,24 @@ func (c *Client) ReplaceObjectWithBody(ctx context.Context, name string, content
 // Corresponds with PUT /objects/{name}/entries (the `ReplaceObject` operationId).
 func (c *Client) ReplaceObject(ctx context.Context, name string, body ReplaceObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReplaceObjectRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetApiDescription This documentation as an OpenAPI file
+//
+// OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
+// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+//
+// Corresponds with GET /openapi.json (the `GetApiDescription` operationId).
+func (c *Client) GetApiDescription(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetApiDescriptionRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -28955,6 +28999,33 @@ func NewReplaceObjectRequestWithBody(server string, name string, contentType str
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetApiDescriptionRequest constructs an http.Request for the GetApiDescription method
+func NewGetApiDescriptionRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/openapi.json"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -35649,6 +35720,16 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /objects/{name}/entries (the `ReplaceObject` operationId).
 	ReplaceObjectWithResponse(ctx context.Context, name string, body ReplaceObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceObjectResponse, error)
 
+	// GetApiDescriptionWithResponse This documentation as an OpenAPI file
+	//
+	// OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
+	// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /openapi.json (the `GetApiDescription` operationId).
+	GetApiDescriptionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetApiDescriptionResponse, error)
+
 	// ChangePasswordWithBodyWithResponse Change your password
 	//
 	// Signs out all other sessions.
@@ -40763,6 +40844,54 @@ func (r ReplaceObjectResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReplaceObjectResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetApiDescriptionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *map[string]any
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetApiDescriptionResponse) GetJSON200() *map[string]any {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetApiDescriptionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetApiDescriptionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetApiDescriptionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetApiDescriptionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetApiDescriptionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -49471,6 +49600,22 @@ func (c *ClientWithResponses) ReplaceObjectWithResponse(ctx context.Context, nam
 	return ParseReplaceObjectResponse(rsp)
 }
 
+// GetApiDescriptionWithResponse This documentation as an OpenAPI file
+//
+// OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
+// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /openapi.json (the `GetApiDescription` operationId).
+func (c *ClientWithResponses) GetApiDescriptionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetApiDescriptionResponse, error) {
+	rsp, err := c.GetApiDescription(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetApiDescriptionResponse(rsp)
+}
+
 // ChangePasswordWithBodyWithResponse Change your password
 //
 // Signs out all other sessions.
@@ -54564,6 +54709,39 @@ func ParseReplaceObjectResponse(rsp *http.Response) (*ReplaceObjectResponse, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ObjectStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetApiDescriptionResponse parses an HTTP response from a GetApiDescriptionWithResponse call
+func ParseGetApiDescriptionResponse(rsp *http.Response) (*GetApiDescriptionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetApiDescriptionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest map[string]any
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -59731,6 +59909,9 @@ type ServerInterface interface {
 	// ReplaceObject Replace all entries of a dynamic object
 	// (PUT /objects/{name}/entries)
 	ReplaceObject(w http.ResponseWriter, r *http.Request, name string)
+	// GetApiDescription This documentation as an OpenAPI file
+	// (GET /openapi.json)
+	GetApiDescription(w http.ResponseWriter, r *http.Request)
 	// ChangePassword Change your password
 	// (POST /password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
@@ -61940,6 +62121,20 @@ func (siw *ServerInterfaceWrapper) ReplaceObject(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReplaceObject(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetApiDescription operation middleware
+func (siw *ServerInterfaceWrapper) GetApiDescription(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetApiDescription(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -65433,6 +65628,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/openapi.json", wrapper.GetApiDescription)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/setup", wrapper.GetSetup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/setup", wrapper.CompleteSetup)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/session", wrapper.DeleteSession)
@@ -68762,6 +68958,44 @@ type ReplaceObjectdefaultJSONResponse struct {
 }
 
 func (response ReplaceObjectdefaultJSONResponse) VisitReplaceObjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApiDescriptionRequestObject struct {
+}
+
+type GetApiDescriptionResponseObject interface {
+	VisitGetApiDescriptionResponse(w http.ResponseWriter) error
+}
+
+type GetApiDescription200JSONResponse map[string]any
+
+func (response GetApiDescription200JSONResponse) VisitGetApiDescriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApiDescriptiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetApiDescriptiondefaultJSONResponse) VisitGetApiDescriptionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -74752,6 +74986,9 @@ type StrictServerInterface interface {
 	// ReplaceObject Replace all entries of a dynamic object
 	// (PUT /objects/{name}/entries)
 	ReplaceObject(ctx context.Context, request ReplaceObjectRequestObject) (ReplaceObjectResponseObject, error)
+	// GetApiDescription This documentation as an OpenAPI file
+	// (GET /openapi.json)
+	GetApiDescription(ctx context.Context, request GetApiDescriptionRequestObject) (GetApiDescriptionResponseObject, error)
 	// ChangePassword Change your password
 	// (POST /password)
 	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
@@ -77402,6 +77639,30 @@ func (sh *strictHandler) ReplaceObject(w http.ResponseWriter, r *http.Request, n
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReplaceObjectResponseObject); ok {
 		if err := validResponse.VisitReplaceObjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetApiDescription operation middleware
+func (sh *strictHandler) GetApiDescription(w http.ResponseWriter, r *http.Request) {
+	var request GetApiDescriptionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetApiDescription(ctx, request.(GetApiDescriptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetApiDescription")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetApiDescriptionResponseObject); ok {
+		if err := validResponse.VisitGetApiDescriptionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

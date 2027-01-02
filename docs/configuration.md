@@ -16,7 +16,7 @@ Changes go into a draft that everybody shares. Nothing happens until you commit 
 
     ![Review and commit](images/gui/configuration/_commit.png)
 
-    Then a bar asks **Is everything still working?** Choose **Keep the change** within 5 minutes, or the previous version
+    Then a bar asks **Confirm the commit** Choose **Confirm commit** within 5 minutes, or the previous version
     returns by itself.
 
 === "Command line"
@@ -45,7 +45,7 @@ version 12` tells what one changed, and `show audit` who did what.
 
     **System › History** lists the versions. **View** shows what one changed. **Go back to this
     version** first shows what changes on the firewall, and then uses that version. Like any commit, it
-    undoes itself unless you choose **Keep the change** in time.
+    undoes itself unless you choose **Confirm commit** in time.
 
     ![The page History](images/gui/configuration/history.png)
 
@@ -105,11 +105,11 @@ has a shell. Passwords in it are encrypted with `/var/lib/kvguard/secret.key`, w
 
 ### Make a copy
 
-On the page **History**, choose **Download a backup** and give it a password of at least 10
+On the page **History**, choose **Download backup** and give it a password of at least 10
 characters. It protects the passwords and keys in the file, and with it the file works on any
 firewall, also after a new installation. Without a password, only this firewall can read them.
 
-![Download a backup](images/gui/configuration/history!download-a-backup.png)
+![Download a backup](images/gui/configuration/history!download-backup.png)
 
 From the command line, `backup <file>` does the same with `kvguard -connect` on your own computer.
 
@@ -124,7 +124,7 @@ an event for [notifications](notifications.md).
 
 === "Web interface"
 
-    **System › Backups**: **Add place**. **Store a copy now** tries it, also before the commit.
+    **System › Backups**: **Add place**. **Back up now** tries it, also before the commit.
 
     ![A place for copies](images/gui/configuration/backups+nas.png)
 
@@ -189,7 +189,7 @@ firewall needs no public address: you sign in with a browser on any device.
        **offline_access** of Microsoft Graph.
     4. Copy the **Application (client) ID**. For an organization, also copy the **Directory (tenant) ID**.
 
-    The copies are in OneDrive under **Apps**, in a folder with the name of the app. Some organizations block
+    The copies are in OneDrive under **Application control**, in a folder with the name of the app. Some organizations block
     signing in with a code (device code flow) in Conditional Access. Then an administrator has to allow it
     for this app.
 
@@ -200,7 +200,7 @@ firewall needs no public address: you sign in with a browser on any device.
     2. Under **Permissions**, allow **files.metadata.read**, **files.content.read** and **files.content.write**.
     3. Copy the **App key**.
 
-    The copies are in Dropbox under **Apps**, in a folder with the name of the app.
+    The copies are in Dropbox under **Application control**, in a folder with the name of the app.
 
 Then sign in:
 
@@ -231,7 +231,7 @@ have to sign in again.
 
 ### Use a copy
 
-On the page **History**, choose **Load a file**. It goes into the draft, so you see the differences before
+On the page **History**, choose **Import**. It goes into the draft, so you see the differences before
 you commit. In configuration mode of `kvguard -connect`, `load <file>` and `show | compare` do the same.
 
 ### Edit it on the firewall
@@ -258,11 +258,11 @@ Interfaces have the names of the machine they were made on. On other hardware, c
 
 ## From another program
 
-The API is described in [API](reference/api.md). Make a token for the program:
+The API is described in [API](api.md). Make a token for the program:
 
 === "Web interface"
 
-    **Your account**, at the bottom of the menu: enter a name under **API tokens** and choose **Make token**. It is shown only once.
+    **Your account**, at the bottom of the menu: enter a name under **API tokens** and choose **Create token**. It is shown only once.
 
     ![Make a token](images/gui/configuration/account~api-tokens.png)
 

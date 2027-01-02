@@ -36,7 +36,7 @@ Tags mark traffic and routes, so that other features can act on them. A tag is o
   choose servers or the way out, but counts for the sender and speed limits.
 - A tag with `dscp` writes that priority into every packet, which traffic shaping and
   other routers follow. Those connections do not use the fast path.
-- **On routes** a tag is a number in OSPF, IS-IS and RIP, and a community in BGP. Set it with
+- **Route tag** a tag is a number in OSPF, IS-IS and RIP, and a community in BGP. Set it with
   `tag` on a static route or a BGP neighbor. `redistribute-tag`, `accept-tag`
   and `announce-tag` choose routes by it. A neighbor chooses the communities it
   sends, so combine `accept-tag` with `accept` for neighbors you do not run.

@@ -1,4 +1,4 @@
-# Decoy
+# Honeypot
 
 Malware and intruders look around before they attack: they try one address after
 the other. A decoy, also called a honeypot, is an address that nobody uses, where
@@ -7,10 +7,10 @@ connection is a clear sign. It is off until you turn it on:
 
 === "Web interface"
 
-    1. **Protection › Decoy**: choose **On**.
+    1. **Protection › Honeypot**: choose **On**.
     2. Under **Settings**, add a free address on each network you want to watch, outside the DHCP range.
 
-    ![The page Decoy](images/gui/decoy/decoy.png)
+    ![The page Honeypot](images/gui/decoy/decoy.png)
 
 === "Command line"
 

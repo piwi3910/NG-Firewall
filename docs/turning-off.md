@@ -8,7 +8,7 @@ DNS names, VPN devices, SD-WAN lines, containers and more. What is off has no ef
 === "Web interface"
 
     Each row has a switch in front of its name. Like any change, it goes into the draft and works after you
-    commit. **Turn off without deleting** in the dialog of an entry does the same.
+    commit. **Disabled** in the dialog of an entry does the same.
 
     ![The interface guest is turned off](images/gui/turning-off/interfaces.png)
 
@@ -79,7 +79,7 @@ night:
 - What comes from a [central server](central-management.md) can only be turned off there.
 
 To turn something off on a switch, access point or router next to the firewall, see
-[network integrations](switches.md#turn-interfaces-on-and-off-and-reboot-devices).
+[network integrations](switches.md#enable-and-disable-interfaces-and-reboot-devices).
 
 !!! note
     To allow or block traffic at set times, a [time range](time-ranges.md) in the policy is simpler. It needs no

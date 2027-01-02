@@ -63,9 +63,9 @@ pools, policies and DNS names, which you see in the draft and can change like al
 
 === "Web interface"
 
-    **Apps and modules › Containers**: choose **Use a Kubernetes file**, paste the file, and say who may use what it offers.
+    **Apps and modules › Containers**: choose **Import Kubernetes file**, paste the file, and say who may use what it offers.
 
-    ![A Kubernetes file](images/gui/containers/containers!use-a-kubernetes-file.png)
+    ![A Kubernetes file](images/gui/containers/containers!import-kubernetes-file.png)
 
 === "Command line"
 
@@ -156,12 +156,12 @@ or a virtual machine, which versions there are, and where its website, documenta
 
 ### Where devices find an app
 
-| Choice in **Where devices find it** | Command line | What happens |
+| Choice in **Network attachment** | Command line | What happens |
 | --- | --- | --- |
-| **At the address of the firewall** | `firewall-address` | The app runs in a network of its own. The firewall forwards the ports of the app from its own address, so the app seems to run on the firewall |
+| **Port mapping on the firewall address** | `firewall-address` | The app runs in a network of its own. The firewall forwards the ports of the app from its own address, so the app seems to run on the firewall |
 | **At an address of its own** on an interface | `interface eth1 address 192.168.1.50` | The same, but the firewall answers at one more address in that network, only for this app |
 | The same, on a bridge with a fixed address | `interface lan address 192.168.1.50` | The app itself joins the network. Devices there also find it with a search (broadcast), but reach it without a policy |
-| **Only in the network for apps** | none | Devices use the address of the app itself. They need a route there, which they have when this firewall is their router |
+| **Container network only** | none | Devices use the address of the app itself. They need a route there, which they have when this firewall is their router |
 
 - This is for containers. A [virtual machine](virtual-machines.md#network-and-address) always has a whole address of its own, and nothing is forwarded.
 - The firewall forwards only from the zones that may open the app, with a policy for each. What
@@ -177,7 +177,7 @@ or a virtual machine, which versions there are, and where its website, documenta
 
 ### Publish an app under a name
 
-**Publish under a name** offers the web page of the app through the [reverse proxy](published-services.md)
+**Publish through the reverse proxy** offers the web page of the app through the [reverse proxy](published-services.md)
 of the firewall, with a certificate if you choose one. This is separate from where devices find the app:
 only the web page is published, and its other ports are not.
 
@@ -195,7 +195,7 @@ The catalogue has a repository of its own, [Kuvryn-Guard-Apps](https://github.co
 versions do not wait for an update of the firewall. Every night, a program there looks for newer versions at the makers, starts
 each one, also with the data of the version before, and publishes those that work.
 
-- The firewall fetches the catalogue once a day, when it looks for [updates](updates.md). **Look now** above the list, or
+- The firewall fetches the catalogue once a day, when it looks for [updates](updates.md). **Refresh** above the list, or
   `update check`, does it at once. `show app-catalog` and the page say how old it is.
 - It is signed, and the firewall refuses one from somebody else or an older one. An app in it can't ask for more rights than
   your own containers have: the firewall leaves such an app out.

@@ -191,6 +191,10 @@ files only with `openFile`.
 The assistant gets the text of the page that is open. Put `data-private` on an
 element that shows a key, code or password, and it is left out.
 
+**System › API** documents every operation from `api/openapi.yaml`, and lets people try it. So an operation needs a `summary`,
+one of the `tags` at the top of the file, and a `description` for each parameter: a test checks that. Describe what a
+name alone does not say, such as units. Who may use it comes from `access.go` by itself, see `internal/server/apidoc.go`.
+
 If the assistant should be able to look at it, add it to `UseAssistant` in
 `internal/server/assistant.go`. The assistant may only propose changes to the
 parts listed in `changeable` in `internal/assistant/propose.go`. Leave out what
@@ -200,7 +204,10 @@ function that changes or sends something.
 ## 5. Web interface: `web/src/pages/<feature>.tsx`
 
 Lists use `CollectionPage`, see `collections.tsx`. Add the page to `main.tsx`.
-Write labels for someone who is not a network engineer.
+Labels, options, columns and statuses have the technical term that network engineers know from other firewalls or
+the RFC, such as Base DN, Round robin, Idle timeout (minutes) or DNS-01 challenge, with the unit in brackets. They
+never explain: that goes in the help behind the question mark. What happens without an engine is Fail open or Fail closed, and
+entries that are switched off are Disabled.
 
 The same pages also edit the configurations that a central server shares. Give a
 menu entry `share: true` if its section makes sense on several firewalls and the
@@ -215,14 +222,33 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `ui.tsx`: `PageHead`, `Panel`, `Table` with `Cell`, `Dialog`, `Choice`, `Notice`, `Tag`,
   `Button`, `IconButton`, `Check`. A page has one `look="main"` button. `danger`
   is for what cannot be undone.
+- Heights: buttons, switches between views, inputs and menus take theirs from `--control` in `index.css`, so they always
+  fit next to each other. Never set a height or a vertical padding on one. Rows of small controls get `compact` on each
+  control or around them. `make docs` fails when controls next to each other on a picture have different heights.
 - `lines.tsx`: lays out a grid of `Field`s, with checkboxes on lines of their own.
+  A form on a page gets `@container` and `Lines` without `grid`: the columns then fill the
+  card. Never stack inputs in one narrow column or limit the width of a form.
+- Every page is one stack: `PageHead`, then `Panel`s of the full width below each other, with
+  `space-y-4`. Never put panels with different contents next to each other, because their heights
+  differ. Only tiles and cards of one kind share a row. What a panel is for goes in its `about`, and
+  its buttons, also the one that saves, in its `actions`. Both stand in the line of the title. A
+  `CollectionPage` below something else gets `part`. An empty list is one line.
 - `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input of
   your own gets `className="field"`.
   Long forms get columns by themselves. Give a rarely needed field `more: true`. A dialog
   should fit on a screen of 1440 by 780 pixels without scrolling.
+- `help.tsx`: explanations never stand on the page. They stand behind a question mark that shows them on hover and keeps
+  them open on a click. Give `help` to a `Field`, and `about` to a `PageHead`, `Panel`, `CollectionPage`, `Feature` mode or
+  `Pick` option, and they make the question mark. Elsewhere, put `Help` behind the heading or label. Write for an engineer, with
+  the usual technical terms: what the setting does, what happens when it is empty, its default and limits, what it needs, and
+  an example value. `{ text, doc }` links to the part of the documentation about it, such as `doc: "vpn#tunnels"`. Without `doc` the link
+  goes to the `doc` of the page in `main.tsx`, which every page has. `web/test/help.test.mjs` fails when a page or heading does
+  not exist. Only what somebody has to know at that moment stays visible: states, errors, and what a button is about to break.
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
   to.
+- Buttons have the usual word for what they do, the same one on each page: Refresh, Check for updates, Scan, Create, Import, Export,
+  Remove, Reset, Try again, Reconnect.
 - Text: say nothing twice. `about` is one short line with what the title does not say, or is left out. The first list
   of a page has no heading that repeats the title of the page. What needs more words goes in `docs/`. Words that other
   firewalls use for a feature go in `words` of the page in `main.tsx`, where the search finds them.
@@ -256,6 +282,7 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   Add a new list with `CollectionPage` to `dialogs`. A page with editors of its own reads `at`
   from `Making`, as `vpn.tsx` does. Settings without a dialog open their page, if the menu
   says `of` which part of the configuration it is.
+- `zones.tsx`: `ZoneName` and `ZonePair` show a zone with its icon and always the same colour.
 - `index.css`: the only colours. Text: `text-ink`, `text-ink-2`, `text-soft`,
   `text-link`. Surfaces: `bg-panel`, `bg-raised`, `bg-hover`, `border-line`.
   Status: `text-good`, `text-warn`, `text-bad`, always together with a word.

@@ -10,25 +10,25 @@ import { names, tagOptions } from "./collections";
 import { Section } from "./system";
 
 const protocols = [
-  { value: "http", label: "HTTP and HTTPS: browsers and most programs" },
-  { value: "socks", label: "SOCKS 4 and 5: any program that makes TCP connections" },
-  { value: "ftp", label: "FTP: programs that copy files" },
+  { value: "http", label: "HTTP proxy (HTTP and HTTPS CONNECT)" },
+  { value: "socks", label: "SOCKS 4/5 proxy" },
+  { value: "ftp", label: "FTP proxy" },
 ];
 const short: Record<string, string> = { http: "HTTP and HTTPS", socks: "SOCKS", ftp: "FTP" };
 
 const settings: Field[] = [
-  { key: "from", label: "Zones whose devices may use it", type: "list", only: true, options: names("zones"), help: "Never one where the internet comes in" },
-  { key: "sources", label: "Only these addresses", type: "list", only: true, options: names("addresses"), help: "Address objects. Empty means every device in those zones" },
+  { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: "Never one where the internet comes in" },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), help: "Address objects. Empty means every device in those zones" },
   { key: "protocols", label: "Protocols", type: "list", only: true, options: () => protocols, help: "Empty means all three" },
-  { key: "signIn", label: "Ask for a name and password", type: "check", help: "With a user of this firewall. Policies and the log then know the person" },
-  { key: "announce", label: "Tell devices where the proxy is", type: "check", help: "With DHCP and a script at /proxy.pac. Only devices that look for a proxy follow it" },
-  { key: "blockSites", label: "Sites that nobody gets", type: "list", placeholder: "example.com", help: "Also example.com/games, or */ads/ for a part of all sites. Parts only work without encryption" },
-  { key: "blockFiles", label: "Types of files that nobody gets", type: "list", placeholder: "exe", help: "Endings. They work for FTP and for pages without encryption" },
-  { key: "ftpReadOnly", label: "Only read files with FTP", type: "check" },
-  { key: "httpPort", label: "Port for HTTP and HTTPS", type: "number", placeholder: "3128", more: true },
-  { key: "socksPort", label: "Port for SOCKS", type: "number", placeholder: "1080", more: true },
-  { key: "ftpPort", label: "Port for FTP", type: "number", placeholder: "2121", more: true },
-  { key: "tag", label: "Tag for its connections", options: tagOptions, more: true, help: "Policies can then tell them from direct ones" },
+  { key: "signIn", label: "Require authentication", type: "check", help: "With a user of this firewall. Policies and the log then know the person" },
+  { key: "announce", label: "Auto-configuration (WPAD and PAC)", type: "check", help: "With DHCP and a script at /proxy.pac. Only devices that look for a proxy follow it" },
+  { key: "blockSites", label: "Blocked domains", type: "list", placeholder: "example.com", help: "Also example.com/games, or */ads/ for a part of all sites. Parts only work without encryption" },
+  { key: "blockFiles", label: "Blocked file extensions", type: "list", placeholder: "exe", help: "Endings. They work for FTP and for pages without encryption" },
+  { key: "ftpReadOnly", label: "FTP read-only", type: "check" },
+  { key: "httpPort", label: "HTTP proxy port", type: "number", placeholder: "3128", more: true },
+  { key: "socksPort", label: "SOCKS port", type: "number", placeholder: "1080", more: true },
+  { key: "ftpPort", label: "FTP port", type: "number", placeholder: "2121", more: true },
+  { key: "tag", label: "Traffic tag", options: tagOptions, more: true, help: "Policies can then tell them from direct ones" },
 ];
 
 /** On, it needs a zone. The first one whose devices ask the firewall for names is a good start. */
@@ -43,14 +43,14 @@ function Connect({ config }: { config: Config }) {
   const has = (k: "http" | "socks" | "ftp") => !p.protocols?.length || p.protocols.includes(k);
   const at = location.hostname;
   const rows = [
-    has("http") && { what: "Browsers and systems", how: `${at}, port ${p.httpPort ?? 3128}`, more: "As the proxy for HTTP and for HTTPS" },
-    has("http") && p.announce && { what: "Automatic setup", how: `http://${at}:${p.httpPort ?? 3128}/proxy.pac`, more: "Devices that look for a proxy find it with DHCP. Others take this address" },
-    has("socks") && { what: "Programs with SOCKS", how: `${at}, port ${p.socksPort ?? 1080}`, more: "Version 5 if there is a choice, and let the proxy look up names" },
-    has("ftp") && { what: "FTP programs", how: `${at}, port ${p.ftpPort ?? 2121}`, more: "With the name user@server, such as anonymous@ftp.example.com" },
+    has("http") && { what: "Browsers and operating systems", how: `${at}, port ${p.httpPort ?? 3128}`, more: "As the proxy for HTTP and for HTTPS" },
+    has("http") && p.announce && { what: "PAC URL", how: `http://${at}:${p.httpPort ?? 3128}/proxy.pac`, more: "Devices that look for a proxy find it with DHCP. Others take this address" },
+    has("socks") && { what: "SOCKS clients", how: `${at}, port ${p.socksPort ?? 1080}`, more: "Version 5 if there is a choice, and let the proxy look up names" },
+    has("ftp") && { what: "FTP clients", how: `${at}, port ${p.ftpPort ?? 2121}`, more: "With the name user@server, such as anonymous@ftp.example.com" },
   ].filter((r) => !!r);
   return (
-    <Panel title="Set up devices" className="mb-6">
-      <p className="px-5 py-4 text-sm text-soft">Use the address of this firewall in the network of the device.</p>
+    <Panel title="Client configuration" className="mb-4">
+      <p className="px-4 py-4 text-sm text-soft">Use the address of this firewall in the network of the device.</p>
       <Table head={["For", "Enter", ""]} empty="">
         {rows.map((r) => (
           <tr key={r.what}>
@@ -72,12 +72,12 @@ function Live() {
   return (
     <>
       {!s.running && (
-        <div className="mb-6">
+        <div className="mb-4">
           <Notice tone="bad">The proxy does not answer. Devices that use it have no connection now.</Notice>
         </div>
       )}
-      <Panel title="Now" className="mb-6">
-        <Table head={["Protocol", "Port", "Open connections", "Since the start"]} empty="">
+      <Panel title="Now" className="mb-4">
+        <Table head={["Protocol", "Port", "Open connections", "Since service start"]} empty="">
           {s.protocols.map((p) => (
             <tr key={p.protocol}>
               <Cell>{short[p.protocol]}</Cell>
@@ -87,12 +87,12 @@ function Live() {
             </tr>
           ))}
         </Table>
-        <p className="px-5 py-4 text-sm text-soft">
+        <p className="px-4 py-4 text-sm text-soft">
           {s.refused.toLocaleString()} requests refused by the settings below, and {s.failed.toLocaleString()} that a policy refused or a server did not answer. See the <LogLink>log</LogLink>.
         </p>
       </Panel>
-      <Panel title="Devices in the last hour" className="mb-6">
-        <Table head={["Address", "User", "Open connections", "Since the start", "Last used"]} empty="No device used the proxy yet.">
+      <Panel title="Clients in the last hour" className="mb-4">
+        <Table head={["Address", "User", "Open connections", "Since service start", "Last active"]} empty="No device used the proxy yet.">
           {s.clients.map((c) => (
             <tr key={c.address}>
               <Cell className="font-mono">{c.address}</Cell>

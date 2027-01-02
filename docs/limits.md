@@ -12,8 +12,8 @@ only watches:
 === "Web interface"
 
     1. **Policies and objects › Policies**: **Add policy** from the zone of the internet, with any zone as **To zone** and the action **Continue**.
-    2. Turn **Log new connections** off, unless you want an entry for each.
-    3. Under **Add**, choose **DoS protection**. Enter the number of different targets, and choose **Block the source for a while**.
+    2. Turn **Log session start** off, unless you want an entry for each.
+    3. Under **Add**, choose **DoS protection**. Enter the **Scan threshold**, and choose **Block source IP**.
     4. Drag it to the top of its group.
 
     ![A policy against port scans](images/gui/limits/policies+no-scans.png)
@@ -26,7 +26,7 @@ only watches:
     fw> show blocked
     ```
 
-**Protection › Automatic blocks** shows who is blocked, and lets somebody back. `unblock 203.0.113.5` does the same.
+**Protection › Automatic blocklist** shows who is blocked, and lets somebody back. `unblock 203.0.113.5` does the same.
 
 ## The limits
 
@@ -40,7 +40,7 @@ For example, a mail server that nobody may flood, and devices inside that may no
 
 === "Web interface"
 
-    Under **DoS protection** in the policy, fill in one limit or several, and choose what happens **Above a limit**.
+    Under **DoS protection** in the policy, fill in one limit or several, and choose the **Action on threshold**.
 
     ![A mail server with limits](images/gui/limits/policies+mail.png)
 

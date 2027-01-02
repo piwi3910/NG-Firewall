@@ -11,7 +11,7 @@ type Peer = components["schemas"]["VpnPeerStatus"];
 export const PeerState = ({ of: s }: { of?: Peer }) => (
   <>
     {s ? <Tag tone={s.connected ? "good" : "plain"}>{s.connected ? "connected" : "not connected"}</Tag> : <Tag>not committed</Tag>}
-    {s?.connected && s.postQuantum !== undefined && <p className="mt-1 text-xs text-soft">{s.postQuantum ? "Post-quantum keys" : "No post-quantum keys"}</p>}
+    {s?.connected && s.postQuantum !== undefined && <p className="mt-1 text-xs text-soft">{s.postQuantum ? "Post-quantum key exchange" : "Classic key exchange"}</p>}
   </>
 );
 
@@ -38,9 +38,9 @@ export function JoinedPanels() {
     const now = live.data?.find((s) => s.interface === i.name);
     const tailscale = i.type === "tailscale";
     return (
-      <div key={i.name} className="mt-6">
+      <div key={i.name} className="mt-4">
         <Panel title={`${tailscale ? "Tailscale" : "Cloudflare Tunnel"}: ${i.name}`}>
-          <div className="space-y-3 px-5 py-4 empty:hidden">
+          <div className="space-y-3 px-4 py-4 empty:hidden">
             {now?.error && <Notice tone="warn">{now.error}</Notice>}
             {now?.loginUrl && (
               <a className="az-btn az-btn--primary" href={now.loginUrl} target="_blank" rel="noreferrer">
@@ -53,7 +53,7 @@ export function JoinedPanels() {
               </p>
             )}
           </div>
-          <Table head={["Name", "State", ...peerHeads("Connects from")]} empty={!now ? "Commit the draft to start it." : tailscale ? "No other devices yet." : "Not connected to Cloudflare yet."}>
+          <Table head={["Name", "State", ...peerHeads("Edge locations")]} empty={!now ? "Commit the draft to start it." : tailscale ? "No other devices yet." : "Not connected to Cloudflare yet."}>
             {(now?.peers ?? []).map((p) => (
               <tr key={p.name}>
                 <Cell className="font-medium">{p.name}</Cell>

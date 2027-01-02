@@ -38,13 +38,19 @@ the firewall came with.
 
 - The menu on the left has one section open at a time. Looking into another one does not leave the page.
   The button at its bottom makes it slim, with only icons.
-- The sun or moon next to it changes between light and dark.
+- The moon or sun next to it changes between light and dark. Light is the default, and the browser remembers your choice.
 - **DNS filtering**, **AI gateway** and **DNS** have several pages, which stand as tabs above the page.
 - The star next to a page adds it to **Favourites** at the top of the menu. With tabs, the star at their end adds the one that is
   open.
 - The arrows at the top go back and forward between pages, and say which page that is.
 - Ctrl K, or ⌘ K on a Mac, searches pages, settings, objects and devices. Before you type, it lists the
   pages you had open last.
+
+## Help
+
+A question mark stands next to most titles and settings. Point at it to read what the setting
+does, its default and its limits. Click it to keep the text open, for example to copy a value. In a form, F1 does the same for
+the input that you are in, and Esc closes the text. The link below each text opens the page of this documentation about it.
 
 ## Other firewalls, clusters and sites
 

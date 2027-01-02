@@ -34,7 +34,7 @@ page. Tell the people on your network that you do this, because the law may ask 
 === "Web interface"
 
     **Traffic and logs › Reports** begins with an overview. Each kind of report has a list of its own. Click a value to see
-    only that, such as one device, and then its websites. **Save as CSV** gives the list to a program
+    only that, such as one device, and then its websites. **Export CSV** gives the list to a program
     for tables.
 
     ![The overview of the reports](images/gui/reports/reports.png)
@@ -66,14 +66,14 @@ and brackets. The fields are `device:`, `user:`, `site:`, `app:`, `category:`,
 
 === "Web interface"
 
-    **Traffic and logs › Log**, view **All connections**, shows every connection as it happens. Click one, then **Block**. Choose
+    **Traffic and logs › Log**, view **All traffic**, shows every connection as it happens. Click one, then **Block**. Choose
     the website, the app, the port or all traffic, and one device, a user or everyone. **Block now**
     puts the rule in force at once and ends connections that are open. The shield next to a row of a
     report does the same.
 
     ![The rule for a connection](images/gui/reports/_block.png)
 
-    **Edit it first** puts the rule into your draft and opens it, so you can change it before you commit.
+    **Edit before applying** puts the rule into your draft and opens it, so you can change it before you commit.
 
 === "Command line"
 
@@ -90,7 +90,7 @@ name (encrypted client hello) get through. [DNS filtering](dns-filtering.md) hel
 
 ## Suggestions
 
-**Traffic and logs › Reports**, view **Suggestions**, or `show report suggestions month`, points out:
+**Traffic and logs › Reports**, view **Recommendations**, or `show report suggestions month`, points out:
 
 - policies that nothing uses, and policies that allow every service while only a few are used
 - traffic that is refused again and again because no policy matches
@@ -111,7 +111,7 @@ choose something else:
 
 === "Web interface"
 
-    **Traffic and logs › Reports**, view **Settings**: choose the channel under **Send by email with**, and **How often**. A button
+    **Traffic and logs › Reports**, view **Settings**: choose the channel under **Email channel**, and **Frequency**. A button
     there sends it now.
 
     ![The report by email](images/gui/reports/reports.settings~settings.png)

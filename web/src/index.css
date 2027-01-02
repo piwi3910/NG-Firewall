@@ -62,7 +62,21 @@
 @font-face { font-family: "Geist Mono"; src: url("./azrty/fonts/geist-mono-latin.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 
 /* Height of the bar with the search. */
-:root { --bar: 48px; }
+:root { --bar: 50px; }
+
+/* One height for everything one clicks or types in, so that what stands next to each other always fits. Lists have
+   less room, and compact is for rows of small controls. What opens on top of either has the usual height again. */
+:root, dialog, [popover] { --control: 36px; }
+.az-table { --control: 32px; }
+@media (pointer: coarse) {
+  /* Fingers need more room than a mouse pointer. */
+  :root, dialog, [popover] { --control: 44px; }
+  .az-table { --control: 40px; }
+}
+@utility compact {
+  --control: 26px;
+  @media (pointer: coarse) { --control: 40px; }
+}
 
 /* The place of the assistant inside a dialog must not move along when that slides in. */
 [data-assisted] dialog { animation-duration: 0s; }
@@ -78,15 +92,18 @@
   .az-table tbody tr:hover > td { background: color-mix(in oklch, var(--az-hover) 45%, transparent); }
   /* A long list scrolls in its frame, so its heading and the page stay in sight. --rest is what else is on the page. */
   .az-list { max-height: max(340px, calc(100dvh - var(--bar) - var(--rest, 170px))); }
+  .az-alert { padding: 8px 14px; line-height: 1.5; }
   .dense .az-badge { padding: 2px 6px; }
   .log-table td { padding: 4px 12px; white-space: nowrap; font-size: 12px; }
   .az-sidebar__foot, .az-avatar { flex: none; }
+  /* On white, the border of an empty box is too pale to find it. */
+  [data-theme="light"] .az-check__input:not(:checked, :indeterminate) + .az-check__box { border-color: var(--az-muted); }
 
-  /* Fingers need more room than a mouse pointer. */
-  @media (pointer: coarse) {
-    .az-btn, .az-nav__item { min-height: 44px; }
-    .az-iconbtn { width: 40px; height: 40px; }
-  }
+  .az-btn { min-height: var(--control); padding-block: 0; }
+  .az-iconbtn { width: var(--control); height: var(--control); }
+  .az-seg { min-height: var(--control); }
+  .az-seg__item { padding: 0 9px; font-size: 13px; }
+  @media (pointer: coarse) { .az-nav__item { min-height: 44px; } }
 }
 
 /* Every text input and menu. */
@@ -96,6 +113,7 @@
   flex-wrap: wrap;
   align-items: center;
   column-gap: 6px;
+  min-height: var(--control);
   padding-left: 6px;
   background-color: var(--az-input-bg);
   border: 1px solid var(--az-border-strong);
@@ -104,13 +122,14 @@
   &:hover { border-color: color-mix(in oklch, var(--az-border-strong) 60%, var(--az-muted)); }
   &:focus-within { border-color: var(--az-indicator); box-shadow: 0 0 0 3px color-mix(in oklch, var(--az-pillar) 28%, transparent); }
   &[data-invalid] { border-color: var(--az-bad-strong); }
-  & > .field { flex: 1 1 5rem; width: auto; min-width: 5rem; padding-left: 6px; border-width: 0; background-color: transparent; }
+  & > .field { flex: 1 1 5rem; min-height: calc(var(--control) - 2px); width: auto; min-width: 5rem; padding-left: 6px; border-width: 0; background-color: transparent; }
   & > .field:focus { box-shadow: none; }
 }
 
 @utility field {
   width: 100%;
-  padding: 8px 12px;
+  min-height: var(--control);
+  padding: 0 12px;
   color: var(--az-text);
   background-color: var(--az-input-bg);
   border: 1px solid var(--az-border-strong);
@@ -118,6 +137,7 @@
   line-height: 1.3;
   transition: border-color var(--az-dur-fast) var(--az-ease-out), box-shadow var(--az-dur-fast) var(--az-ease-out);
 
+  &:is(textarea) { padding-block: 8px; }
   &::placeholder { color: var(--az-muted); opacity: 0.8; }
   &:hover:not(:disabled) { border-color: color-mix(in oklch, var(--az-border-strong) 60%, var(--az-muted)); }
   &:focus {

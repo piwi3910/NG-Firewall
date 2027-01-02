@@ -2,7 +2,7 @@
 
 Link the firewall to switches and access points of other makers, or to their controller. It then knows at which
 port or Wi-Fi network each device is, creates new VLANs there, and checks that both fit together. It can also turn
-[interfaces on and off and reboot devices](#turn-interfaces-on-and-off-and-reboot-devices), by hand or when something fails.
+[interfaces on and off and reboot devices](#enable-and-disable-interfaces-and-reboot-devices), by hand or when something fails.
 
 The ports and the Wi-Fi card of the firewall itself are not here but under **Network › Interfaces**, see
 [internet and networks](home-network.md) and [Wi-Fi](wifi.md).
@@ -78,7 +78,7 @@ SONiC forgets changes at a restart until you save them there with `write memory`
     Then commit.
 
 Changes on the switches work at once. Changes on the firewall go into the draft. What you leave out
-stays in the list but is not chosen next time. **Check settings** repeats the check whenever you like.
+stays in the list but is not chosen next time. **Check configuration** repeats the check whenever you like.
 
 ## What is checked
 
@@ -102,7 +102,7 @@ VLANs that only the switches know are listed too, because their traffic does not
 
 === "Web interface"
 
-    **Network › Interfaces**: add a VLAN. **Also create it on these switches** already names your controllers.
+    **Network › Interfaces**: add a VLAN. **Provision on switches** already names your controllers.
 
     ![A VLAN that is also created on the switches](images/gui/switches/interfaces+cameras.png)
 
@@ -142,7 +142,7 @@ can't be changed here, so you can't cut yourself off. The [list of devices and t
 show the switch and port, or the Wi-Fi network, of each device, and the map how
 the equipment is connected.
 
-## Turn interfaces on and off, and reboot devices
+## Enable and disable interfaces, and reboot devices
 
 A linked device can be a switch, an access point, or a router such as one with a 5G modem.
 
@@ -189,7 +189,7 @@ router only has a connection while the main line does not work:
 
 === "Web interface"
 
-    1. **Alerts and automation › Actions**: add an action **Turn an interface of a linked device on**, and one for off.
+    1. **Alerts and automation › Actions**: add an action **Enable an interface of a linked device**, and one with **Disable an interface of a linked device**.
     2. **Alerts and automation › Watchdog**: add a rule that runs the first one, and afterwards the second.
 
     ![An action that turns on the 5G interface](images/gui/switches/actions+mobile-on.png)

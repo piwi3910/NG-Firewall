@@ -7,7 +7,7 @@ steps: a **channel** says where messages go, and a **rule** says what to tell an
 
 === "Web interface"
 
-    **Alerts and automation › Notifications**: **Add channel**. **Send a test** in the list tries it, also before
+    **Alerts and automation › Notifications**: **Add channel**. **Send test** in the list tries it, also before
     the commit.
 
     ![A channel for a phone](images/gui/notifications/notifications+phone.png)
@@ -34,7 +34,7 @@ become one message on a phone or in a chat.
 | `microsoft365` | An application in Entra ID | See [below](#email-with-microsoft-365) |
 | `google` | A service account of Google Workspace | See [below](#email-with-google-workspace) |
 | `ntfy` | The free app | The text passes through a public server, unless you run your own |
-| `telegram` | A bot, which `@BotFather` in Telegram makes | Write to your bot once, then **Find my chat** adds you |
+| `telegram` | A bot, which `@BotFather` in Telegram makes | Write to your bot once, then **Detect chat ID** adds you |
 | `pushover` | The app, which costs a few dollars once | |
 | `whatsapp` | A business account at Meta | See [below](#whatsapp) |
 | `sms` | An account with a number at Twilio | Each SMS costs money. Some countries require registration |
@@ -56,7 +56,7 @@ become one message on a phone or in a chat.
     **Alerts and automation › Notifications**: **Add rule**. Choose events of the firewall, or write what to look
     for in the log. Below the search you see how many entries of the last day it finds.
 
-    On the page **Log**, search until you see the right entries. **Tell me about these** makes a rule
+    On the page **Log**, search until you see the right entries. **Create alert** makes a rule
     of the search.
 
     ![A rule about the log](images/gui/notifications/notifications+guests-try-ssh.png)
@@ -95,7 +95,7 @@ Microsoft ends sending mail with a password (SMTP basic authentication) during 2
 
 === "Web interface"
 
-    **Alerts and automation › Notifications**: **Add channel**, and choose **Microsoft 365** under **Send by**.
+    **Alerts and automation › Notifications**: **Add channel**, and choose **Microsoft 365** under **Type**.
 
     ![A channel for Microsoft 365](images/gui/notifications/notifications+office.png)
 
@@ -131,7 +131,7 @@ WhatsApp only accepts automatic messages from businesses, under conditions of Me
 
 === "Web interface"
 
-    **Alerts and automation › Notifications**: **Add channel**, and choose **WhatsApp Business** under **Send by**.
+    **Alerts and automation › Notifications**: **Add channel**, and choose **WhatsApp Business** under **Type**.
 
     ![A channel for WhatsApp](images/gui/notifications/notifications+mobile.png)
 

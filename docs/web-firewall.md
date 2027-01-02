@@ -8,13 +8,13 @@ Log4Shell. It is a part of that policy, needs no module, and works for `https` a
 
 === "Web interface"
 
-    **Policies and objects › Policies**: open the policy of the website, and add **Web firewall (WAF)**. It starts with **Detect only**. In a policy without a reverse proxy, this adds the reverse proxy too.
+    **Policies and objects › Policies**: open the policy of the website, and add **Web application firewall (WAF)**. It starts in the mode **Detect**. In a policy without a reverse proxy, this adds the reverse proxy too.
 
     ![The policy of a website with its web firewall](images/gui/web-firewall/policies=shop.png)
 
     The page **Policies and objects › WAF profiles** has the same choice for all websites together:
 
-    ![Each website has its own choice](images/gui/web-firewall/web-firewall~look-for-attacks.png)
+    ![Each website has its own choice](images/gui/web-firewall/web-firewall~waf-mode.png)
 
 === "Command line"
 
@@ -30,7 +30,7 @@ for each normal request that shows up, then change to `block`:
 
 === "Web interface"
 
-    **Policies and objects › WAF profiles** lists suspicious requests. **Allow** makes an exception from one. Then choose **Detect and block** for the website.
+    **Policies and objects › WAF profiles** lists suspicious requests. **Allow** makes an exception from one. Then choose **Prevent** for the website.
 
     ![The page WAF profiles](images/gui/web-firewall/web-firewall.png)
 

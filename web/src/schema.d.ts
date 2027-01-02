@@ -4,6 +4,27 @@
  */
 
 export interface paths {
+    "/openapi.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This documentation as an OpenAPI file
+         * @description OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
+         *     operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+         */
+        get: operations["getApiDescription"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setup": {
         parameters: {
             query?: never;
@@ -12613,6 +12634,29 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getApiDescription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The OpenAPI document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getSetup: {
         parameters: {
             query?: never;
@@ -12748,6 +12792,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The name of the sign-in service */
                 provider: string;
             };
             cookie?: never;
@@ -12769,6 +12814,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The name of the sign-in service */
                 provider: string;
             };
             cookie?: never;
@@ -12790,6 +12836,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The name of the sign-in service */
                 provider: string;
             };
             cookie?: never;
@@ -12811,6 +12858,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The name of the sign-in service */
                 provider: string;
             };
             cookie?: never;
@@ -12855,6 +12903,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The user */
                 name: string;
             };
             cookie?: never;
@@ -12880,6 +12929,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The user */
                 name: string;
             };
             cookie?: never;
@@ -12901,6 +12951,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The user */
                 name: string;
             };
             cookie?: never;
@@ -12928,7 +12979,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The user */
                 name: string;
+                /** @description The name of the token */
                 token: string;
             };
             cookie?: never;
@@ -13101,6 +13154,7 @@ export interface operations {
     getAudit: {
         parameters: {
             query?: {
+                /** @description At most this many entries */
                 limit?: number;
                 /** @description Only entries older than this */
                 before?: string;
@@ -13368,6 +13422,7 @@ export interface operations {
             query: {
                 /** @description Such as addresses or sdwan.sites */
                 collection: string;
+                /** @description The name of the entry */
                 name: string;
                 /** @description Look in this configuration for several firewalls instead */
                 shared?: string;
@@ -13508,6 +13563,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The number of the version */
                 version: number;
             };
             cookie?: never;
@@ -13531,6 +13587,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The number of the version */
                 version: number;
             };
             cookie?: never;
@@ -13656,6 +13713,7 @@ export interface operations {
                 values?: number;
                 /** @description Leave out this many routes from the start */
                 offset?: number;
+                /** @description At most this many entries */
                 limit?: number;
             };
             header?: never;
@@ -13679,6 +13737,7 @@ export interface operations {
     findRoute: {
         parameters: {
             query: {
+                /** @description The IPv4 or IPv6 address to look up */
                 address: string;
                 /** @description The name of a VRF. Empty or main asks the main routing table */
                 table?: string;
@@ -13874,6 +13933,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The dynamic address object */
                 name: string;
             };
             cookie?: never;
@@ -13901,6 +13961,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The dynamic address object */
                 name: string;
             };
             cookie?: never;
@@ -14033,6 +14094,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The certificate */
                 name: string;
             };
             cookie?: never;
@@ -14056,6 +14118,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The certificate */
                 name: string;
             };
             cookie?: never;
@@ -14079,6 +14142,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The certificate */
                 name: string;
             };
             cookie?: never;
@@ -14170,6 +14234,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The authority */
                 name: string;
                 /** @description crt for Windows, Android and macOS, pem for Linux and Firefox, mobileconfig for iPhone and iPad */
                 format: "crt" | "pem" | "mobileconfig";
@@ -14240,6 +14305,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The controller or switch */
                 name: string;
             };
             cookie?: never;
@@ -14263,6 +14329,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The controller or switch */
                 name: string;
             };
             cookie?: never;
@@ -14290,6 +14357,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The controller or switch */
                 name: string;
             };
             cookie?: never;
@@ -14315,6 +14383,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The controller or switch */
                 name: string;
             };
             cookie?: never;
@@ -14849,6 +14918,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The member */
                 name: string;
             };
             cookie?: never;
@@ -14870,6 +14940,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The member */
                 name: string;
             };
             cookie?: never;
@@ -14916,6 +14987,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The `id` of a session in `/status/bastion` */
                 id: string;
             };
             cookie?: never;
@@ -14937,6 +15009,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The SSH server */
                 name: string;
             };
             cookie?: never;
@@ -14979,6 +15052,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The `id` of a recording in `/status/bastion/recordings` */
                 id: string;
             };
             cookie?: never;
@@ -15044,6 +15118,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The VPN interface */
                 interface: string;
             };
             cookie?: never;
@@ -15071,6 +15146,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The VPN interface */
                 interface: string;
             };
             cookie?: never;
@@ -15204,6 +15280,7 @@ export interface operations {
                 values?: number;
                 /** @description Also connections of the firewall with itself, such as between its services */
                 own?: boolean;
+                /** @description At most this many entries */
                 limit?: number;
             };
             header?: never;
@@ -15758,6 +15835,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description The backup destination */
                 name: string;
             };
             cookie?: never;
@@ -15826,6 +15904,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The `id` of a backup in `/status/workload-backups` */
                 id: string;
             };
             cookie?: never;
@@ -15847,6 +15926,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The `id` of a backup in `/status/workload-backups` */
                 id: string;
             };
             cookie?: never;
@@ -16069,6 +16149,7 @@ export interface operations {
     capturePackets: {
         parameters: {
             query: {
+                /** @description The interface to record on */
                 interface: string;
                 /** @description A file for Wireshark, or one line per packet */
                 format?: "pcap" | "text";
@@ -16076,8 +16157,11 @@ export interface operations {
                 address?: string;
                 /** @description Only packets from or to this port */
                 port?: number;
+                /** @description Only packets of this protocol */
                 protocol?: "tcp" | "udp" | "icmp" | "arp";
+                /** @description Stop after this many seconds */
                 seconds?: number;
+                /** @description Stop after this many packets */
                 packets?: number;
             };
             header?: never;
@@ -16499,6 +16583,7 @@ export interface operations {
     checkWebsite: {
         parameters: {
             query: {
+                /** @description The host name of the website */
                 site: string;
             };
             header?: never;
@@ -16632,6 +16717,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description The virtual machine */
                 name: string;
             };
             cookie?: never;
@@ -16653,6 +16739,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The virtual machine */
                 name: string;
             };
             cookie?: never;
@@ -16695,6 +16782,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The `name` in `/status/container-data` */
                 name: string;
             };
             cookie?: never;
@@ -16779,6 +16867,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The `name` of an app in `/container-apps` */
                 app: string;
             };
             cookie?: never;
@@ -17043,6 +17132,7 @@ export interface operations {
                 category?: string;
                 /** @description How far back, a day unless you say otherwise */
                 range?: components["schemas"]["DnsRange"];
+                /** @description At most this many entries */
                 limit?: number;
                 /** @description For the next page, what the answer before gave as next */
                 after?: string;
@@ -17252,6 +17342,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The visitor */
                 user: string;
             };
             cookie?: never;
@@ -17360,6 +17451,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The MAC address of the device */
                 mac: string;
             };
             cookie?: never;
@@ -17427,6 +17519,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The code of the voucher */
                 code: string;
             };
             cookie?: never;
@@ -17756,6 +17849,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The conversation */
                 id: string;
             };
             cookie?: never;
@@ -17779,6 +17873,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The conversation */
                 id: string;
             };
             cookie?: never;
@@ -17806,6 +17901,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The conversation */
                 id: string;
             };
             cookie?: never;
@@ -17827,7 +17923,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The conversation */
                 id: string;
+                /** @description The `number` of the proposal */
                 number: number;
             };
             cookie?: never;

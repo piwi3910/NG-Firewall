@@ -108,7 +108,7 @@ function LessSafe() {
 const usual = { comment: "", timed: true, minutes: 5 };
 const sent = (t: typeof usual) => ({ comment: t.comment || undefined, confirmMinutes: t.timed ? t.minutes : 0 });
 
-function Terms({ value, onChange, placeholder, undo = "Go back by itself" }: { value: typeof usual; onChange: (v: typeof usual) => void; placeholder: string; undo?: string }) {
+function Terms({ value, onChange, placeholder, undo = "Automatic rollback (commit confirmed)" }: { value: typeof usual; onChange: (v: typeof usual) => void; placeholder: string; undo?: string }) {
   return (
     <>
         <div>
@@ -121,8 +121,8 @@ function Terms({ value, onChange, placeholder, undo = "Go back by itself" }: { v
           <div className="flex items-center gap-2.5">
             <Check aria-label={`${undo} unless I confirm`} checked={value.timed} onChange={(e) => onChange({ ...value, timed: e.target.checked })} />
             <span>
-              {undo} unless I confirm within{" "}
-              <input type="number" aria-label="Minutes to confirm" min={1} max={60} required={value.timed} disabled={!value.timed} className="field mx-1 inline-block w-16 px-2 py-1" value={value.minutes} onChange={(e) => onChange({ ...value, minutes: e.target.valueAsNumber })} /> minutes
+              {undo} unless confirmed within{" "}
+              <input type="number" aria-label="Confirm timeout (minutes)" min={1} max={60} required={value.timed} disabled={!value.timed} className="field mx-1 inline-block w-16 px-2 py-1" value={value.minutes} onChange={(e) => onChange({ ...value, minutes: e.target.valueAsNumber })} /> minutes
             </span>
           </div>
           <p className="mt-1 pl-[26px] text-xs text-soft">Protects you if the change cuts off your own access.</p>
@@ -143,7 +143,7 @@ function Review({ onClose }: { onClose: () => void }) {
   return (
     <Dialog side title="Review and commit" onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           commit.mutate(undefined, { onSuccess: onClose });
@@ -189,9 +189,9 @@ export function GoBack({ version, onClose }: { version: number; onClose: () => v
   const waiting = status.data?.version.confirmBy !== undefined;
   const busy = restore.isPending || load.isPending;
   return (
-    <Dialog side title={`Go back to version ${version}`} onClose={onClose}>
+    <Dialog side title={`Roll back to version ${version}`} onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           restore.mutate(undefined, { onSuccess: onClose });
@@ -223,7 +223,7 @@ export function GoBack({ version, onClose }: { version: number; onClose: () => v
               <>
                 <Before changes={to.changes} problems={to.problems} missing={to.missing} />
                 <div>
-                  <h3 className="mb-2 text-sm font-medium text-ink-2">What changes on the firewall</h3>
+                  <h3 className="mb-2 text-sm font-medium text-ink-2">Configuration diff</h3>
                   <Changes list={to.changes} none="Nothing. This version is the same as the running one." />
                 </div>
                 <Terms value={terms} onChange={setTerms} placeholder={`Back to version ${version}`} undo="Return to the version that runs now" />
@@ -236,7 +236,7 @@ export function GoBack({ version, onClose }: { version: number; onClose: () => v
                 Load into draft instead
               </Button>
               <Button look="main" type="submit" disabled={busy || waiting || !to || to.changes.length === 0 || to.problems.length > 0}>
-                {restore.isPending ? "Going back…" : lost.length > 0 ? "Drop the draft and go back" : "Go back"}
+                {restore.isPending ? "Rolling back…" : lost.length > 0 ? "Discard draft and roll back" : "Roll back"}
               </Button>
             </div>
           </>
@@ -278,15 +278,15 @@ export function CommitBar() {
       {until && (
         <div role="status" className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
           <p>
-            <strong className="text-warn">Is everything still working?</strong> The previous version returns in <Countdown until={until} />.
+            <strong className="text-warn">Confirm the commit</strong> The previous version returns in <Countdown until={until} />.
             {(confirm.error ?? back.error) && <span className="ml-2 text-bad">{(confirm.error ?? back.error)?.message}</span>}
           </p>
           <div className={operate ? "flex gap-2" : "hidden"}>
             <Button disabled={back.isPending} onClick={() => back.mutate(undefined)}>
-              Go back now
+              Roll back now
             </Button>
             <Button look="main" disabled={confirm.isPending} onClick={() => confirm.mutate(undefined)}>
-              Keep the change
+              Confirm commit
             </Button>
           </div>
         </div>

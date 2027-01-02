@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { type Config, client, drop, samePath, take, useDraft, useEdit, useRights } from "../api";
 import { choices, Editor, type Field, Input, type Item, same } from "../form";
-import { Lines } from "../lines";
+import { Lines, wholeLine } from "../lines";
 import { scope } from "../scope";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
@@ -28,53 +28,53 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
       { key: "host", label: "Server", net: {}, options: fixedObjects, placeholder: "logs.example.com", help: "Host name or address of a syslog server" },
       {
         key: "protocol",
-        label: "How to send",
+        label: "Transport",
         type: "choice",
         options: () => [
-          { value: "tls", label: "Encrypted (TLS)" },
-          { value: "tcp", label: "TCP, not encrypted" },
-          { value: "udp", label: "UDP, not encrypted, entries can get lost" },
+          { value: "tls", label: "TLS" },
+          { value: "tcp", label: "TCP" },
+          { value: "udp", label: "UDP" },
         ],
       },
       {
         key: "format",
-        label: "Written for",
+        label: "Format",
         type: "choice",
-        none: "Any syslog server (plain fields)",
+        none: "Syslog (key=value)",
         options: () => [
-          { value: "splunk", label: "Splunk (Common Information Model)" },
-          { value: "cef", label: "Microsoft Sentinel or ArcSight (CEF)" },
-          { value: "ecs", label: "Elastic (ECS)" },
-          { value: "leef", label: "IBM QRadar (LEEF)" },
-          { value: "ocsf", label: "Amazon Security Lake and others (OCSF)" },
+          { value: "splunk", label: "Splunk CIM" },
+          { value: "cef", label: "CEF (Microsoft Sentinel, ArcSight)" },
+          { value: "ecs", label: "ECS (Elastic)" },
+          { value: "leef", label: "LEEF (IBM QRadar)" },
+          { value: "ocsf", label: "OCSF (Amazon Security Lake)" },
         ],
         help: "The format and field names that your security product (SIEM) expects",
       },
       { key: "port", label: "Port", type: "number", help: "Empty means 6514 for TLS, 601 for TCP and 514 for UDP" },
-      { key: "certificate", label: "Certificate to trust", show: is("protocol", "tls"), help: "Only if the server has a certificate of your own authority or one it made itself" },
-      { key: "kinds", label: "What to send", type: "list", only: true, options: kinds, help: "Empty means everything except connection, which is an entry for every connection when it ends" },
+      { key: "certificate", label: "CA certificate", show: is("protocol", "tls"), help: "Only if the server has a certificate of your own authority or one it made itself" },
+      { key: "kinds", label: "Log types", type: "list", only: true, options: kinds, help: "Empty means everything except connection, which is an entry for every connection when it ends" },
       {
         key: "header",
-        label: "Before each entry",
+        label: "Header",
         type: "choice",
-        none: "What the product expects",
+        none: "Default for the format",
         more: true,
         options: () => [
-          { value: "rfc5424", label: "Syslog header (RFC 5424)" },
-          { value: "rfc3164", label: "Older syslog header (RFC 3164)" },
-          { value: "none", label: "Nothing" },
+          { value: "rfc5424", label: "RFC 5424" },
+          { value: "rfc3164", label: "RFC 3164 (BSD)" },
+          { value: "none", label: "None" },
         ],
       },
       {
         key: "framing",
-        label: "Between entries",
+        label: "Framing",
         type: "choice",
-        none: "What the product expects",
+        none: "Default for the format",
         more: true,
         show: is("protocol", "tls", "tcp"),
         options: () => [
-          { value: "line", label: "A new line" },
-          { value: "length", label: "The length of each entry (RFC 5425)" },
+          { value: "line", label: "Newline (LF)" },
+          { value: "length", label: "Octet counting (RFC 5425)" },
         ],
       },
       disabledField,
@@ -95,33 +95,33 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
 };
 
 const openTelemetry: Field[] = [
-  { key: "enabled", label: "Send to an OpenTelemetry collector or cloud service", type: "check" },
-  { key: "url", label: "Address", placeholder: "https://collector.example.com:4318", show: on, help: "For OTLP over HTTP, without /v1/metrics" },
-  { key: "authorization", label: "Authorization", type: "password", show: on, help: "Value of the Authorization header, such as Bearer and a key" },
-  { key: "certificate", label: "Certificate to trust", show: on, help: "Only if the service has a certificate of your own authority or one it made itself" },
-  { key: "intervalSeconds", label: "Seconds between measurements", type: "number", placeholder: "60", show: on },
-  { key: "noMetrics", label: "Send no measurements", type: "check", show: on },
-  { key: "logs", label: "Log entries to send", type: "list", only: true, options: kinds, show: on, help: "Empty means none" },
+  { key: "enabled", label: "OTLP export", type: "check" },
+  { key: "url", label: "Endpoint", placeholder: "https://collector.example.com:4318", show: on, help: "For OTLP over HTTP, without /v1/metrics" },
+  { key: "authorization", label: "Authorization header", type: "password", show: on, help: "Value of the Authorization header, such as Bearer and a key" },
+  { key: "certificate", label: "CA certificate", show: on, help: "Only if the service has a certificate of your own authority or one it made itself" },
+  { key: "intervalSeconds", label: "Export interval (seconds)", type: "number", placeholder: "60", show: on },
+  { key: "noMetrics", label: "Do not export metrics", type: "check", show: on },
+  { key: "logs", label: "Log types", type: "list", only: true, options: kinds, show: on, help: "Empty means none" },
 ];
 
 const snmp: Field[] = [
-  { key: "enabled", label: "Answer SNMP", type: "check", help: "Monitoring programs can read the state of the firewall and change nothing" },
-  { key: "zones", label: "Zones that may ask", type: "list", only: true, options: names("zones"), show: on },
-  { key: "sources", label: "Addresses that may ask", type: "list", only: true, options: names("addresses"), show: on, help: "Empty means everyone in these zones" },
+  { key: "enabled", label: "SNMP agent", type: "check", help: "Monitoring programs can read the state of the firewall and change nothing" },
+  { key: "zones", label: "Allowed source zones", type: "list", only: true, options: names("zones"), show: on },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), show: on, help: "Empty means everyone in these zones" },
   {
     key: "users",
-    label: "Users of version 3",
+    label: "SNMPv3 users",
     type: "items",
     show: on,
     help: "Choose SHA-256 and AES-128 in the monitoring program. Without an encryption password, the first one is used for both",
     fields: [
       { key: "name", label: "Name" },
       { key: "password", label: "Password", type: "password" },
-      { key: "encryptionPassword", label: "Encryption password", type: "password" },
+      { key: "encryptionPassword", label: "Privacy password", type: "password" },
       offField,
     ],
   },
-  { key: "community", label: "Community of version 2c", type: "password", show: on, help: "Travels unencrypted. Use version 3 users where you can" },
+  { key: "community", label: "SNMPv2c community", type: "password", show: on, help: "Travels unencrypted. Use version 3 users where you can" },
   { key: "location", label: "Location", show: on },
   { key: "contact", label: "Contact", show: on },
 ];
@@ -139,11 +139,23 @@ function Settings({ name, title, fields, config }: { name: "openTelemetry" | "sn
   const now = item ?? saved;
   const own = (draft.data?.problems ?? []).filter((p) => samePath(p.path, ["telemetry", name]));
   const shown = fields.filter((f) => f.show?.(now) ?? true);
+  const form = useId();
   const hidden = own.filter((p) => !shown.some((f) => f.key === p.path[2]));
   return (
-    <Panel title={title}>
+    <Panel
+      title={title}
+      actions={
+        <>
+          {item && <Button onClick={() => setItem(null)}>Undo</Button>}
+          <Button type="submit" form={form} disabled={!item || !operate || edit.isPending}>
+            Save to draft
+          </Button>
+        </>
+      }
+    >
       <form
-        className="@container space-y-5 p-5"
+        id={form}
+        className="@container space-y-3 px-4 py-3"
         onSubmit={(e) => {
           e.preventDefault();
           void edit.mutateAsync((c) => void (c.telemetry = { ...c.telemetry, [name]: clean(now) })).then(() => setItem(null), () => {});
@@ -155,15 +167,9 @@ function Settings({ name, title, fields, config }: { name: "openTelemetry" | "sn
             {p.message}
           </Notice>
         ))}
-        <Lines fields={shown} grid="grid gap-x-5 gap-y-5 @2xl:grid-cols-2 @5xl:grid-cols-3">{(f) => (
-          <div key={f.key} className={f.type === "items" ? "col-span-full" : "min-w-0"}><Input field={f} item={now} config={config} disabled={!operate} onChange={(v) => setItem({ ...now, [f.key]: v })} problems={own.filter((p) => same(now[f.key], saved[f.key]) && p.path[2] === f.key).map((p) => (p.path.length > 4 ? `${p.path[3]}: ${p.message}` : p.message))} /></div>
+        <Lines fields={shown}>{(f) => (
+          <div key={f.key} className={wholeLine(f) ? "col-span-full" : "min-w-0"}><Input field={f} item={now} config={config} disabled={!operate} onChange={(v) => setItem({ ...now, [f.key]: v })} problems={own.filter((p) => same(now[f.key], saved[f.key]) && p.path[2] === f.key).map((p) => (p.path.length > 4 ? `${p.path[3]}: ${p.message}` : p.message))} /></div>
         )}</Lines>
-        <div className="flex justify-end gap-2">
-          {item && <Button onClick={() => setItem(null)}>Undo</Button>}
-          <Button type="submit" disabled={!item || !operate || edit.isPending}>
-            Save to draft
-          </Button>
-        </div>
       </form>
     </Panel>
   );
@@ -217,7 +223,7 @@ export function TelemetryPage() {
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       </div>
       <Panel title="Destinations">
-        <Table head={["Name", "Type", "Server", "State", "Sent", "Lost", "Last sent", ""]} empty="Nothing is sent yet. Add a log server or a flow collector, or turn on OpenTelemetry below.">
+        <Table head={["Name", "Type", "Server", "State", "Sent", "Dropped", "Last sent", ""]} empty="Nothing is sent yet. Add a log server or a flow collector, or turn on OpenTelemetry below.">
           {[
             ...rows.map(({ list, item, at }) => {
               const s = status(lists[list].type, String(item.name));
@@ -273,11 +279,11 @@ export function TelemetryPage() {
           ]}
         </Table>
       </Panel>
-      <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
+      <div className="mt-4 space-y-4">
         <Settings name="openTelemetry" title="OpenTelemetry" fields={openTelemetry} config={config} />
         <Settings name="snmp" title="SNMP" fields={snmp} config={config} />
         <Panel title="Prometheus">
-          <div className="space-y-3 p-5 text-sm">
+          <div className="space-y-3 p-4 text-sm">
             <p>Prometheus and programs like it can collect the measurements themselves, from a zone with https access:</p>
             <p className="font-mono break-all">{scope.kind === "own" ? window.location.origin : "https://<firewall>"}/api/v1/metrics</p>
             <p className="text-soft">They need an API token. Make one on the page Your account with the role metrics, which can read nothing else.</p>
