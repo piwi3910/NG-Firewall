@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, CircleHelp, EthernetPort, Globe, type LucideIcon, Minus, Network, Plus, Router, Shield, Wifi, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleHelp, EthernetPort, Globe, type LucideIcon, Maximize, Minus, Network, Plus, Router, Shield, Wifi, X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { components } from "../schema";
 import { client, take, useDraft, useEditWhole, useInterfaces, useRights, useStatus } from "../api";
 import { colors, Legend, Ranking, Spark } from "../charts";
 import { arrange, type Branch, plant, type Placed, prune, reached } from "../maptree";
+import { type Layout, usePan } from "../pan";
 import { logPage, word } from "../search";
 import { Button, Choice, IconButton, Notice, PageHead, Panel, rate, Tag } from "../ui";
 import { AddToObject, Correct, type Device, keyOf, KindIcon, placeOf, titleOf, useFound, whatOf } from "./found";
@@ -324,6 +325,54 @@ function Following({ spot, flows, pending, onClose }: { spot: Spot; flows: Flow[
   );
 }
 
+/** The window with the map in it, which people drag, and make larger and smaller. */
+function Sheet({ layout, chosen, onWidth, children }: { layout: Layout; chosen?: string; onWidth: (w: number) => void; children: ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const o = new ResizeObserver(([e]) => {
+      const { width, height } = e!.contentRect;
+      setView({ width, height });
+      onWidth(Math.floor(width));
+    });
+    o.observe(frame.current!);
+    return () => o.disconnect();
+  }, []);
+  const pan = usePan(frame, sheet, view, layout);
+  // The place of a device that somebody comes to follow can be outside the window.
+  useEffect(() => {
+    const e = chosen && view.width ? sheet.current?.querySelector("[aria-pressed=true]") : undefined;
+    if (e) pan.show(e);
+  }, [chosen, view.width]);
+  return (
+    <div className="relative">
+      <div
+        ref={frame}
+        tabIndex={0}
+        role="group"
+        aria-label="Map. Arrow keys move it, plus and minus zoom, 0 shows all of it."
+        className="relative h-[60dvh] cursor-grab touch-none overflow-clip select-none data-dragging:cursor-grabbing md:h-[max(420px,calc(100dvh-var(--bar)-190px))]"
+      >
+        <div ref={sheet} className="absolute top-0 left-0 origin-top-left transition-none" style={layout.size}>
+          {view.width > 0 && children}
+        </div>
+      </div>
+      <div className="az-card absolute right-3 bottom-3 flex flex-col p-0.5">
+        <IconButton label="Zoom in" onClick={() => pan.zoom(1.25)}>
+          <Plus size={16} />
+        </IconButton>
+        <IconButton label="Zoom out" onClick={() => pan.zoom(0.8)}>
+          <Minus size={16} />
+        </IconButton>
+        <IconButton label="Fit the whole map" onClick={pan.fit}>
+          <Maximize size={15} />
+        </IconButton>
+      </div>
+    </div>
+  );
+}
+
 export function NetworkMap() {
   const [params, setParams] = useSearchParams();
   const wanted = params.get("device") ?? "";
@@ -339,31 +388,9 @@ export function NetworkMap() {
   const [open, setOpen] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [width, setWidth] = useState(0);
-  const frame = useRef<HTMLDivElement>(null);
-  const ready = Boolean(map.data);
-  useLayoutEffect(() => {
-    if (!frame.current) return;
-    const o = new ResizeObserver(([e]) => setWidth(Math.floor(e!.contentRect.width)));
-    o.observe(frame.current);
-    return () => o.disconnect();
-  }, [ready]);
-  // The place of a device that somebody comes to follow can be far to the right.
-  const there = chosen?.key;
-  useEffect(() => {
-    if (there && width) frame.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [there, width > 0]);
-  // The map makes room for the devices that a card shows. The card stays under the pointer, so that a second click closes it again.
-  const toggled = useRef<{ card: HTMLElement; top: number }>(undefined);
-  useLayoutEffect(() => {
-    const t = toggled.current;
-    toggled.current = undefined;
-    if (!t?.card.isConnected) return;
-    window.scrollBy({ top: t.card.getBoundingClientRect().top - t.top, behavior: "instant" });
-    const rows = t.card.parentElement!.querySelectorAll("[aria-pressed]");
-    rows[Math.floor(rows.length / 2)]?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [open]);
+  const [turn, setTurn] = useState<Layout["turn"]>({ key: "firewall" });
   const toggle = (key: string, card: HTMLElement) => {
-    toggled.current = { card, top: card.getBoundingClientRect().top };
+    setTurn({ key, card });
     setOpen(open.includes(key) ? open.filter((k) => k !== key) : [...open, key]);
   };
   const follow = (key: string) =>
@@ -382,7 +409,7 @@ export function NetworkMap() {
   const matches = (s: Spot) => !words || [titleOf(s.device), s.device.maker, s.device.mac, s.device.user, placeOf(s.device), ...s.device.addresses].join(" ").toLowerCase().includes(words);
 
   // Where everything stands.
-  const inner = Math.max(width, 760);
+  const inner = Math.max(width - 32, 760);
   const gap = byCable ? tree.gap : Math.min(110, Math.max(30, (inner - 760) / 4));
   const x = { line: 0, firewall: widths.line + gap, network: widths.line + widths.firewall + 2 * gap, device: widths.line + widths.firewall + widths.network + 3 * gap };
   let y = 8;
@@ -426,7 +453,7 @@ export function NetworkMap() {
   for (const { depth, branch: b } of plan.placed) columns[depth] = Math.max(columns[depth] ?? tree.port, b.equipment ? wideFor(b.equipment) : 0);
   const branchX = (depth: number) => columns.slice(0, depth).reduce((at, w) => at + w + tree.gap, rightX + tree.gap);
   const rightOf = (p: Placed<Spot>) => branchX(p.depth) + columns[p.depth]!;
-  const across = byCable ? Math.max(inner, ...plan.placed.map((p) => rightOf(p) + (p.rows.length ? tree.gap / 2 + tree.device : 0))) : inner;
+  const across = byCable ? Math.max(rightX, ...plan.placed.map((p) => rightOf(p) + (p.rows.length ? tree.gap / 2 + tree.device : 0))) : inner;
 
   const wires: ReactNode[] = [];
   const deviceWire = (s: Spot, from: Point, to: Point) => {
@@ -465,6 +492,17 @@ export function NetworkMap() {
         for (const r of p.rows) deviceWire(r.spot, [rightOf(p), p.middle], [rightOf(p) + tree.gap / 2, r.middle]);
         return { p, speed, dim: Boolean(chosen) && !part, part };
       });
+  const places: Layout["places"] = new Map([["firewall", [x.firewall, middle]]]);
+  if (byCable)
+    for (const p of plan.placed) {
+      places.set(p.branch.key, [branchX(p.depth), p.middle]);
+      for (const w of p.rows) places.set(w.spot.key, [rightOf(p), w.middle]);
+    }
+  else
+    for (const g of groups) {
+      places.set(g.n.interface, [x.network, g.middle]);
+      g.shown.forEach((s, i) => places.set(s.key, [x.device, g.top + i * row + row / 2]));
+    }
   const about = (n: Port) => n.description || n.zone || n.interface;
   const deviceRow = (s: Spot, left: number, at: number, wide: number, high: number) => (
     <button
@@ -472,7 +510,10 @@ export function NetworkMap() {
       type="button"
       aria-pressed={s === chosen}
       title={[titleOf(s.device), whatOf(s.device), s.device.maker, placeOf(s.device), ...s.device.addresses].filter(Boolean).join("\n")}
-      onClick={() => follow(s === chosen ? "" : s.key)}
+      onClick={() => {
+        setTurn({ key: s.key });
+        follow(s === chosen ? "" : s.key);
+      }}
       className={`absolute flex items-center gap-2 rounded-md border bg-panel px-1.5 pr-2.5 text-left transition-opacity hover:bg-hover ${s === chosen || lit.has(s.key) ? "border-accent" : "border-line"} ${chosen && s !== chosen && !lit.has(s.key) ? "opacity-35 hover:opacity-100" : ""}`}
       style={{ left, top: at - high / 2, width: wide, height: high }}
     >
@@ -535,13 +576,7 @@ export function NetworkMap() {
               </Link>
             </div>
           </div>
-          <div className="overflow-x-auto p-4">
-            {/* Its height changes at once, also with less motion, where the style sheet gives everything a very short transition. */}
-            <div ref={frame} className="relative transition-none" style={{ height, minWidth: 760 }}>
-              {/* The frame is measured, so what is wider only makes it scroll. */}
-              <div aria-hidden style={{ width: across, height: 1 }} />
-              {width > 0 && (
-                <>
+          <Sheet layout={{ size: { width: across, height }, middle, fresh: `${view} ${words}`, places, turn }} chosen={chosen?.key} onWidth={setWidth}>
                   <svg aria-hidden width={across} height={height} className="absolute inset-0">
                     {wires}
                   </svg>
@@ -586,7 +621,7 @@ export function NetworkMap() {
                       </Card>
                       {shown.map((s, i) => deviceRow(s, x.device, top + i * row + row / 2, Math.min(420, inner - x.device), row - 6))}
                       {(!whole || (all.length > few + 1 && !words)) && (
-                        <button type="button" className="absolute text-xs text-link hover:underline" style={{ left: x.device + 10, top: top + shown.length * row + 10 }} onClick={() => setOpen(whole ? open.filter((o) => o !== n.interface) : [...open, n.interface])}>
+                        <button type="button" className="absolute text-xs text-link hover:underline" style={{ left: x.device + 10, top: top + shown.length * row + 10 }} onClick={(e) => toggle(n.interface, e.currentTarget)}>
                           {whole ? "Show fewer" : `${all.length - shown.length} more devices`}
                         </button>
                       )}
@@ -602,10 +637,7 @@ export function NetworkMap() {
                       No inside network has an address yet.
                     </p>
                   )}
-                </>
-              )}
-            </div>
-          </div>
+          </Sheet>
           {(elsewhere > 0 || foreign > 0) && (
             <p className="border-t border-line px-4 py-2 text-xs text-soft">
               {elsewhere > 0 && <>{elsewhere === 1 ? "One device is" : `${elsewhere} devices are`} connected in another way, such as a VPN, and not on this map. </>}

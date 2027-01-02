@@ -3535,6 +3535,27 @@ func (e KeyType) Valid() bool {
 	}
 }
 
+// Defines values for KubernetesBackendReach.
+const (
+	KubernetesBackendReachLoadBalancer KubernetesBackendReach = "load-balancer"
+	KubernetesBackendReachNodePort     KubernetesBackendReach = "node-port"
+	KubernetesBackendReachPod          KubernetesBackendReach = "pod"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesBackendReach enum.
+func (e KubernetesBackendReach) Valid() bool {
+	switch e {
+	case KubernetesBackendReachLoadBalancer:
+		return true
+	case KubernetesBackendReachNodePort:
+		return true
+	case KubernetesBackendReachPod:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogKind.
 const (
 	LogKindAudit      LogKind = "audit"
@@ -9285,6 +9306,9 @@ type Config struct {
 	// Ips Intrusion prevention. Policies choose which traffic it looks at
 	Ips *Ips `json:"ips,omitempty"`
 
+	// KubernetesClusters Kubernetes clusters whose services the load balancer and the reverse proxy can use. The operator in the cluster tells the firewall what runs there
+	KubernetesClusters *[]KubernetesCluster `json:"kubernetesClusters,omitempty"`
+
 	// Mdns Device discovery (mDNS, Bonjour) between networks, such as for printers, AirPlay and Chromecast
 	Mdns *Mdns `json:"mdns,omitempty"`
 
@@ -12637,6 +12661,92 @@ type KnownRange struct {
 	Start   string  `json:"start"`
 }
 
+// KubernetesAnswer defines model for KubernetesAnswer.
+type KubernetesAnswer struct {
+	Routes []KubernetesRouteStatus `json:"routes"`
+}
+
+// KubernetesBackend defines model for KubernetesBackend.
+type KubernetesBackend struct {
+	// Cluster Cluster where the service runs
+	Cluster *string `json:"cluster,omitempty"`
+
+	// Container Instead of a cluster and a service: a container or virtual machine on this firewall. It is followed when its address changes
+	Container *string `json:"container,omitempty"`
+
+	// Namespace Namespace of the service. Empty means default
+	Namespace *string `json:"namespace,omitempty"`
+
+	// Port Port of the service, by number or name. It can be empty if the service has only one. A container needs the number
+	Port *string `json:"port,omitempty"`
+
+	// Reach How the firewall gets there. Node-port goes to the nodes where the pods run, pod straight to
+	// the pods if the firewall has a route to them, and load-balancer to the address that the cluster
+	// gave the service. Empty means node-port if the service has one, then load-balancer, then pod
+	Reach *KubernetesBackendReach `json:"reach,omitempty"`
+
+	// Service Name of the service in the cluster
+	Service *string `json:"service,omitempty"`
+}
+
+// KubernetesBackendReach How the firewall gets there. Node-port goes to the nodes where the pods run, pod straight to
+// the pods if the firewall has a route to them, and load-balancer to the address that the cluster
+// gave the service. Empty means node-port if the service has one, then load-balancer, then pod
+type KubernetesBackendReach string
+
+// KubernetesCertificate defines model for KubernetesCertificate.
+type KubernetesCertificate struct {
+	Chain string `json:"chain"`
+	Key   string `json:"key"`
+
+	// Name Namespace and name of the secret, such as shop/shop-tls
+	Name string `json:"name"`
+}
+
+// KubernetesCluster defines model for KubernetesCluster.
+type KubernetesCluster struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Use nothing of this cluster and refuse what its operator sends
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// User Only the operator with a token of this user may fill this cluster. Empty means every user with the role updater
+	User *string `json:"user,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Zone Zone where the nodes are. Addresses of other zones and of the firewall itself are left out, whatever the cluster says
+	Zone string `json:"zone"`
+}
+
+// KubernetesContents defines model for KubernetesContents.
+type KubernetesContents struct {
+	Certificates *[]KubernetesCertificate `json:"certificates,omitempty"`
+
+	// Operator Version of the operator
+	Operator *string `json:"operator,omitempty"`
+
+	// Routes What Ingresses and HTTPRoutes ask for, one entry for each host name and path
+	Routes   *[]KubernetesRoute  `json:"routes,omitempty"`
+	Services []KubernetesService `json:"services"`
+}
+
+// KubernetesEndpoint defines model for KubernetesEndpoint.
+type KubernetesEndpoint struct {
+	Address string `json:"address"`
+
+	// Node Address of the node where it runs
+	Node *string `json:"node,omitempty"`
+	Port int     `json:"port"`
+}
+
 // KubernetesFile defines model for KubernetesFile.
 type KubernetesFile struct {
 	// Certificate Certificate for every Ingress. Empty means the one with its name, if there is one
@@ -12655,6 +12765,27 @@ type KubernetesFile struct {
 	Text string `json:"text"`
 }
 
+// KubernetesPort defines model for KubernetesPort.
+type KubernetesPort struct {
+	// Endpoints Pods that are ready
+	Endpoints *[]KubernetesEndpoint `json:"endpoints,omitempty"`
+	Name      *string               `json:"name,omitempty"`
+	NodePort  *int                  `json:"nodePort,omitempty"`
+	Port      int                   `json:"port"`
+}
+
+// KubernetesPortStatus defines model for KubernetesPortStatus.
+type KubernetesPortStatus struct {
+	Name *string `json:"name,omitempty"`
+	Port int     `json:"port"`
+
+	// Reach The ways the firewall can take, the usual one first
+	Reach *[]string `json:"reach,omitempty"`
+
+	// Ready Pods that are ready
+	Ready int `json:"ready"`
+}
+
 // KubernetesResult defines model for KubernetesResult.
 type KubernetesResult struct {
 	Containers []string `json:"containers"`
@@ -12665,6 +12796,87 @@ type KubernetesResult struct {
 
 	// Offered Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp)
 	Offered []string `json:"offered"`
+}
+
+// KubernetesRoute defines model for KubernetesRoute.
+type KubernetesRoute struct {
+	// Certificate One of the certificates, such as shop/shop-tls
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Exact Only this path, not what is below it
+	Exact *bool `json:"exact,omitempty"`
+
+	// Host Such as shop.example.com or *.example.com. Empty asks for every name
+	Host *string `json:"host,omitempty"`
+
+	// Kind Ingress or HTTPRoute
+	Kind      string  `json:"kind"`
+	Name      string  `json:"name"`
+	Namespace string  `json:"namespace"`
+	Path      string  `json:"path"`
+	Port      *string `json:"port,omitempty"`
+
+	// ServerTls The service itself wants HTTPS
+	ServerTls *bool `json:"serverTls,omitempty"`
+
+	// Service In the same namespace
+	Service string `json:"service"`
+}
+
+// KubernetesRouteStatus defines model for KubernetesRouteStatus.
+type KubernetesRouteStatus struct {
+	Accepted bool `json:"accepted"`
+
+	// Addresses Where visitors find it, if the firewall answers on fixed addresses
+	Addresses *[]string `json:"addresses,omitempty"`
+	Host      *string   `json:"host,omitempty"`
+	Kind      string    `json:"kind"`
+
+	// Message Why it is not accepted, or what is missing
+	Message   *string `json:"message,omitempty"`
+	Name      string  `json:"name"`
+	Namespace string  `json:"namespace"`
+	Path      string  `json:"path"`
+
+	// ReverseProxy The reverse proxy that answers
+	ReverseProxy *string `json:"reverseProxy,omitempty"`
+	Service      string  `json:"service"`
+}
+
+// KubernetesService defines model for KubernetesService.
+type KubernetesService struct {
+	// Addresses What the load balancer of the cluster gave the service
+	Addresses *[]string        `json:"addresses,omitempty"`
+	Name      string           `json:"name"`
+	Namespace string           `json:"namespace"`
+	Ports     []KubernetesPort `json:"ports"`
+}
+
+// KubernetesServiceStatus defines model for KubernetesServiceStatus.
+type KubernetesServiceStatus struct {
+	Name      string                 `json:"name"`
+	Namespace *string                `json:"namespace,omitempty"`
+	Ports     []KubernetesPortStatus `json:"ports"`
+}
+
+// KubernetesStatus defines model for KubernetesStatus.
+type KubernetesStatus struct {
+	// Connected The operator was heard in the last three minutes
+	Connected bool `json:"connected"`
+
+	// LeftOut Addresses that are not in the zone of the cluster, and so are not used
+	LeftOut *int `json:"leftOut,omitempty"`
+
+	// Name A cluster, or firewall for the containers and virtual machines on it
+	Name string `json:"name"`
+
+	// Operator Version of the operator
+	Operator *string                   `json:"operator,omitempty"`
+	Routes   []KubernetesRouteStatus   `json:"routes"`
+	Services []KubernetesServiceStatus `json:"services"`
+
+	// Updated When the operator was heard last
+	Updated *time.Time `json:"updated,omitempty"`
 }
 
 // Lease defines model for Lease.
@@ -12838,7 +13050,12 @@ type MachineMeasurements struct {
 
 // MadeCertificate A certificate that the firewall made for a service, because none was chosen
 type MadeCertificate struct {
+	// Chain For the web interface: the certificate itself in PEM, for programs that have to trust it
+	Chain   *string   `json:"chain,omitempty"`
 	Expires time.Time `json:"expires"`
+
+	// Host For the web interface: a host name in it, which such programs have to expect
+	Host *string `json:"host,omitempty"`
 
 	// Name The main name in it
 	Name string             `json:"name"`
@@ -15185,6 +15402,12 @@ type ReverseProxy struct {
 	// Certificates More certificates, for other host names or with another kind of key. The name that the visitor asks for (SNI) decides
 	Certificates *[]string `json:"certificates,omitempty"`
 
+	// Cluster Instead of a pool: answer for the Ingresses and HTTPRoutes of this Kubernetes cluster. They add names and paths by themselves, only within the host names here, and never a name that something else on the firewall answers to
+	Cluster *string `json:"cluster,omitempty"`
+
+	// ClusterCertificates Show the certificates that the Ingresses and Gateways of the cluster name, such as those of cert-manager. Other names get the certificate here
+	ClusterCertificates *bool `json:"clusterCertificates,omitempty"`
+
 	// Compression Compress text in answers with gzip
 	Compression *bool `json:"compression,omitempty"`
 
@@ -15857,6 +16080,9 @@ type ServerPool struct {
 
 	// HealthSeconds Time between health checks. Empty means 5
 	HealthSeconds *int `json:"healthSeconds,omitempty"`
+
+	// Kubernetes Instead of servers: what runs behind a Kubernetes service, followed while it changes
+	Kubernetes *KubernetesBackend `json:"kubernetes,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
@@ -19367,6 +19593,9 @@ type RemoveDriveJSONRequestBody RemoveDriveJSONBody
 // ApplyKubernetesFileJSONRequestBody defines body for ApplyKubernetesFile for application/json ContentType.
 type ApplyKubernetesFileJSONRequestBody = KubernetesFile
 
+// ReplaceKubernetesClusterJSONRequestBody defines body for ReplaceKubernetesCluster for application/json ContentType.
+type ReplaceKubernetesClusterJSONRequestBody = KubernetesContents
+
 // UpdateObjectJSONRequestBody defines body for UpdateObject for application/json ContentType.
 type UpdateObjectJSONRequestBody = ObjectUpdate
 
@@ -20469,6 +20698,26 @@ type ClientInterface interface {
 	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
 	ApplyKubernetesFile(ctx context.Context, body ApplyKubernetesFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ReplaceKubernetesClusterWithBody Tell what runs in a Kubernetes cluster
+	//
+	// For the operator in the cluster. It sends everything at once, when something changes and every
+	// minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /kubernetes/{cluster} (the `ReplaceKubernetesCluster` operationId).
+	ReplaceKubernetesClusterWithBody(ctx context.Context, cluster string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceKubernetesCluster Tell what runs in a Kubernetes cluster
+	//
+	// For the operator in the cluster. It sends everything at once, when something changes and every
+	// minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /kubernetes/{cluster} (the `ReplaceKubernetesCluster` operationId).
+	ReplaceKubernetesCluster(ctx context.Context, cluster string, body ReplaceKubernetesClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetMetrics Measurements in the text format of Prometheus
 	//
 	// Works with an API token. The role metrics allows this and nothing else.
@@ -21041,6 +21290,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/ips (the `GetIpsStatus` operationId).
 	GetIpsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetKubernetesClusters Kubernetes clusters, their services and the routes they ask for
+	//
+	// Corresponds with GET /status/kubernetes (the `GetKubernetesClusters` operationId).
+	GetKubernetesClusters(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetLeases Addresses handed out by the DHCP server
 	//
@@ -23932,6 +24186,46 @@ func (c *Client) ApplyKubernetesFile(ctx context.Context, body ApplyKubernetesFi
 	return c.Client.Do(req)
 }
 
+// ReplaceKubernetesClusterWithBody Tell what runs in a Kubernetes cluster
+//
+// For the operator in the cluster. It sends everything at once, when something changes and every
+// minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /kubernetes/{cluster} (the `ReplaceKubernetesCluster` operationId).
+func (c *Client) ReplaceKubernetesClusterWithBody(ctx context.Context, cluster string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceKubernetesClusterRequestWithBody(c.Server, cluster, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceKubernetesCluster Tell what runs in a Kubernetes cluster
+//
+// For the operator in the cluster. It sends everything at once, when something changes and every
+// minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /kubernetes/{cluster} (the `ReplaceKubernetesCluster` operationId).
+func (c *Client) ReplaceKubernetesCluster(ctx context.Context, cluster string, body ReplaceKubernetesClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceKubernetesClusterRequest(c.Server, cluster, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetMetrics Measurements in the text format of Prometheus
 //
 // Works with an API token. The role metrics allows this and nothing else.
@@ -25395,6 +25689,21 @@ func (c *Client) GetInternetLines(ctx context.Context, reqEditors ...RequestEdit
 // Corresponds with GET /status/ips (the `GetIpsStatus` operationId).
 func (c *Client) GetIpsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetIpsStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetKubernetesClusters Kubernetes clusters, their services and the routes they ask for
+//
+// Corresponds with GET /status/kubernetes (the `GetKubernetesClusters` operationId).
+func (c *Client) GetKubernetesClusters(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetKubernetesClustersRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -30487,6 +30796,53 @@ func NewApplyKubernetesFileRequestWithBody(server string, contentType string, bo
 	return req, nil
 }
 
+// NewReplaceKubernetesClusterRequest calls the generic ReplaceKubernetesCluster builder with application/json body
+func NewReplaceKubernetesClusterRequest(server string, cluster string, body ReplaceKubernetesClusterJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceKubernetesClusterRequestWithBody(server, cluster, "application/json", bodyReader)
+}
+
+// NewReplaceKubernetesClusterRequestWithBody constructs an http.Request for the ReplaceKubernetesCluster method, with any body, and a specified content type
+func NewReplaceKubernetesClusterRequestWithBody(server string, cluster string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "cluster", cluster, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/kubernetes/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetMetricsRequest constructs an http.Request for the GetMetrics method
 func NewGetMetricsRequest(server string) (*http.Request, error) {
 	var err error
@@ -33474,6 +33830,33 @@ func NewGetIpsStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/ips"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetKubernetesClustersRequest constructs an http.Request for the GetKubernetesClusters method
+func NewGetKubernetesClustersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/kubernetes"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -37577,6 +37960,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
 	ApplyKubernetesFileWithResponse(ctx context.Context, body ApplyKubernetesFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyKubernetesFileResponse, error)
 
+	// ReplaceKubernetesClusterWithBodyWithResponse Tell what runs in a Kubernetes cluster
+	//
+	// For the operator in the cluster. It sends everything at once, when something changes and every
+	// minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /kubernetes/{cluster} (the `ReplaceKubernetesCluster` operationId).
+	ReplaceKubernetesClusterWithBodyWithResponse(ctx context.Context, cluster string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceKubernetesClusterResponse, error)
+
+	// ReplaceKubernetesClusterWithResponse Tell what runs in a Kubernetes cluster
+	//
+	// For the operator in the cluster. It sends everything at once, when something changes and every
+	// minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /kubernetes/{cluster} (the `ReplaceKubernetesCluster` operationId).
+	ReplaceKubernetesClusterWithResponse(ctx context.Context, cluster string, body ReplaceKubernetesClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceKubernetesClusterResponse, error)
+
 	// GetMetricsWithResponse Measurements in the text format of Prometheus
 	//
 	// Works with an API token. The role metrics allows this and nothing else.
@@ -38297,6 +38700,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/ips (the `GetIpsStatus` operationId).
 	GetIpsStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetIpsStatusResponse, error)
+
+	// GetKubernetesClustersWithResponse Kubernetes clusters, their services and the routes they ask for
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/kubernetes (the `GetKubernetesClusters` operationId).
+	GetKubernetesClustersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKubernetesClustersResponse, error)
 
 	// GetLeasesWithResponse Addresses handed out by the DHCP server
 	//
@@ -43044,6 +43454,54 @@ func (r ApplyKubernetesFileResponse) ContentType() string {
 	return ""
 }
 
+type ReplaceKubernetesClusterResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *KubernetesAnswer
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplaceKubernetesClusterResponse) GetJSON200() *KubernetesAnswer {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReplaceKubernetesClusterResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplaceKubernetesClusterResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceKubernetesClusterResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceKubernetesClusterResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceKubernetesClusterResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetMetricsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -46813,6 +47271,54 @@ func (r GetIpsStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetIpsStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetKubernetesClustersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]KubernetesStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetKubernetesClustersResponse) GetJSON200() *[]KubernetesStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetKubernetesClustersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetKubernetesClustersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetKubernetesClustersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetKubernetesClustersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetKubernetesClustersResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -52260,6 +52766,38 @@ func (c *ClientWithResponses) ApplyKubernetesFileWithResponse(ctx context.Contex
 	return ParseApplyKubernetesFileResponse(rsp)
 }
 
+// ReplaceKubernetesClusterWithBodyWithResponse Tell what runs in a Kubernetes cluster
+//
+// For the operator in the cluster. It sends everything at once, when something changes and every
+// minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /kubernetes/{cluster} (the `ReplaceKubernetesCluster` operationId).
+func (c *ClientWithResponses) ReplaceKubernetesClusterWithBodyWithResponse(ctx context.Context, cluster string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceKubernetesClusterResponse, error) {
+	rsp, err := c.ReplaceKubernetesClusterWithBody(ctx, cluster, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceKubernetesClusterResponse(rsp)
+}
+
+// ReplaceKubernetesClusterWithResponse Tell what runs in a Kubernetes cluster
+//
+// For the operator in the cluster. It sends everything at once, when something changes and every
+// minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /kubernetes/{cluster} (the `ReplaceKubernetesCluster` operationId).
+func (c *ClientWithResponses) ReplaceKubernetesClusterWithResponse(ctx context.Context, cluster string, body ReplaceKubernetesClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceKubernetesClusterResponse, error) {
+	rsp, err := c.ReplaceKubernetesCluster(ctx, cluster, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceKubernetesClusterResponse(rsp)
+}
+
 // GetMetricsWithResponse Measurements in the text format of Prometheus
 //
 // Works with an API token. The role metrics allows this and nothing else.
@@ -53519,6 +54057,19 @@ func (c *ClientWithResponses) GetIpsStatusWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetIpsStatusResponse(rsp)
+}
+
+// GetKubernetesClustersWithResponse Kubernetes clusters, their services and the routes they ask for
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/kubernetes (the `GetKubernetesClusters` operationId).
+func (c *ClientWithResponses) GetKubernetesClustersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKubernetesClustersResponse, error) {
+	rsp, err := c.GetKubernetesClusters(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetKubernetesClustersResponse(rsp)
 }
 
 // GetLeasesWithResponse Addresses handed out by the DHCP server
@@ -57714,6 +58265,39 @@ func ParseApplyKubernetesFileResponse(rsp *http.Response) (*ApplyKubernetesFileR
 	return response, nil
 }
 
+// ParseReplaceKubernetesClusterResponse parses an HTTP response from a ReplaceKubernetesClusterWithResponse call
+func ParseReplaceKubernetesClusterResponse(rsp *http.Response) (*ReplaceKubernetesClusterResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceKubernetesClusterResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest KubernetesAnswer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetMetricsResponse parses an HTTP response from a GetMetricsWithResponse call
 func ParseGetMetricsResponse(rsp *http.Response) (*GetMetricsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -60308,6 +60892,39 @@ func ParseGetIpsStatusResponse(rsp *http.Response) (*GetIpsStatusResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest IpsStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetKubernetesClustersResponse parses an HTTP response from a GetKubernetesClustersWithResponse call
+func ParseGetKubernetesClustersResponse(rsp *http.Response) (*GetKubernetesClustersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetKubernetesClustersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []KubernetesStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -63132,6 +63749,9 @@ type ServerInterface interface {
 	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(w http.ResponseWriter, r *http.Request)
+	// ReplaceKubernetesCluster Tell what runs in a Kubernetes cluster
+	// (PUT /kubernetes/{cluster})
+	ReplaceKubernetesCluster(w http.ResponseWriter, r *http.Request, cluster string)
 	// GetMetrics Measurements in the text format of Prometheus
 	// (GET /metrics)
 	GetMetrics(w http.ResponseWriter, r *http.Request)
@@ -63378,6 +63998,9 @@ type ServerInterface interface {
 	// GetIpsStatus Engines and signatures of intrusion prevention
 	// (GET /status/ips)
 	GetIpsStatus(w http.ResponseWriter, r *http.Request)
+	// GetKubernetesClusters Kubernetes clusters, their services and the routes they ask for
+	// (GET /status/kubernetes)
+	GetKubernetesClusters(w http.ResponseWriter, r *http.Request)
 	// GetLeases Addresses handed out by the DHCP server
 	// (GET /status/leases)
 	GetLeases(w http.ResponseWriter, r *http.Request)
@@ -65500,6 +66123,32 @@ func (siw *ServerInterfaceWrapper) ApplyKubernetesFile(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ReplaceKubernetesCluster operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceKubernetesCluster(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cluster" -------------
+	var cluster string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cluster", r.PathValue("cluster"), &cluster, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceKubernetesCluster(w, r, cluster)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMetrics operation middleware
 func (siw *ServerInterfaceWrapper) GetMetrics(w http.ResponseWriter, r *http.Request) {
 
@@ -67353,6 +68002,20 @@ func (siw *ServerInterfaceWrapper) GetIpsStatus(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetIpsStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetKubernetesClusters operation middleware
+func (siw *ServerInterfaceWrapper) GetKubernetesClusters(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKubernetesClusters(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -69231,6 +69894,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/objects/{name}/entries", wrapper.ReplaceObject)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/kubernetes/{cluster}", wrapper.ReplaceKubernetesCluster)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/kubernetes", wrapper.GetKubernetesClusters)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/leases", wrapper.GetLeases)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/published", wrapper.GetPublishedStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
@@ -72721,6 +73386,46 @@ func (response ApplyKubernetesFiledefaultJSONResponse) VisitApplyKubernetesFileR
 	return err
 }
 
+type ReplaceKubernetesClusterRequestObject struct {
+	Cluster string `json:"cluster"`
+	Body    *ReplaceKubernetesClusterJSONRequestBody
+}
+
+type ReplaceKubernetesClusterResponseObject interface {
+	VisitReplaceKubernetesClusterResponse(w http.ResponseWriter) error
+}
+
+type ReplaceKubernetesCluster200JSONResponse KubernetesAnswer
+
+func (response ReplaceKubernetesCluster200JSONResponse) VisitReplaceKubernetesClusterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceKubernetesClusterdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReplaceKubernetesClusterdefaultJSONResponse) VisitReplaceKubernetesClusterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMetricsRequestObject struct {
 }
 
@@ -75750,6 +76455,44 @@ type GetIpsStatusdefaultJSONResponse struct {
 }
 
 func (response GetIpsStatusdefaultJSONResponse) VisitGetIpsStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKubernetesClustersRequestObject struct {
+}
+
+type GetKubernetesClustersResponseObject interface {
+	VisitGetKubernetesClustersResponse(w http.ResponseWriter) error
+}
+
+type GetKubernetesClusters200JSONResponse []KubernetesStatus
+
+func (response GetKubernetesClusters200JSONResponse) VisitGetKubernetesClustersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKubernetesClustersdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetKubernetesClustersdefaultJSONResponse) VisitGetKubernetesClustersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -79020,6 +79763,9 @@ type StrictServerInterface interface {
 	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(ctx context.Context, request ApplyKubernetesFileRequestObject) (ApplyKubernetesFileResponseObject, error)
+	// ReplaceKubernetesCluster Tell what runs in a Kubernetes cluster
+	// (PUT /kubernetes/{cluster})
+	ReplaceKubernetesCluster(ctx context.Context, request ReplaceKubernetesClusterRequestObject) (ReplaceKubernetesClusterResponseObject, error)
 	// GetMetrics Measurements in the text format of Prometheus
 	// (GET /metrics)
 	GetMetrics(ctx context.Context, request GetMetricsRequestObject) (GetMetricsResponseObject, error)
@@ -79266,6 +80012,9 @@ type StrictServerInterface interface {
 	// GetIpsStatus Engines and signatures of intrusion prevention
 	// (GET /status/ips)
 	GetIpsStatus(ctx context.Context, request GetIpsStatusRequestObject) (GetIpsStatusResponseObject, error)
+	// GetKubernetesClusters Kubernetes clusters, their services and the routes they ask for
+	// (GET /status/kubernetes)
+	GetKubernetesClusters(ctx context.Context, request GetKubernetesClustersRequestObject) (GetKubernetesClustersResponseObject, error)
 	// GetLeases Addresses handed out by the DHCP server
 	// (GET /status/leases)
 	GetLeases(ctx context.Context, request GetLeasesRequestObject) (GetLeasesResponseObject, error)
@@ -81855,6 +82604,39 @@ func (sh *strictHandler) ApplyKubernetesFile(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ReplaceKubernetesCluster operation middleware
+func (sh *strictHandler) ReplaceKubernetesCluster(w http.ResponseWriter, r *http.Request, cluster string) {
+	var request ReplaceKubernetesClusterRequestObject
+
+	request.Cluster = cluster
+
+	var body ReplaceKubernetesClusterJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplaceKubernetesCluster(ctx, request.(ReplaceKubernetesClusterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceKubernetesCluster")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceKubernetesClusterResponseObject); ok {
+		if err := validResponse.VisitReplaceKubernetesClusterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMetrics operation middleware
 func (sh *strictHandler) GetMetrics(w http.ResponseWriter, r *http.Request) {
 	var request GetMetricsRequestObject
@@ -83931,6 +84713,30 @@ func (sh *strictHandler) GetIpsStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetIpsStatusResponseObject); ok {
 		if err := validResponse.VisitGetIpsStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetKubernetesClusters operation middleware
+func (sh *strictHandler) GetKubernetesClusters(w http.ResponseWriter, r *http.Request) {
+	var request GetKubernetesClustersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetKubernetesClusters(ctx, request.(GetKubernetesClustersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetKubernetesClusters")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetKubernetesClustersResponseObject); ok {
+		if err := validResponse.VisitGetKubernetesClustersResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

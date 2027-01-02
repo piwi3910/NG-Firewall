@@ -103,6 +103,14 @@ All of it is listed in [Commands](reference/commands.md) and [Settings](referenc
 configuration` prints. The firewall loads it at every start. Only root can open it, because only root
 has a shell. Passwords in it are encrypted with `/var/lib/kvguard/secret.key`, which stays on the firewall.
 
+`show configuration` prints the running configuration, or a part of it. `show version` tells what one committed version
+changed:
+
+```
+fw> show configuration interface
+fw> show version 12
+```
+
 ### Make a copy
 
 On the page **History**, choose **Download backup** and give it a password of at least 10
@@ -228,6 +236,8 @@ Then sign in:
 
 When you take the access away in the account, or the service ends it, the copies fail and say that you
 have to sign in again.
+
+A destination of the type `s3` has a `bucket`.
 
 ### Use a copy
 

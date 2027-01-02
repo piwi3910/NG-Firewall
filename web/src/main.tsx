@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, Braces, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, PanelsTopLeft, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2, GitPullRequestArrow, KeySquare } from "lucide-react";
+import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, Braces, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, PanelsTopLeft, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, ShipWheel, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2, GitPullRequestArrow, KeySquare } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
@@ -30,6 +30,7 @@ import { RadiusPage } from "./pages/radius";
 import { SslVpn } from "./pages/portal";
 import { Guests } from "./pages/guests";
 import { Notifications } from "./pages/notifications";
+import { Around } from "./diagram";
 import { Docs } from "./help";
 import { DashboardPage, NameDashboard } from "./pages/dashboard";
 import { Dns } from "./pages/dns";
@@ -57,6 +58,7 @@ import { AddressPlan } from "./pages/plan";
 import { Policies } from "./pages/policies";
 import { RuleSets, TimeRanges } from "./pages/rulesets";
 import { Certificates } from "./pages/certificates";
+import { KubernetesClusters } from "./pages/kubernetesclusters";
 import { ServerPools } from "./pages/publish";
 import { ReverseProxy } from "./pages/reverseproxy";
 import { Services } from "./pages/services";
@@ -165,6 +167,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
   { to: "/radius", label: "802.1X accounts", doc: "wifi-accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
   { to: "/catalog", label: "App catalogue", doc: "containers#app-catalogue", icon: Store, page: <Catalog />, needs: "modules", group: "Apps and modules", words: "docker containers install unifi os server home assistant virtual machines ubuntu debian fedora almalinux rocky linux" },
   { to: "/containers", label: "Containers", doc: "containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },
+  { to: "/kubernetes-clusters", label: "Kubernetes clusters", doc: "kubernetes", icon: ShipWheel, page: <KubernetesClusters />, of: ["kubernetesClusters"], words: "k8s k3s ingress gateway api httproute operator services pods cert-manager node port dynamic" },
   { to: "/virtual-machines", label: "Virtual machines", doc: "virtual-machines", icon: MonitorCog, page: <VirtualMachines />, share: true, of: ["virtualMachines"], needs: "virtual-machines", words: "vm kubevirt kvm qemu hypervisor ubuntu debian windows cloud image iso guest screen vnc console" },
   { to: "/workload-backup", label: "VM and pod backup", doc: "vm-backup", icon: ArchiveRestore, page: <WorkloadBackup />, manage: true, of: ["workloadBackup"], needs: "modules", words: "velero kopia kubernetes pods docker virtual machines data disks snapshot schedule destination restore nas smb nfs sftp s3 google drive" },
   { to: "/modules", label: "Modules", doc: "modules", icon: Puzzle, page: <Modules />, needs: "modules", words: "k3s memory optional features" },
@@ -194,7 +197,7 @@ const menu: { to: string; label: string; /** The page of the documentation about
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups", "workloadBackup.destinations": "/workload-backup", reverseProxies: "/reverse-proxy",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups", "workloadBackup.destinations": "/workload-backup", reverseProxies: "/reverse-proxy", kubernetesClusters: "/kubernetes-clusters",
 };
 
 /** The lists whose entries have a dialog of their own that other dialogs can open, by page. */
@@ -270,7 +273,7 @@ function Shell({ user }: { user: string }) {
     // Lines belong to one firewall.
     if (scope.kind === "shared" && (kind === "sdwan.lines" || !menu.some((m) => m.of?.includes(kind.split(".")[0]!)))) return null;
     const m = shown.find((m) => m.to === makers[kind]);
-    return m && <Docs value={m.doc}>{m.page}</Docs>;
+    return m && <Around value={null}><Docs value={m.doc}>{m.page}</Docs></Around>;
   };
   const place = (path: string[]): Setting | undefined => {
     const { to, kind, at, from } = pageOf(path);
@@ -279,7 +282,7 @@ function Shell({ user }: { user: string }) {
     if (!manage && adminOnly.includes(path[0]!)) return undefined;
     // These settings are only a part of their page.
     const part: Record<string, ReactNode> = { reporting: <ReportSettings />, networkTranslations: <NetworkTranslation />, nat64: <NetworkTranslation /> };
-    return m && { page: <Docs value={m.doc}>{part[path[0]!] ?? m.page}</Docs>, label: m.label, kind, at, from };
+    return m && { page: <Around value={null}><Docs value={m.doc}>{part[path[0]!] ?? m.page}</Docs></Around>, label: m.label, kind, at, from };
   };
   const leave = async () => {
     await take(home.DELETE("/session")).catch(() => {});
@@ -391,7 +394,7 @@ function Shell({ user }: { user: string }) {
                   <Docs value={m.doc}>
                     <PageTabs item={m.item} tabs={tabsOf(m.item)} favourites={kept} onFavourite={desk.loaded ? favour : undefined} />
                     {m.of && <Global of={m.of} />}
-                    {m.page}
+                    <Around value={{ page: m.to, open: shown.map((x) => x.to) }}>{m.page}</Around>
                   </Docs>
                 }
               />

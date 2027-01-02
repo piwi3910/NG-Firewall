@@ -359,3 +359,26 @@ func TestManaged(t *testing.T) {
 		t.Errorf("without an address or off: %v", m)
 	}
 }
+
+func TestWeakEncryption(t *testing.T) {
+	c := first()
+	c.Backups = &[]api.BackupPlace{{Name: "nas", Type: api.BackupPlaceTypeFtp}}
+	c.Telemetry = &api.Telemetry{Snmp: &api.Snmp{Enabled: model.Ptr(true), Community: model.Ptr("public")}}
+	r := Look(c, Facts{})
+	if f := find(t, r, "weak-encryption/backups.type.nas"); f.Importance != medium || !slices.Equal(*f.Path, []string{"backups", "nas", "type"}) {
+		t.Errorf("%+v", f)
+	}
+	find(t, r, "weak-snmp")
+	if slices.Contains(ids(r), "weak-encryption/telemetry.snmp.community") {
+		t.Error("SNMP is reported twice")
+	}
+	// Accepting one is a part of the configuration, so its name must be valid there.
+	for _, f := range r.Findings {
+		c.SecurityCheck = &api.SecurityCheck{Accepted: &[]api.AcceptedFinding{{Finding: f.Id}}}
+		for _, p := range model.Validate(c) {
+			if p.Path[0] == "securityCheck" {
+				t.Errorf("%s: %s", f.Id, p.Message)
+			}
+		}
+	}
+}
