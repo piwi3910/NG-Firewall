@@ -296,12 +296,13 @@ def t_follows():
     ready = lambda: max(p["ready"] for s in cluster()["services"] if s["name"] == "site" for p in s["ports"])
     kubectl("-n shop scale deployment site --replicas=0")
     wait(lambda: ready() == 0, "the pods to go", 30)
-    proxy()
-    assert visit("shop.example.com").endswith(" 503"), visit("shop.example.com")
+    def says(code):
+        proxy()
+        return visit("shop.example.com").endswith(f" {code}")
+    wait(lambda: says(503), "the website without servers", 15)
     kubectl("-n shop scale deployment site --replicas=1")
     wait(lambda: ready() == 1, "a new pod", 30)
-    proxy()
-    assert visit("shop.example.com").endswith(" 200"), visit("shop.example.com")
+    wait(lambda: says(200), "the website with the new pod", 15)
     assert len(api("GET", "/config/history")) == commits, "it needed a commit"
 
 

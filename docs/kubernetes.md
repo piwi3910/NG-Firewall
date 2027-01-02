@@ -159,7 +159,8 @@ spec:
 ```
 
 For the Gateway API, apply `operator/deploy/gateway-class.yaml` and use the GatewayClass `kuvryn-guard`. The
-address at which visitors find the firewall is in the status of the Ingress or Gateway.
+address at which visitors find the firewall is in the status of the Ingress or Gateway, unless the internet provider
+hands it out.
 
 **Certificates.** With `cluster-certificates`, visitors see the certificate that the Ingress or Gateway names, such as
 one of cert-manager. The operator may not read secrets until you also apply `operator/deploy/certificates.yaml`,
