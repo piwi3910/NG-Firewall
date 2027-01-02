@@ -34,11 +34,13 @@ type Tuner struct {
 	flow    func(port string) (nic.Pause, error)
 	setFlow func(port string, p nic.Pause) error
 	setMTU  func(port string, mtu int) error
+	feature func(port, name string, on bool) error
 	cpus    int
 
 	asked    map[string]string // flow control that was asked for, by port and its number
 	sized    map[string]bool   // interfaces that got another size than the normal one
 	spread   map[string]bool   // cards whose interrupts were looked at
+	joined   map[string]bool   // cards that were told to join UDP packets
 	awake    *os.File          // open while the processor must not sleep deeply
 	governor string            // what to go back to
 	quick    bool
@@ -46,8 +48,8 @@ type Tuner struct {
 
 // New makes a tuner. record is a file that is gone after a restart of the machine.
 func New(record string) *Tuner {
-	t := &Tuner{root: "/", record: record, flow: nic.Flow, setFlow: nic.SetFlow, setMTU: nic.SetMTU, cpus: runtime.NumCPU(),
-		asked: map[string]string{}, sized: map[string]bool{}, spread: map[string]bool{}}
+	t := &Tuner{root: "/", record: record, flow: nic.Flow, setFlow: nic.SetFlow, setMTU: nic.SetMTU, feature: nic.Set, cpus: runtime.NumCPU(),
+		asked: map[string]string{}, sized: map[string]bool{}, spread: map[string]bool{}, joined: map[string]bool{}}
 	_ = store.ReadJSON(record, &t.asked) // the first time there is none
 	if t.asked == nil {
 		t.asked = map[string]string{}
@@ -81,9 +83,26 @@ func (t *Tuner) Follow(_ context.Context, c model.Config) {
 		if i.FlowControl != nil {
 			t.pause(i.Name, number, *i.FlowControl)
 		}
-		if key := i.Name + " " + number; !t.spread[key] && t.interrupts(i.Name) {
+		key := i.Name + " " + number
+		if !t.spread[key] && t.interrupts(i.Name) {
 			t.spread[key] = true
 		}
+		if !t.joined[key] {
+			t.joined[key] = true
+			t.join(i.Name)
+		}
+	}
+}
+
+// join lets Linux handle UDP packets of a connection together, as it does with TCP. With
+// several queues that made UDP half as fast again, and with one queue a bit slower
+// (test/speed). Programs and intrusion prevention still get each packet by itself.
+func (t *Tuner) join(port string) {
+	if q, _ := filepath.Glob(t.path("sys/class/net/" + port + "/queues/rx-*")); len(q) < 2 {
+		return
+	}
+	if err := t.feature(port, nic.GroUDP, true); err != nil {
+		slog.Debug("UDP packets are not joined", "port", port, "error", err)
 	}
 }
 

@@ -28,6 +28,7 @@ func machine(t *testing.T, files map[string]string) *Tuner {
 		}
 	}
 	x.flow = func(string) (nic.Pause, error) { return nic.Pause{}, errors.New("not asked for") }
+	x.feature = func(string, string, bool) error { return nil }
 	x.setMTU = func(name string, mtu int) error {
 		return x.write("sys/class/net/"+name+"/mtu", strconv.Itoa(mtu))
 	}
@@ -75,6 +76,19 @@ func TestFlowControlIsAskedForOnce(t *testing.T) {
 	follow()
 	if len(asked) != 2 {
 		t.Error("restarted the link for what it had already")
+	}
+}
+
+func TestUDPIsJoinedWithSeveralQueues(t *testing.T) {
+	x := machine(t, map[string]string{"sys/class/net/eth0/ifindex": "2", "sys/class/net/eth0/queues/rx-0/x": "", "sys/class/net/eth0/queues/rx-1/x": "",
+		"sys/class/net/eth1/ifindex": "3", "sys/class/net/eth1/queues/rx-0/x": ""})
+	var got []string
+	x.feature = func(port, name string, on bool) error { got = append(got, port+" "+name); return nil }
+	c := model.Config{Interfaces: []api.Interface{{Name: "eth0", Type: api.InterfaceTypeEthernet}, {Name: "eth1", Type: api.InterfaceTypeEthernet}}}
+	x.Follow(context.Background(), c)
+	x.Follow(context.Background(), c)
+	if !slices.Equal(got, []string{"eth0 " + nic.GroUDP}) {
+		t.Errorf("joined %q", got)
 	}
 }
 

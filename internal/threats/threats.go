@@ -194,10 +194,18 @@ func (m *Manager) attach(c model.Config, ports []string) {
 			m.drop(name)
 		}
 	}
+	sizes := model.MTUs(c)
 	for _, name := range ports {
 		d, err := net.InterfaceByName(name)
 		if err != nil {
 			m.drop(name)
+			continue
+		}
+		if s := sizes[name]; s > 0 && s != d.MTU {
+			// Some drivers refuse another packet size while a program is there. It comes
+			// back when the port has its size.
+			m.drop(name)
+			m.ports[name] = &port{reason: "The port is waiting for its MTU"}
 			continue
 		}
 		if p := m.ports[name]; p != nil && p.index == d.Index {

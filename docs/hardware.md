@@ -89,6 +89,7 @@ whether it is in use. *Ready* starts as soon as something needs it, and *off* sa
 | Fast path (nftables flowtable) | Always on, except on ports with [traffic shaping](home-network.md#calls-and-games-on-a-busy-line) |
 | Early drop in the driver (XDP) | With [threat blocking](threat-blocking.md), on ports that only carry the internet |
 | Checksums and segmentation (GRO, TSO) | On where the card has it |
+| UDP receive offload (GRO) | Linux forwards UDP packets of a connection together, such as those of QUIC and WireGuard. On for ports with several receive queues, where one stream got 76 percent faster. Intrusion prevention still sees each packet |
 | Receive queues (RSS) | The card spreads connections over the cores. Linux does it for ports with fewer than four queues, and with PPPoE |
 | Encryption in the processor (AES) | IPsec, OpenVPN, TLS and decryption |
 | IPsec in the network card | Used for IPsec tunnels when the card has it, such as some of Intel and NVIDIA. The processor does what the card cannot |
@@ -100,13 +101,25 @@ Left off or left out on purpose:
 
 - **Flow offload to the network card**. Only few cards for data centers and router chips forward connections by themselves, and ordinary cards
   from Intel and Realtek do not. Such traffic would also be invisible to inspection, shaping and reports.
-- **UDP receive offload (GRO)**. UDPGRO
+- **UDP receive offload (GRO) on ports with one receive queue**, where it made UDP 7 percent slower.
 - **Threads for network cards, and lists for TCP (GRO fraglist)**. Both were slower in our measurements.
 - **Kernel TLS and the OpenVPN kernel module** need newer versions than Debian 13 has.
 
 ### What costs speed
 
-MEASURE
+Measured in a virtual machine with three processor cores that shared a computer with the senders. The numbers only compare the
+settings with each other. A real machine is faster.
+
+| | One TCP connection | Small packets | One UDP stream |
+| --- | --- | --- | --- |
+| Fast path | 12.8 Gbit/s | 0.43 million/s | 6.0 Gbit/s |
+| Without the fast path, as with priorities or a bandwidth in a policy | 9.2 Gbit/s | 0.14 million/s | 1.7 Gbit/s |
+
+- **Intrusion prevention** is the most expensive feature. It inspects the beginning of a connection, and the rest takes the fast path. See
+  [its numbers](intrusion-prevention.md).
+- **Traffic shaping** takes the whole port off the fast path. Use it where the internet line is the bottleneck.
+- **Jumbo frames** brought 16.7 instead of 4.8 Gbit/s in the same virtual machine with one connection. See [Jumbo frames](home-network.md#jumbo-frames).
+- A packet without load took 0.1 to 0.2 milliseconds there and back in all cases, most of it in the virtual network.
 
 ## Power profile
 

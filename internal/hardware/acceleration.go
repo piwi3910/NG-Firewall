@@ -92,9 +92,9 @@ func (m *Monitor) Acceleration(c model.Config, early []string) []api.HardwareAcc
 		add(api.HardwareAccelerationNameQueues, "Receive queues (RSS)", missing, nil, "The network cards have one queue. Linux spreads connections over the cores (RPS)")
 	}
 	if can, on := with(nic.GroUDP); len(on) > 0 {
-		add(api.HardwareAccelerationNameUdpGro, "UDP receive offload (GRO)", active, on, "Linux forwards many UDP packets of a connection as one, such as those of QUIC and WireGuard")
+		add(api.HardwareAccelerationNameUdpGro, "UDP receive offload (GRO)", active, on, "Linux forwards many UDP packets of a connection as one, such as those of QUIC and WireGuard. Ports with one receive queue go without, because it is slower there")
 	} else if len(can) > 0 {
-		add(api.HardwareAccelerationNameUdpGro, "UDP receive offload (GRO)", off, can, "Left off, because intrusion prevention and shaping need the packets as they came")
+		add(api.HardwareAccelerationNameUdpGro, "UDP receive offload (GRO)", off, can, "Left off for network cards with one receive queue, where it makes UDP slower")
 	} else {
 		add(api.HardwareAccelerationNameUdpGro, "UDP receive offload (GRO)", missing, nil, "This kernel does not join UDP packets")
 	}

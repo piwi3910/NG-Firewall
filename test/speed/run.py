@@ -176,7 +176,12 @@ def pppoe():
     for f in glob.glob("/usr/lib/**/pppd/*/pppoe.so", recursive=True):
         if not os.path.exists(f"{os.path.dirname(f)}/rp-pppoe.so"):
             os.symlink("pppoe.so", f"{os.path.dirname(f)}/rp-pppoe.so")
-    spawn(["pppoe-server", "-F", "-k", "-I", "twan", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/options"], "wan", "pppoe-server")
+    # It also starts pppd without a place for its complaints.
+    shutil.copy("/usr/sbin/pppd", f"{tmp}/pppd")
+    open(f"{tmp}/pppd.sh", "w").write(f'#!/bin/sh\necho "$@" >>{tmp}/pppd-start.log\nexec {tmp}/pppd "$@" >>{tmp}/pppd-start.log 2>&1\n')
+    os.chmod(f"{tmp}/pppd.sh", 0o755)
+    server = ["unshare", "-m", "sh", "-c", f'mount --bind {tmp}/pppd.sh /usr/sbin/pppd && exec "$@"', "sh"]
+    spawn(server + ["pppoe-server", "-F", "-k", "-I", "twan", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/options"], "wan", "pppoe-server")
     fw.do("""
 def dsl(c):
     c['interfaces'].append({'name': 'dsl', 'type': 'pppoe', 'parent': 'wan0', 'mode': 'none', 'username': 'me', 'password': 'secret'})
