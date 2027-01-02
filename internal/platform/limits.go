@@ -105,6 +105,8 @@ type room struct {
 	from     string
 	on       bool
 	off      bool // this disk has no quota
+	full     bool // containers wrote so much outside their volumes that Kubernetes has no room left
+	slack    bool // it gets a bit more, to clean up
 	lastFree int64
 	lastTime time.Time
 }
@@ -142,6 +144,18 @@ func referenced(shown string) map[string]int64 {
 	return out
 }
 
+// isFull reports whether the group has less than 32 MB left.
+func isFull(shown string) bool {
+	for l := range strings.Lines(shown) {
+		if f := strings.Fields(l); len(f) >= 4 && f[0] == group {
+			limit, err := strconv.ParseInt(f[3], 10, 64)
+			used, _ := strconv.ParseInt(f[1], 10, 64)
+			return err == nil && limit-used < 32<<20
+		}
+	}
+	return false
+}
+
 // keep sets the limits again when the free space changed for another reason than what
 // counts towards them, and now and then.
 func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
@@ -157,7 +171,9 @@ func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
 		return nil
 	}
 	total, free := int64(s.Blocks)*s.Bsize, int64(s.Bavail)*s.Bsize
-	if d := free - r.lastFree; r.on && max(d, -d) < reserve(total)/16 && time.Since(r.lastTime) < repeat {
+	// Only then can the group be full, see limits.
+	near := r.on && free < reserve(total)/2+reserve(total)/8
+	if d := free - r.lastFree; r.on && !near && !r.full && max(d, -d) < reserve(total)/16 && time.Since(r.lastTime) < repeat {
 		return nil
 	}
 	ids := []string{}
@@ -172,16 +188,17 @@ func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
 		r.off = true // an installation without volumes of its own
 		return nil
 	}
-	shown, err := btrfs(ctx, "qgroup", "show", "--raw", r.from)
+	shown, err := btrfs(ctx, "qgroup", "show", "--raw", "-r", r.from)
 	if err != nil {
 		// Only what is written from now on counts, which costs next to nothing.
 		if _, err := btrfs(ctx, "quota", "enable", "--simple", r.from); err != nil {
 			return fmt.Errorf("the disk space of apps has no limit: %w", err)
 		}
-		if shown, err = btrfs(ctx, "qgroup", "show", "--raw", r.from); err != nil {
+		if shown, err = btrfs(ctx, "qgroup", "show", "--raw", "-r", r.from); err != nil {
 			return err
 		}
 	}
+	r.full = near && isFull(shown)
 	used := referenced(shown)
 	if _, ok := used[group]; !ok {
 		if _, err := btrfs(ctx, "qgroup", "create", group, r.from); err != nil {
@@ -201,6 +218,10 @@ func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
 	}
 	used = referenced(shown)
 	one, all := limits(total, free, used[ids[0]], used[group])
+	if r.full && r.slack {
+		all = max(all, used[group]+min(128<<20, max(free-reserve(total)/4, 0)))
+	}
+	r.slack = false
 	for id, limit := range map[string]int64{ids[0]: one, group: all} {
 		if _, err := btrfs(ctx, "qgroup", "limit", strconv.FormatInt(max(limit, 1), 10), id, r.from); err != nil {
 			return err
@@ -222,4 +243,125 @@ func (m *Manager) limit(ctx context.Context) {
 		slog.Warn("cannot limit the disk space of containers", "error", text)
 	}
 	m.unlimited = text
+	m.spill(ctx)
+}
+
+// spill ends the container that wrote most outside its volumes once that left Kubernetes no
+// room for its own database. Without it, Kubernetes could not even delete that container.
+// The kubelet does the same at ownLayer, but there can be less room than that.
+func (m *Manager) spill(ctx context.Context) {
+	if !m.room.full {
+		return
+	}
+	if time.Since(m.spilled) < time.Minute {
+		m.room.slack = true
+		return
+	}
+	worst, most := "", int64(256<<20) // less is not the reason
+	for uid := range m.writers {
+		if n := written(ctx, uid); n > most {
+			worst, most = uid, n
+		}
+	}
+	m.spilled, m.room.slack = time.Now(), true
+	if worst == "" {
+		return
+	}
+	name := strings.TrimSuffix(m.writers[worst], "-0")
+	slog.Warn("a container is ended, because it filled the disk outside its volumes", "container", name, "bytes", most)
+	m.publish("container-fault", name, fmt.Sprintf("%s was restarted: it wrote %.1f GB outside its volumes, and the disk has no room left for apps", name, float64(most)/1e9))
+	endPod(worst)
+	// With the room that is there now. Deleting the pod also deletes what it wrote.
+	if err := m.room.keep(ctx, render.VolumesDir, render.PlatformDir); err != nil {
+		slog.Warn("cannot make room for Kubernetes", "error", err)
+	}
+	if m.client != nil {
+		if err := m.client.remove(ctx, "Pod", UserNamespace, m.writers[worst]); err != nil {
+			slog.Warn("cannot delete a container", "container", name, "error", err)
+		}
+	}
+}
+
+// podGroups finds the control group of a pod.
+func podGroups(uid string) []string {
+	name := "kubepods*-pod" + strings.ReplaceAll(uid, "-", "_") + ".slice"
+	var out []string
+	for _, p := range []string{name, "*/" + name} {
+		l, _ := filepath.Glob(filepath.Join(allPods, p))
+		out = append(out, l...)
+	}
+	return out
+}
+
+// endPod ends the programs of a pod. This service may not write to control groups.
+func endPod(uid string) {
+	for range 20 { // until none starts another one
+		left := 0
+		for _, g := range podGroups(uid) {
+			procs, _ := filepath.Glob(filepath.Join(g, "*", "cgroup.procs"))
+			for _, f := range procs {
+				b, _ := os.ReadFile(f)
+				for _, l := range strings.Fields(string(b)) {
+					if pid, err := strconv.Atoi(l); err == nil && pid > 1 {
+						left++
+						_ = unix.Kill(pid, unix.SIGKILL)
+					}
+				}
+			}
+		}
+		if left == 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// written measures what the containers of a pod wrote outside their volumes.
+func written(ctx context.Context, uid string) int64 {
+	// What the kubelet keeps for it, without what is mounted there, and its messages.
+	dirs, _ := filepath.Glob(filepath.Join("/var/lib/kubelet/pods", uid, "etc-hosts"))
+	for _, p := range []string{filepath.Join("/var/lib/kubelet/pods", uid, "containers"), filepath.Join(render.PlatformDir, "pod-logs", "*_"+uid)} {
+		l, _ := filepath.Glob(p)
+		dirs = append(dirs, l...)
+	}
+	for _, g := range podGroups(uid) {
+		procs, _ := filepath.Glob(filepath.Join(g, "*", "cgroup.procs"))
+		for _, f := range procs {
+			b, _ := os.ReadFile(f)
+			pid, _, _ := strings.Cut(string(b), "\n")
+			if b, _ = os.ReadFile(filepath.Join("/proc", pid, "mountinfo")); pid != "" {
+				if d := upperDir(string(b)); d != "" {
+					dirs = append(dirs, d)
+				}
+			}
+		}
+	}
+	if len(dirs) == 0 {
+		return 0
+	}
+	// Files that go away meanwhile make du complain, but it still counts the rest.
+	out, _ := exec.CommandContext(ctx, "du", append([]string{"-sxck", "--"}, dirs...)...).Output()
+	var kb int64
+	for l := range strings.Lines(string(out)) {
+		if n, ok := strings.CutSuffix(strings.TrimSpace(l), "\ttotal"); ok {
+			kb, _ = strconv.ParseInt(n, 10, 64)
+		}
+	}
+	return kb << 10
+}
+
+// upperDir finds in the mounts of a container where its own files are.
+func upperDir(mounts string) string {
+	for l := range strings.Lines(mounts) {
+		f := strings.Fields(l)
+		if len(f) < 10 || f[4] != "/" {
+			continue
+		}
+		for o := range strings.SplitSeq(f[len(f)-1], ",") {
+			if d, ok := strings.CutPrefix(o, "upperdir="); ok {
+				return d
+			}
+		}
+	}
+	return ""
 }

@@ -217,6 +217,7 @@ func (c *client) remove(ctx context.Context, kind, namespace, name string) error
 // pod is the part of a pod's state that is shown.
 type pod struct {
 	Metadata struct {
+		UID       string            `json:"uid"`
 		Name      string            `json:"name"`
 		Namespace string            `json:"namespace"`
 		Labels    map[string]string `json:"labels"`

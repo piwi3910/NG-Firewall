@@ -56,6 +56,19 @@ func TestRunsSince(t *testing.T) {
 	}
 }
 
+func TestSpill(t *testing.T) {
+	mounts := "612 480 0:77 / / rw,relatime - overlay overlay rw,lowerdir=/p/1/fs,upperdir=/p/9/fs,workdir=/p/9/work\n613 612 0:78 / /proc rw - proc proc rw\n"
+	if got := upperDir(mounts); got != "/p/9/fs" {
+		t.Errorf("%q", got)
+	}
+	head := "Qgroupid Referenced Exclusive Max referenced Path\n0/256 5 5 none @volumes\n"
+	for l, want := range map[string]bool{"1/1 1000000000 0 1001000000 x": true, "1/1 1000000000 0 2000000000 x": false, "1/1 1000000000 0 none x": false} {
+		if got := isFull(head + l + "\n"); got != want {
+			t.Errorf("%s: %v", l, got)
+		}
+	}
+}
+
 // Only silence after an answer, or after the first question, makes Kubernetes start again.
 func TestReviveWaits(t *testing.T) {
 	m := New(false)
@@ -105,6 +118,23 @@ func TestRealRoom(t *testing.T) {
 		if out := fill(d); !strings.Contains(out, "quota") {
 			t.Errorf("%s has no limit: %s", d, out)
 		}
+	}
+	if err := r.keep(ctx, volumes, kubernetes); err != nil {
+		t.Fatal(err)
+	}
+	// Kubernetes gets a bit to clean up with, and no more than that.
+	if err := os.WriteFile(kubernetes+"/state", make([]byte, 1<<20), 0o600); err == nil {
+		t.Error("there was still room")
+	}
+	if !r.full {
+		t.Error("nobody noticed that it is full")
+	}
+	r.slack = true
+	if err := r.keep(ctx, volumes, kubernetes); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(kubernetes+"/state", make([]byte, 50<<20), 0o600); err != nil {
+		t.Errorf("no room to clean up: %v", err)
 	}
 	// Started again, all is there already.
 	r = room{from: dirs[2]}

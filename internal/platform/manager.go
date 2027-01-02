@@ -106,9 +106,11 @@ type Manager struct {
 	fenced    map[string]string // the same for fenceAll
 	unplugged string
 	room      room
-	unlimited string    // why limit failed last
-	answered  time.Time // when Kubernetes last did
-	revived   time.Time // when it was last started again
+	writers   map[string]string // the pods of the user by their uid, for spill
+	spilled   time.Time         // when spill last ended one
+	unlimited string            // why limit failed last
+	answered  time.Time         // when Kubernetes last did
+	revived   time.Time         // when it was last started again
 	// velero is also set while it is not known whether it is there.
 	velero bool
 }
@@ -373,6 +375,10 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 		if pods[ns], err = m.client.pods(ctx, ns); err != nil {
 			return nil, err
 		}
+	}
+	m.writers = map[string]string{}
+	for _, p := range pods[UserNamespace] {
+		m.writers[p.Metadata.UID] = p.Metadata.Name
 	}
 	// StatefulSets leave it to us to replace what is out of date.
 	for _, o := range want {
