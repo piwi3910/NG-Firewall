@@ -13,14 +13,16 @@ ip link set apps up
 ip link add link "$port" name lan type vlan id 10
 ip addr add 10.0.10.1/24 dev lan
 ip link set lan up
+# As ContainerMAC in internal/render/isolation.go.
+mac() { printf %s "$1-0" | sha256sum | sed -E 's/^(..)(..)(..)(..)(..).*/02:\1:\2:\3:\4:\5/'; }
 mkdir -p /etc/kvguard/generated
 cat >/etc/kvguard/generated/container-networks.json <<JSON
 {
-  "one-0": {"bridge": "apps", "address": "192.168.50.10/24", "gateway": "192.168.50.1", "functions": [
+  "one-0": {"bridge": "apps", "apart": true, "mac": "$(mac one)", "address": "192.168.50.10/24", "gateway": "192.168.50.1", "functions": [
     {"name": "fast", "port": "$port", "of": 2, "mac": "02:00:00:00:00:01", "vlan": 10, "address": "10.0.10.11/24", "gateway": "10.0.10.1"}]},
-  "two-0": {"bridge": "apps", "address": "192.168.50.11/24", "gateway": "192.168.50.1", "functions": [
+  "two-0": {"bridge": "apps", "apart": true, "mac": "$(mac two)", "address": "192.168.50.11/24", "gateway": "192.168.50.1", "functions": [
     {"name": "fast", "port": "$port", "of": 2, "mac": "02:00:00:00:00:02", "vlan": 10, "address": "10.0.10.12/24"}]},
-  "other-0": {"bridge": "apps", "address": "192.168.50.12/24", "gateway": "192.168.50.1", "functions": [
+  "other-0": {"bridge": "apps", "apart": true, "mac": "$(mac other)", "address": "192.168.50.12/24", "gateway": "192.168.50.1", "functions": [
     {"name": "fast", "port": "$port", "of": 2, "mac": "02:00:00:00:00:03", "vlan": 20, "address": "10.0.10.13/24"}]}
 }
 JSON
