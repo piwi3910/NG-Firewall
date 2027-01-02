@@ -4261,13 +4261,13 @@ def t_radius():
 def remote_radius(ns="lan"):
     """Runs the server of the distribution elsewhere. It knows bob, for passwords and for PEAP."""
     d = f"{tmp}/remote-radius"
-    shutil.rmtree(d, ignore_errors=True); shutil.copytree("/etc/freeradius/3.0", d, symlinks=False, ignore_dangling_symlinks=True)
+    shutil.rmtree(d, ignore_errors=True); shutil.copytree("/etc/freeradius/3.0", d)
     sh(f"openssl req -x509 -newkey rsa:2048 -nodes -keyout {d}/key.pem -out {d}/cert.pem -subj /CN=radius.example.com -addext subjectAltName=DNS:radius.example.com -days 2")
     def edit(name, f):
         s = open(f"{d}/{name}").read(); open(f"{d}/{name}", "w").write(f(s))
     edit("mods-enabled/eap", lambda s: re.sub(r"(private_key_file|certificate_file) = .*", lambda m: f"{m[1]} = {d}/{'key' if 'key' in m[1] else 'cert'}.pem", re.sub(r"\n\s*ca_file = .*", "", s)))
     edit("mods-config/files/authorize", lambda s: 'bob Cleartext-Password := "password of bob"\n\tFilter-Id = "it"\n' + s)
-    edit("clients.conf", lambda s: s + '\nclient firewall {\n\tipaddr = 192.168.1.1\n\tsecret = a-shared-secret\n\trequire_message_authenticator = yes\n}\n')
+    edit("clients.conf", lambda s: '\nclient firewall {\n\tipaddr = 192.168.1.1\n\tsecret = a-shared-secret\n\trequire_message_authenticator = yes\n}\n')
     edit("radiusd.conf", lambda s: re.sub(r"\n\s*(user|group) = freerad", "", s))
     p = spawn(["freeradius", "-X", "-d", d], ns, "remote-radius")
     wait(lambda: ":1812" in sh("ss -lun", ns).stdout, "the remote RADIUS server", 20)
