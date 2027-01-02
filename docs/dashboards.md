@@ -39,7 +39,7 @@ dashboard for it with one button.
 
 - The menu on the left has one section open at a time. Looking into another one does not leave the page.
   The button at its bottom makes it slim, with only icons.
-- The sun or moon next to it changes between light and dark.
+- The moon or sun next to it changes between light and dark. Light is the default, and the browser remembers your choice.
 - **DNS filtering**, **AI gateway**, **DNS** and **Load balancer** have several pages, which stand as tabs above the page.
 - The star next to a page adds it to **Favourites** at the top of the menu. With tabs, the star at their end adds the one that is
   open.

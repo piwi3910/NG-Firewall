@@ -5,6 +5,9 @@ info:
   description: |
     Every Kuvryn Guard interface, including the web interface and the command line, uses this API.
 
+    A program sends an API token with every request, as `Authorization: Bearer TOKEN`. Anything but a success has an
+    `Error` as its answer, with a sentence in `message` and, for settings that are not valid, each of them in `problems`.
+
     Configuration changes go into a shared draft. Commit the draft to make it the running
     configuration. A commit can require confirmation: if it is not confirmed in time, the
     firewall returns to the previous version by itself.
@@ -28,16 +31,66 @@ security:
   - bearer: []
   - cookie: []
 tags:
-  - name: access
-  - name: configuration
-  - name: status
-  - name: central
-  - name: cluster
+  - name: Authentication
+    description: Sign-in, sessions, the second factor and your own account.
+  - name: Users
+    description: Users, their API tokens and the audit record.
+  - name: Configuration
+    description: The draft, commits and earlier versions. Everything that is set up goes through these requests.
+  - name: Policies and objects
+    description: Address objects, services, apps, and what the policies match.
+  - name: Traffic and logs
+    description: Connections, events, measurements and reports.
+  - name: Protection
+    description: Intrusion prevention, threat blocking, quarantine, SSL inspection, malware scanning and the web filter.
+  - name: DNS filtering
+    description: The DNS filter, its lists and the zones it answers for.
+  - name: AI gateway
+    description: Use, models and prompt classes of the AI gateway.
+  - name: Interfaces and routing
+    description: Interfaces, routes, routing protocols, SD-WAN and internet lines.
+  - name: "DHCP, DNS and IPAM"
+    description: Leases, networks, free addresses and dynamic DNS.
+  - name: Devices
+    description: Devices on the inside networks, the network map, guests, Wi-Fi accounts, switches and access points.
+  - name: Reverse proxy and certificates
+    description: Published services, their visitors, load balancers, certificates and authorities.
+  - name: Remote access
+    description: VPN, the SSL VPN portal and the SSH bastion.
+  - name: Apps and modules
+    description: Modules, containers, virtual machines, the app catalogue and their backups.
+  - name: Alerts and automation
+    description: Notifications, monitors and the watchdog.
+  - name: Central management
+    description: A server that manages several firewalls.
+  - name: Cluster
+    description: Two firewalls that work as one.
+  - name: System
+    description: Health, hardware, time, power, drives, backups elsewhere and the terminal.
+  - name: Updates
+    description: Versions of the software.
+  - name: Assistant
+    description: Questions to the assistant and the fixes it proposes.
 paths:
+  /openapi.json:
+    get:
+      operationId: getApiDescription
+      tags: [System]
+      summary: This documentation as an OpenAPI file
+      description: |
+        OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
+        operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+      responses:
+        '200':
+          description: The OpenAPI document
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: '#/components/responses/Error' }
   /setup:
     get:
       operationId: getSetup
-      tags: [access]
+      tags: [Authentication]
       security: []
       summary: Whether the administrator password still has to be set
       responses:
@@ -48,7 +101,7 @@ paths:
               schema: { $ref: '#/components/schemas/SetupState' }
     post:
       operationId: completeSetup
-      tags: [access]
+      tags: [Authentication]
       security: []
       summary: Set the first administrator password
       description: Needs the setup code shown on the console of the firewall. Works once.
@@ -63,7 +116,7 @@ paths:
   /session:
     get:
       operationId: getSession
-      tags: [access]
+      tags: [Authentication]
       summary: The signed-in user
       responses:
         '200':
@@ -74,7 +127,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createSession
-      tags: [access]
+      tags: [Authentication]
       security: []
       summary: Sign in
       requestBody:
@@ -95,7 +148,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteSession
-      tags: [access]
+      tags: [Authentication]
       summary: Sign out
       responses:
         '204': { description: Signed out }
@@ -103,7 +156,7 @@ paths:
   /sign-in:
     get:
       operationId: getSignInOptions
-      tags: [access]
+      tags: [Authentication]
       security: []
       summary: Outside services that can be used to sign in
       responses:
@@ -118,44 +171,44 @@ paths:
   /sign-in/{provider}:
     get:
       operationId: startSignIn
-      tags: [access]
+      tags: [Authentication]
       security: []
       summary: Send the browser to an outside service to sign in
       parameters:
-        - { name: provider, in: path, required: true, schema: { type: string } }
+        - { name: provider, in: path, required: true, schema: { type: string }, description: The name of the sign-in service }
       responses:
         '302': { description: On to the outside service }
         default: { $ref: '#/components/responses/Error' }
   /sign-in/{provider}/callback:
     get:
       operationId: finishSignIn
-      tags: [access]
+      tags: [Authentication]
       security: []
       summary: Where an OpenID Connect service sends the browser back to
       parameters:
-        - { name: provider, in: path, required: true, schema: { type: string } }
+        - { name: provider, in: path, required: true, schema: { type: string }, description: The name of the sign-in service }
       responses:
         '302': { description: On to the web interface. A failure is in the query parameter `error` }
         default: { $ref: '#/components/responses/Error' }
   /sign-in/{provider}/acs:
     post:
       operationId: finishSamlSignIn
-      tags: [access]
+      tags: [Authentication]
       security: []
       summary: Where a SAML service sends the browser back to
       parameters:
-        - { name: provider, in: path, required: true, schema: { type: string } }
+        - { name: provider, in: path, required: true, schema: { type: string }, description: The name of the sign-in service }
       responses:
         '302': { description: On to the web interface. A failure is in the query parameter `error` }
         default: { $ref: '#/components/responses/Error' }
   /sign-in/{provider}/metadata:
     get:
       operationId: getSamlMetadata
-      tags: [access]
+      tags: [Authentication]
       security: []
       summary: Description of this firewall for a SAML service
       parameters:
-        - { name: provider, in: path, required: true, schema: { type: string } }
+        - { name: provider, in: path, required: true, schema: { type: string }, description: The name of the sign-in service }
       responses:
         '200':
           description: SAML metadata
@@ -166,7 +219,7 @@ paths:
   /users:
     get:
       operationId: getUsers
-      tags: [access]
+      tags: [Users]
       summary: Users with their effective role, tokens and sign-ins
       description: Administrators see everyone, others only themselves.
       responses:
@@ -181,11 +234,11 @@ paths:
   /users/{name}/password:
     post:
       operationId: setUserPassword
-      tags: [access]
+      tags: [Users]
       summary: Set the password of another user
       description: For administrators. Works at once, without a commit, and signs the user out.
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The user }
       requestBody:
         required: true
         content:
@@ -197,24 +250,24 @@ paths:
   /users/{name}/two-factor:
     delete:
       operationId: resetTwoFactor
-      tags: [access]
+      tags: [Users]
       summary: Turn off the second factor of another user
       description: For administrators, when a user lost the device. Works at once, without a commit.
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The user }
       responses:
         '204': { description: Turned off }
         default: { $ref: '#/components/responses/Error' }
   /users/{name}/tokens:
     post:
       operationId: createToken
-      tags: [access]
+      tags: [Users]
       summary: Make an API token
       description: |
         For yourself, or as an administrator for any user. The token is shown only in this answer.
         Send it as `Authorization: Bearer <token>`. Works at once, without a commit.
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The user }
       requestBody:
         required: true
         content:
@@ -230,19 +283,19 @@ paths:
   /users/{name}/tokens/{token}:
     delete:
       operationId: deleteToken
-      tags: [access]
+      tags: [Users]
       summary: Withdraw an API token
       description: Works at once, without a commit.
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
-        - { name: token, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The user }
+        - { name: token, in: path, required: true, schema: { type: string }, description: The name of the token }
       responses:
         '204': { description: Withdrawn }
         default: { $ref: '#/components/responses/Error' }
   /desk:
     get:
       operationId: getDesk
-      tags: [access]
+      tags: [Authentication]
       summary: Your dashboards and favourite pages of the web interface
       description: Each person has their own. Nothing is there until one is changed.
       responses:
@@ -254,7 +307,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     put:
       operationId: setDesk
-      tags: [access]
+      tags: [Authentication]
       summary: Save your dashboards and favourite pages
       description: This is not part of the configuration, so it needs no commit.
       requestBody:
@@ -268,7 +321,7 @@ paths:
   /changelog:
     get:
       operationId: getChangelog
-      tags: [updates]
+      tags: [Authentication]
       summary: What is new in each version
       description: Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
       responses:
@@ -281,7 +334,7 @@ paths:
   /changelog/seen:
     put:
       operationId: setChangelogSeen
-      tags: [updates]
+      tags: [Authentication]
       summary: Remember that you know what is new
       description: The web interface then does not show it to you again until the next update. Each person has their own.
       responses:
@@ -290,7 +343,7 @@ paths:
   /two-factor:
     post:
       operationId: beginTwoFactor
-      tags: [access]
+      tags: [Authentication]
       summary: Start to set up your second factor
       description: Nothing changes until the first code is sent with PUT.
       responses:
@@ -302,7 +355,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     put:
       operationId: enableTwoFactor
-      tags: [access]
+      tags: [Authentication]
       summary: Turn on your second factor
       requestBody:
         required: true
@@ -318,7 +371,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: disableTwoFactor
-      tags: [access]
+      tags: [Authentication]
       summary: Turn off your second factor
       requestBody:
         required: true
@@ -331,11 +384,11 @@ paths:
   /audit:
     get:
       operationId: getAudit
-      tags: [access]
+      tags: [Users]
       summary: Who did what, newest first
       description: For administrators. Covers sign-ins and every request that changes something.
       parameters:
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }, description: At most this many entries }
         - { name: before, in: query, description: Only entries older than this, schema: { type: string, format: date-time } }
         - { name: since, in: query, description: Only entries from this time on, schema: { type: string, format: date-time } }
         - { name: user, in: query, description: Only entries of this user, schema: { type: string } }
@@ -352,7 +405,7 @@ paths:
   /password:
     post:
       operationId: changePassword
-      tags: [access]
+      tags: [Authentication]
       summary: Change your password
       description: Signs out all other sessions.
       requestBody:
@@ -366,7 +419,7 @@ paths:
   /config/running:
     get:
       operationId: getRunningConfig
-      tags: [configuration]
+      tags: [Configuration]
       summary: The configuration in force
       responses:
         '200':
@@ -378,7 +431,7 @@ paths:
   /config/draft:
     get:
       operationId: getDraft
-      tags: [configuration]
+      tags: [Configuration]
       summary: The configuration being edited
       responses:
         '200':
@@ -389,7 +442,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     put:
       operationId: putDraft
-      tags: [configuration]
+      tags: [Configuration]
       summary: Replace the draft
       description: |
         Send the revision you read. If someone else changed the draft since, the answer is 409
@@ -409,7 +462,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: discardDraft
-      tags: [configuration]
+      tags: [Configuration]
       summary: Drop all uncommitted changes
       responses:
         '200':
@@ -421,7 +474,7 @@ paths:
   /config/backup:
     post:
       operationId: backupConfig
-      tags: [configuration]
+      tags: [Configuration]
       summary: The running configuration as a text file
       description: |
         The secrets in the file are encrypted. Without a password only this firewall can read
@@ -441,7 +494,7 @@ paths:
   /config/draft/file:
     put:
       operationId: loadFile
-      tags: [configuration]
+      tags: [Configuration]
       summary: Replace the draft with a configuration file
       description: The running configuration does not change until the draft is committed.
       requestBody:
@@ -459,7 +512,7 @@ paths:
   /system/power:
     post:
       operationId: controlPower
-      tags: [status]
+      tags: [System]
       summary: Restart the firewall or shut it down
       description: Traffic stops meanwhile. An update that is being installed has to finish first.
       requestBody:
@@ -473,7 +526,7 @@ paths:
   /config/draft/rename:
     post:
       operationId: renameEntry
-      tags: [configuration]
+      tags: [Configuration]
       summary: Give an entry of the draft another name, also everywhere it is used
       description: |
         Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
@@ -493,7 +546,7 @@ paths:
   /config/draft/replace:
     post:
       operationId: replaceEntry
-      tags: [configuration]
+      tags: [Configuration]
       summary: Delete an entry of the draft, and use another one wherever it was used
       description: Send the revision you read, as for replacing the draft. Both entries are in the same list.
       requestBody:
@@ -511,11 +564,11 @@ paths:
   /config/draft/references:
     get:
       operationId: getReferences
-      tags: [configuration]
+      tags: [Configuration]
       summary: Where the draft uses an entry
       parameters:
         - { name: collection, in: query, required: true, description: 'Such as addresses or sdwan.sites', schema: { type: string } }
-        - { name: name, in: query, required: true, schema: { type: string } }
+        - { name: name, in: query, required: true, schema: { type: string }, description: The name of the entry }
         - { name: shared, in: query, description: Look in this configuration for several firewalls instead, schema: { type: string } }
       responses:
         '200':
@@ -529,7 +582,7 @@ paths:
   /config/draft/load:
     post:
       operationId: loadVersion
-      tags: [configuration]
+      tags: [Configuration]
       summary: Load an earlier version into the draft
       description: The running configuration does not change until the draft is committed.
       requestBody:
@@ -547,7 +600,7 @@ paths:
   /config/commit:
     post:
       operationId: commitDraft
-      tags: [configuration]
+      tags: [Configuration]
       summary: Make the draft the running configuration
       requestBody:
         required: true
@@ -564,7 +617,7 @@ paths:
   /config/confirm:
     post:
       operationId: confirmCommit
-      tags: [configuration]
+      tags: [Configuration]
       summary: Keep a commit that is waiting for confirmation
       responses:
         '200':
@@ -575,7 +628,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: cancelCommit
-      tags: [configuration]
+      tags: [Configuration]
       summary: Return to the previous version now
       description: The unconfirmed changes stay in the draft.
       responses:
@@ -588,7 +641,7 @@ paths:
   /config/history:
     get:
       operationId: getHistory
-      tags: [configuration]
+      tags: [Configuration]
       summary: Committed versions, newest first
       responses:
         '200':
@@ -602,12 +655,13 @@ paths:
   /config/history/{version}:
     get:
       operationId: getVersion
-      tags: [configuration]
+      tags: [Configuration]
       summary: One committed version and what it changed
       parameters:
         - name: version
           in: path
           required: true
+          description: The number of the version
           schema: { type: integer }
       responses:
         '200':
@@ -619,7 +673,7 @@ paths:
   /config/history/{version}/restore:
     post:
       operationId: restoreVersion
-      tags: [configuration]
+      tags: [Configuration]
       summary: Go back to an earlier version
       description: |
         Commits the earlier version again, as a new version. It replaces the draft, so changes in it
@@ -628,6 +682,7 @@ paths:
         - name: version
           in: path
           required: true
+          description: The number of the version
           schema: { type: integer }
       requestBody:
         required: true
@@ -644,7 +699,7 @@ paths:
   /status:
     get:
       operationId: getStatus
-      tags: [status]
+      tags: [System]
       summary: Health of the firewall
       responses:
         '200':
@@ -656,7 +711,7 @@ paths:
   /status/interfaces:
     get:
       operationId: getInterfaceStatus
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Network ports present on the machine
       responses:
         '200':
@@ -670,7 +725,7 @@ paths:
   /status/bandwidths:
     get:
       operationId: getBandwidthStatus
-      tags: [status]
+      tags: [Policies and objects]
       summary: What went through each bandwidth since the last commit
       responses:
         '200':
@@ -684,7 +739,7 @@ paths:
   /status/policies:
     get:
       operationId: getPolicyStatus
-      tags: [status]
+      tags: [Policies and objects]
       summary: Matches per policy since the last commit
       responses:
         '200':
@@ -698,7 +753,7 @@ paths:
   /status/routes:
     get:
       operationId: getRoutes
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Routes in force, and those that wait for a better one to go
       parameters:
         - name: table
@@ -719,7 +774,7 @@ paths:
         - { name: sort, in: query, description: 'Field to sort by, with - in front for the largest first. Networks in their order come first unless you say otherwise', schema: { type: string, maxLength: 30 } }
         - { name: values, in: query, description: 'Count this many values of each field, for choosing a filter', schema: { type: integer, minimum: 0, maximum: 200, default: 0 } }
         - { name: offset, in: query, description: Leave out this many routes from the start, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1000 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1000 }, description: At most this many entries }
       responses:
         '200':
           description: Routes
@@ -730,13 +785,13 @@ paths:
   /status/routes/lookup:
     get:
       operationId: findRoute
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: The route that an address takes
       description: |
         Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
         traffic of devices another way.
       parameters:
-        - { name: address, in: query, required: true, schema: { type: string, maxLength: 60 } }
+        - { name: address, in: query, required: true, schema: { type: string, maxLength: 60 }, description: The IPv4 or IPv6 address to look up }
         - { name: table, in: query, description: The name of a VRF. Empty or main asks the main routing table, schema: { type: string } }
       responses:
         '200':
@@ -748,7 +803,7 @@ paths:
   /status/routing:
     get:
       operationId: getRoutingNeighbors
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Routers this firewall exchanges routes with
       responses:
         '200':
@@ -762,7 +817,7 @@ paths:
   /status/evpn:
     get:
       operationId: getEvpnStatus
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Networks shared with other sites over EVPN
       responses:
         '200':
@@ -774,7 +829,7 @@ paths:
   /status/sdwan:
     get:
       operationId: getSdwanStatus
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Quality of the internet lines and tunnels, and which are in use
       responses:
         '200':
@@ -786,7 +841,7 @@ paths:
   /status/acceleration:
     get:
       operationId: getAccelerationStatus
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Accelerated connections to other sites
       responses:
         '200':
@@ -798,7 +853,7 @@ paths:
   /status/watchdog:
     get:
       operationId: getWatchdogStatus
-      tags: [status]
+      tags: [Alerts and automation]
       summary: What the watchdog sees and what it did
       responses:
         '200':
@@ -810,7 +865,7 @@ paths:
   /status/monitors:
     get:
       operationId: getMonitorStatus
-      tags: [status]
+      tags: [Alerts and automation]
       summary: Results of the monitors
       responses:
         '200':
@@ -824,7 +879,7 @@ paths:
   /status/switched:
     get:
       operationId: getSwitched
-      tags: [status]
+      tags: [Policies and objects]
       summary: What monitors, schedules and the watchdog turned on or off
       responses:
         '200':
@@ -838,7 +893,7 @@ paths:
   /objects:
     get:
       operationId: getObjects
-      tags: [status]
+      tags: [Policies and objects]
       summary: Current contents of the address objects in force
       responses:
         '200':
@@ -852,13 +907,14 @@ paths:
   /objects/{name}/entries:
     post:
       operationId: updateObject
-      tags: [status]
+      tags: [Policies and objects]
       summary: Add or remove entries of a dynamic object
       description: Takes effect at once in every policy, NAT rule and route that uses the object.
       parameters:
         - name: name
           in: path
           required: true
+          description: The dynamic address object
           schema: { type: string }
       requestBody:
         required: true
@@ -874,13 +930,14 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     put:
       operationId: replaceObject
-      tags: [status]
+      tags: [Policies and objects]
       summary: Replace all entries of a dynamic object
       description: For clients that know the complete contents, such as a Kubernetes operator. Repeating it is harmless.
       parameters:
         - name: name
           in: path
           required: true
+          description: The dynamic address object
           schema: { type: string }
       requestBody:
         required: true
@@ -897,7 +954,7 @@ paths:
   /status/leases:
     get:
       operationId: getLeases
-      tags: [status]
+      tags: ["DHCP, DNS and IPAM"]
       summary: Addresses handed out by the DHCP server
       responses:
         '200':
@@ -911,7 +968,7 @@ paths:
   /status/published:
     get:
       operationId: getPublishedStatus
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Health and traffic of the published services in force
       responses:
         '200':
@@ -925,7 +982,7 @@ paths:
   /status/load-balancers:
     get:
       operationId: getLoadBalancers
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Health and traffic of the load balancer, with its frontends, backends and servers
       responses:
         '200':
@@ -937,12 +994,12 @@ paths:
   /load-balancers/{name}/servers/{entry}:
     put:
       operationId: turnServer
-      tags: [configuration]
+      tags: [Reverse proxy and certificates]
       summary: Take a server of a load balancer out, or put it back, at once
       description: This commits only this change, as a version of its own. Other changes in the draft stay there
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
-        - { name: entry, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, description: Name of the load balancer, schema: { type: string } }
+        - { name: entry, in: path, required: true, description: Name of the server in the load balancer, schema: { type: string } }
       requestBody:
         required: true
         content:
@@ -954,7 +1011,7 @@ paths:
   /certificates:
     get:
       operationId: getCertificates
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: State of the certificates in force
       responses:
         '200':
@@ -968,7 +1025,7 @@ paths:
   /dns-providers:
     get:
       operationId: getDnsProviders
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: DNS providers that can prove domains, and the settings each one needs
       responses:
         '200':
@@ -982,7 +1039,7 @@ paths:
   /dynamic-dns-services:
     get:
       operationId: getDynamicDnsServices
-      tags: [status]
+      tags: ["DHCP, DNS and IPAM"]
       summary: Dynamic DNS services, and what each one needs
       responses:
         '200':
@@ -996,7 +1053,7 @@ paths:
   /certificates/{name}/renew:
     post:
       operationId: renewCertificate
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Request a certificate again now
       description: |
         Certificates renew by themselves. Use this after solving what made a request fail.
@@ -1005,6 +1062,7 @@ paths:
         - name: name
           in: path
           required: true
+          description: The certificate
           schema: { type: string }
       responses:
         '202':
@@ -1016,7 +1074,7 @@ paths:
   /certificates/{name}/revoke:
     post:
       operationId: revokeCertificate
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Tell the ACME authority that a certificate must not be trusted any more
       description: |
         For when somebody else may have its private key. The firewall then requests a new one with a new
@@ -1025,6 +1083,7 @@ paths:
         - name: name
           in: path
           required: true
+          description: The certificate
           schema: { type: string }
       responses:
         '202':
@@ -1036,13 +1095,14 @@ paths:
   /certificates/{name}/request:
     get:
       operationId: getSigningRequest
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Signing request for the authority of your company
       description: For a certificate in the draft with the challenge request. Enter the answer as its chain.
       parameters:
         - name: name
           in: path
           required: true
+          description: The certificate
           schema: { type: string }
       responses:
         '200':
@@ -1056,7 +1116,7 @@ paths:
   /certificates/made:
     get:
       operationId: getMadeCertificates
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Certificates that the firewall made for its own services, because none was chosen
       responses:
         '200':
@@ -1070,7 +1130,7 @@ paths:
   /certificates/read:
     post:
       operationId: readCertificateFile
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Read a certificate and its key from a file
       description: For files with a password, as Windows makes them. Nothing is stored.
       requestBody:
@@ -1088,7 +1148,7 @@ paths:
   /authorities:
     get:
       operationId: getAuthorities
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Own authorities in the draft
       responses:
         '200':
@@ -1102,12 +1162,13 @@ paths:
   /authorities/{name}/{format}:
     get:
       operationId: downloadAuthority
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: The certificate of an own authority, as a file for a device that has to trust it
       parameters:
         - name: name
           in: path
           required: true
+          description: The authority
           schema: { type: string }
         - name: format
           in: path
@@ -1127,7 +1188,7 @@ paths:
   /status/devices:
     get:
       operationId: getDevices
-      tags: [status]
+      tags: [Devices]
       summary: Devices found on the inside networks, what they are and whose
       description: Those that are away now are in the list too, until the firewall forgets them
       responses:
@@ -1142,7 +1203,7 @@ paths:
   /status/controllers:
     get:
       operationId: getControllers
-      tags: [status]
+      tags: [Devices]
       summary: Linked controllers and switches, and what they manage
       responses:
         '200':
@@ -1156,14 +1217,14 @@ paths:
   /controllers/{name}/scan:
     post:
       operationId: scanController
-      tags: [network]
+      tags: [Devices]
       summary: Compare the settings of a controller or switch with what this firewall needs
       description: |
         Uses the draft, so it works before the first commit. It only reads. As long as the draft does
         not hold the certificate of the controller, the answer only tells its fingerprint, and no
         password or key is sent
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The controller or switch }
       responses:
         '200':
           description: What was found
@@ -1174,11 +1235,11 @@ paths:
   /controllers/{name}/changes:
     post:
       operationId: changeController
-      tags: [network]
+      tags: [Devices]
       summary: Make the chosen changes on a controller or switch
       description: The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The controller or switch }
       requestBody:
         required: true
         content:
@@ -1196,10 +1257,10 @@ paths:
   /controllers/{name}/port:
     post:
       operationId: setSwitchPort
-      tags: [network]
+      tags: [Devices]
       summary: Put a switch port into a VLAN
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The controller or switch }
       requestBody:
         required: true
         content:
@@ -1211,10 +1272,10 @@ paths:
   /controllers/{name}/wifi:
     post:
       operationId: setWifiNetwork
-      tags: [network]
+      tags: [Devices]
       summary: Put the devices of a Wi-Fi network into a VLAN
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The controller or switch }
       requestBody:
         required: true
         content:
@@ -1226,7 +1287,7 @@ paths:
   /status/devices/search:
     post:
       operationId: searchDevices
-      tags: [status]
+      tags: [Devices]
       summary: Look for devices in the inside networks now
       description: The firewall also does this by itself. The answer comes at once, and what is found appears in the list within a minute
       responses:
@@ -1235,7 +1296,7 @@ paths:
   /status/devices/traffic:
     get:
       operationId: getDeviceFlows
-      tags: [status]
+      tags: [Devices]
       summary: Where the traffic of one device goes now
       parameters:
         - name: device
@@ -1255,7 +1316,7 @@ paths:
   /status/network-map:
     get:
       operationId: getNetworkMap
-      tags: [status]
+      tags: [Devices]
       summary: The internet lines and the networks with devices around this firewall
       responses:
         '200':
@@ -1267,7 +1328,7 @@ paths:
   /status/wifi:
     get:
       operationId: getWifiStatus
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Wi-Fi cards, what they can do and who is connected
       responses:
         '200':
@@ -1281,7 +1342,7 @@ paths:
   /tools/wifi-scan:
     post:
       operationId: scanWifi
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Look for Wi-Fi networks in the neighborhood
       description: Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
       requestBody:
@@ -1305,7 +1366,7 @@ paths:
   /status/mobile:
     get:
       operationId: getMobileStatus
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Mobile connections and their modems
       responses:
         '200':
@@ -1319,7 +1380,7 @@ paths:
   /status/ups:
     get:
       operationId: getUpsStatus
-      tags: [status]
+      tags: [System]
       summary: State of the UPS
       responses:
         '200':
@@ -1331,7 +1392,7 @@ paths:
   /status/time:
     get:
       operationId: getTimeStatus
-      tags: [status]
+      tags: [System]
       summary: The clock, the sources it follows and the devices that ask for the time
       responses:
         '200':
@@ -1343,7 +1404,7 @@ paths:
   /status/time/devices:
     get:
       operationId: getTimeDevices
-      tags: [status]
+      tags: [System]
       summary: Devices of this machine that a time source can use
       description: A serial port is listed whether or not a receiver is connected to it, because nothing tells before it is tried.
       responses:
@@ -1358,7 +1419,7 @@ paths:
   /status/time/ports:
     get:
       operationId: getPtpAbilities
-      tags: [status]
+      tags: [System]
       summary: What each port can do for PTP
       description: Ports and VLANs of the running configuration that are there.
       responses:
@@ -1373,7 +1434,7 @@ paths:
   /status/lldp:
     get:
       operationId: getLinkNeighbors
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Switches and devices that say who they are on the ports with LLDP
       responses:
         '200':
@@ -1387,7 +1448,7 @@ paths:
   /status/central:
     get:
       operationId: getCentralStatus
-      tags: [status]
+      tags: [Central management]
       summary: The firewalls this one manages, or the server it follows
       responses:
         '200':
@@ -1399,7 +1460,7 @@ paths:
   /central/invitations:
     post:
       operationId: inviteFirewall
-      tags: [central]
+      tags: [Central management]
       summary: Make a code with which a firewall joins this server
       description: The code works once, for 24 hours. The firewall is added when it joins, without a commit.
       requestBody:
@@ -1417,7 +1478,7 @@ paths:
   /central/join:
     post:
       operationId: joinCentral
-      tags: [central]
+      tags: [Central management]
       summary: Let a server manage this firewall
       description: Works at once, without a commit.
       requestBody:
@@ -1431,7 +1492,7 @@ paths:
   /central/leave:
     post:
       operationId: leaveCentral
-      tags: [central]
+      tags: [Central management]
       summary: Stop following the server
       description: |
         Works at once, without a commit and without the server. The shared configurations stay as
@@ -1442,7 +1503,7 @@ paths:
   /central/preview:
     get:
       operationId: previewCentral
-      tags: [central]
+      tags: [Central management]
       summary: What committing the draft would change on the managed firewalls
       responses:
         '200':
@@ -1456,7 +1517,7 @@ paths:
   /status/cluster:
     get:
       operationId: getClusterStatus
-      tags: [status]
+      tags: [Cluster]
       summary: The firewalls of the cluster, and which of them does what
       responses:
         '200':
@@ -1468,7 +1529,7 @@ paths:
   /cluster:
     post:
       operationId: createCluster
-      tags: [cluster]
+      tags: [Cluster]
       summary: Make this firewall the first member of a cluster
       description: Works at once, without a commit. The firewall keeps its configuration.
       requestBody:
@@ -1482,7 +1543,7 @@ paths:
   /cluster/invitations:
     post:
       operationId: inviteMember
-      tags: [cluster]
+      tags: [Cluster]
       summary: Make a code with which a second firewall joins the cluster
       description: The code works once, for one hour, and only through the cable between the two.
       requestBody:
@@ -1500,7 +1561,7 @@ paths:
   /cluster/join:
     post:
       operationId: joinCluster
-      tags: [cluster]
+      tags: [Cluster]
       summary: Join a cluster
       description: |
         Works at once, without a commit. The configuration of the cluster replaces the one of this
@@ -1516,7 +1577,7 @@ paths:
   /cluster/leave:
     post:
       operationId: leaveCluster
-      tags: [cluster]
+      tags: [Cluster]
       summary: End the cluster on this firewall
       description: |
         For the last member, or for one that was removed. A removed one has the same addresses as the
@@ -1527,9 +1588,9 @@ paths:
   /cluster/members/{name}:
     delete:
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The member }
       operationId: removeMember
-      tags: [cluster]
+      tags: [Cluster]
       summary: Remove a member from the cluster
       description: Works at once, without a commit. The other member takes over its work first.
       responses:
@@ -1538,9 +1599,9 @@ paths:
   /cluster/members/{name}/standby:
     put:
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The member }
       operationId: setStandby
-      tags: [cluster]
+      tags: [Cluster]
       summary: Take all work away from a member, or let it work again
       description: |
         For an update or repair. It ends when the member restarts. A member on standby still takes
@@ -1556,7 +1617,7 @@ paths:
   /status/bastion:
     get:
       operationId: getBastionStatus
-      tags: [status]
+      tags: [Remote access]
       summary: The SSH bastion, who uses it now and the server keys it remembers
       responses:
         '200':
@@ -1568,31 +1629,31 @@ paths:
   /status/bastion/sessions/{id}:
     delete:
       operationId: endSshSession
-      tags: [status]
+      tags: [Remote access]
       summary: End an SSH session
       description: Takes a few seconds.
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'The `id` of a session in `/status/bastion`' }
       responses:
         '204': { description: The session will end }
         default: { $ref: '#/components/responses/Error' }
   /status/bastion/host-keys/{name}:
     delete:
       operationId: forgetSshHostKey
-      tags: [status]
+      tags: [Remote access]
       summary: Forget the remembered key of an SSH server
       description: |
         For administrators, after a server was installed again. The bastion then remembers the key
         that the server shows at the next connection.
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The SSH server }
       responses:
         '204': { description: Forgotten }
         default: { $ref: '#/components/responses/Error' }
   /status/bastion/recordings:
     get:
       operationId: getSshRecordings
-      tags: [status]
+      tags: [Remote access]
       summary: Recorded SSH sessions, newest first
       description: For administrators. The newest 500.
       responses:
@@ -1607,11 +1668,11 @@ paths:
   /status/bastion/recordings/{id}:
     get:
       operationId: getSshRecording
-      tags: [status]
+      tags: [Remote access]
       summary: Download an SSH recording
       description: For administrators. The file is an asciicast, which asciinema and other players show.
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'The `id` of a recording in `/status/bastion/recordings`' }
       responses:
         '200':
           description: Recording
@@ -1622,7 +1683,7 @@ paths:
   /status/portal:
     get:
       operationId: getPortalStatus
-      tags: [status]
+      tags: [Remote access]
       summary: The SSL VPN portal, who is signed in and what is open
       responses:
         '200':
@@ -1634,7 +1695,7 @@ paths:
   /status/vpn:
     get:
       operationId: getVpnStatus
-      tags: [status]
+      tags: [Remote access]
       summary: VPN tunnels and who is connected
       responses:
         '200':
@@ -1648,7 +1709,7 @@ paths:
   /vpn/{interface}/clients:
     post:
       operationId: addVpnClient
-      tags: [configuration]
+      tags: [Remote access]
       summary: Add a client to a VPN interface in the draft
       description: |
         Picks a free address, makes the keys or the password, and returns what the device needs. The
@@ -1658,6 +1719,7 @@ paths:
         - name: interface
           in: path
           required: true
+          description: The VPN interface
           schema: { type: string }
       requestBody:
         required: true
@@ -1674,7 +1736,7 @@ paths:
   /vpn/{interface}/file:
     post:
       operationId: importVpnFile
-      tags: [configuration]
+      tags: [Remote access]
       summary: Connect to an OpenVPN server with the .ovpn file it gave you
       description: |
         Reads the settings from the file and puts them in an interface of the draft, which is made when
@@ -1684,6 +1746,7 @@ paths:
         - name: interface
           in: path
           required: true
+          description: The VPN interface
           schema: { type: string }
       requestBody:
         required: true
@@ -1700,7 +1763,7 @@ paths:
   /vpn/phones:
     get:
       operationId: getPhoneVpn
-      tags: [status]
+      tags: [Remote access]
       summary: Whether phones can connect from outside, and at which address
       responses:
         '200':
@@ -1711,7 +1774,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: addPhone
-      tags: [configuration]
+      tags: [Remote access]
       summary: Let a phone or laptop connect, at once
       description: |
         Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
@@ -1732,7 +1795,7 @@ paths:
   /status/radius:
     get:
       operationId: getRadiusStatus
-      tags: [status]
+      tags: [Devices]
       summary: The RADIUS server, who joined through it and what it answered
       responses:
         '200':
@@ -1744,7 +1807,7 @@ paths:
   /vpn/ca:
     get:
       operationId: getVpnCa
-      tags: [status]
+      tags: [Remote access]
       summary: Certificate that IPsec clients and devices on networks with the RADIUS server must trust
       responses:
         '200':
@@ -1756,7 +1819,7 @@ paths:
   /status/connections:
     get:
       operationId: getConnections
-      tags: [status]
+      tags: [Traffic and logs]
       summary: Tracked connections, the ones with the most traffic first
       parameters:
         - { name: address, in: query, schema: { type: string }, description: Only connections with this address or network on either side }
@@ -1773,7 +1836,7 @@ paths:
         - { name: sort, in: query, description: 'Field to sort by, with - in front for the largest first. The most traffic comes first unless you say otherwise', schema: { type: string, maxLength: 30 } }
         - { name: values, in: query, description: 'Count this many values of each field, for choosing a filter', schema: { type: integer, minimum: 0, maximum: 200, default: 0 } }
         - { name: own, in: query, description: 'Also connections of the firewall with itself, such as between its services', schema: { type: boolean, default: true } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 200 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 200 }, description: At most this many entries }
       responses:
         '200':
           description: Connections
@@ -1783,7 +1846,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: clearConnections
-      tags: [status]
+      tags: [Traffic and logs]
       summary: End all tracked connections
       description: |
         A commit decides about new connections. Connections that were already allowed continue
@@ -1794,7 +1857,7 @@ paths:
   /status/traffic:
     get:
       operationId: getTraffic
-      tags: [status]
+      tags: [Traffic and logs]
       summary: Traffic of each inside device now
       description: |
         Measuring starts with the first request and stops half a minute after the last, so the first
@@ -1811,7 +1874,7 @@ paths:
   /status/history:
     get:
       operationId: getMeasurements
-      tags: [status]
+      tags: [Traffic and logs]
       summary: Measurements over time, for graphs
       description: |
         The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
@@ -1828,7 +1891,7 @@ paths:
   /status/hardware:
     get:
       operationId: getHardware
-      tags: [status]
+      tags: [System]
       summary: The machine itself, with processor, memory, sensors, drives and network cards
       description: |
         Speeds and percentages are averages since the measurement before, which is 2 seconds ago while somebody
@@ -1843,7 +1906,7 @@ paths:
   /status/capabilities:
     get:
       operationId: getCapabilities
-      tags: [status]
+      tags: [System]
       summary: What the hardware of this machine can do
       description: |
         Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
@@ -1858,7 +1921,7 @@ paths:
   /status/hardware/history:
     get:
       operationId: getHardwareHistory
-      tags: [status]
+      tags: [System]
       summary: Measurements of the hardware over time, for graphs
       description: In the same steps as the measurements of the overview.
       parameters:
@@ -1873,7 +1936,7 @@ paths:
   /status/usage:
     get:
       operationId: getUsage
-      tags: [status]
+      tags: [Traffic and logs]
       summary: Devices, apps and destinations with the most traffic
       description: |
         Connections are read twice a minute, so those that end between two readings are missing or
@@ -1890,7 +1953,7 @@ paths:
   /reports/traffic:
     get:
       operationId: getTrafficReport
-      tags: [status]
+      tags: [Traffic and logs]
       summary: What passed the firewall or was stopped, counted by website, app, device and more
       description: |
         Needs reporting to be on. The firewall keeps a day in steps of ten minutes, a week in steps of an
@@ -1922,7 +1985,7 @@ paths:
   /reports/advice:
     get:
       operationId: getReportAdvice
-      tags: [status]
+      tags: [Traffic and logs]
       summary: What stands out in the traffic and in how policies are used, with rules to consider
       parameters:
         - { name: range, in: query, description: 'How far back, a week unless you say otherwise', schema: { $ref: '#/components/schemas/ReportRange' } }
@@ -1938,7 +2001,7 @@ paths:
   /status/security-check:
     get:
       operationId: getSecurityCheck
-      tags: [status]
+      tags: [Protection]
       summary: How safe the configuration is, and advice on policies
       description: Everything is worked out on this firewall and nothing leaves it
       parameters:
@@ -1953,7 +2016,7 @@ paths:
   /config/draft/advice:
     post:
       operationId: applyAdvice
-      tags: [configuration]
+      tags: [Configuration]
       summary: Put the change that the security check proposes in the draft
       requestBody:
         required: true
@@ -1974,7 +2037,7 @@ paths:
   /tools/report-test:
     post:
       operationId: sendReport
-      tags: [status]
+      tags: [Traffic and logs]
       summary: Send the report by email now
       responses:
         '204': { description: Sent }
@@ -1982,7 +2045,7 @@ paths:
   /policies/from-traffic:
     post:
       operationId: ruleFromTraffic
-      tags: [configuration]
+      tags: [Policies and objects]
       summary: Make a policy from traffic that was seen
       description: |
         Finds or makes the objects it needs. With apply, only this change is committed, at once and without
@@ -2003,7 +2066,7 @@ paths:
   /status/dynamic-dns:
     get:
       operationId: getDynamicDns
-      tags: [status]
+      tags: ["DHCP, DNS and IPAM"]
       summary: Last update of each dynamic DNS name
       responses:
         '200':
@@ -2017,7 +2080,7 @@ paths:
   /status/alerts:
     get:
       operationId: getAlerts
-      tags: [status]
+      tags: [Alerts and automation]
       summary: Recent events, newest first
       responses:
         '200':
@@ -2031,7 +2094,7 @@ paths:
   /tools/alert-test:
     post:
       operationId: testAlert
-      tags: [status]
+      tags: [Alerts and automation]
       summary: Send a test message
       description: Uses the settings in the draft, so they can be tried before a commit.
       requestBody:
@@ -2049,7 +2112,7 @@ paths:
   /tools/telegram-chats:
     post:
       operationId: findTelegramChats
-      tags: [status]
+      tags: [Alerts and automation]
       summary: Chats that wrote to a Telegram bot lately
       description: Send your bot a message first. Uses the token in the draft if none is given.
       requestBody:
@@ -2073,7 +2136,7 @@ paths:
   /status/backups:
     get:
       operationId: getBackups
-      tags: [status]
+      tags: [System]
       summary: Copies of the configuration outside the firewall
       responses:
         '200':
@@ -2085,7 +2148,7 @@ paths:
   /tools/backup-copy:
     post:
       operationId: copyBackup
-      tags: [configuration]
+      tags: [System]
       summary: Store a copy of the running configuration now
       description: Uses the settings in the draft, so they can be tried before a commit.
       requestBody:
@@ -2107,7 +2170,7 @@ paths:
   /tools/backup-sign-in:
     post:
       operationId: startBackupSignIn
-      tags: [configuration]
+      tags: [System]
       summary: Begin the sign-in with a cloud service that stores copies
       description: Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
       requestBody:
@@ -2130,7 +2193,7 @@ paths:
   /tools/backup-sign-in/finish:
     post:
       operationId: finishBackupSignIn
-      tags: [configuration]
+      tags: [System]
       summary: Look whether the sign-in is complete, and put it in the draft
       description: Call it every few seconds until done is true, or once with the code that the page showed.
       requestBody:
@@ -2159,11 +2222,11 @@ paths:
   /tools/backup-key/{name}:
     delete:
       operationId: forgetBackupKey
-      tags: [configuration]
+      tags: [System]
       summary: Forget the remembered key of an sftp server
       description: The next connection remembers the key that the server shows then.
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The backup destination }
         - { name: workloads, in: query, schema: { type: boolean }, description: It is a destination for backups of containers and virtual machines }
       responses:
         '204': { description: Forgotten }
@@ -2171,7 +2234,7 @@ paths:
   /status/workload-backups:
     get:
       operationId: getWorkloadBackups
-      tags: [status]
+      tags: [Apps and modules]
       summary: Backups of containers and virtual machines
       responses:
         '200':
@@ -2183,7 +2246,7 @@ paths:
   /workload-backups:
     post:
       operationId: startWorkloadBackup
-      tags: [status]
+      tags: [Apps and modules]
       summary: Run a schedule for backups of containers and virtual machines now
       requestBody:
         required: true
@@ -2200,25 +2263,25 @@ paths:
   /workload-backups/{id}:
     delete:
       operationId: deleteWorkloadBackup
-      tags: [status]
+      tags: [Apps and modules]
       summary: Delete a backup of containers and virtual machines
       description: Data that other backups need stays. The space is free some hours later.
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'The `id` of a backup in `/status/workload-backups`' }
       responses:
         '202': { description: It is being deleted }
         default: { $ref: '#/components/responses/Error' }
   /workload-backups/{id}/restore:
     post:
       operationId: restoreWorkload
-      tags: [configuration]
+      tags: [Apps and modules]
       summary: Restore a container or virtual machine
       description: |
         Replaces the data of one that exists, which stops while its data is exchanged. Its settings stay as they are.
         One that does not exist any more, or gets another name, is added to the draft with the settings from the
         backup. It starts after a commit.
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'The `id` of a backup in `/status/workload-backups`' }
       requestBody:
         required: true
         content:
@@ -2244,7 +2307,7 @@ paths:
   /status/internet-lines:
     get:
       operationId: getInternetLines
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Speed, delay and outages of the internet lines
       responses:
         '200':
@@ -2256,7 +2319,7 @@ paths:
   /status/speed-test:
     get:
       operationId: getSpeedTest
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Whether a speed test runs now, and how far it is
       responses:
         '200':
@@ -2268,7 +2331,7 @@ paths:
   /tools/speed-test:
     post:
       operationId: startSpeedTest
-      tags: [status]
+      tags: [Interfaces and routing]
       summary: Test the speed of an internet line
       description: It fills the line for about 20 seconds. The result appears in the list of tests.
       requestBody:
@@ -2286,7 +2349,7 @@ paths:
   /status/address-plan:
     get:
       operationId: getAddressPlan
-      tags: [status]
+      tags: ["DHCP, DNS and IPAM"]
       summary: Subnets in IPAM, how full they are and who uses them
       description: Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
       responses:
@@ -2299,7 +2362,7 @@ paths:
   /status/networks:
     get:
       operationId: getNetworks
-      tags: [status]
+      tags: ["DHCP, DNS and IPAM"]
       summary: Networks that the firewall knows, who has which address there and what is free
       description: 'The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.'
       parameters:
@@ -2314,7 +2377,7 @@ paths:
   /status/address-user:
     get:
       operationId: getAddressUser
-      tags: [status]
+      tags: ["DHCP, DNS and IPAM"]
       summary: Device that uses an address
       description: 'Asks the network, as the firewall does not know a device that never talked to it. Takes about a second.'
       parameters:
@@ -2330,7 +2393,7 @@ paths:
   /tools/free-address:
     post:
       operationId: findFreeAddress
-      tags: [status]
+      tags: ["DHCP, DNS and IPAM"]
       summary: Lowest free address, range or network in a subnet
       description: Changes nothing. Add an allocation or a subnet to the draft to keep it.
       requestBody:
@@ -2348,7 +2411,7 @@ paths:
   /tools/policy-test:
     post:
       operationId: testPolicy
-      tags: [status]
+      tags: [Policies and objects]
       summary: Which rule would this traffic hit?
       description: Works out the answer from the configuration, the routes in force and the current contents of objects. Sends nothing.
       requestBody:
@@ -2366,20 +2429,20 @@ paths:
   /tools/capture:
     get:
       operationId: capturePackets
-      tags: [status]
+      tags: [Traffic and logs]
       summary: Record packets on an interface
       description: |
         The answer streams while packets arrive. It ends after the given time or number of packets, or
         when the client goes away. Recording on a VLAN, bridge, bond or PPPoE interface turns the fast path off
         meanwhile, because packets on the fast path are not visible there.
       parameters:
-        - { name: interface, in: query, required: true, schema: { type: string } }
+        - { name: interface, in: query, required: true, schema: { type: string }, description: The interface to record on }
         - { name: format, in: query, schema: { type: string, enum: [pcap, text], default: pcap }, description: 'A file for Wireshark, or one line per packet' }
         - { name: address, in: query, schema: { type: string }, description: Only packets from or to this address or network }
         - { name: port, in: query, schema: { type: integer }, description: Only packets from or to this port }
-        - { name: protocol, in: query, schema: { type: string, enum: [tcp, udp, icmp, arp] } }
-        - { name: seconds, in: query, schema: { type: integer, minimum: 1, maximum: 3600, default: 30 } }
-        - { name: packets, in: query, schema: { type: integer, minimum: 1, maximum: 1000000, default: 10000 } }
+        - { name: protocol, in: query, schema: { type: string, enum: [tcp, udp, icmp, arp] }, description: Only packets of this protocol }
+        - { name: seconds, in: query, schema: { type: integer, minimum: 1, maximum: 3600, default: 30 }, description: Stop after this many seconds }
+        - { name: packets, in: query, schema: { type: integer, minimum: 1, maximum: 1000000, default: 10000 }, description: Stop after this many packets }
       responses:
         '200':
           description: Packets
@@ -2392,7 +2455,7 @@ paths:
   /terminal:
     get:
       operationId: openTerminal
-      tags: [access]
+      tags: [System]
       summary: Open a terminal
       description: |
         The command line of the firewall over a WebSocket, as the web interface shows it. Every command has the
@@ -2407,7 +2470,7 @@ paths:
   /status/updates:
     get:
       operationId: getUpdates
-      tags: [updates]
+      tags: [Updates]
       summary: Versions on this firewall and newer ones
       responses:
         '200':
@@ -2419,7 +2482,7 @@ paths:
   /status/drives:
     get:
       operationId: getDrives
-      tags: [status]
+      tags: [System]
       summary: The drives of the firewall, and whether they are mirrored
       responses:
         '200':
@@ -2431,7 +2494,7 @@ paths:
   /drives/mirror:
     post:
       operationId: mirrorDrive
-      tags: [updates]
+      tags: [System]
       summary: Erase a drive and keep everything on it too
       description: The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
       requestBody:
@@ -2449,7 +2512,7 @@ paths:
   /drives/remove:
     post:
       operationId: removeDrive
-      tags: [updates]
+      tags: [System]
       summary: Take a drive out of the mirror and erase it
       requestBody:
         required: true
@@ -2466,7 +2529,7 @@ paths:
   /updates/file:
     put:
       operationId: uploadUpdate
-      tags: [updates]
+      tags: [Updates]
       summary: Upload an update
       description: The firewall checks the signature and keeps the file. Install it with another request
       requestBody:
@@ -2484,7 +2547,7 @@ paths:
   /updates/check:
     post:
       operationId: checkUpdates
-      tags: [updates]
+      tags: [Updates]
       summary: Look for newer versions now
       description: Asks for releases of the firewall and its modules, packages of Debian, the app catalogue, and images of containers. If that takes long, the answer says that it goes on
       responses:
@@ -2497,7 +2560,7 @@ paths:
   /updates/install:
     post:
       operationId: installUpdate
-      tags: [updates]
+      tags: [Updates]
       summary: Install an update
       description: |
         An update that changes only our own programs is installed in the running system. Traffic goes on, and only
@@ -2520,7 +2583,7 @@ paths:
   /updates/start:
     post:
       operationId: startSystem
-      tags: [updates]
+      tags: [Updates]
       summary: Restart the firewall into another installed version
       description: If that version does not work, the firewall restarts again and this one returns
       requestBody:
@@ -2538,7 +2601,7 @@ paths:
   /events:
     get:
       operationId: getEvents
-      tags: [status]
+      tags: [Traffic and logs]
       summary: Decisions of policies and alerts of intrusion prevention, newest first
       parameters:
         - { name: kind, in: query, description: Only events of this kind, schema: { $ref: '#/components/schemas/EventKind' } }
@@ -2562,7 +2625,7 @@ paths:
   /events/summary:
     get:
       operationId: getEventSummary
-      tags: [status]
+      tags: [Traffic and logs]
       summary: How many events there were over time, and what they have most in common
       parameters:
         - { name: kind, in: query, description: Only events of this kind, schema: { $ref: '#/components/schemas/EventKind' } }
@@ -2581,7 +2644,7 @@ paths:
   /metrics:
     get:
       operationId: getMetrics
-      tags: [status]
+      tags: [Traffic and logs]
       summary: Measurements in the text format of Prometheus
       description: Works with an API token. The role metrics allows this and nothing else.
       responses:
@@ -2594,7 +2657,7 @@ paths:
   /status/telemetry:
     get:
       operationId: getTelemetryStatus
-      tags: [status]
+      tags: [Traffic and logs]
       summary: Whether log servers, flow collectors and OpenTelemetry receive what is sent
       responses:
         '200':
@@ -2608,7 +2671,7 @@ paths:
   /apps:
     get:
       operationId: getApps
-      tags: [status]
+      tags: [Policies and objects]
       summary: Apps and categories that policies can name
       responses:
         '200':
@@ -2620,7 +2683,7 @@ paths:
   /web-filter/categories:
     get:
       operationId: getWebCategories
-      tags: [status]
+      tags: [Protection]
       summary: Kinds of websites that web filters can block
       responses:
         '200':
@@ -2632,10 +2695,10 @@ paths:
   /web-filter/check:
     get:
       operationId: checkWebsite
-      tags: [status]
+      tags: [Protection]
       summary: What the running web filters do with a website
       parameters:
-        - { name: site, in: query, required: true, schema: { type: string, maxLength: 253 } }
+        - { name: site, in: query, required: true, schema: { type: string, maxLength: 253 }, description: The host name of the website }
       responses:
         '200':
           description: Answer
@@ -2646,7 +2709,7 @@ paths:
   /known-addresses:
     get:
       operationId: getKnownAddresses
-      tags: [status]
+      tags: [Policies and objects]
       summary: Address objects that every firewall has, besides those of the configuration
       responses:
         '200':
@@ -2660,7 +2723,7 @@ paths:
   /services:
     get:
       operationId: getServices
-      tags: [status]
+      tags: [Policies and objects]
       summary: Services that every firewall knows, and their categories
       responses:
         '200':
@@ -2672,7 +2735,7 @@ paths:
   /status/modules:
     get:
       operationId: getModules
-      tags: [status]
+      tags: [Apps and modules]
       summary: Optional features and what they use
       responses:
         '200':
@@ -2686,7 +2749,7 @@ paths:
   /status/containers:
     get:
       operationId: getContainers
-      tags: [status]
+      tags: [Apps and modules]
       summary: Your containers
       responses:
         '200':
@@ -2700,7 +2763,7 @@ paths:
   /status/virtual-machines:
     get:
       operationId: getVirtualMachines
-      tags: [status]
+      tags: [Apps and modules]
       summary: Your virtual machines
       responses:
         '200':
@@ -2714,11 +2777,11 @@ paths:
   /virtual-machines/{name}/restart:
     post:
       operationId: restartVirtualMachine
-      tags: [status]
+      tags: [Apps and modules]
       summary: Restart a virtual machine
       description: The system in it is asked to shut down first. With force, its power is cut, which can lose what it did not write yet.
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The virtual machine }
         - { name: force, in: query, schema: { type: boolean }, description: Cut the power instead of asking }
       responses:
         '202': { description: It restarts }
@@ -2726,20 +2789,20 @@ paths:
   /virtual-machines/{name}/screen:
     get:
       operationId: openVirtualMachineScreen
-      tags: [status]
+      tags: [Apps and modules]
       summary: Open the screen of a virtual machine
       description: |
         Screen, keyboard and mouse over a WebSocket, as the web interface shows them. The binary messages are the
         protocol RFB, which VNC programs use.
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: The virtual machine }
       responses:
         '101': { description: The screen is open }
         default: { $ref: '#/components/responses/Error' }
   /status/container-data:
     get:
       operationId: getContainerData
-      tags: [status]
+      tags: [Apps and modules]
       summary: Data that containers keep on this firewall
       description: The data of a container stays when the container is deleted.
       responses:
@@ -2754,18 +2817,18 @@ paths:
   /status/container-data/{name}:
     delete:
       operationId: deleteContainerData
-      tags: [status]
+      tags: [Apps and modules]
       summary: Delete the data of a container that is gone
       description: This cannot be undone. The container must be missing in the running configuration and in the draft.
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string }, description: 'The `name` in `/status/container-data`' }
       responses:
         '204': { description: Deleted }
         default: { $ref: '#/components/responses/Error' }
   /container-apps:
     get:
       operationId: getContainerApps
-      tags: [status]
+      tags: [Apps and modules]
       summary: Ready-made apps that can run as containers
       responses:
         '200':
@@ -2779,7 +2842,7 @@ paths:
   /container-apps/refresh:
     post:
       operationId: refreshAppCatalog
-      tags: [status]
+      tags: [Apps and modules]
       summary: Fetch the newest app catalogue now
       description: The firewall also does this by itself when it looks for updates. What is installed stays as it is
       responses:
@@ -2792,7 +2855,7 @@ paths:
   /status/app-catalog:
     get:
       operationId: getAppCatalogStatus
-      tags: [status]
+      tags: [Apps and modules]
       summary: How new the app catalogue is
       responses:
         '200':
@@ -2804,13 +2867,13 @@ paths:
   /container-apps/{app}/install:
     post:
       operationId: installContainerApp
-      tags: [configuration]
+      tags: [Apps and modules]
       summary: Add an app to the draft
       description: |
         Adds the containers of the app, and what else was asked for, to the draft. The app is
         downloaded and starts once the draft is committed.
       parameters:
-        - { name: app, in: path, required: true, schema: { type: string } }
+        - { name: app, in: path, required: true, schema: { type: string }, description: 'The `name` of an app in `/container-apps`' }
       requestBody:
         required: true
         content:
@@ -2826,7 +2889,7 @@ paths:
   /kubernetes-files:
     post:
       operationId: applyKubernetesFile
-      tags: [configuration]
+      tags: [Apps and modules]
       summary: Put what a Kubernetes file describes in the draft
       description: |
         Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
@@ -2849,7 +2912,7 @@ paths:
   /installed-apps/{name}:
     delete:
       operationId: removeInstalledApp
-      tags: [configuration]
+      tags: [Apps and modules]
       summary: Take an app out of the draft
       description: |
         Removes its containers or virtual machine, and the policies, services, addresses and objects that are
@@ -2866,7 +2929,7 @@ paths:
   /containers/{name}/removal:
     get:
       operationId: getContainerRemoval
-      tags: [configuration]
+      tags: [Apps and modules]
       summary: What goes when a container or virtual machine is deleted from the draft
       description: |
         Deleting one also takes away the policies, addresses, objects and services that are only there for
@@ -2883,7 +2946,7 @@ paths:
   /containers/{name}/update:
     post:
       operationId: updateContainer
-      tags: [configuration]
+      tags: [Apps and modules]
       summary: Give a container in the draft the newer image that was found
       description: The image is named with its digest, so an earlier configuration brings the earlier image back
       parameters:
@@ -2898,7 +2961,7 @@ paths:
   /installed-apps/{name}/update:
     post:
       operationId: updateInstalledApp
-      tags: [configuration]
+      tags: [Apps and modules]
       summary: Bring an app in the draft to the version of the catalogue
       parameters:
         - { name: name, in: path, required: true, schema: { type: string }, description: Name of its main container }
@@ -2912,7 +2975,7 @@ paths:
   /threat-feeds:
     get:
       operationId: getThreatFeeds
-      tags: [status]
+      tags: [Protection]
       summary: Ready-made lists of dangerous addresses that feed objects can name
       responses:
         '200':
@@ -2926,7 +2989,7 @@ paths:
   /status/threats:
     get:
       operationId: getThreatStatus
-      tags: [status]
+      tags: [Protection]
       summary: What threat blocking stopped
       responses:
         '200':
@@ -2938,7 +3001,7 @@ paths:
   /status/ips:
     get:
       operationId: getIpsStatus
-      tags: [status]
+      tags: [Protection]
       summary: Engines and signatures of intrusion prevention
       responses:
         '200':
@@ -2950,7 +3013,7 @@ paths:
   /status/dns-filter:
     get:
       operationId: getDnsFilterStatus
-      tags: [status]
+      tags: [DNS filtering]
       summary: What DNS filtering does now
       responses:
         '200':
@@ -2962,7 +3025,7 @@ paths:
   /status/dns-filter/activity:
     get:
       operationId: getDnsActivity
-      tags: [status]
+      tags: [DNS filtering]
       summary: How many names devices asked for, what was blocked, and who asked most
       parameters:
         - { name: range, in: query, description: 'How far back, an hour unless you say otherwise', schema: { $ref: '#/components/schemas/DnsRange' } }
@@ -2976,7 +3039,7 @@ paths:
   /status/dns-filter/questions:
     get:
       operationId: getDnsQuestions
-      tags: [status]
+      tags: [DNS filtering]
       summary: Names that devices asked for, the newest first
       parameters:
         - { name: device, in: query, schema: { type: string }, description: Only questions of this address }
@@ -2984,7 +3047,7 @@ paths:
         - { name: result, in: query, schema: { $ref: '#/components/schemas/DnsResult' }, description: Only questions that ended like this }
         - { name: category, in: query, schema: { type: string }, description: Only what this category blocked }
         - { name: range, in: query, description: 'How far back, a day unless you say otherwise', schema: { $ref: '#/components/schemas/DnsRange' } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 }, description: At most this many entries }
         - { name: after, in: query, schema: { type: string, maxLength: 4096 }, description: 'For the next page, what the answer before gave as next' }
       responses:
         '200':
@@ -2996,7 +3059,7 @@ paths:
   /status/dns-filter/lists:
     get:
       operationId: getDnsLists
-      tags: [status]
+      tags: [DNS filtering]
       summary: Categories of the DNS filter with their lists, and how the download of each list went
       responses:
         '200':
@@ -3008,7 +3071,7 @@ paths:
   /status/dns-filter/lists/{name}/refresh:
     post:
       operationId: refreshDnsList
-      tags: [status]
+      tags: [DNS filtering]
       summary: Download a list of the DNS filter now
       parameters:
         - { name: name, in: path, required: true, schema: { type: string }, description: 'Name of a list of your own, or of a list in a category' }
@@ -3018,7 +3081,7 @@ paths:
   /status/dns-filter/zones:
     get:
       operationId: getDnsZones
-      tags: [status]
+      tags: [DNS filtering]
       summary: How the zones are that the DNS filter answers for
       responses:
         '200':
@@ -3030,7 +3093,7 @@ paths:
   /status/dns-filter/zones/{name}/{action}:
     post:
       operationId: runDnsZoneAction
-      tags: [status]
+      tags: [DNS filtering]
       summary: Do something with a zone now
       parameters:
         - { name: name, in: path, required: true, schema: { type: string }, description: 'Such as example.com, or a list of blocked names that comes as a zone' }
@@ -3048,7 +3111,7 @@ paths:
   /status/ai-gateway/usage:
     get:
       operationId: getAiUsage
-      tags: [status]
+      tags: [AI gateway]
       summary: What the AI gateway was used for, by whom and what it cost
       parameters:
         - { name: range, in: query, description: 'How far back, a day unless you say otherwise', schema: { $ref: '#/components/schemas/HistoryRange' } }
@@ -3062,7 +3125,7 @@ paths:
   /status/ai-gateway/providers/{name}/models:
     get:
       operationId: getAiProviderModels
-      tags: [status]
+      tags: [AI gateway]
       summary: Models that a server of your own offers
       description: The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
       parameters:
@@ -3077,7 +3140,7 @@ paths:
   /status/ai-gateway/prompt-classes:
     get:
       operationId: getAiPromptClasses
-      tags: [status]
+      tags: [AI gateway]
       summary: How well the gateway tells the kinds of questions apart
       description: It sorts each example as if it did not know it. The running configuration must have the kinds.
       responses:
@@ -3090,7 +3153,7 @@ paths:
   /status/visitors:
     get:
       operationId: getVisitors
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Visitors of published servers who are signed in
       description: Those who may not manage users only see themselves.
       responses:
@@ -3105,18 +3168,18 @@ paths:
   /status/visitors/{user}:
     delete:
       operationId: endVisitor
-      tags: [status]
+      tags: [Reverse proxy and certificates]
       summary: Sign a visitor out everywhere
       description: The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
       parameters:
-        - { name: user, in: path, required: true, schema: { type: string } }
+        - { name: user, in: path, required: true, schema: { type: string }, description: The visitor }
       responses:
         '204': { description: Signed out }
         default: { $ref: '#/components/responses/Error' }
   /status/ai-gateway:
     get:
       operationId: getAiGatewayStatus
-      tags: [status]
+      tags: [AI gateway]
       summary: What the AI gateway does now
       responses:
         '200':
@@ -3128,7 +3191,7 @@ paths:
   /status/dns-finds:
     get:
       operationId: getDnsFinds
-      tags: [status]
+      tags: [Protection]
       summary: Devices that asked for names in a suspicious way in the last month
       responses:
         '200':
@@ -3141,7 +3204,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteDnsFind
-      tags: [status]
+      tags: [Protection]
       summary: Forget something suspicious
       description: A domain that was stopped because of it is answered again at once. It is found again if the device goes on.
       parameters:
@@ -3153,7 +3216,7 @@ paths:
   /status/guests:
     get:
       operationId: getGuests
-      tags: [status]
+      tags: [Devices]
       summary: Guest devices that are signed in
       responses:
         '200':
@@ -3165,18 +3228,18 @@ paths:
   /status/guests/devices/{mac}:
     delete:
       operationId: endGuest
-      tags: [status]
+      tags: [Devices]
       summary: Sign a guest device out
       description: Its connections end too. It can sign in again.
       parameters:
-        - { name: mac, in: path, required: true, schema: { type: string } }
+        - { name: mac, in: path, required: true, schema: { type: string }, description: The MAC address of the device }
       responses:
         '204': { description: Signed out }
         default: { $ref: '#/components/responses/Error' }
   /status/guests/vouchers:
     get:
       operationId: getVouchers
-      tags: [status]
+      tags: [Devices]
       summary: Vouchers for guests, the newest first
       description: For those who may change the configuration. Vouchers stay in the list for a week after their end.
       responses:
@@ -3190,7 +3253,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createVouchers
-      tags: [status]
+      tags: [Devices]
       summary: Make vouchers for guests
       description: They work at once, without a commit.
       requestBody:
@@ -3210,18 +3273,18 @@ paths:
   /status/guests/vouchers/{code}:
     delete:
       operationId: deleteVoucher
-      tags: [status]
+      tags: [Devices]
       summary: Withdraw a voucher
       description: Devices that used it are signed out.
       parameters:
-        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string }, description: The code of the voucher }
       responses:
         '204': { description: Withdrawn }
         default: { $ref: '#/components/responses/Error' }
   /status/quarantine:
     get:
       operationId: getQuarantine
-      tags: [status]
+      tags: [Protection]
       summary: Devices in quarantine
       responses:
         '200':
@@ -3232,7 +3295,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: addToQuarantine
-      tags: [status]
+      tags: [Protection]
       summary: Put a device in quarantine now
       description: Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
       requestBody:
@@ -3250,7 +3313,7 @@ paths:
   /status/quarantine/{device}:
     delete:
       operationId: releaseFromQuarantine
-      tags: [status]
+      tags: [Protection]
       summary: Release a device from quarantine
       description: What the firewall finds in the next hour does not put it back. By hand it can go back at any time.
       parameters:
@@ -3261,7 +3324,7 @@ paths:
   /status/behaviour:
     get:
       operationId: getBehaviour
-      tags: [status]
+      tags: [Protection]
       summary: Devices that behave in another way than usual, and what is usual
       responses:
         '200':
@@ -3273,7 +3336,7 @@ paths:
   /status/behaviour/findings/{id}:
     delete:
       operationId: acceptBehaviour
-      tags: [status]
+      tags: [Protection]
       summary: Say that something unusual is normal for this device
       description: From now on it counts as usual. A device that is in quarantine only for this is released.
       parameters:
@@ -3284,7 +3347,7 @@ paths:
   /status/behaviour/devices/{device}:
     delete:
       operationId: relearnBehaviour
-      tags: [status]
+      tags: [Protection]
       summary: Forget what is usual for a device and learn it anew
       parameters:
         - { name: device, in: path, required: true, description: The device in the list, schema: { type: string } }
@@ -3294,7 +3357,7 @@ paths:
   /status/blocked:
     get:
       operationId: getBlocked
-      tags: [status]
+      tags: [Protection]
       summary: Senders on the internet that are blocked for a while
       responses:
         '200':
@@ -3305,7 +3368,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: blockSender
-      tags: [status]
+      tags: [Protection]
       summary: Block a sender now
       description: Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
       requestBody:
@@ -3322,7 +3385,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: unblockSender
-      tags: [status]
+      tags: [Protection]
       summary: Let a sender back
       description: What the firewall finds in the next hour does not block it again.
       parameters:
@@ -3333,7 +3396,7 @@ paths:
   /ips/update:
     post:
       operationId: updateSignatures
-      tags: [status]
+      tags: [Protection]
       summary: Download new signatures now
       responses:
         '202': { description: Started }
@@ -3341,7 +3404,7 @@ paths:
   /assistant:
     get:
       operationId: getAssistant
-      tags: [status]
+      tags: [Assistant]
       summary: State of the assistant and its conversations
       responses:
         '200':
@@ -3353,7 +3416,7 @@ paths:
   /assistant/models:
     get:
       operationId: getAssistantModels
-      tags: [status]
+      tags: [Assistant]
       summary: Models of the service in the draft
       description: Asks the service with the address and key in the draft, so it also shows whether they work.
       responses:
@@ -3366,7 +3429,7 @@ paths:
   /assistant/conversations:
     post:
       operationId: askAssistant
-      tags: [status]
+      tags: [Assistant]
       summary: Ask the assistant
       description: |
         Returns at once. Load the conversation again until it is no longer busy. The assistant only
@@ -3386,7 +3449,7 @@ paths:
   /assistant/check:
     post:
       operationId: checkWithAssistant
-      tags: [status]
+      tags: [Assistant]
       summary: Let the assistant look for problems in the configuration and the logs
       responses:
         '200':
@@ -3398,10 +3461,10 @@ paths:
   /assistant/conversations/{id}:
     get:
       operationId: getConversation
-      tags: [status]
+      tags: [Assistant]
       summary: One conversation with the assistant
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string }, description: The conversation }
       responses:
         '200':
           description: Conversation
@@ -3411,10 +3474,10 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: continueConversation
-      tags: [status]
+      tags: [Assistant]
       summary: Ask the assistant something more
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string }, description: The conversation }
       requestBody:
         required: true
         content:
@@ -3429,24 +3492,24 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteConversation
-      tags: [status]
+      tags: [Assistant]
       summary: Stop and remove a conversation with the assistant
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string }, description: The conversation }
       responses:
         '204': { description: Removed }
         default: { $ref: '#/components/responses/Error' }
   /assistant/conversations/{id}/proposals/{number}/apply:
     post:
       operationId: applyProposal
-      tags: [configuration]
+      tags: [Assistant]
       summary: Apply a fix that the assistant proposed
       description: |
         Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
         when the running configuration changed so that the result would be different.
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-        - { name: number, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string }, description: The conversation }
+        - { name: number, in: path, required: true, schema: { type: integer }, description: 'The `number` of the proposal' }
       requestBody:
         required: true
         content:
@@ -3462,7 +3525,7 @@ paths:
   /status/web-firewall:
     get:
       operationId: getWebFirewallStatus
-      tags: [status]
+      tags: [Protection]
       summary: What the web application firewall inspected and stopped
       responses:
         '200':
@@ -3474,7 +3537,7 @@ paths:
   /status/decryption:
     get:
       operationId: getDecryptionStatus
-      tags: [status]
+      tags: [Protection]
       summary: What is decrypted, and what refused it
       responses:
         '200':
@@ -3486,7 +3549,7 @@ paths:
   /status/antivirus:
     get:
       operationId: getAntivirusStatus
-      tags: [status]
+      tags: [Protection]
       summary: What the malware scanner does now, and what it found
       responses:
         '200':
@@ -3498,7 +3561,7 @@ paths:
   /status/proxy:
     get:
       operationId: getProxyStatus
-      tags: [status]
+      tags: [Protection]
       summary: Who uses the proxy for web, FTP and SOCKS
       responses:
         '200':
@@ -3510,7 +3573,7 @@ paths:
   /status/decryption/learned:
     delete:
       operationId: forgetRefusals
-      tags: [status]
+      tags: [Protection]
       summary: Forget what refused to be decrypted, and try again
       responses:
         '204': { description: Done }
@@ -3518,7 +3581,7 @@ paths:
   /decryption/authority:
     get:
       operationId: getDecryptionAuthority
-      tags: [status]
+      tags: [Protection]
       security: []
       summary: The certificate that devices have to trust
       description: Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -3531,7 +3594,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: makeDecryptionAuthority
-      tags: [status]
+      tags: [Protection]
       summary: Make the certificate that devices have to trust
       description: |
         Makes it before a policy needs it, so devices can trust it first. When there is one already,
@@ -3546,7 +3609,7 @@ paths:
   /decryption/authority/{format}:
     get:
       operationId: downloadDecryptionAuthority
-      tags: [status]
+      tags: [Protection]
       security: []
       summary: The certificate as a file for a device
       parameters:

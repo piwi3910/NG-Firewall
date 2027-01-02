@@ -124,6 +124,6 @@ nav:
   - Reference:
       - Settings: reference/settings.md
       - Commands: reference/commands.md
-      - API: reference/api.md
+      - API: api.md
       - Hardening: hardening.md
       - How it works: how-it-works.md

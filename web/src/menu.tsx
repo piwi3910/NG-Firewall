@@ -245,7 +245,7 @@ export function SearchButton({ onOpen }: { onOpen: () => void }) {
   }, [onOpen]);
   const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   return (
-    <button type="button" className="field flex w-full max-w-md min-w-0 items-center gap-2.5 py-1.5! text-left text-sm text-soft!" onClick={onOpen}>
+    <button type="button" className="field flex w-full max-w-md min-w-0 items-center gap-2.5 text-left text-sm text-soft!" onClick={onOpen}>
       <Search size={15} aria-hidden className="shrink-0" />
       <span className="flex-1 truncate">Search pages, settings, objects and devices</span>
       <kbd className="font-mono text-xs max-md:hidden">{mac ? "⌘ K" : "Ctrl K"}</kbd>

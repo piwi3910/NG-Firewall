@@ -17,12 +17,14 @@
 //   <!-- pictures: set zone guest interface eth2; set user ann -->
 // and <!-- pictures: without examples --> takes the pictures of a section without its examples.
 // So a page that shows something the web interface no longer has does not build.
+// The same goes for a page with buttons or inputs next to each other that differ in height.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { request } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { uneven } from "./even.mjs";
 import { inDoc, more, status } from "./example-status.mjs";
 
 // make docs installs it there. CHROME names a browser other than the one of the system.
@@ -105,7 +107,7 @@ async function start() {
     // Some pages show the address that the browser uses.
     args: [`--host-resolver-rules=MAP 192.168.1.1:443 127.0.0.1:${port}`, "--no-proxy-server"],
   });
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.5, reducedMotion: "reduce", colorScheme: "dark", timezoneId: "UTC", locale: "en-GB" });
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.5, reducedMotion: "reduce", colorScheme: "light", timezoneId: "UTC", locale: "en-GB" });
   page = await context.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(`${home}/`);
@@ -289,6 +291,15 @@ const special = {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
+  },
+  /** A request of the API with the answer of this firewall. */
+  async _sent(file) {
+    await open("api-docs");
+    await page.getByLabel("Search the API").fill("config/running");
+    await page.getByRole("button", { name: /config.running/ }).click();
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByRole("region", { name: "Answer" }).getByText("200").waitFor();
+    await whole(file);
   },
   /** The list of firewalls above the menu. */
   async _firewalls(file) {
@@ -523,6 +534,8 @@ try {
         done.add(p);
         await picture(p, `docs/images/gui/${p}.png`);
         taken++;
+        const rows = await page.evaluate(uneven);
+        if (rows.length) throw new Error(`controls next to each other have different heights: ${rows.slice(0, 3).join("; ")}`);
       } catch (e) {
         failed.push(`${doc}: ${p}: ${e.message.split("\n")[0]}`);
       }
