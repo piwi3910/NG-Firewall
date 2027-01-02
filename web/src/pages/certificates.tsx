@@ -4,6 +4,7 @@ import { type FormEvent, type ReactNode, useContext, useRef, useState } from "re
 import { base, client, type Config, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, UsedIn, Words } from "../collection";
 import { Editor, type Field, Input, type Item } from "../form";
+import { Help } from "../help";
 import { Making, making } from "../making";
 import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
@@ -135,14 +136,13 @@ function DeviceCertificate({ authority }: { authority: string }) {
   });
   return (
     <details>
-      <summary className="cursor-pointer font-medium">Client certificate for a device (mTLS)</summary>
+      <summary className="cursor-pointer font-medium">Client certificate for a device (mTLS) <Help title="Client certificate" about={{ doc: "published-services#tls", text: "Issues a certificate for client authentication, for websites whose reverse proxy requests one. The `.p12` file has the certificate, its private key and the CA. Install it on the device with the password.\n\nIt is valid for 397 days. The firewall keeps no copy, and cannot revoke it. Example of a name: `laptop-anna`." }} /></summary>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="min-w-40 flex-1">Device or person<input className="field mt-1" value={name} maxLength={64} placeholder="laptop-anna" onChange={(e) => setName(e.target.value)} /></label>
         <label className="min-w-40 flex-1">Password for the file<input className="field mt-1" type="password" autoComplete="new-password" value={password} placeholder="8 characters or more" onChange={(e) => setPassword(e.target.value)} /></label>
         <Button disabled={!name.trim() || password.length < 8 || make.isPending} onClick={() => make.mutate(undefined)}><Download size={16} aria-hidden /> Download .p12</Button>
       </div>
       {make.error && <p className="mt-2 text-bad">{make.error.message}</p>}
-      <p className="mt-2 text-xs text-soft">Valid for 397 days. The firewall keeps no copy.</p>
     </details>
   );
 }

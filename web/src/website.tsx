@@ -3,6 +3,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { Config } from "./api";
 import { Editor, type Field, type Item } from "./form";
+import type { About } from "./help";
 import { making } from "./making";
 import { certificates } from "./objects";
 import { names } from "./pages/collections";
@@ -10,6 +11,9 @@ import { pools } from "./policy";
 import { Button, Cell, IconButton, Table, Tag } from "./ui";
 
 // The settings of a reverse proxy, in tabs, and the dialog of a route.
+
+/** Gives fields the help behind their question marks, by key. */
+const explained = (fields: Field[], help: Record<string, About>): Field[] => fields.map((f) => ({ ...f, help: help[`${f.key} ${f.label}`] ?? help[f.key] }));
 
 const https = (i: Item) => (i.mode || "https") === "https";
 const reads = (i: Item) => i.mode !== "tls-passthrough";
@@ -36,7 +40,35 @@ const proxies = (i: Item) => (i.action || "proxy") === "proxy";
 const redirects = (i: Item) => i.action === "redirect";
 const responds = (i: Item) => i.action === "respond";
 
-const routeFields: Field[] = [
+const limitHelp: Record<string, About> = {
+  "limits.requests": { doc: "published-services#headers-limits-and-cache", text: "Requests that one client address may send within the window. Above it, the client gets status 429 with `Retry-After`. Empty means no limit, the range is 1 to 1,000,000.\n\nIPv6 clients count per /64 network. Behind a CDN or another proxy, set the real IP source first, or all clients share one counter. Example: `100`." },
+  "limits.seconds": { doc: "published-services#headers-limits-and-cache", text: "Sliding window in which the requests are counted, from 1 to 86,400 seconds. Default 10.\n\nExample for a login page: 5 requests in `60` seconds." },
+  "limits.bodyKilobytes": { doc: "published-services#headers-limits-and-cache", text: "Largest request body, such as an upload. Larger ones get status 413. Empty means no limit.\n\nWith a limit, requests without `Content-Length` (chunked) get status 411, because their size is not known beforehand. Streaming APIs such as gRPC need this empty. Example: `20480` for 20 MB. The value of a route replaces that of the reverse proxy." },
+};
+
+const routeHelp: Record<string, About> = {
+  ...limitHelp,
+  name: "Name of the route in the configuration, the command line and the live status. Letters, digits, dots, dashes and underscores. Example: `api`.",
+  match: { doc: "published-services#routes", text: "How the path of a request is compared. Paths are decoded and cleaned first, and are case-sensitive.\n\n- Prefix: the path and everything below it. `/api` matches `/api/v1`, not `/apis`\n- Exact: only this path\n- Regular expression: unanchored, so start with `^` and end with `$` where needed" },
+  path: { doc: "published-services#routes", text: "Path to match, such as `/api`, or `^/user/([0-9]+)$` with a regular expression. Empty matches every path. The query string is not part of it." },
+  hostNames: { doc: "published-services#routes", text: "Restricts the route to some of the hostnames of the reverse proxy. Empty means all of them. Wildcards such as `*.example.com` work." },
+  methods: { doc: "published-services#routes", text: "HTTP methods that match, such as `GET` or `POST`. Empty means all. Use it to send writes to other servers than reads." },
+  sources: { doc: "published-services#routes", text: "Address objects that the client must be in. Empty means any. With a real IP source, the real address counts.\n\nOther clients go on to the next route, so this is no access control by itself. Add a route below it that responds with status 403." },
+  action: { doc: "published-services#routes", text: "What happens with a matching request.\n\n- Proxy: to a load balancer, optionally with another path. This is the default\n- Redirect: the client goes to another URL\n- Fixed response: the firewall answers itself, such as `503` during maintenance" },
+  pool: { doc: "published-services#routes", text: "Load balancer for the requests of this route. Empty means the default backend, which is that of the reverse proxy." },
+  rewrite: { doc: "published-services#routes", text: "Path that the servers get in place of the matched one. Empty keeps it.\n\n- Prefix `/api` with `/`: `/api/v1` becomes `/v1`\n- Regular expression `^/user/([0-9]+)$` with `/profile/\\1`: `/user/7` becomes `/profile/7`\n\nWith a prefix, `Location` and the cookie path in responses are corrected, and the servers get `X-Forwarded-Prefix`. Write a percent sign as `%25`." },
+  location: { doc: "published-services#routes", text: "URL or path for the `Location` header. Placeholders: `{host}`, `{path}`, `{query}` and `{uri}`, which is path and query.\n\nExample: `https://www.example.com{uri}` keeps the page on another hostname." },
+  "status Status code": { doc: "published-services#routes", text: "Status of the response.\n\n- Redirect: 302 by default. 301 and 308 are permanent and stay in the browser cache. 307 and 308 keep the method and the body\n- Fixed response: 200 by default, from 200 to 599" },
+  contentType: { doc: "published-services#routes", text: "`Content-Type` of the fixed response. Default `text/plain`. Use `text/html` for a page." },
+  text: { doc: "published-services#routes", text: "Body of the fixed response, up to 8,000 characters. Empty sends only the status. Responses with 204 and 304 never have a body." },
+  headers: { doc: "published-services#routes", text: "Request headers that must all match. `*` in a value stands for anything, and an empty value only asks that the header exists. Example: `X-Version` with `2.*`." },
+  query: { doc: "published-services#routes", text: "Query parameters that must all match. `*` in a value stands for anything, and an empty value only asks that the parameter exists. Example: `preview` with `1`." },
+  percent: { doc: "published-services#routes", text: "Share of the otherwise matching requests that take this route, from 1 to 99. Empty means all. Use it for a canary release: 10 sends about a tenth to the new version.\n\nEach request is chosen by chance, so one client can get both versions." },
+  hostHeader: { doc: "published-services#headers-limits-and-cache", text: "`Host` header that the servers get on this route. Empty means that of the reverse proxy. Example: `api.internal.example.com`." },
+  disabled: "The route stays in the configuration, and requests skip it.",
+};
+
+const routeFields: Field[] = explained([
   { key: "name", label: "Name", placeholder: "api" },
   {
     key: "match",
@@ -63,19 +95,19 @@ const routeFields: Field[] = [
     ],
   },
   { key: "pool", label: "Backend (load balancer)", type: "choice", none: "Default backend", options: pools, show: proxies },
-  { key: "rewrite", label: "Path rewrite", placeholder: "Unchanged", show: (i) => proxies(i) && Boolean(i.path), help: "/ leaves the path above out" },
-  { key: "location", label: "Redirect to", placeholder: "https://www.example.com{uri}", show: redirects, help: "{host}, {path}, {query} and {uri} come from the request" },
+  { key: "rewrite", label: "Path rewrite", placeholder: "Unchanged", show: (i) => proxies(i) && Boolean(i.path) },
+  { key: "location", label: "Redirect to", placeholder: "https://www.example.com{uri}", show: redirects },
   { key: "status", label: "Status code", type: "choice", number: true, none: "302 Found", options: () => [["301", "Moved Permanently"], ["303", "See Other"], ["307", "Temporary Redirect"], ["308", "Permanent Redirect"]].map(([value, label]) => ({ value: value!, label: `${value} ${label}` })), show: redirects },
   { key: "status", label: "Status code", type: "number", placeholder: "200", show: responds },
   { key: "contentType", label: "Content type", placeholder: "text/plain", show: responds },
   { key: "text", label: "Body", type: "file", show: responds },
   { key: "headers", label: "Header match", type: "items", fields: matchFields, more: true },
   { key: "query", label: "Query parameter match", type: "items", fields: matchFields, more: true },
-  { key: "percent", label: "Traffic weight (%)", type: "number", placeholder: "100", more: true, help: "For a canary release" },
+  { key: "percent", label: "Traffic weight (%)", type: "number", placeholder: "100", more: true },
   { key: "hostHeader", label: "Backend Host header", placeholder: "As in the reverse proxy", more: true, show: proxies },
   ...limitFields({ more: true }),
   { key: "disabled", label: "Disabled", type: "check", more: true },
-];
+], routeHelp);
 
 const conditions = (r: Item) =>
   [
@@ -135,7 +167,37 @@ function Routes({ value, onChange, config }: { value: Item[]; onChange: (v: Item
 /** What a certificate can be good for: the names of the website and of its routes. */
 const certified = (i: Item) => ({ domains: [...new Set(list(i.hostNames))] });
 
-export const websiteFields: Field[] = [
+const websiteHelp: Record<string, About> = {
+  ...limitHelp,
+  pool: { doc: "published-services#several-servers", text: "Load balancer with the servers that get the requests. It decides about balancing, health checks, sticky sessions and TLS to the servers. Routes can send some requests to another one." },
+  mode: { doc: "published-services#tls", text: "Protocol between clients and the firewall.\n\n- HTTPS (TLS offload): the firewall decrypts. Routes, headers, cache and the WAF need this or HTTP. This is the default\n- HTTP: without TLS\n- TLS passthrough: the servers decrypt. The firewall only reads the hostname in the handshake (SNI)\n\nHTTPS and TLS passthrough can share port 443 with different hostnames." },
+  hostNames: { doc: "published-services#tls", text: "Hostnames that the reverse proxy answers, such as `www.example.com` or `*.example.com`. Empty means any. A wildcard covers one or more labels, but not the domain itself.\n\nSeveral reverse proxies can share an address and port when their hostnames or path prefixes differ. The DNS names must point to the firewall." },
+  certificate: { doc: "published-services#tls", text: "Server certificate for the TLS handshake. Automatic uses a configured certificate whose names cover the hostnames. New certificate takes the hostnames over.\n\nUntil an ACME certificate is issued, clients see a self-signed one." },
+  path: { doc: "published-services#a-website", text: "Only requests at or below this path, such as `/shop`. Empty means all. Another reverse proxy or policy can have the rest of the same hostname. For several backends below one hostname, use routes." },
+  redirectHttp: { doc: "published-services#a-website", text: "Also listens on port 80 and answers with a 301 redirect to HTTPS. ACME challenges on port 80 keep working. Default: off." },
+  http3: { doc: "published-services#tls", text: "Offers HTTP/3 over QUIC on the same port with UDP, and announces it with the `Alt-Svc` header. Browsers fall back to HTTP/2. Default: off.\n\nIt applies to every website on the same address and port. Another service cannot use that UDP port." },
+  routes: { doc: "published-services#routes", text: "Rules for some of the requests, by hostname, path, method, header, query, source address or weight. They are evaluated from top to bottom and the first match wins. Requests without a match go to the default backend." },
+  certificates: { doc: "published-services#tls", text: "Further server certificates, chosen by SNI and by the key types that the client supports. Use them for other hostnames, or for an RSA certificate next to an elliptic curve one. Empty means none." },
+  "tls.minimum": { doc: "published-services#tls", text: "Lowest TLS version that clients may negotiate. Default TLS 1.2. TLS 1.3 excludes clients such as Windows before 11 with system TLS and Android before 10. Older versions than 1.2 are never offered." },
+  "tls.hstsDays": { doc: "published-services#tls", text: "Sends `Strict-Transport-Security`, so browsers use only HTTPS for this hostname for that many days, from 1 to 3,650. Empty sends nothing.\n\nBrowsers remember it, so going back to HTTP takes as long. Start with a few days, then use `365`." },
+  "tls.hstsSubdomains": { doc: "published-services#tls", text: "Adds `includeSubDomains`. Every hostname below then needs HTTPS too, also those on other servers. Default: off." },
+  "tls.hstsPreload": { doc: "published-services#tls", text: "Adds `preload`, which allows entry in the list that browsers ship with. Needs a max-age of 365 days or more and includeSubDomains. Removal from that list takes months. Default: off." },
+  "tls.clientCertificates": { doc: "published-services#tls", text: "Mutual TLS: clients prove who they are with a certificate.\n\n- Disabled: no certificate is requested. This is the default\n- Required: requests without a valid one get status 403\n- Optional: the servers decide, with the placeholder `{certificate}` in a request header\n\nNeeds hostnames and a client CA. It excludes the cache." },
+  "tls.clientAuthorities": { doc: "certificates#an-authority-of-your-own", text: "Own authorities of this firewall that sign client certificates. Every certificate for client authentication from them is accepted, and there is no revocation list.\n\nOpen the authority on the page Certificates to issue a `.p12` file for a device." },
+  "tls.clientAuthorityCertificates": { doc: "published-services#tls", text: "CA certificates of an external PKI in PEM format, one or more, without private keys. Clients with a certificate from them are accepted, next to those of the chosen own authorities." },
+  hostHeader: { doc: "published-services#headers-limits-and-cache", text: "`Host` header that the servers get. Empty keeps the one of the client. Set it for servers that only answer to an internal name, such as `app.internal.example.com`.\n\nRedirects to that name are corrected, and the original hostname is in `X-Forwarded-Host`." },
+  securityHeaders: { doc: "published-services#headers-limits-and-cache", text: "Adds these headers to responses that lack them. Default: off.\n\n- `X-Content-Type-Options: nosniff`\n- `X-Frame-Options: SAMEORIGIN`\n- `Referrer-Policy: strict-origin-when-cross-origin`\n\nHSTS is on the tab TLS. Add a `Content-Security-Policy` as a response header." },
+  requestHeaders: { doc: "published-services#headers-limits-and-cache", text: "Headers that are set before the request goes to the servers. They replace what the client sent, and an empty value removes the header.\n\nPlaceholders: `{client}` (address), `{host}`, `{path}`, `{uri}`, `{scheme}` and `{certificate}` (common name of the client certificate). Example: `X-Tenant` with `{host}`.\n\n`X-Forwarded-For`, `-Host`, `-Port` and `-Proto` are always set." },
+  responseHeaders: { doc: "published-services#headers-limits-and-cache", text: "Headers that are set before the response goes to the client. They replace those of the servers, and an empty value removes the header. The placeholders are those of request headers.\n\nExample: `Server` without a value hides the software of the servers." },
+  "visitorAddress.from": { doc: "published-services#headers-limits-and-cache", text: "Where the real client address is when a CDN or another proxy is in front of the firewall. Logs, rate limits, the WAF and `X-Forwarded-For` then use it. Default: the source address of the connection.\n\nThe PROXY protocol applies to every website on the same address and port. Source addresses in the policy still mean the proxy that connects." },
+  "visitorAddress.trusted": { doc: "published-services#headers-limits-and-cache", text: "Address objects with the proxies whose header or PROXY protocol is believed. It is required, because any other client could forge its address. Example: an object with the networks of Cloudflare." },
+  accounts: { doc: "published-services#headers-limits-and-cache", text: "Usernames and passwords for HTTP basic authentication. Empty means no authentication. The servers get the username in `X-Forwarded-User`, and not the password.\n\nFor users of the firewall, with a second factor, use pre-authentication in the policy. It excludes the cache." },
+  compression: { doc: "published-services#headers-limits-and-cache", text: "Compresses text responses with gzip: HTML, CSS, JavaScript, JSON, XML and SVG. Responses that the servers compressed stay as they are. Brotli is not available. Default: off." },
+  cacheMegabytes: { doc: "published-services#headers-limits-and-cache", text: "Memory for cached responses, from 1 to 1,024 MB for each backend. Empty turns the cache off. Only responses that `Cache-Control` allows are kept, up to 8 MB each.\n\nNot together with basic authentication or client certificates. A commit that changes the proxy empties it. Example: `64`." },
+  cacheSeconds: { doc: "published-services#headers-limits-and-cache", text: "Longest time that a response is served from the cache, from 1 to 86,400 seconds. Default 60. A shorter `max-age` of the server wins." },
+};
+
+export const websiteFields: Field[] = explained([
   { key: "pool", label: "Backend (load balancer)", type: "choice", options: pools },
   {
     key: "mode",
@@ -170,11 +232,11 @@ export const websiteFields: Field[] = [
     ],
     show: https,
   },
-  { key: "tls.clientAuthorities", tab: "TLS", label: "Client CA", type: "list", only: true, any: "Choose an own authority", options: ownAuthorities, show: (i) => https(i) && Boolean(i["tls.clientCertificates"]), help: "Certificates > More authorities makes one for each device" },
+  { key: "tls.clientAuthorities", tab: "TLS", label: "Client CA", type: "list", only: true, any: "Choose an own authority", options: ownAuthorities, show: (i) => https(i) && Boolean(i["tls.clientCertificates"]) },
   { key: "tls.clientAuthorityCertificates", tab: "TLS", label: "Client CA certificates (PEM)", type: "file", placeholder: "-----BEGIN CERTIFICATE-----", show: (i) => https(i) && Boolean(i["tls.clientCertificates"]) },
   { key: "hostHeader", tab: "Headers", label: "Backend Host header", placeholder: "As the client sent it", show: reads },
-  { key: "securityHeaders", tab: "Headers", label: "Add security headers", type: "check", show: reads, help: "X-Content-Type-Options, X-Frame-Options and Referrer-Policy, where the server sends none" },
-  { key: "requestHeaders", tab: "Headers", label: "Request headers", type: "items", fields: headerFields, show: reads, help: "Values can have {client}, {host}, {path}, {uri}, {scheme} and {certificate}" },
+  { key: "securityHeaders", tab: "Headers", label: "Add security headers", type: "check", show: reads },
+  { key: "requestHeaders", tab: "Headers", label: "Request headers", type: "items", fields: headerFields, show: reads },
   { key: "responseHeaders", tab: "Headers", label: "Response headers", type: "items", fields: headerFields, show: reads },
   ...limitFields({ tab: "Access", show: reads }),
   {
@@ -196,4 +258,4 @@ export const websiteFields: Field[] = [
   { key: "compression", tab: "Performance", label: "gzip compression", type: "check", show: reads },
   { key: "cacheMegabytes", tab: "Performance", label: "Cache size (MB)", type: "number", placeholder: "Off", show: reads },
   { key: "cacheSeconds", tab: "Performance", label: "Cache TTL (s)", type: "number", placeholder: "60", show: (i) => reads(i) && Boolean(i.cacheMegabytes) },
-];
+], websiteHelp);
