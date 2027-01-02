@@ -10,7 +10,7 @@ import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, when } from "
 import { roles } from "./access";
 
 const none = {} as Config;
-const codeField: Field = { key: "code", label: "Code from the app", placeholder: "123456" };
+const codeField: Field = { key: "code", label: "One-time code (TOTP)", placeholder: "123456" };
 
 function Password() {
   const [item, setItem] = useState<Item>({});
@@ -21,7 +21,7 @@ function Password() {
   const fields: Field[] = [
     { key: "current", label: "Current password", type: "password" },
     { key: "new", label: "New password", type: "password", help: "At least 10 characters" },
-    { key: "again", label: "Repeat the new password", type: "password" },
+    { key: "again", label: "Confirm new password", type: "password" },
   ];
   return (
     <Panel
@@ -66,17 +66,17 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
   };
   const input = <Input field={codeField} item={{ code }} config={none} onChange={(v) => setCode(String(v))} />;
   return (
-    <Panel title="Second factor">
+    <Panel title="Multi-factor authentication (MFA)">
       <div className="space-y-4 p-4">
         {(error || off.error) && <Notice tone="bad">{error || off.error?.message}</Notice>}
         {recovery ? (
           <>
-            <Notice tone="good">The second factor is on.</Notice>
+            <Notice tone="good">MFA is enabled.</Notice>
             <p>Keep these codes in a safe place. Each works once if you lose the app. They are not shown again.</p>
             <pre data-private className="rounded-md bg-raised p-3">{recovery.join("\n")}</pre>
             <div className="flex justify-end">
               <Button look="main" onClick={() => (setRecovery(null), setSetup(null), setCode(""), onDone?.())}>
-                I have saved them
+                I have saved the recovery codes
               </Button>
             </div>
           </>
@@ -88,15 +88,15 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
               void run(async () => setRecovery((await take(home.PUT("/two-factor", { body: { code } }))).codes));
             }}
           >
-            <p>Scan this with an authenticator app, then enter the code it shows.</p>
+            <p>Scan the QR code with an authenticator app (TOTP), then enter the code.</p>
             <img alt="QR code for an authenticator app" className="size-48 rounded-md" src={`data:image/svg+xml,${encodeURIComponent(renderSVG(setup.url, { border: 2 }))}`} />
             <p className="text-soft">
-              Or type this secret: <code data-private className="break-all">{setup.secret}</code>
+              Or enter the secret manually: <code data-private className="break-all">{setup.secret}</code>
             </p>
             {input}
             <div className="flex justify-end">
               <Button look="main" type="submit" disabled={!code || busy}>
-                Turn on
+                Enable
               </Button>
             </div>
           </form>
@@ -112,7 +112,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
             {input}
             <div className="flex justify-end">
               <Button look="danger" type="submit" disabled={!code || off.isPending}>
-                Turn off
+                Disable
               </Button>
             </div>
           </form>
@@ -141,8 +141,8 @@ function Tokens({ user }: { user: string }) {
   const drop = useAction((token: string) => take(home.DELETE("/users/{name}/tokens/{token}", { params: { path: { name: user, token } } })));
   const fields: Field[] = [
     { key: "name", label: "Name", placeholder: "backup-script" },
-    { key: "role", label: "May do no more than", type: "choice", none: "Everything you may do", options: () => roles },
-    { key: "days", label: "Works for (days)", type: "number", placeholder: "Until you delete it" },
+    { key: "role", label: "Maximum role", type: "choice", none: "Same as your role", options: () => roles },
+    { key: "days", label: "Lifetime (days)", type: "number", placeholder: "Until you delete it" },
   ];
   return (
     <Panel title="API tokens" actions={<Link to="/api-docs" className="text-sm text-link">API documentation</Link>}>

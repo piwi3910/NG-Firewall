@@ -204,7 +204,10 @@ function that changes or sends something.
 ## 5. Web interface: `web/src/pages/<feature>.tsx`
 
 Lists use `CollectionPage`, see `collections.tsx`. Add the page to `main.tsx`.
-Write labels for someone who is not a network engineer.
+Labels, options, columns and statuses have the technical term that network engineers know from other firewalls or
+the RFC, such as Base DN, Round robin, Idle timeout (minutes) or DNS-01 challenge, with the unit in brackets. They
+never explain: that goes in the help behind the question mark. What happens without an engine is Fail open or Fail closed, and
+entries that are switched off are Disabled.
 
 The same pages also edit the configurations that a central server shares. Give a
 menu entry `share: true` if its section makes sense on several firewalls and the

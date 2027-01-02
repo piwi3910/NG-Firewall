@@ -26,7 +26,7 @@ only watches:
     fw> show blocked
     ```
 
-**Protection › Automatic blocks** shows who is blocked, and lets somebody back. `unblock 203.0.113.5` does the same.
+**Protection › Automatic blocklist** shows who is blocked, and lets somebody back. `unblock 203.0.113.5` does the same.
 
 ## The limits
 
