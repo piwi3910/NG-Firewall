@@ -619,10 +619,28 @@ func findingOf(v string, f func(n *schema.Node, name string) string) string {
 		if service, zone, ok := strings.Cut(of, "-"); ok {
 			return check + "/" + service + "-" + about("zones", zone)
 		}
+	case check == "weak-encryption":
+		// The setting, such as backups.type, and then the entry.
+		for _, r := range append([]WeakRule{{Setting: "certificates.chain"}}, WeakRules...) {
+			if name, ok := strings.CutPrefix(of, r.Setting+"."); ok {
+				return check + "/" + r.Setting + "." + about(listIn(r.Setting), name)
+			}
+		}
 	case check == "open-sign-in":
 		return check + "/" + about("signIn.providers", of)
 	}
 	return v
+}
+
+// listIn is the list that the setting is in, such as signIn.providers for signIn.providers.type.
+func listIn(setting string) string {
+	words, n := strings.Split(setting, "."), schema.Root
+	for i, w := range words {
+		if n = n.ByJSON(w); n == nil || n.Kind == schema.Collection {
+			return strings.Join(words[:i+1], ".")
+		}
+	}
+	return setting
 }
 
 var providers = &schema.Node{Refs: []string{"aiGateway.providers"}}
