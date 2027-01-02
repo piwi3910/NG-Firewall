@@ -5,14 +5,14 @@ IPAM means IP address management. Plan your networks and addresses once and use 
 === "Web interface"
 
     1. **Network › IPAM**: **Add subnet** for the whole network and for each part of it.
-    2. **Get addresses** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add address** takes one you type.
+    2. **Allocate** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add address** takes one you type.
     3. Use the names elsewhere, such as in the address of an interface.
 
     Networks that your interfaces have already are listed there too. **Add** puts one in the plan under the name of its zone, and changes nothing else.
 
     ![IPAM](images/gui/address-plan/address-plan.png)
 
-    ![Get addresses or a network that nobody uses](images/gui/address-plan/address-plan!get-addresses.png)
+    ![Get addresses or a network that nobody uses](images/gui/address-plan/address-plan!allocate.png)
 
     ![An interface with an address from the plan](images/gui/address-plan/interfaces=eth2.png)
 
@@ -64,7 +64,7 @@ itself and overrides theirs. Say who uses each part:
 
 === "Web interface"
 
-    **Add subnet**, and choose the firewall under **Used by these firewalls**.
+    **Add subnet**, and choose the firewall under **Assigned firewalls**.
 
     ![A subnet for one firewall](images/gui/address-plan/address-plan+site-dubai.png)
 

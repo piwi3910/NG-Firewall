@@ -12,7 +12,7 @@ within seconds.
 === "Web interface"
 
     1. **Users and devices › Users and groups**: **Add user** with a role, or without one for somebody who only needs policies.
-    2. **Users and devices › Devices**: **Add device**, or **Add to object** in the list of [devices that the firewall found](devices.md).
+    2. **Users and devices › Devices**: **Add peer**, or **Add to object** in the list of [devices that the firewall found](devices.md).
     3. **Policies and objects › Policies**: name the user in a policy.
 
     ![A user](images/gui/users/users+ann.png)
@@ -49,19 +49,19 @@ digits, dash and underscore, and names that Linux itself uses, only work in the 
 interface. So do users who exist only at an outside service.
 
 One administrator with a password on the firewall always stays. Others can sign
-in through a service you add under Sign-in:
+in through a service you add under Authentication:
 
-![The page Sign-in](images/gui/users/sign-in.png)
+![The page Authentication](images/gui/users/sign-in.png)
 
 - **Google and other OpenID Connect services.** The firewall needs a real domain
   name, set as the address of the web interface. In the Google Cloud console make
   an OAuth client of the type web application with the redirect address that the
-  Sign-in page shows, and enter its ID and secret. Google does not send groups:
+  Authentication page shows, and enter its ID and secret. Google does not send groups:
   give each user a mail address, or name your domain and a group for everyone.
 - **Microsoft 365 (Entra ID).** In the [Entra admin center](https://entra.microsoft.com),
   register an application for accounts in this directory only, with the redirect
-  address that the Sign-in page shows, of the type web. Make a client secret under
-  **Certificates & secrets**. On the Sign-in page, **Add Microsoft 365** and put the
+  address that the Authentication page shows, of the type web. Make a client secret under
+  **Certificates & secrets**. On the Authentication page, **Add Microsoft 365** and put the
   directory (tenant) ID into the address, then enter the application (client) ID
   and the secret. Addresses that let in every Microsoft account, such as those
   with `common`, are refused. Guests of your directory count as members of it, so
@@ -69,7 +69,7 @@ in through a service you add under Sign-in:
   groups claim under **Token configuration**, best with **Groups assigned to the
   application**, and enter the object IDs of the groups as outside groups.
 - **SAML.** Enter the metadata address of the service, and give it the one that
-  the Sign-in page shows.
+  the Authentication page shows.
 - **LDAP and Active Directory.** `ldaps://`, or `ldap://` which switches to TLS.
   A connection without TLS is refused.
 - **RADIUS.** The server must send a Message-Authenticator, because answers

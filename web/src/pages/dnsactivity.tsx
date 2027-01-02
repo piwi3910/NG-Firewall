@@ -39,8 +39,8 @@ const mean = (values: number[], by: number[]) => {
 const results: { value: Schemas["DnsResult"]; label: string; tone: "good" | "bad" | "warn" | "plain" }[] = [
   { value: "answered", label: "answered", tone: "good" },
   { value: "blocked", label: "blocked", tone: "bad" },
-  { value: "changed", label: "other answer", tone: "plain" },
-  { value: "failed", label: "no answer", tone: "warn" },
+  { value: "changed", label: "rewritten", tone: "plain" },
+  { value: "failed", label: "no response", tone: "warn" },
 ];
 
 /** Puts a name on the list of names that are never blocked, or on the list of blocked ones. */
@@ -73,7 +73,7 @@ function Why({ q }: { q: Question }) {
       {by && <p className="break-words">{by}</p>}
       {q.rule && q.rule !== q.name && <p className="font-mono text-xs break-all text-soft">{q.rule}</p>}
       {q.group && <p className="text-xs text-soft">Group {q.group}</p>}
-      {!by && q.result === "answered" && <span className="text-soft">{q.cached ? "from memory" : q.server ? `asked ${q.server}` : ""}</span>}
+      {!by && q.result === "answered" && <span className="text-soft">{q.cached ? "cached" : q.server ? `asked ${q.server}` : ""}</span>}
       {!by && q.result === "failed" && <span className="text-soft">{q.code}</span>}
     </>
   );
@@ -101,25 +101,25 @@ function Questions({ on }: { on: boolean }) {
   });
   const rows = log.data?.pages.flatMap((p) => p.questions) ?? [];
   return (
-    <Panel title="Questions">
+    <Panel title="Queries">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-        <input aria-label="Part of a name" type="search" className="field max-w-60 py-1.5!" placeholder="Part of a name" value={get("name")} onChange={(e) => set("name", e.target.value.trim())} />
-        <input aria-label="Address of a device" type="search" className="field max-w-52 py-1.5! font-mono" placeholder="Address of a device" value={get("device")} onChange={(e) => set("device", e.target.value.trim())} />
-        <Select label="Category" className="w-auto! max-w-52 py-1.5!" value={get("category")} onChange={(v) => set("category", v)} options={[{ value: "", label: "Any category" }, ...Object.entries(categories).map(([k, c]) => ({ value: k, label: c.label }))]} />
+        <input aria-label="Domain contains" type="search" className="field max-w-60" placeholder="Domain contains" value={get("name")} onChange={(e) => set("name", e.target.value.trim())} />
+        <input aria-label="Client address" type="search" className="field max-w-52 font-mono" placeholder="Client address" value={get("device")} onChange={(e) => set("device", e.target.value.trim())} />
+        <Select label="Category" className="w-auto! max-w-52" value={get("category")} onChange={(v) => set("category", v)} options={[{ value: "", label: "Any category" }, ...Object.entries(categories).map(([k, c]) => ({ value: k, label: c.label }))]} />
         <Choice label="Result" value={get("result")} options={[{ value: "", label: "All" }, ...results.map((r) => ({ value: r.value as string, label: r.label }))]} onChange={(v) => set("result", v)} />
         <span className="ml-auto flex gap-1">
           {filtered && (
-            <IconButton label="Show all questions" onClick={() => setQuery((q) => (["name", "device", "category", "result"].forEach((k) => q.delete(k)), q), { replace: true })}>
+            <IconButton label="Clear filters" onClick={() => setQuery((q) => (["name", "device", "category", "result"].forEach((k) => q.delete(k)), q), { replace: true })}>
               <FilterX size={16} />
             </IconButton>
           )}
-          <IconButton label={live ? "Stop following" : "Follow new questions"} onClick={() => setLive(!live)}>
+          <IconButton label={live ? "Pause" : "Live"} onClick={() => setLive(!live)}>
             {live ? <Pause size={16} /> : <Play size={16} />}
           </IconButton>
         </span>
       </div>
       {(log.error ?? verdict.error) && <Notice tone="bad">{(log.error ?? verdict.error)!.message}</Notice>}
-      <Table filtered head={["Time", "Device", "Name", "Result", "Why", ""]} empty={!on ? "The questions show here while the filter runs." : log.isPending ? "Loading…" : filtered ? "Nothing matches." : "No device asked for a name yet."}>
+      <Table filtered head={["Time", "Client", "Domain", "Result", "Reason", ""]} empty={!on ? "The questions show here while the filter runs." : log.isPending ? "Loading…" : filtered ? "Nothing matches." : "No device asked for a name yet."}>
         {rows.map((q, i) => (
           <tr key={`${q.time} ${q.device} ${q.name} ${q.type} ${i}`}>
             <Cell className="text-xs whitespace-nowrap tabular-nums">{time(q.time)}</Cell>
@@ -140,8 +140,8 @@ function Questions({ on }: { on: boolean }) {
             </Cell>
             <Cell className="w-0 py-1">
               {operate && q.result === "blocked" && (
-                <Button look="quiet" className="py-1.5! whitespace-nowrap" disabled={verdict.busy || verdict.allowed(q.name)} onClick={() => verdict.allow(q.name)}>
-                  <Check size={15} /> {verdict.allowed(q.name) ? "Allowed in the draft" : "Never block"}
+                <Button look="quiet" className=" whitespace-nowrap" disabled={verdict.busy || verdict.allowed(q.name)} onClick={() => verdict.allow(q.name)}>
+                  <Check size={15} /> {verdict.allowed(q.name) ? "Allowlisted in the draft" : "Add to allowlist"}
                 </Button>
               )}
             </Cell>
@@ -177,7 +177,7 @@ export function DnsActivity() {
   };
   const list = (l: Schemas["Counted"][] | undefined, key: string, hint: string, label = (c: Schemas["Counted"]) => c.name ?? c.key) =>
     (l ?? []).slice(0, 8).map((c) => ({ key: c.key, label: label(c), title: c.name ? c.key : undefined, value: c.count, text: c.count.toLocaleString(), hint, to: () => show(key, c.key) }));
-  const empty = !on ? "The filter is not running." : a.isPending ? "Loading…" : "Nothing in this time.";
+  const empty = !on ? "The DNS filter is not running." : a.isPending ? "Loading…" : "No queries in this period.";
   const series = [
     { label: "Answered", color: colors.plain, values: allowed },
     { label: "Blocked", color: colors.stopped, values: d?.blocked ?? [] },
@@ -201,36 +201,36 @@ export function DnsActivity() {
         {on && a.error && <Notice tone="bad">{a.error.message}</Notice>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="Questions" value={d ? whole(d.totalQuestions) : "—"}>
+        <Tile label="Queries" value={d ? whole(d.totalQuestions) : "—"}>
           <Spark values={d?.questions ?? []} />
         </Tile>
         <Tile label="Blocked" value={d ? whole(d.totalBlocked) : "—"} about={d && share(d.totalBlocked, d.totalQuestions)}>
           <Spark values={d?.blocked ?? []} color={colors.stopped} />
         </Tile>
-        <Tile label="Answered from memory" value={cached < 0 ? "—" : `${Math.round(cached * 100)}%`}>
+        <Tile label="Cache hit ratio" value={cached < 0 ? "—" : `${Math.round(cached * 100)}%`}>
           <Spark values={(d?.cached ?? []).map((v) => Math.max(0, v))} top={1} />
         </Tile>
-        <Tile label="Time for an answer" value={half < 0 ? "—" : `${half < 10 ? half.toFixed(1) : Math.round(half)} ms`} about="for half of them">
+        <Tile label="Response time" value={half < 0 ? "—" : `${half < 10 ? half.toFixed(1) : Math.round(half)} ms`} about="for half of them">
           <Spark values={(d?.milliseconds ?? []).map((v) => Math.max(0, v))} />
         </Tile>
       </div>
-      <Part title="Questions over time" className="mt-3" more={<Legend series={series} />}>
+      <Part title="Queries over time" className="mt-3" more={<Legend series={series} />}>
         <div className="h-52">
-          <TimeChart label="Questions over time" bars series={series} from={from} step={step} format={whole} empty={empty} />
+          <TimeChart label="Queries over time" bars series={series} from={from} step={step} format={whole} empty={empty} />
         </div>
       </Part>
       <div className="mt-3 grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
-        <Part title="Blocked most">
-          <Ranking rows={list(d?.blockedNames, "name", "Show its questions")} empty={empty} />
+        <Part title="Top blocked domains">
+          <Ranking rows={list(d?.blockedNames, "name", "Show its queries")} empty={empty} />
         </Part>
-        <Part title="Why it was blocked">
-          <Ranking rows={list(d?.categories, "category", "Show its questions", (c) => categoryName(c.key))} empty={empty} />
+        <Part title="Blocks by category">
+          <Ranking rows={list(d?.categories, "category", "Show its queries", (c) => categoryName(c.key))} empty={empty} />
         </Part>
-        <Part title="Devices that ask most">
-          <Ranking rows={list(d?.devices, "device", "Show its questions")} empty={empty} />
+        <Part title="Top clients">
+          <Ranking rows={list(d?.devices, "device", "Show its queries")} empty={empty} />
         </Part>
-        <Part title="Asked for most">
-          <Ranking rows={list(d?.names, "name", "Show its questions")} empty={empty} />
+        <Part title="Top queried domains">
+          <Ranking rows={list(d?.names, "name", "Show its queries")} empty={empty} />
         </Part>
       </div>
       <div id="questions" className="mt-3 scroll-mt-16">

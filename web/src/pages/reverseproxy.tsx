@@ -60,8 +60,8 @@ const Shared = () => (
       nameField,
       descriptionField,
       { key: "pool", label: "Servers (load balancer)", type: "choice", options: pools, show: (i) => !i.cluster },
-      { key: "cluster", label: "Kubernetes Ingress source", type: "choice", none: "None", options: clusters, show: (i) => onFirewall && !i.pool, help: "Instead of a load balancer. Ingresses and HTTPRoutes of the class kuvryn-guard add their host names and paths without a commit, but only names that match the list here, such as *.apps.example.com. Names that something else on the firewall answers to are refused" },
-      { key: "clusterCertificates", label: "Use TLS secrets of the cluster", type: "check", show: (i) => !!i.cluster && i.mode !== "http", help: "Shows the TLS secret that an Ingress or Gateway names, such as one of cert-manager. The operator needs the right to read secrets for it. Other names get the certificate below" },
+      { key: "cluster", label: "Kubernetes Ingress source", type: "choice", none: "None", options: clusters, show: (i) => onFirewall && !i.pool, help: { text: "Instead of a load balancer. Ingresses and HTTPRoutes of the class kuvryn-guard add their host names and paths without a commit, but only names that match the list here, such as *.apps.example.com. Names that something else on the firewall answers to are refused", doc: "kubernetes#ingresses-as-websites" } },
+      { key: "clusterCertificates", label: "Use TLS secrets of the cluster", type: "check", show: (i) => !!i.cluster && i.mode !== "http", help: { text: "Shows the TLS secret that an Ingress or Gateway names, such as one of cert-manager. The operator needs the right to read secrets for it. Other names get the certificate below", doc: "kubernetes#ingresses-as-websites" } },
       {
         key: "mode",
         label: "Visitors use",

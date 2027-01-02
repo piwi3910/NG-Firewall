@@ -84,7 +84,7 @@ function Values({ f, field, group, change }: { f: Filters; field: FilterField; g
           type="search"
           autoComplete="off"
           spellCheck={false}
-          className="field py-1.5!"
+          className="field"
           placeholder={field.hint ?? "Find or type, also with * at the end"}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -224,7 +224,7 @@ export function FilterBar({ f, first, placeholder, children }: { f: Filters; /**
   const last = gs?.at(-1) ?? [];
   const without = (g: number, w: number) => f.onChange(grouped(filled.map((x, i) => (i === g ? x.filter((_, n) => n !== w) : x))));
   const more = f.fields.slice(first);
-  const button = (on: boolean) => `az-btn az-btn--secondary gap-1! px-2.5! py-1! text-xs! ${on ? "border-link! text-link!" : ""}`;
+  const button = (on: boolean) => `az-btn az-btn--secondary gap-1! px-2.5! compact text-xs! ${on ? "border-link! text-link!" : ""}`;
   return (
     <div className="mb-2.5 space-y-2">
       <div className="flex flex-wrap items-center gap-2">

@@ -186,14 +186,14 @@ export function KubernetesClusters() {
         ]}
         fields={[
           nameField,
-          { key: "zone", label: "Node zone", type: "choice", options: names("zones"), help: "The firewall only uses addresses of this zone, whatever the cluster says. So a cluster cannot open a way to other zones or to the firewall itself. Example: servers" },
+          { key: "zone", label: "Node zone", type: "choice", options: names("zones"), help: { text: "The firewall only uses addresses of this zone, whatever the cluster says. So a cluster cannot open a way to other zones or to the firewall itself. Example: servers", doc: "kubernetes#install" } },
           {
             key: "user",
             label: "Operator user",
             type: "choice",
             none: "Any user with the role updater",
             options: making((c) => c.users.filter((u) => u.role === "updater").map((u) => ({ value: u.name })), { kind: "users", with: { role: "updater" } }),
-            help: "The operator signs in with a token of this user, who needs the role updater. Nobody else can then change what the firewall knows about the cluster. Empty means every user with the role updater, and hides the button Connect",
+            help: { text: "The operator signs in with a token of this user, who needs the role updater. Nobody else can then change what the firewall knows about the cluster. Empty means every user with the role updater, and hides the button Connect", doc: "kubernetes#install" },
           },
           descriptionField,
           { key: "disabled", label: "Turned off", type: "check" },

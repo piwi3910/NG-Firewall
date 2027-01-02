@@ -127,6 +127,10 @@ export function ServerPools() {
           none: "Static list",
           options: making((c) => [{ value: own, label: "Container or VM on this firewall" }, ...clusters(c).map((k) => ({ ...k, label: `Kubernetes cluster ${k.value}` }))], "kubernetesClusters"),
           show: () => onFirewall,
+          help: {
+            text: "Where the backend servers come from.\n- Static list: the addresses that you enter here. This is the default\n- Container or VM on this firewall: its current address, also after a change\n- A Kubernetes cluster: the ready endpoints of a service, updated by the operator without a commit",
+            doc: "kubernetes#services-behind-a-load-balancer",
+          },
           then: () => ({ container: undefined, service: undefined, port: undefined, reach: undefined }),
         },
         {
@@ -144,7 +148,7 @@ export function ServerPools() {
           options: (_, i) => servicesOf(i).map((s) => ({ value: `${s.namespace}/${s.name}` })),
           show: (i) => !!i.source && i.source !== own,
           path: ["kubernetes", "service"],
-          help: "Namespace and name of the Kubernetes service, such as shop/web. Without a namespace it is default. Pods that are ready become servers, up to 64, and follow without a commit",
+          help: { text: "Namespace and name of the Kubernetes service, such as shop/web. Without a namespace it is default. Pods that are ready become servers, up to 64, and follow without a commit", doc: "kubernetes#services-behind-a-load-balancer" },
         },
         {
           key: "port",
@@ -153,7 +157,7 @@ export function ServerPools() {
           options: (_, i) => (servicesOf(i).find((s) => `${s.namespace}/${s.name}` === i.service)?.ports ?? []).map((p) => ({ value: String(p.port), label: p.name })),
           show: (i) => !!i.source,
           path: ["kubernetes", "port"],
-          help: "Number or name of the port of the service, such as 80 or http. Empty works when the service has only one. A container or VM needs the number on which it listens",
+          help: { text: "Number or name of the port of the service, such as 80 or http. Empty works when the service has only one. A container or VM needs the number on which it listens", doc: "kubernetes#services-behind-a-load-balancer" },
         },
         {
           key: "reach",
@@ -167,7 +171,7 @@ export function ServerPools() {
           ],
           show: (i) => !!i.source && i.source !== own,
           path: ["kubernetes", "reach"],
-          help: "NodePort goes to the nodes where ready pods run. LoadBalancer goes to the address that the cluster gave the service. Pod endpoints need a route to the pod network, such as over BGP. Automatic takes the first of these that the service has",
+          help: { text: "NodePort goes to the nodes where ready pods run. LoadBalancer goes to the address that the cluster gave the service. Pod endpoints need a route to the pod network, such as over BGP. Automatic takes the first of these that the service has", doc: "kubernetes#services-behind-a-load-balancer" },
         },
         {
           key: "servers",
