@@ -37,7 +37,7 @@ virtual machines. A mistake in one, or an attacker inside, must not stop the fir
 
 | An app that | Meets this |
 | --- | --- |
-| takes all memory or starts endless processes | All apps together never get the part that is reserved for the firewall: an eighth of the memory, 1 to 4 GB, and a quarter of the processes. A container without `memory-mb` may use half of the memory, and each pod 4096 processes. The kernel ends apps first, then modules such as intrusion prevention, never the firewall |
+| takes all memory or starts endless processes | All apps together never get the part that is reserved for the firewall: an eighth of the memory, 1 to 2 GB, and a quarter of the processes. A container without `memory-mb` may use half of the memory, and each pod 4096 processes. The kernel ends apps first, then modules such as intrusion prevention, never the firewall |
 | keeps all processors busy | All containers together get as much processor time as the services of the firewall when both want it. Modules come before your containers |
 | fills the disk | A tenth of the disk, 1 to 20 GB, stays free for logs and settings. An app then gets "Disk quota exceeded". Outside its volumes, a container may write 5 GB |
 | opens endless connections | 10000 open connections and 500 new ones each second for each app, after the first 5000. What is over that is dropped and logged |
