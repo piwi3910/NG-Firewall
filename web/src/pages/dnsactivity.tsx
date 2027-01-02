@@ -103,9 +103,9 @@ function Questions({ on }: { on: boolean }) {
   return (
     <Panel title="Questions">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-        <input aria-label="Part of a name" type="search" className="field max-w-60 py-1.5!" placeholder="Part of a name" value={get("name")} onChange={(e) => set("name", e.target.value.trim())} />
-        <input aria-label="Address of a device" type="search" className="field max-w-52 py-1.5! font-mono" placeholder="Address of a device" value={get("device")} onChange={(e) => set("device", e.target.value.trim())} />
-        <Select label="Category" className="w-auto! max-w-52 py-1.5!" value={get("category")} onChange={(v) => set("category", v)} options={[{ value: "", label: "Any category" }, ...Object.entries(categories).map(([k, c]) => ({ value: k, label: c.label }))]} />
+        <input aria-label="Part of a name" type="search" className="field max-w-60" placeholder="Part of a name" value={get("name")} onChange={(e) => set("name", e.target.value.trim())} />
+        <input aria-label="Address of a device" type="search" className="field max-w-52 font-mono" placeholder="Address of a device" value={get("device")} onChange={(e) => set("device", e.target.value.trim())} />
+        <Select label="Category" className="w-auto! max-w-52" value={get("category")} onChange={(v) => set("category", v)} options={[{ value: "", label: "Any category" }, ...Object.entries(categories).map(([k, c]) => ({ value: k, label: c.label }))]} />
         <Choice label="Result" value={get("result")} options={[{ value: "", label: "All" }, ...results.map((r) => ({ value: r.value as string, label: r.label }))]} onChange={(v) => set("result", v)} />
         <span className="ml-auto flex gap-1">
           {filtered && (
@@ -140,7 +140,7 @@ function Questions({ on }: { on: boolean }) {
             </Cell>
             <Cell className="w-0 py-1">
               {operate && q.result === "blocked" && (
-                <Button look="quiet" className="py-1.5! whitespace-nowrap" disabled={verdict.busy || verdict.allowed(q.name)} onClick={() => verdict.allow(q.name)}>
+                <Button look="quiet" className="whitespace-nowrap" disabled={verdict.busy || verdict.allowed(q.name)} onClick={() => verdict.allow(q.name)}>
                   <Check size={15} /> {verdict.allowed(q.name) ? "Allowed in the draft" : "Never block"}
                 </Button>
               )}

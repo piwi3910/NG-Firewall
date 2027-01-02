@@ -5,7 +5,7 @@ load balancer. It shows a [certificate](certificates.md), chooses a server by ho
 work, and can [look for attacks](web-firewall.md). It runs only while a policy sends traffic to a load balancer.
 
 In the web interface, a policy has a part for each: **Load balancer** shares any connections among servers, **Reverse proxy**
-does it for websites, and **Web firewall (WAF)** looks for attacks in their requests. What several policies can share is
+does it for websites, and **Web application firewall (WAF)** looks for attacks in their requests. What several policies can share is
 defined under **Policies and objects**: **Load balancer** has the groups of servers, **WAF profiles** how strict to look. **Reverse proxy**
 has the settings of websites. It also lists all policies with a website, so a change in one place is a change in both.
 
@@ -116,6 +116,12 @@ balancer of the reverse proxy.
 | --- | --- |
 | Host name, path (prefix, exact or regular expression), method, header, query parameter, source address, share of the requests | `proxy` to a load balancer, with another path or `host-header`. `redirect` to an address. `respond` with a status and a text, such as for maintenance |
 
+The text of `respond` is `text/plain`. For a page, set the `content-type`:
+
+```
+fw# set reverse-proxy site route closed path /shop action respond status 503 content-type text/html text "<h1>Back at 9:00</h1>"
+```
+
 With a prefix, the rewrite also corrects the redirects and cookies of the servers, and they learn the prefix from the
 header `X-Forwarded-Prefix`.
 
@@ -145,6 +151,7 @@ certificate by the host name that the browser asks for (SNI).
 
 - Without `certificate`, a host name gets the certificate that fits it. `more-certificates` adds others, such as one with an RSA key for old devices.
 - `client-certificates required` lets in only devices with a certificate (mutual TLS). [An own authority](certificates.md#an-authority-of-your-own) makes them, or enter those of your company in `client-authority-certificates`.
+- `tls hsts-days` lets browsers use only HTTPS for the host name, and `hsts-subdomains` for all names below it. `hsts-preload` allows entry in the list that browsers ship with. It needs 365 days and `hsts-subdomains`, and removal from that list takes months.
 - `http3` also offers HTTP/3 over UDP, on the same port.
 - `mode tls-passthrough` chooses by SNI and leaves the encryption to the servers. It can share port 443 with websites that are decrypted here. Without decryption there are no routes, headers or web firewall:
 

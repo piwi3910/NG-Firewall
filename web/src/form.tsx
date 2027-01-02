@@ -614,7 +614,7 @@ export function Editor({ title, action = "Save to draft", fields, initial, store
         }}
       >
         <InEntry value={Boolean(keyField)}>
-          <div className={wide ? "space-y-4 [&_.field]:py-2" : "space-y-4"}>
+          <div className="space-y-4">
             {error && <Notice tone="bad">{error}</Notice>}
             {tabs.length > 1 && <Choice label="Settings" value={now} options={tabs.map((t) => ({ value: t, label: wrong(t) ? `${t} (!)` : t }))} onChange={setTab} />}
             <Lines grid={grid} fields={first < 0 ? usual : usual.slice(0, first)}>{input}</Lines>

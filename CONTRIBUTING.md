@@ -191,6 +191,10 @@ files only with `openFile`.
 The assistant gets the text of the page that is open. Put `data-private` on an
 element that shows a key, code or password, and it is left out.
 
+**System › API** documents every operation from `api/openapi.yaml`, and lets people try it. So an operation needs a `summary`,
+one of the `tags` at the top of the file, and a `description` for each parameter: a test checks that. Describe what a
+name alone does not say, such as units. Who may use it comes from `access.go` by itself, see `internal/server/apidoc.go`.
+
 If the assistant should be able to look at it, add it to `UseAssistant` in
 `internal/server/assistant.go`. The assistant may only propose changes to the
 parts listed in `changeable` in `internal/assistant/propose.go`. Leave out what
@@ -215,6 +219,9 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `ui.tsx`: `PageHead`, `Panel`, `Table` with `Cell`, `Dialog`, `Choice`, `Notice`, `Tag`,
   `Button`, `IconButton`, `Check`. A page has one `look="main"` button. `danger`
   is for what cannot be undone.
+- Heights: buttons, switches between views, inputs and menus take theirs from `--control` in `index.css`, so they always
+  fit next to each other. Never set a height or a vertical padding on one. Rows of small controls get `compact` on each
+  control or around them. `make docs` fails when controls next to each other on a picture have different heights.
 - `lines.tsx`: lays out a grid of `Field`s, with checkboxes on lines of their own.
   A form on a page gets `@container` and `Lines` without `grid`: the columns then fill the
   card. Never stack inputs in one narrow column or limit the width of a form.
@@ -273,6 +280,7 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   Add a new list with `CollectionPage` to `dialogs`. A page with editors of its own reads `at`
   from `Making`, as `vpn.tsx` does. Settings without a dialog open their page, if the menu
   says `of` which part of the configuration it is.
+- `zones.tsx`: `ZoneName` and `ZonePair` show a zone with its icon and always the same colour.
 - `index.css`: the only colours. Text: `text-ink`, `text-ink-2`, `text-soft`,
   `text-link`. Surfaces: `bg-panel`, `bg-raised`, `bg-hover`, `border-line`.
   Status: `text-good`, `text-warn`, `text-bad`, always together with a word.

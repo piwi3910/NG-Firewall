@@ -66,7 +66,7 @@ server checks such requests itself, open their paths:
 
 === "Web interface"
 
-    **Policies and objects › Reverse proxy**: edit the website, and enter the path under **Pre-authentication** as **Open without signing in**.
+    **Policies and objects › Reverse proxy**: edit the website, and enter the path under **Pre-authentication** as **Paths without authentication**.
 
     ![A path that is open](images/gui/visitor-sign-in/reverse-proxy=wiki--open-path.png)
 
