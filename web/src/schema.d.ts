@@ -1143,6 +1143,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dhcp-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** DHCP options that every firewall knows by name */
+        get: operations["getDhcpOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/boot-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files that the TFTP server of the firewall has */
+        get: operations["getBootFiles"];
+        /**
+         * Upload a file for the TFTP server
+         * @description Works at once, without a commit. A file with the same name is replaced. Everybody in a network that the TFTP server serves can read it
+         */
+        put: operations["uploadBootFile"];
+        post?: never;
+        /** Delete a file of the TFTP server */
+        delete: operations["deleteBootFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/published": {
         parameters: {
             query?: never;
@@ -1153,6 +1192,43 @@ export interface paths {
         /** Health and traffic of the published services in force */
         get: operations["getPublishedStatus"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/load-balancers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health and traffic of the load balancer, with its frontends, backends and servers */
+        get: operations["getLoadBalancers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/load-balancers/{name}/servers/{entry}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Take a server of a load balancer out, or put it back, at once
+         * @description This commits only this change, as a version of its own. Other changes in the draft stay there
+         */
+        put: operations["turnServer"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2185,6 +2261,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/radius/servers/{name}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a remote RADIUS server whether it accepts a user
+         * @description Uses the draft, so it works before a commit
+         */
+        post: operations["testRadiusServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vpn/ca": {
         parameters: {
             query?: never;
@@ -2237,6 +2333,28 @@ export interface paths {
          *     answer has no speeds yet. Traffic between two inside networks counts for both devices.
          */
         get: operations["getTraffic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/flows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What passes the firewall now, by device, app and destination
+         * @description Measuring starts with the first request and stops half a minute after the last, so the first
+         *     answer is empty. Connections with the same device, app, destination and policy are one entry,
+         *     and those that carry nothing at the moment are not there. What the firewall itself does is left out.
+         */
+        get: operations["getFlows"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3334,8 +3452,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Data that containers keep on this firewall
-         * @description The data of a container stays when the container is deleted.
+         * Data that containers and virtual machines keep on this firewall
+         * @description Volumes of containers and disks of virtual machines. An entry with inUse false is orphaned: nothing in the
+         *     running configuration, in the draft or in the version that an unconfirmed commit returns to has it.
          */
         get: operations["getContainerData"];
         put?: never;
@@ -3357,8 +3476,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete the data of a container that is gone
-         * @description This cannot be undone. The container must be missing in the running configuration and in the draft.
+         * Delete orphaned data of a container or virtual machine
+         * @description This cannot be undone. Refused for what is in use, and while a commit that waits for confirmation can bring it back.
          */
         delete: operations["deleteContainerData"];
         options?: never;
@@ -3481,8 +3600,8 @@ export interface paths {
         /**
          * Take an app out of the draft
          * @description Removes its containers or virtual machine, and the policies, services, addresses and objects that are
-         *     only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
-         *     Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
+         *     only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
+         *     deleteData is true. Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
          */
         delete: operations["removeInstalledApp"];
         options?: never;
@@ -4738,6 +4857,71 @@ export interface components {
          * @enum {string}
          */
         DeviceSystem: "android" | "ios" | "macos" | "windows" | "linux" | "chromeos";
+        FlowList: {
+            /** @description Entries that fit the search, also beyond the 500 in the list */
+            total: number;
+            /** @description Devices with traffic now, whatever the search asks for */
+            devices: number;
+            /** @description Connections that carry something now, whatever the search asks for */
+            connections: number;
+            /** @description What the entries have most in common. Only when asked for with values */
+            top?: components["schemas"]["EventTop"][];
+            /**
+             * Format: int64
+             * @description From the internet to all devices. Traffic between inside networks does not count
+             */
+            receiveBitsPerSecond: number;
+            /**
+             * Format: int64
+             * @description From all devices to the internet
+             */
+            sendBitsPerSecond: number;
+            flows: components["schemas"]["Flow"][];
+        };
+        Flow: {
+            /** @description Address of the device */
+            device: string;
+            deviceName?: string;
+            user?: string;
+            /** @enum {string} */
+            direction: "out" | "in" | "between" | "firewall";
+            app?: string;
+            protocol: string;
+            port?: number;
+            /** @description Address on the other side, the busiest when there are several */
+            peer: string;
+            /** @description Name of the website or server, if it is known and reports may keep sites */
+            host?: string;
+            /** @description Country of the other side, as two letters */
+            country?: string;
+            /** @description Policy that allowed it, if it is known */
+            policy?: string;
+            /** @description Zone of the device */
+            from?: string;
+            /** @description Zone on the other side, if it is known, or firewall for the firewall itself */
+            to?: string;
+            connections: number;
+            /**
+             * Format: int64
+             * @description Towards the device
+             */
+            receiveBitsPerSecond: number;
+            /**
+             * Format: int64
+             * @description From the device
+             */
+            sendBitsPerSecond: number;
+            /**
+             * Format: int64
+             * @description Since these connections began
+             */
+            receivedBytes: number;
+            /**
+             * Format: int64
+             * @description Since these connections began
+             */
+            sentBytes: number;
+        };
         DeviceFlow: {
             /** @description Address on the other side */
             peer: string;
@@ -5034,10 +5218,20 @@ export interface components {
             serverZones?: {
                 [key: string]: string;
             };
+            /**
+             * @description Deleted containers and virtual machines whose data goes for good, once the commit is confirmed. They have
+             *     the names of the running configuration. The data of others stays as orphaned data
+             */
+            deleteData?: string[];
         };
         DraftUpdate: {
             revision: number;
             config: components["schemas"]["Config"];
+            /**
+             * @description Containers and virtual machines that this draft deletes and whose data goes for good, as soon as the commit
+             *     can no longer be rolled back by itself. Replaces the earlier list. Without it, that list stays as it is
+             */
+            deleteData?: string[];
         };
         RenameRequest: {
             revision: number;
@@ -5060,6 +5254,10 @@ export interface components {
             shared?: string;
         };
         Removal: {
+            /** @description Data that it keeps on this firewall. Empty for one that was never committed */
+            data: components["schemas"]["ContainerData"][];
+            /** @description Backups at the destinations that have it. They stay */
+            backups: number;
             /** @description What goes or changes with it */
             changes: components["schemas"]["Change"][];
             /** @description Settings that still name its address afterwards */
@@ -5486,9 +5684,12 @@ export interface components {
             partOf?: string[];
         };
         RadiusStatus: {
+            /** @description The built-in server should run */
             enabled: boolean;
             /** @description The service answers */
             running: boolean;
+            /** @description Remote servers that features use unless they choose their own, in order. Missing when that is the built-in one */
+            remote?: string[];
             /** @description Name in the certificate. Devices ask for it */
             server?: string;
             /** @description Devices that joined and whose access point or switch did not say that they left */
@@ -6155,6 +6356,19 @@ export interface components {
             interfaces: components["schemas"]["InterfaceMeasurements"][];
             machine: components["schemas"]["MachineMeasurements"];
             log: components["schemas"]["LogMeasurements"];
+            published: components["schemas"]["PublishedMeasurements"][];
+        };
+        /** @description A policy that uses a load balancer */
+        PublishedMeasurements: {
+            name: string;
+            /** @description Requests or connections per second */
+            requests: components["schemas"]["Values"];
+            /** @description Failed connections, and answers with 5xx, per second */
+            errors: components["schemas"]["Values"];
+            /** @description Milliseconds until a server answers */
+            response: components["schemas"]["Values"];
+            /** @description Percent of the servers that work */
+            up: components["schemas"]["Values"];
         };
         /** @description One for each step. It is -1 where nothing was measured */
         Values: number[];
@@ -6865,11 +7079,23 @@ export interface components {
             restarts?: number;
         };
         ContainerData: {
-            /** @description Name of the container */
+            /** @description Name of the container or virtual machine */
             name: string;
-            /** Format: int64 */
+            /** @description One orphaned directory of something that still exists, such as `disk:data` of a disk that was taken out of a virtual machine, or `companion:db` */
+            part?: string;
+            /**
+             * Format: int64
+             * @description Size of its files. A disk counts with its whole provisioned size
+             */
             bytes: number;
-            /** @description The container is in the running configuration or in the draft */
+            /**
+             * Format: int64
+             * @description Space that it takes on the drive of the firewall
+             */
+            usedBytes: number;
+            /** @description It has disks of a virtual machine */
+            machine: boolean;
+            /** @description The running configuration, the draft or the version that an unconfirmed commit returns to has it */
             inUse: boolean;
         };
         ContainerApp: {
@@ -7470,6 +7696,9 @@ export interface components {
         };
         PublishedStatus: {
             name: string;
+            /** @description Load balancer that it uses */
+            pool?: string;
+            mode?: string;
             /** @description At least one server can answer */
             up: boolean;
             /**
@@ -7486,19 +7715,199 @@ export interface components {
             bytesIn: number;
             /** Format: int64 */
             bytesOut: number;
+            /**
+             * Format: int64
+             * @description New connections or requests in the last second
+             */
+            perSecond?: number;
+            /**
+             * Format: int64
+             * @description Visitors that wait for a free server
+             */
+            queued?: number;
+            /**
+             * Format: int64
+             * @description Connections to servers that failed and answers that broke off
+             */
+            errors?: number;
+            /**
+             * Format: int64
+             * @description How often a connection was tried again, or went to another server
+             */
+            retries?: number;
+            answers?: components["schemas"]["HttpAnswers"];
+            times?: components["schemas"]["ProxyTimes"];
+            /**
+             * Format: int64
+             * @description Time since it went up or down
+             */
+            changedSeconds?: number;
+            /**
+             * Format: int64
+             * @description How long no server worked
+             */
+            downSeconds?: number;
             servers: components["schemas"]["PublishedServerStatus"][];
+        };
+        /** @description Answers by the first digit of their status */
+        HttpAnswers: {
+            /**
+             * Format: int64
+             * @description 1xx and 2xx
+             */
+            ok: number;
+            /**
+             * Format: int64
+             * @description 3xx
+             */
+            redirect: number;
+            /**
+             * Format: int64
+             * @description 4xx
+             */
+            clientError: number;
+            /**
+             * Format: int64
+             * @description 5xx
+             */
+            serverError: number;
+        };
+        /** @description Averages over the last 1024 requests or connections, in milliseconds */
+        ProxyTimes: {
+            /** Format: int64 */
+            queue: number;
+            /** Format: int64 */
+            connect: number;
+            /**
+             * Format: int64
+             * @description Until the server begins to answer. 0 for tcp
+             */
+            response: number;
+            /** Format: int64 */
+            total: number;
         };
         PublishedServerStatus: {
             name: string;
+            /** @description Name in the load balancer. An address object adds several servers for one entry */
+            entry?: string;
             address: string;
             /** @enum {string} */
-            state: "up" | "down" | "unchecked" | "disabled";
+            state: "up" | "down" | "unchecked" | "draining" | "disabled";
             /** @description Result of the last health check */
             check?: string;
+            /**
+             * Format: int64
+             * @description Duration of the last health check
+             */
+            checkMilliseconds?: number;
+            /** @description Only works when the others are down */
+            backup?: boolean;
+            /** Format: int64 */
+            weight?: number;
             /** Format: int64 */
             connections: number;
             /** Format: int64 */
+            maxConnections?: number;
+            /** Format: int64 */
+            queued?: number;
+            /** Format: int64 */
+            perSecond?: number;
+            /** Format: int64 */
             totalConnections: number;
+            /** Format: int64 */
+            bytesIn?: number;
+            /** Format: int64 */
+            bytesOut?: number;
+            /** Format: int64 */
+            errors?: number;
+            answers?: components["schemas"]["HttpAnswers"];
+            times?: components["schemas"]["ProxyTimes"];
+            /**
+             * Format: int64
+             * @description How often it went down
+             */
+            failures?: number;
+            /**
+             * Format: int64
+             * @description Time since it went up or down
+             */
+            changedSeconds?: number;
+            /** Format: int64 */
+            downSeconds?: number;
+        };
+        LoadBalancerStatus: {
+            /** @description It only runs while a policy uses it */
+            running: boolean;
+            /**
+             * Format: int64
+             * @description Since the last change of a published service or certificate
+             */
+            uptimeSeconds?: number;
+            /**
+             * Format: int64
+             * @description Of visitors and to servers
+             */
+            connections?: number;
+            /** Format: int64 */
+            maxConnections?: number;
+            frontends: components["schemas"]["FrontendStatus"][];
+            backends: components["schemas"]["PublishedStatus"][];
+        };
+        /** @description A port of the firewall where visitors from one zone come in */
+        FrontendStatus: {
+            zone: string;
+            /** @description Empty means any address of the firewall */
+            address?: string;
+            port: number;
+            mode: string;
+            /** @description Policies that offer something here */
+            services: string[];
+            up: boolean;
+            /**
+             * Format: int64
+             * @description Open now
+             */
+            connections: number;
+            /**
+             * Format: int64
+             * @description The most that were open at the same time
+             */
+            mostConnections?: number;
+            /** Format: int64 */
+            maxConnections?: number;
+            /**
+             * Format: int64
+             * @description New connections in the last second
+             */
+            perSecond: number;
+            /** Format: int64 */
+            requestsPerSecond?: number;
+            /** Format: int64 */
+            totalConnections: number;
+            /** Format: int64 */
+            totalRequests?: number;
+            /** Format: int64 */
+            bytesIn: number;
+            /** Format: int64 */
+            bytesOut: number;
+            /**
+             * Format: int64
+             * @description Requests and connections that were refused
+             */
+            denied: number;
+            /**
+             * Format: int64
+             * @description Requests that made no sense or broke off
+             */
+            errors: number;
+            answers?: components["schemas"]["HttpAnswers"];
+        };
+        ServerTurn: {
+            /**
+             * @description on gives it traffic, drain only lets visitors finish that it has, off ends everything
+             * @enum {string}
+             */
+            state: "on" | "drain" | "off";
         };
         VpnStatus: {
             interface: string;
@@ -7893,7 +8302,7 @@ export interface components {
             timeKeys?: components["schemas"]["TimeKey"][];
             /** @description Pass DHCP requests of an interface on to a server elsewhere */
             dhcpRelay?: components["schemas"]["DhcpRelay"][];
-            /** @description Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full */
+            /** @description Bufferbloat control (SQM) per WAN interface. Shapes it with CAKE slightly below the speed of the line, so that latency stays low while the line is full. Limits for some of the traffic are bandwidths, which policies use */
             shaping?: components["schemas"]["Shaping"][];
             /** @description How much of the lines traffic gets, and what goes first when a line is full. Policies choose one of these */
             bandwidths?: components["schemas"]["Bandwidth"][];
@@ -7970,6 +8379,8 @@ export interface components {
             radius?: components["schemas"]["Radius"];
             /** @description Access points and switches that ask the RADIUS server who may join */
             radiusClients?: components["schemas"]["RadiusClient"][];
+            /** @description RADIUS servers elsewhere that can check who signs in or joins a Wi-Fi network, instead of the built-in one */
+            radiusServers?: components["schemas"]["RadiusServer"][];
             /** @description Names and passwords for Wi-Fi and network sockets, checked by the RADIUS server */
             networkAccounts?: components["schemas"]["NetworkAccount"][];
             central?: components["schemas"]["Central"];
@@ -8622,12 +9033,76 @@ export interface components {
          *     their own name and password instead of one that everybody knows, and get their own VLAN
          */
         Radius: {
-            /** @description Run the RADIUS server */
+            /** @description Run the built-in RADIUS server. Empty means only while a Wi-Fi network of this firewall needs it */
             enabled?: boolean;
+            /**
+             * @description The RADIUS server that the features of this firewall use, unless they choose their own. Built-in is the one of this firewall with its network accounts. Remote means the ones listed in servers
+             * @default built-in
+             * @enum {string}
+             */
+            use: "built-in" | "remote";
+            /** @description The remote servers to use, in this order. The next one is asked when one does not answer */
+            servers?: string[];
             /** @description Zones with the access points and switches. No policy is needed */
             from?: string[];
             /** @description Certificate that devices see before they send a password. Empty means one that the firewall makes */
             certificate?: string;
+        };
+        RadiusServer: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Do not ask this server, without deleting it */
+            disabled?: boolean;
+            /**
+             * @description Host name or IP address of the server. Not an address object, because this server decides who signs in. Wi-Fi networks need an IP address
+             * @default
+             */
+            address: string;
+            /**
+             * @description Empty means udp. Udp is plain RADIUS, which hides only the password and with an old method. Tls is RadSec, which encrypts everything. Wi-Fi networks need udp
+             * @enum {string}
+             */
+            transport?: "udp" | "tls";
+            /** @description Port for authentication. Empty means 1812 for udp and 2083 for tls */
+            port?: number;
+            /**
+             * Format: password
+             * @description Secret shared with the server, of 1 to 128 characters without spaces. With tls, empty means radsec, which is the usual one
+             */
+            secret?: string;
+            /** @description TLS - certificate in PEM format of the authority that signed the one of the server. Empty means the public authorities */
+            certificate?: string;
+            /** @description TLS - certificate that this firewall shows to the server. Most RadSec servers ask for one */
+            clientCertificate?: string;
+            /** @description How long to wait for an answer at sign-in before the next server is asked. Empty means 5 */
+            timeoutSeconds?: number;
+            /** @description Report to this server who joins and leaves the Wi-Fi networks that use it */
+            accounting?: boolean;
+            /** @description Port for accounting. Empty means 1813 */
+            accountingPort?: number;
+        };
+        RadiusTestRequest: {
+            /** @description User to sign in as. Empty means a made-up one that the server must refuse */
+            username?: string;
+            /**
+             * Format: password
+             * @description Password of that user. It is not saved
+             */
+            password?: string;
+        };
+        RadiusTest: {
+            /** @description The server gave a valid answer. So its address and the secret are right */
+            answered: boolean;
+            /** @description The server accepted the user */
+            accepted: boolean;
+            /** @description What happened, in words */
+            message: string;
+            /** @description Time until the answer */
+            milliseconds?: number;
+            /** @description Groups of the user that the server told in Filter-Id and Class */
+            groups?: string[];
         };
         RadiusClient: {
             uuid?: components["schemas"]["Uuid"];
@@ -8838,7 +9313,7 @@ export interface components {
             ssoUrl?: string;
             /** @description SAML - certificate of the service on one line. Not needed with a metadata address. LDAP - certificate of the authority that signed the one of the server */
             certificate?: string;
-            /** @description LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812 */
+            /** @description LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812. Empty means the servers in radius-server */
             server?: string;
             /** @description LDAP - where to look for users and groups, such as dc=example,dc=com */
             baseDn?: string;
@@ -8856,6 +9331,8 @@ export interface components {
              * @description RADIUS - secret shared with the server
              */
             secret?: string;
+            /** @description RADIUS - servers from the list of RADIUS servers to ask, in this order, when server is empty. Empty means the remote ones that the firewall uses by default */
+            radiusServers?: string[];
             /** @description Claim or attribute that lists the groups of a user. Empty means groups */
             groupsClaim?: string;
             /** @description OpenID Connect - accept addresses the service does not mark as verified. Only for a service whose users cannot choose their address */
@@ -9728,16 +10205,97 @@ export interface components {
              */
             serverTls?: "none" | "verify" | "no-verify";
             /**
-             * @description How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+             * @description How to choose a server. source keeps a visitor on one server by address. random takes the less
+             *     busy of two random servers. first fills one server up to its max-connections before the next.
+             *     path, parameter and header send requests with the same one to the same server, such as for a
+             *     cache, for https and http. Empty means round-robin
              * @enum {string}
              */
-            balance?: "round-robin" | "least-connections" | "source";
-            /** @description Keep a visitor on one server with a cookie, for https and http */
+            balance?: "round-robin" | "least-connections" | "source" | "random" | "first" | "path" | "parameter" | "header";
+            /** @description Name of the parameter in the address, or of the header, for balance parameter and header */
+            balanceBy?: string;
+            /** @description Keep a visitor on one server with a cookie, for https and http. The same as persistence cookie */
             sticky?: boolean;
-            /** @description Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections */
+            /**
+             * @description Keep a visitor on the server that answered first. cookie adds one of the firewall. source
+             *     remembers the address, also for tcp. header and application-cookie remember the value of
+             *     persistence-name. Empty means that each request or connection can go to another server
+             * @enum {string}
+             */
+            persistence?: "cookie" | "source" | "header" | "application-cookie";
+            /** @description Name of the header or cookie to remember. For persistence cookie, the name of the cookie that the firewall adds */
+            persistenceName?: string;
+            /** @description How long a visitor who does nothing is remembered. Empty means 30, and for persistence cookie until the browser closes */
+            persistenceMinutes?: number;
+            /**
+             * @description How to check the servers. tcp only connects, http asks for health-path, tls also begins the
+             *     encryption, and the others greet such a server. none always sends traffic. Empty means http with
+             *     a health-path and tcp without
+             * @enum {string}
+             */
+            healthType?: "tcp" | "http" | "tls" | "smtp" | "mysql" | "postgresql" | "redis" | "ldap" | "none";
+            /** @description Path that must answer with 2xx or 3xx, such as /health. Empty only checks if the server accepts connections */
             healthPath?: string;
             /** @description Time between health checks. Empty means 5 */
             healthSeconds?: number;
+            /**
+             * @description Method of the http check. Empty means GET
+             * @enum {string}
+             */
+            healthMethod?: "GET" | "HEAD" | "OPTIONS";
+            /** @description Host name that the http check asks for. Empty means the first name of the website */
+            healthHost?: string;
+            /** @description Answers that are good for the http check, such as 200 or 200-299,401. Empty means 200-399 */
+            healthStatus?: string;
+            /** @description Text that the answer to the http check must contain */
+            healthText?: string;
+            /** @description Port for the checks. Empty means the one of the server */
+            healthPort?: number;
+            /** @description Seconds to wait for the answer to a check. Empty means 5 */
+            healthTimeout?: number;
+            /** @description Failed checks in a row until a server is down. Empty means 3 */
+            healthFall?: number;
+            /** @description Good checks in a row until a server is up again. Empty means 2 */
+            healthRise?: number;
+            /** @description User without a password that the mysql or postgresql check signs in with. Empty for mysql only reads its greeting */
+            healthUser?: string;
+            /** @description Also take a server out after 10 errors in a row with the traffic of visitors, without waiting for a check */
+            passiveChecks?: boolean;
+            /** @description Port where a program on the server answers how busy it is, such as 50%, drain or maint. This is the agent check of HAProxy */
+            agentPort?: number;
+            /** @description End the connections of a server that goes down, so that clients connect again to another one */
+            closeWhenDown?: boolean;
+            /** @description Share the work among all backup servers when the others are down. Otherwise only the first one works */
+            allBackups?: boolean;
+            /** @description Seconds in which a server that is back gets its full share little by little */
+            slowStart?: number;
+            /** @description Seconds to wait until a server accepts a connection. Empty means 5 */
+            connectTimeout?: number;
+            /** @description Seconds to wait for the answer to a request, for https and http. Empty means 60 */
+            responseTimeout?: number;
+            /** @description Seconds until a quiet connection ends, for WebSockets, tls and tcp. Empty means 3600 */
+            idleTimeout?: number;
+            /** @description Seconds that a visitor waits for a free server when all have their max-connections. Empty means 10 */
+            queueTimeout?: number;
+            /** @description How often to try again when a server does not accept a connection. The last time is with another server. Empty means 3 */
+            retries?: number;
+            /** @description Also try again when a server gives no answer, or 502, 503 or 504. Only for GET, HEAD and OPTIONS, which change nothing on the server */
+            retryRequests?: boolean;
+            /** @description Name to ask the servers for with encryption (SNI), which their certificate must have with server-tls verify. Empty means the name that the visitor asks for */
+            serverName?: string;
+            /** @description Certificate of the authority that signed those of the servers, as PEM text, for server-tls verify. Empty means the authorities that Debian trusts */
+            serverAuthority?: string;
+            /** @description Certificate that the firewall shows to the servers (mutual TLS) */
+            clientCertificate?: string;
+            /** @description Speak HTTP/2 with the servers, such as for gRPC, for https and http */
+            http2?: boolean;
+            /**
+             * @description Tell the servers the address of the visitor with the PROXY protocol, also for tcp. The servers must expect it
+             * @enum {string}
+             */
+            proxyProtocol?: "v1" | "v2";
+            /** @description Page that visitors see while no server works, as HTML, for https and http */
+            errorPage?: string;
         };
         KubernetesBackend: {
             /** @description Cluster where the service runs */
@@ -10905,6 +11463,35 @@ export interface components {
             /** @description What could not be checked, such as a firewall that is not connected */
             warnings: string[];
         };
+        KnownDhcpOption: {
+            /** @description The name that the configuration uses */
+            name: string;
+            title: string;
+            /** @enum {string} */
+            category: "network" | "time" | "boot" | "voice" | "wireless" | "services";
+            /** @description What the value is: addresses, host, text, domains, hex, vendor, flag, uint8, uint16, uint32, int32, routes, timezone, posix-timezone or unifi */
+            kind: string;
+            /** @description Number in DHCPv4 */
+            code?: number;
+            /** @description Number in DHCPv6 */
+            codeIpv6?: number;
+            example?: string;
+        };
+        BootFiles: {
+            files: components["schemas"]["BootFile"][];
+            /** @description Interfaces where the TFTP server answers in the running configuration */
+            interfaces: string[];
+        };
+        BootFile: {
+            name: string;
+            /**
+             * Format: int64
+             * @description In bytes
+             */
+            size: number;
+            /** Format: date-time */
+            changed: string;
+        };
         DhcpServer: {
             uuid?: components["schemas"]["Uuid"];
             /** @description Port to serve */
@@ -10929,24 +11516,56 @@ export interface components {
             ipv6: "automatic" | "assigned" | "both";
             /** @description How long a device keeps its address */
             leaseMinutes?: number;
-            /** @description IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall */
+            /** @description IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall, which firewall also stands for, next to others */
             dnsServers?: string[];
+            /** @description IPv4 address of the default gateway to hand out. Empty or firewall means this firewall. With none, devices get no default gateway */
+            gateway?: string;
+            /** @description IPv4 and IPv6 addresses of NTP servers to hand out, or firewall for this one. Empty means this firewall, if the zone has ntp access */
+            ntpServers?: string[];
+            /** @description Domain name that devices add to short names, such as example.com. Empty means the domain of the DNS settings */
+            domain?: string;
+            boot?: components["schemas"]["DhcpBoot"];
             /** @description Devices that always get the same address */
             reservations?: components["schemas"]["Reservation"][];
             /** @description Further DHCP options to hand out */
             options?: components["schemas"]["DhcpOption"][];
         };
+        /** @description Network boot (PXE and UEFI HTTP boot). Each device gets the file for its firmware */
+        DhcpBoot: {
+            /** @description IPv4 address of the TFTP server (next-server). Empty or firewall means the one of this firewall, which serves its boot files */
+            server?: string;
+            /** @description File for devices with a BIOS, such as undionly.kpxe */
+            bios?: string;
+            /** @description File for x86-64 devices with UEFI, such as ipxe.efi */
+            uefi?: string;
+            /** @description File for ARM64 devices with UEFI, such as ipxe-arm64.efi */
+            uefiArm64?: string;
+            /** @description URL of the file for x86-64 devices with UEFI HTTP boot, such as http://192.168.1.10/ipxe.efi */
+            httpUrl?: string;
+            /** @description URL of the file for ARM64 devices with UEFI HTTP boot */
+            httpUrlArm64?: string;
+            /** @description Script for devices that run iPXE already, as a file or a URL, such as http://192.168.1.10/menu.ipxe. Without it they would load iPXE again and again */
+            ipxe?: string;
+        };
         DhcpOption: {
             uuid?: components["schemas"]["Uuid"];
-            /** @description Option number, such as 66 for a TFTP server or 42 for time servers */
+            /** @description Name of a known option, such as tftp-server, or its number, such as 66. For a DHCPv6 option, v6- and its number. Known ones with a DHCPv6 counterpart are sent there too */
             code: string;
             /** @description Do not send this option, without deleting it */
             disabled?: boolean;
             /**
-             * @description Text, a number, addresses separated by commas, or bytes such as 01:04:00
+             * @description How to encode the value. Auto takes what the known option needs, and otherwise goes by what the value looks like
+             * @default auto
+             * @enum {string}
+             */
+            type: "auto" | "text" | "hex" | "addresses" | "uint8" | "uint16" | "uint32" | "int32" | "boolean";
+            /**
+             * @description Text, a number, on or off, addresses separated by commas, or bytes such as 01:04:00. With neither a value nor an address, the option is not sent, even if the firewall would do so by itself
              * @default
              */
             value: string;
+            /** @description Addresses for an option that takes them. Firewall stands for the address of this one in the network */
+            addresses?: string[];
             /** @description Send it also to devices that do not ask for it */
             always?: boolean;
         };
@@ -10975,6 +11594,8 @@ export interface components {
              * @default
              */
             address: string;
+            /** @description DHCP options for this device only, which win over those of the network, such as another router or dns-servers */
+            options?: components["schemas"]["DhcpOption"][];
             /** @description End of the IPv6 address to give it, such as ::10. Needs ipv6 assigned or both */
             hostPart?: string;
         };
@@ -11298,15 +11919,15 @@ export interface components {
         };
         Shaping: {
             uuid?: components["schemas"]["Uuid"];
-            /** @description Interface of the internet connection */
+            /** @description WAN interface to shape. With PPPoE, the PPPoE interface and not its port */
             interface: string;
             /**
-             * @description Speed to receive with, in Mbit/s. Use 90 to 95 percent of what the line reaches
+             * @description Shaped receive rate in Mbit/s. Use 90 to 95 percent of what test speed measures without it
              * @default 0
              */
             downloadMbit: number;
             /**
-             * @description Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches
+             * @description Shaped send rate in Mbit/s. Use 90 to 95 percent of what test speed measures without it
              * @default 0
              */
             uploadMbit: number;
@@ -11446,10 +12067,17 @@ export interface components {
             /** @description Name of the Wi-Fi network */
             ssid?: string;
             /**
-             * @description How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own from the list of network accounts, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
+             * @description How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own, which a RADIUS server checks, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
              * @enum {string}
              */
             security?: "wpa2-wpa3" | "wpa3" | "wpa2" | "accounts" | "open";
+            /**
+             * @description RADIUS server that checks the accounts, with the security accounts. Empty means the one that the firewall uses by default
+             * @enum {string}
+             */
+            radius?: "built-in" | "remote";
+            /** @description Remote servers for this network, in this order. Empty means the ones that the firewall uses by default */
+            radiusServers?: string[];
             country?: components["schemas"]["Country"];
             /**
              * @description Frequency band in GHz of an access point. Empty means 5. A client finds the network on any band
@@ -11740,10 +12368,11 @@ export interface components {
          *     that failed or works again, or a restore that ended, device is one that was never seen before, if device
          *     detection reports them, line is an internet line that does not work or is slower than promised,
          *     api-key is an API key that ends soon or may have been copied, change-request is a change of the
-         *     configuration that waits for approval
+         *     configuration that waits for approval,
+         *     load-balancer is a server of a load balancer that goes down or comes back, or the last one that works
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "ssh-request" | "backup" | "workload-backup" | "device" | "line" | "api-key" | "change-request";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "ssh-request" | "backup" | "workload-backup" | "device" | "line" | "api-key" | "change-request" | "load-balancer";
         AlertTarget: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -12145,7 +12774,7 @@ export interface components {
             server: string;
             /** @description Nobody asked for it */
             scheduled: boolean;
-            /** @description Traffic shaping was on, so the result is not higher than its limits */
+            /** @description Bufferbloat control (SQM) was on, so the result is not higher than its rates */
             shaped: boolean;
             /** @description Others used much of the line at the same time */
             busy: boolean;
@@ -13317,6 +13946,7 @@ export interface components {
             healthPath?: string;
             /** @description Time between health checks. Empty means 5 */
             healthSeconds?: number;
+            pool?: components["schemas"]["ServerPool"];
             /** @description Write a log entry for each request or connection */
             log?: boolean;
             protection?: components["schemas"]["WebFirewallProtection"];
@@ -13398,6 +14028,12 @@ export interface components {
             weight?: number;
             /** @description Only use it when all others are down */
             backup?: boolean;
+            /** @description Connections, or requests for https and http, that it gets at the same time. More wait for a free server */
+            maxConnections?: number;
+            /** @description How many servers the host name can stand for. Each address that DNS has for the name is a server then. Empty means one */
+            instances?: number;
+            /** @description Send it no new visitors. Those it has can finish, and stay with persistence cookie */
+            draining?: boolean;
             /** @description Send it no traffic */
             disabled?: boolean;
         };
@@ -15258,6 +15894,96 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getDhcpOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownDhcpOption"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBootFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Files */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BootFiles"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadBootFile: {
+        parameters: {
+            query: {
+                /** @description Name that devices ask for, such as ipxe.efi or pxelinux.cfg/default */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBootFile: {
+        parameters: {
+            query: {
+                /** @description Name of the file */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getPublishedStatus: {
         parameters: {
             query?: never;
@@ -15275,6 +16001,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublishedStatus"][];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLoadBalancers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadBalancerStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    turnServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the load balancer */
+                name: string;
+                /** @description Name of the server in the load balancer */
+                entry: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerTurn"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -16548,6 +17323,34 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    testRadiusServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the remote RADIUS server */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadiusTestRequest"];
+            };
+        };
+        responses: {
+            /** @description How it went, also when the server did not answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiusTest"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getVpnCa: {
         parameters: {
             query?: never;
@@ -16648,6 +17451,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceTraffic"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getFlows: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only entries that fit these words, in the language of the search in the log. The fields are device, user,
+                 *     app, destination, country, address, port, protocol, policy, from, to, receive, send and speed. Without a
+                 *     known app, app has the protocol and port, such as `tcp 443`. Speeds are in bits per second and
+                 *     can be compared, such as `receive:>10M`.
+                 */
+                search?: string;
+                /** @description Field to sort by, with - in front for the largest first. The busiest come first unless you say otherwise */
+                sort?: string;
+                /** @description Count this many values of each field, for choosing a filter */
+                values?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The busiest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowList"];
                 };
             };
             default: components["responses"]["Error"];
@@ -18112,7 +18948,10 @@ export interface operations {
     };
     deleteContainerData: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `part` in `/status/container-data`, if it has one */
+                part?: string;
+            };
             header?: never;
             path: {
                 /** @description The `name` in `/status/container-data` */
@@ -18250,7 +19089,10 @@ export interface operations {
     };
     removeInstalledApp: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Also delete its volumes and disks for good once the commit is confirmed */
+                deleteData?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Name of its main container. For a file or chart its name, or the namespace in it */
@@ -18274,7 +19116,10 @@ export interface operations {
     };
     getContainerRemoval: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Tell what DELETE /installed-apps/{name} takes away. The name can then also be that of an imported file or chart */
+                installed?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Name of the container or virtual machine */

@@ -43,6 +43,7 @@ const kinds: Option[] = Object.entries({
   certificate: "a certificate was received or could not be",
   update: "a newer version, or how an update ended",
   signatures: "new signatures could not be downloaded",
+  "load-balancer": "a server of a load balancer goes down or comes back",
   access: "the time of a user or VPN device is over",
   cluster: "news of the members of the cluster",
   firewall: "a managed firewall comes or goes",
@@ -263,10 +264,10 @@ export function Notifications() {
       <CollectionPage
         minor={channels === 0}
         name="notificationRules"
-        noun="rule"
+        noun="notification rule"
         title="Notifications"
         about={texts.notifications}
-        empty={channels ? "No rules. Channels still get the events chosen in them." : "Add a channel below first. It says where messages go."}
+        empty={channels ? "No notification rules. Channels still send the events selected in them." : "No notification rules. Add a notification channel first."}
         fresh={() => ({ name: "", to: channels === 1 ? [draft.data!.config.alerts![0]!.name] : [] })}
         prefill={log === null ? undefined : { log }}
         onPrefilled={() => setQuery((q) => (q.delete("log"), q), { replace: true })}
@@ -282,10 +283,10 @@ export function Notifications() {
       <CollectionPage
         part
         name="alerts"
-        noun="channel"
+        noun="notification channel"
         title="Channels"
         about={texts.channels}
-        empty="No channels yet."
+        empty="No notification channels yet."
         fresh={() => ({ name: "", type: "email", security: "starttls" })}
         columns={[
           nameColumn,

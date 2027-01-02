@@ -56,6 +56,7 @@ page. Tell the people on your network that you do this, because the law may ask 
 | Attacks, Threats | What [intrusion prevention](intrusion-prevention.md) and [threat blocking](threat-blocking.md) found |
 | SSL inspection | What was [opened](decryption.md), what was not, and why |
 | Published services | Requests to your own servers, their answers and where visitors come from |
+| Load balancer | Requests, errors, response time and availability of the [backends](load-balancer.md#cards-and-reports) |
 
 Filters and sorting work [as in the log](monitoring.md#filter-and-sort), also with `and`, `or`, `not`
 and brackets. The fields are `device:`, `user:`, `site:`, `app:`, `category:`,
@@ -90,7 +91,7 @@ name (encrypted client hello) get through. [DNS filtering](dns-filtering.md) hel
 
 ## Suggestions
 
-**Traffic and logs › Reports**, view **Recommendations**, or `show report suggestions month`, points out:
+**Protection › Security posture**, part **Traffic recommendations**, or `show report suggestions month`, points out:
 
 - policies that nothing uses, and policies that allow every service while only a few are used
 - traffic that is refused again and again because no policy matches
@@ -100,7 +101,7 @@ name (encrypted client hello) get through. [DNS filtering](dns-filtering.md) hel
 
 Where a rule helps, a button makes it. Nothing changes by itself.
 
-![Suggestions](images/gui/reports/reports.advice.png)
+![Recommendations from the traffic](images/gui/reports/security-check~traffic-recommendations.png)
 
 ## Get it by email
 

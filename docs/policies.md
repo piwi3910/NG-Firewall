@@ -302,7 +302,7 @@ To see what would happen to a connection, ask. Nothing is sent:
 
 === "Web interface"
 
-    **Alerts and automation › Diagnostics**, part **Policy lookup** It can also try the draft before you commit.
+    **Traffic and logs › Diagnostics**, part **Policy lookup** It can also try the draft before you commit.
 
     ![Which policy decides](images/gui/policies/troubleshoot~policy-lookup.png)
 
@@ -438,7 +438,7 @@ same network, or when IPv6 addresses inside should stay the same with every prov
 
 === "Web interface"
 
-    **Policies and objects › Policies**, view **NAT**: **Add translation** under **1:1 NAT (NETMAP)**.
+    **Policies and objects › Policies**, view **NAT**: **Add NAT mapping** under **1:1 NAT (NETMAP)**.
 
     ![A network that others see under other addresses](images/gui/policies/policies.addresses+partner-net.png)
 
@@ -454,7 +454,7 @@ still decide who may connect.
 ## Coming from an earlier version
 
 Source NAT, port forwards, policy routes and published services had lists of their own. The update turns
-them into policies, standards and [load balancers](published-services.md#several-servers) that do the same, in
+them into policies, standards and [load balancers](load-balancer.md) that do the same, in
 the same order. The configuration file changes with the first commit after the update, and an
 earlier version cannot read the new file. If you [go back](updates.md), the configuration from before the update comes back too.
 

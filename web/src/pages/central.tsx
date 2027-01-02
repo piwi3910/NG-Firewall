@@ -323,7 +323,7 @@ function Server() {
         ))}
       {!open && <Notice tone="warn">No zone lets the other firewalls in yet. On the Zones page, give the zone they come from access to “central”.</Notice>}
       <Panel title="Firewalls">
-        <Table head={["Name", "State", "Last contact", "Software", ""]} empty="No firewalls yet. Add one to get a code for it.">
+        <Table head={["Name", "State", "Last contact", "Software", ""]} empty="No firewalls yet.">
           {firewalls.map((f) => {
             const s = status.data?.firewalls.find((x) => x.name === f.name);
             return (
@@ -365,7 +365,7 @@ function Server() {
         </Table>
       </Panel>
       <Panel title="Shared configurations" about={{ doc: "central-management", text: "Parts of the configuration that several firewalls get, such as address objects, policies or DNS settings. They are evaluated in order: if two contain the same setting, the upper one applies." }}>
-        <Table head={["Name", "For", "Precedence", ""]} empty="None yet. A shared configuration holds policies, objects and settings for several firewalls.">
+        <Table head={["Name", "For", "Precedence", ""]} empty="No shared configurations yet.">
           {shared.map((s) => (
             <tr key={s.name} className={s.disabled ? "opacity-55" : ""}>
               <Cell>

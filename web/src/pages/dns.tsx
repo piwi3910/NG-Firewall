@@ -165,7 +165,7 @@ const Upstreams = () => (
     about={texts.upstreamResolversOfTheDns}
     noun="upstream server"
     ordered
-    empty="None, so the filter asks the DNS servers of your network."
+    empty="No upstream servers. The filter uses the DNS servers of the network."
     fresh={() => ({ name: "", protocol: "udp" })}
     columns={[
       { head: "Name", cell: (i) => <span className="flex items-center gap-2 font-medium">{String(i.name)}</span> },
@@ -231,7 +231,7 @@ const Rewrites = () => (
 type Option = Field & { usual: string; /** The input shows the value divided by this. */ unit?: number };
 const validates = (i: Item) => Boolean(i["dnssec.validation"]);
 const recurses = (i: Item) => i["resolution.mode"] === "recursive";
-const options: Option[] = [
+const resolving: Option[] = [
   { key: "resolution.mode", usual: "forward", label: "Resolver mode", type: "choice", options: () => [{ value: "forward", label: "Forwarding" }, { value: "recursive", label: "Recursive" }], help: texts.resolutionMode },
   { key: "resolver.strategy", usual: "ordered", label: "Upstream selection", help: texts.resolverStrategy, type: "choice", options: () => [{ value: "ordered", label: "Failover (in order)" }, { value: "fastest", label: "Lowest latency" }, { value: "parallel", label: "Parallel queries" }], show: (i) => !recurses(i) },
   { key: "resolver.parallel_max", usual: "0", label: "Maximum parallel queries", type: "number", help: texts.resolverParallelMax, show: (i) => !recurses(i) && i["resolver.strategy"] === "parallel" },
@@ -255,9 +255,13 @@ const options: Option[] = [
   { key: "resolution.authority_port", usual: "53", label: "Authoritative server port", help: texts.resolutionAuthorityPort, type: "number", more: true, show: recurses },
   { key: "resolution.recursor_cache_max_bytes", usual: String(64 << 20), unit: 1 << 20, label: "Infrastructure cache (MB)", help: texts.resolutionRecursorCacheMaxBytes, type: "number", more: true, show: recurses },
   { key: "resolution.root_hints", usual: "[]", label: "Custom root hints (JSON)", help: texts.resolutionRootHints, more: true, show: recurses },
-  { key: "resolver.otlp_endpoint", usual: "", label: "OTLP trace endpoint", help: texts.resolverOtlpEndpoint, placeholder: "http://192.168.1.20:4317", more: true },
-  { key: "resolver.trace_sample_one_in", usual: "0", label: "Trace sampling (1 in N)", type: "number", help: texts.resolverTraceSampleOneIn, more: true },
-  { key: "resolver.trace_slow_threshold_us", usual: "100000", unit: 1000, label: "Trace threshold (ms)", help: texts.resolverTraceSlowThresholdUs, type: "number", more: true },
+];
+
+/** Traces of queries. They are on the page Telemetry. */
+const tracing: Option[] = [
+  { key: "resolver.otlp_endpoint", usual: "", label: "OTLP trace endpoint", help: texts.resolverOtlpEndpoint, placeholder: "http://192.168.1.20:4317" },
+  { key: "resolver.trace_sample_one_in", usual: "0", label: "Trace sampling (1 in N)", type: "number", help: texts.resolverTraceSampleOneIn },
+  { key: "resolver.trace_slow_threshold_us", usual: "100000", unit: 1000, label: "Trace threshold (ms)", help: texts.resolverTraceSlowThresholdUs, type: "number" },
 ];
 
 const shownValue = (o: Option, v: string): unknown => (o.type === "check" ? v === "true" : o.type === "number" ? Number(v) / (o.unit ?? 1) : o.type === "list" ? v.split(/\s+/).filter(Boolean) : v);
@@ -265,12 +269,12 @@ const storedValue = (o: Option, v: unknown) => (o.type === "check" ? String(v ==
 const empty = (v: unknown) => v === undefined || v === "" || (Array.isArray(v) && !v.length);
 
 /** What differs from the usual, in words, and a dialog with all of it. */
-function Options({ config }: { config: Config }) {
+function Options({ config, title, about, options }: { config: Config; title: string; about: About; options: Option[] }) {
   const edit = useEdit();
   const { operate } = useRights();
   const { data } = useDraft();
   const [open, setOpen] = useState(false);
-  const set = config.dnsFilter?.options ?? [];
+  const set = (config.dnsFilter?.options ?? []).filter((s) => tracing.some((o) => o.key === s.name) === (options === tracing));
   const valueOf = (o: Option) => set.find((s) => s.name === o.key)?.value ?? o.usual;
   const nested: Item = {};
   for (const o of options) {
@@ -287,7 +291,7 @@ function Options({ config }: { config: Config }) {
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5" data-field="options">
         <div className="min-w-0">
           <h2 className="flex items-center gap-1.5 font-semibold">
-            Resolver settings <Help title="Resolver settings" about={{ doc: "dns-filtering#good-to-know", text: "Settings of the resolver in the DNS filter: forwarding or recursion, DNSSEC validation, access control, cache and tracing. By default it forwards to the DNS servers of the network, without DNSSEC validation." }} />
+            {title} <Help title={title} about={about} />
           </h2>
         </div>
         <Button disabled={!operate} onClick={() => setOpen(true)}>
@@ -309,7 +313,7 @@ function Options({ config }: { config: Config }) {
       </dl>
       {open && (
         <Editor
-          title="Resolver settings"
+          title={title}
           fields={options.map((o) => ({ ...o, path: [o.key] }))}
           initial={nested}
           config={config}
@@ -336,6 +340,13 @@ function Options({ config }: { config: Config }) {
       )}
     </Panel>
   );
+}
+
+/** For the page Telemetry. Without the DNS filter there is nothing to trace. */
+export function DnsTracing({ config }: { config: Config }) {
+  const filter = config.dnsFilter;
+  if (!filter?.enabled && scope.kind !== "shared" && !filter?.options?.some((s) => tracing.some((o) => o.key === s.name))) return null;
+  return <Options config={config} title="DNS query tracing" about={texts.dnsQueryTracing} options={tracing} />;
 }
 
 export function Dns() {
@@ -368,7 +379,7 @@ export function Dns() {
       </div>
       {shown ? (
         <Group title="DNS filter resolver" about={texts.dnsFilterResolver}>
-          <Options config={config} />
+          <Options config={config} title="Resolver settings" about={texts.resolverSettings} options={resolving} />
           <Upstreams />
           <ForwardZones />
           <Rewrites />

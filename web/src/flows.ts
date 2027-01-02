@@ -1,6 +1,6 @@
 import {
   Activity, Ban, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarRange, CircleCheck, Clock4, Cloud, Container, CornerDownRight, DatabaseBackup, FileBadge, FileKey, Filter, Fingerprint, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers2, Link2,
-  ListChecks, LockOpen, type LucideIcon, Map as MapIcon, Network, OctagonX, PanelsTopLeft, Radar, RotateCcw, Route, Satellite, Server, Share2, Shield, ShieldAlert, ShieldBan, ShieldCheck, Smartphone, Split, SquareTerminal, Store, Tag, Tags, TriangleAlert, UserCheck, Users, Waypoints, Wifi, Workflow, Wrench, Zap,
+  ListChecks, ListOrdered, LockOpen, type LucideIcon, Map as MapIcon, Network, OctagonX, PanelsTopLeft, Radar, RotateCcw, Route, Satellite, Server, Share2, Shield, ShieldAlert, ShieldBan, ShieldCheck, Smartphone, Split, SquareTerminal, Store, Tag, Tags, TriangleAlert, UserCheck, Users, Waypoints, Wifi, Workflow, Wrench, Zap,
 } from "lucide-react";
 import type { Config } from "./api";
 import type { components } from "./schema";
@@ -129,7 +129,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
   },
   {
     title: "What policies match and apply",
-    pages: ["/addresses", "/services", "/apps", "/time-ranges", "/shaping", "/web-filters", "/file-types"],
+    pages: ["/addresses", "/services", "/apps", "/time-ranges", "/web-filters", "/file-types"],
     draw: (c) => [
       {
         icon: Tags, name: "Match",
@@ -155,6 +155,23 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         ],
       },
     ],
+  },
+  {
+    title: "How traffic is shaped",
+    pages: ["/shaping"],
+    draw(c) {
+      const all = c.bandwidths ?? [];
+      const shaped = on(c.shaping);
+      return [
+        { icon: Shield, name: "Policies", to: "/policies", parts: [count("Traffic shaping", using(c, (p) => p.bandwidth), "/policies"), count("Zone defaults", on(c.standards).filter((s) => s.bandwidth).length, "/policies")] },
+        then("Apply"),
+        { icon: Gauge, name: "Shaping profiles", to: "/shaping", parts: [count("Bandwidth limit", all.filter((b) => b.downloadMbit || b.uploadMbit).length), count("Queue priority", all.filter((b) => b.priority).length)] },
+        then("Queue"),
+        { icon: ListOrdered, name: "Bufferbloat control (SQM)", to: "/shaping", value: shaped.length || "Off", off: shaped.length === 0 },
+        then("Send, receive", true),
+        { icon: Cable, name: "WAN interfaces", to: "/interfaces", parts: shaped.slice(0, 3).map((s) => ({ name: s.interface, value: `${s.downloadMbit}/${s.uploadMbit} Mbit/s` })) },
+      ];
+    },
   },
   {
     title: "How a rule set is evaluated",
@@ -205,7 +222,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
       then("TLS"),
       { icon: Globe, name: "Reverse proxy", to: "/reverse-proxy", parts: [{ name: "Host and path" }, { name: "Certificates", to: "/certificates" }] },
       then("Decrypted"),
-      { icon: ShieldAlert, name: "WAF", to: "/web-firewall", parts: [count("Detect", using(c, (p) => p.webFirewall?.mode === "detect")), count("Block", using(c, (p) => p.webFirewall?.mode === "block"))] },
+      { icon: ShieldAlert, name: "WAF", to: "/web-firewall", parts: [count("Detect", using(c, (p) => p.webFirewall?.mode === "detect")), count("Prevent", using(c, (p) => p.webFirewall?.mode === "block"))] },
       then("HTTP"),
       { icon: Split, name: "Load balancer", to: "/server-pools", value: pools(c).length },
       then("Health check"),
@@ -474,7 +491,13 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
     title: "Path of an 802.1X authentication",
     pages: ["/radius"],
     needs: ["radius"],
-    draw: (c, live) => [
+    draw: (c, live) => c.radius?.use === "remote" && !c.radius.enabled ? [
+      { icon: Smartphone, name: "Supplicants" },
+      then("EAP"),
+      { icon: Wifi, name: "Authenticators", to: "/interfaces", value: on(c.interfaces).filter((i) => i.wifi?.role === "access-point" && i.wifi.security === "accounts" && i.wifi.radius !== "built-in").length, parts: [{ name: "Wi-Fi networks" }] },
+      then("RADIUS"),
+      { icon: KeyRound, name: "Remote RADIUS servers", to: "/radius", parts: on(c.radiusServers).filter((s) => c.radius?.servers?.includes(s.name)).map((s) => ({ name: s.name })) },
+    ] : [
       { icon: Smartphone, name: "Supplicants", value: live.radius?.enabled && c.radius?.enabled ? `${live.radius.connected.length} connected` : undefined },
       then("EAP"),
       { icon: Wifi, name: "Authenticators", value: on(c.radiusClients).length, parts: [{ name: "Access points, switches" }] },

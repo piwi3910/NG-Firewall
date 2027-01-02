@@ -14,6 +14,7 @@ import (
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/catalog"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
@@ -152,11 +153,32 @@ func TestRealMachine(t *testing.T) {
 	}
 
 	// With the last machine everything goes. The platform stays, as with another module.
-	use(model.Config{Interfaces: c().Interfaces, Containers: &[]api.Container{{Name: "pause", Image: "ngfw.local/pause:2", Interface: "vms", Address: "192.168.50.11"}}})
+	last := model.Config{Interfaces: c().Interfaces, Containers: &[]api.Container{{Name: "pause", Image: "ngfw.local/pause:2", Interface: "vms", Address: "192.168.50.11"}}}
+	use(last)
 	wait("KubeVirt is gone", 5*time.Minute, func() bool {
 		out, err := exec.Command(render.PlatformBin+"/kubectl", "--kubeconfig", render.PlatformDir+"/admin.yaml", "get", "pods", "-A", "--no-headers").Output()
 		return err == nil && !strings.Contains(string(out), "virt-")
 	})
+
+	// Nothing was confirmed so far, so everything is still there to go back.
+	stored := func() string {
+		t.Helper()
+		b, err := ctr(ctx, "ls", "-q")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	if !HasData("server") || !strings.Contains(stored(), "virt-launcher") {
+		t.Error("its disks or images went before the confirmation")
+	}
+	m.Kept(last)
+	m.Erase([]engine.Gone{{Name: "server"}})
+	wait("its disks are gone", time.Minute, func() bool { return !HasData("server") })
+	wait("the images of KubeVirt are gone", 3*time.Minute, func() bool { return !strings.Contains(stored(), "virt-") })
+	if l := stored(); !strings.Contains(l, "pause") {
+		t.Errorf("an image that is still used went too:\n%s", l)
+	}
 }
 
 // TestRealSystems installs systems of the catalogue, one after the other, and looks
