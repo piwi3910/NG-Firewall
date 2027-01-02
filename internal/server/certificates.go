@@ -85,7 +85,7 @@ func (s *Server) GetMadeCertificates(context.Context, api.GetMadeCertificatesReq
 	for _, i := range c.Interfaces {
 		vpn = vpn || i.Type == api.InterfaceTypeIpsec && model.ForUsers(i) && s.certs.Issued(model.Str(model.Ipsec(i).Certificate)) == nil
 	}
-	radius := model.RadiusOn(c) && s.certs.Issued(model.Str(c.Radius.Certificate)) == nil
+	radius := model.RadiusOn(c) && s.certs.Issued(model.Str(model.RadiusSettings(c).Certificate)) == nil
 	if vpn || radius {
 		add("vpn-authority", "vpn-ca.pem")
 	}

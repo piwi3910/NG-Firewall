@@ -145,7 +145,8 @@ func (c *CLI) edit(ctx context.Context, change func(conf.Tree) error) error {
 			fmt.Fprintf(c.Out, "%s: %s. %s\n", word, w.Title(), w.Better)
 		}
 	}
-	return c.keep(d)
+	earlier := *c.draft
+	return errors.Join(c.keep(d), c.sayData(ctx, newly(earlier, d)))
 }
 
 // along shows what the firewall changed itself, because a container or virtual machine
@@ -269,6 +270,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.signIn(ctx, ws[1:])
 	case "backup":
 		return c.backup(ctx, ws[1:])
+	case "boot-file":
+		return c.bootFile(ctx, ws[1:])
 	case "workload-backup":
 		return c.workloadBackup(ctx, ws[1:])
 	case "restart", "shut-down":
@@ -714,6 +717,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showCatalog(ctx, arg(ws, 1))
 	case "address-plan":
 		return c.showAddressPlan(ctx, arg(ws, 1))
+	case "dhcp-options":
+		return c.showDhcpOptions(ctx)
+	case "boot-files":
+		return c.showBootFiles(ctx)
 	case "leases":
 		var s []api.Lease
 		r, err := c.Client.GetLeases(ctx)
@@ -734,6 +741,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showBandwidths(ctx)
 	case "traffic":
 		return c.showTraffic(ctx)
+	case "flows":
+		return c.showFlows(ctx, ws[1:])
 	case "usage":
 		return c.showUsage(ctx, arg(ws, 1))
 	case "report":
@@ -1062,10 +1071,17 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 		return nil
 	}
 	req.Revision = c.draft.Revision
-	worse, missing := c.worse(ctx), c.draft.Missing
+	worse, missing, erase := c.worse(ctx), c.draft.Missing, model.List(c.draft.DeleteData)
 	r, err := c.Client.CommitDraft(ctx, req)
 	if err := c.committed(ctx, r, err); err != nil {
 		return err
+	}
+	if len(erase) > 0 {
+		when := "now"
+		if req.ConfirmMinutes != nil && *req.ConfirmMinutes > 0 {
+			when = "once you confirm"
+		}
+		fmt.Fprintf(c.Out, "The data of these is deleted for good %s: %s\n", when, strings.Join(erase, ", "))
 	}
 	c.sayMissing(missing)
 	c.sayWorse(worse)

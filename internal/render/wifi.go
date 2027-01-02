@@ -33,7 +33,19 @@ func wifiCards(r *Rendered, c model.Config, _ objects.Contents) {
 		n := wifi.Network{Interface: i.Name, SSID: model.Str(w.Ssid), Security: string(model.WifiSecurity(i)), Password: model.Str(i.Password),
 			Bridge: bridge[i.Name], Hidden: model.Bool(w.Hidden), Isolate: model.Bool(w.Isolate)}
 		if n.Security == wifi.Accounts {
-			n.Secret = ownWifiSecret
+			servers, remote := model.WifiRemote(c, i)
+			if !remote {
+				n.Secret = ownWifiSecret
+				return n
+			}
+			n.Identifier = c.System.Hostname
+			for _, s := range servers {
+				auth, acct := model.RadiusPorts(s)
+				if !model.Bool(s.Accounting) {
+					acct = 0
+				}
+				n.Servers = append(n.Servers, wifi.Server{Address: s.Address, Port: auth, Secret: model.Str(s.Secret), Accounting: acct})
+			}
 		}
 		return n
 	}

@@ -33,7 +33,7 @@ complain.
   result can't be better than the connection of that server. Cloudflare refuses tests that come too often.
 - The firewall measures the connection itself, without the Wi-Fi and the devices behind it. So when the firewall
   gets the full speed and your laptop does not, look at the Wi-Fi.
-- With [traffic shaping](home-network.md#calls-and-games-on-a-busy-line) on, the result can't be higher than its limits, and the
+- With [bufferbloat control (SQM)](bandwidth.md#bufferbloat-control-sqm) on, the result can't be higher than its limits, and the
   test says so.
 - **Line was in use** means that others used more than a tenth of it just before the test. The line can be faster
   than the result, so such a test never leads to a message about a slow line.
@@ -42,9 +42,10 @@ complain.
 ## Delay while the line is full
 
 Many lines get slow to answer while they are full, and calls and games suffer. Each test shows the delay of the
-idle line and of the full one. When it rises by more than 30 ms, the page offers to hold the line at
-95 percent of the measured speed. That is the part **Bufferbloat control (SQM)** of the same page, see
-[Calls and games on a busy line](home-network.md#calls-and-games-on-a-busy-line).
+idle line and of the full one, and the page warns when it rises by more than 30 ms. **Apply 95% of measured speed** puts
+the result in the draft as the rates of bufferbloat control (SQM). Those are set on the page **Policies and objects › Traffic shaping**,
+see [Bufferbloat control (SQM)](bandwidth.md#bufferbloat-control-sqm). The page takes the newest test without SQM and
+without other traffic on the line.
 
 ## Outages
 

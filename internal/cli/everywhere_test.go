@@ -168,6 +168,7 @@ func TestOperationsOnTheCommandLine(t *testing.T) {
 var (
 	called  = regexp.MustCompile(`\.(GET|PUT|POST|PATCH|DELETE)\(\s*"([^"]+)"`)
 	linked  = regexp.MustCompile("(?:\\$\\{base\\}|/api/v1)(/[^`\"?<\\s]*)")
+	sent    = regexp.MustCompile("\\bsend\\(\\s*[\"`](/[a-z/-]+)")
 	filled  = regexp.MustCompile(`\$\{[^}]*(?:\}|$)`)
 	between = regexp.MustCompile(`\{\w+\}`)
 )
@@ -182,6 +183,9 @@ func TestOperationsInTheWebInterface(t *testing.T) {
 	for _, m := range linked.FindAllStringSubmatch(code, -1) { // ${base}/users/${name} in a link
 		used[filled.ReplaceAllString(m[1], "{}")] = true
 		used[filled.ReplaceAllString(m[1], "")] = true // what follows can be a question: ${name}${query}
+	}
+	for _, m := range sent.FindAllStringSubmatch(code, -1) { // send("/updates/file", or send(`/boot-files?name=
+		used["PUT"+m[1]] = true
 	}
 	var all, missing []string
 	about := map[string]string{}

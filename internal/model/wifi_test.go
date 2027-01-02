@@ -48,7 +48,6 @@ func TestWifi(t *testing.T) {
 		{"guests.password", func(i []api.Interface) { i[1].Password = Ptr("not needed here") }},
 		{"guests.wifi", func(i []api.Interface) { i[1].Wifi.Channel = Ptr(6) }},
 		{"guests.parent", func(i []api.Interface) { i[1].Parent = Ptr("wlan1") }},
-		{"guests.wifi.security", func(i []api.Interface) { i[1].Wifi.Security = Ptr(api.WifiSettingsSecurityAccounts) }},
 		{"wlan1.wifi", func(i []api.Interface) { i[2].Wifi.Channel = Ptr(6) }},
 		{"wlan1.wifi.security", func(i []api.Interface) {
 			i[2].Wifi.Security, i[2].Password = Ptr(api.WifiSettingsSecurityAccounts), nil

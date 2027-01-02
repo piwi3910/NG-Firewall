@@ -17,7 +17,7 @@ export const texts = {
       "- `admin`: full access\n" +
       "- `operator`: read and write, except users, authentication and the SSH bastion\n" +
       "- `viewer`: read-only\n" +
-      "- `updater`: changes members of dynamic address objects only\n" +
+      "- `updater`: changes members of dynamic address objects and reports the state of Kubernetes clusters, nothing else\n" +
       "- `metrics`: reads metrics only\n" +
       "\n" +
       "Without a role the user cannot administer the firewall, but can still use a VPN, the portal or the bastion and match policies. One local administrator with a password always has to exist.",
@@ -102,6 +102,7 @@ export const texts = {
       "\n" +
       "RADIUS: host name or IP address, with a port if it is not 1812. The server has to send a Message-Authenticator, because answers without one can be forged (CVE-2024-3596).",
   },
+  radiusServers: { doc: "wifi-accounts#a-remote-radius-server", text: "Remote RADIUS servers that check the passwords, in failover order. Empty means the default remote servers of the firewall, which are chosen under 802.1X accounts.\n\nThe built-in RADIUS server is no option here: its accounts are only for joining networks. Users of this firewall sign in with their own password without any of this." },
   secret: { doc: "users", text: "Shared secret between this firewall and the RADIUS server. Enter the same value for the firewall as a client on that server. Use a long random value, as it protects the passwords on the way." },
   baseDn: { doc: "users", text: "Base DN of the search for users, such as `dc=example,dc=com` or `ou=staff,dc=example,dc=com`. Only accounts below it can sign in. The search includes all levels below." },
   bindUser: { doc: "users", text: "Account that the firewall uses to search the directory, as a DN or, with Active Directory, a user principal name such as `firewall@example.com`. Read access is enough, so do not use an administrator." },

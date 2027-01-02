@@ -447,3 +447,18 @@ func TestMayRestart(t *testing.T) {
 		}
 	}
 }
+
+func TestErasedOnBoth(t *testing.T) {
+	m := &Manager{dir: t.TempDir()}
+	uuid := func(n string) *string { return model.Ptr("0000000" + n + "-0000-4000-8000-000000000000") }
+	here := model.Config{Containers: &[]api.Container{{Name: "kept", Uuid: uuid("1")}, {Name: "erased", Uuid: uuid("2")}, {Name: "left", Uuid: uuid("3")}}}
+	m.Erase([]engine.Gone{{UUID: *uuid("2"), Name: "elsewhere"}, {UUID: *uuid("3")}})
+	m.Erase([]engine.Gone{{UUID: *uuid("2")}})
+	if len(m.erased()) != 2 {
+		t.Error(m.erased())
+	}
+	in := configuration{Config: model.Config{Containers: &[]api.Container{{Name: "left", Uuid: uuid("3")}}}, Erased: m.erased()}
+	if l := follows(here, in); len(l) != 1 || l[0].Name != "erased" {
+		t.Error(l)
+	}
+}
