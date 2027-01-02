@@ -11,6 +11,10 @@ func (s *Server) GetKnownAddresses(context.Context, api.GetKnownAddressesRequest
 	return api.GetKnownAddresses200JSONResponse(model.KnownAddresses()), nil
 }
 
+func (s *Server) GetKnownFileTypes(context.Context, api.GetKnownFileTypesRequestObject) (api.GetKnownFileTypesResponseObject, error) {
+	return api.GetKnownFileTypes200JSONResponse(model.KnownFileTypes()), nil
+}
+
 func (s *Server) GetServices(context.Context, api.GetServicesRequestObject) (api.GetServicesResponseObject, error) {
 	out := api.ServiceCatalog{Services: []api.ServiceInfo{}, Categories: []api.ServiceCategory{}}
 	for _, c := range model.ServiceCategories {

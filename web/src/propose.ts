@@ -275,6 +275,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   "aiGateway.toolServers": (i, c) => server(i.address, c),
   apps: (i) => few(i.domains, (v) => word(v.replace(/^\*\./, ""))),
   webFilters: (i) => (i.onlyAllowed ? join(["only", few(i.allow) || "allowed"]) : list(i.categories).length || list(i.block).length ? join(["no", few([...list(i.categories), ...list(i.block)])]) : ""),
+  fileTypes: (i) => few(i.extensions) || few(i.members),
   tenantRestrictions: (i) => {
     const services = Array.isArray(i.services) ? (i.services as Item[]) : [];
     const domain = services.flatMap((s) => list(s.tenants)).find((t) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(t));
@@ -357,7 +358,7 @@ const starts: Record<string, string> = {
   "workloadBackup.destinations": "backup", "workloadBackup.schedules": "backup", backups: "backup", "ips.sources": "source",
   "dnsFilter.lists": "list", "dnsFilter.groups": "group", "dnsFilter.rewrites": "rewrite", "dnsFilter.upstreams": "upstream", "dnsFilter.views": "view", "dnsFilter.keys": "key",
   "aiGateway.providers": "provider", "aiGateway.profiles": "profile", "aiGateway.rules": "rule", "aiGateway.promptClasses": "class", "aiGateway.toolServers": "tools",
-  apps: "app", webFilters: "filter", tenantRestrictions: "tenants", "webFirewall.profiles": "profile", "webFirewall.profiles.exceptions": "exception",
+  apps: "app", webFilters: "filter", fileTypes: "files", tenantRestrictions: "tenants", "webFirewall.profiles": "profile", "webFirewall.profiles.exceptions": "exception",
   containers: "container", "containers.companions": "companion", "containers.sharedDirectories": "data", "containers.hosts": "host", virtualMachines: "machine", "virtualMachines.disks": "disk",
   dnsAccounts: "account", authorities: "authority", certificates: "certificate", users: "user", "users.sshKeys": "key", "users.tokens": "key", groups: "group", devices: "device", networkAccounts: "account",
   "signIn.providers": "provider", "telemetry.logServers": "log", "telemetry.flowCollectors": "flows", "telemetry.snmp.users": "monitor", sshServers: "server", portalApps: "app", radiusClients: "client", radiusServers: "radius",

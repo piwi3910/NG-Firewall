@@ -8,6 +8,7 @@ import { type About, Help } from "./help";
 import { Making, making } from "./making";
 import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
 import { addressObjects, descriptionField, nameField, names, priorities, tagOptions } from "./pages/collections";
+import { fileTypes } from "./known";
 import { appChoices, useApps } from "./pages/apps";
 import { bandwidths, prefer, sdwanHubs, sdwanLines, sdwanQualities } from "./pages/sdwan";
 import { serviceOptions } from "./services";
@@ -264,6 +265,14 @@ const parts: Part[] = [
     links: (i) => [i.webFilter ? { label: `Open ${String(i.webFilter)}`, to: openAt("/web-filters", "webFilters", i.webFilter) } : { label: "Open web filters", to: "/web-filters" }],
   },
   {
+    key: "blockFileTypes",
+    title: "File blocking",
+    about: texts.fileBlocking,
+    fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
+    fields: [{ key: "blockFileTypes", label: "Blocked file types", help: texts.blockFileTypes, type: "list", only: true, any: "None", options: fileTypes }],
+    links: () => [{ label: "Open file types", to: "/file-types" }, { label: "Open SSL inspection", to: "/decryption" }],
+  },
+  {
     key: "tls",
     title: "SSL inspection",
     about: texts.sslInspection,
@@ -417,7 +426,7 @@ const without = (i: Item, drop: (key: string) => boolean) => Object.fromEntries(
 /** What an action has no use for. A refused connection goes nowhere, and a rule set has its own policies. */
 function fitting(i: Item): Item {
   if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
-  const no = refuses(i) ? ["sendTo.address", "sendTo.pool", "reverseProxy", "webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "tenantRestriction", "bandwidth", "wayOut", "sender", "guard", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "tenantRestriction", "setTag", "addSourceTo"] : [];
+  const no = refuses(i) ? ["sendTo.address", "sendTo.pool", "reverseProxy", "webFirewall", "signIn", "ips", "antivirus", "webFilter", "blockFileTypes", "tls", "ai", "tenantRestriction", "bandwidth", "wayOut", "sender", "guard", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "antivirus", "webFilter", "blockFileTypes", "tls", "ai", "tenantRestriction", "setTag", "addSourceTo"] : [];
   const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
   // Only for a pool does the firewall answer itself.
   const forwarded = !pooled(i) && !!i["sendTo.address"];
@@ -722,7 +731,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
 export type Spot = "sources" | "destinations" | "services" | "action" | "checks";
 const spots: Record<Spot, string> = { sources: "Source", destinations: "Destination", services: "Service or app", action: "Action", checks: "Security profiles and log" };
 /** What the list changes itself. The other parts need more explanation than fits there. */
-const quick: [part: string, label: string, none?: string][] = [["ips", "Intrusion prevention"], ["antivirus", "Malware scanning", "Disabled"], ["webFilter", "Web filter"], ["tls", "SSL inspection", "Do not decrypt"], ["bandwidth", "Traffic shaping"], ["during", "Schedule"]];
+const quick: [part: string, label: string, none?: string][] = [["ips", "Intrusion prevention"], ["antivirus", "Malware scanning", "Disabled"], ["webFilter", "Web filter"], ["blockFileTypes", "File blocking"], ["tls", "SSL inspection", "Do not decrypt"], ["bandwidth", "Traffic shaping"], ["during", "Schedule"]];
 
 /** Changes one cell of the list, next to that cell, and not the rest of the policy. */
 export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose }: {

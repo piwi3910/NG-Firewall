@@ -191,6 +191,7 @@ fw# set policy vault from outside service https action allow send-to reverse-pro
 
 - A header without a value is removed. `{client}`, `{host}`, `{path}`, `{uri}`, `{scheme}` and `{certificate}` stand for those of the request.
 - More requests than the limit get the status 429, larger uploads 413. With a limit for uploads, one that does not say its size gets 411.
+- `limits block-file-type executables` refuses [file types](file-types.md#protect-your-websites), on the website or on one route.
 - The cache keeps only what the servers allow, and does not go together with `account`, the names and passwords for basic authentication.
 - `visitor-address` is for a proxy in front of the firewall. Logs, limits and the web firewall then count the real client. Only the trusted proxies are believed. `from proxy-protocol` reads the PROXY protocol instead of a header.
 

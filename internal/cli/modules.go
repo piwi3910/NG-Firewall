@@ -121,6 +121,26 @@ func (c *CLI) showServices(ctx context.Context, search string) error {
 	return nil
 }
 
+// showFileTypes lists the file types that every firewall has.
+func (c *CLI) showFileTypes(ctx context.Context, search string) error {
+	var s []api.FileType
+	r, err := c.Client.GetKnownFileTypes(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	search = strings.ToLower(search)
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "FILE TYPE\tDESCRIPTION\tEXTENSIONS AND MEMBERS")
+		for _, t := range s {
+			what := strings.Join(append(model.List(t.Extensions), model.List(t.Members)...), ", ")
+			if strings.Contains(strings.ToLower(t.Name+" "+*t.Description+" "+what), search) {
+				fmt.Fprintf(w, "%s\t%s\t%s\n", t.Name, *t.Description, what)
+			}
+		}
+	})
+	return nil
+}
+
 func (c *CLI) showContainers(ctx context.Context) error {
 	s, err := measured(ctx, func() (s []api.ContainerStatus, err error) {
 		r, err := c.Client.GetContainers(ctx)

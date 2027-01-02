@@ -3356,6 +3356,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/known-file-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File type objects that every firewall has, besides those of the configuration */
+        get: operations["getKnownFileTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services": {
         parameters: {
             query?: never;
@@ -6389,6 +6406,8 @@ export interface components {
             decryptionReason?: string;
             /** @description Web filter that blocked the website. The category says why */
             webFilter?: string;
+            /** @description Extension of a file that the policy blocked, by its name or its content */
+            fileType?: string;
             /** @description Address object of threat blocking that has the address */
             list?: string;
             /**
@@ -8935,6 +8954,8 @@ export interface components {
             apps?: components["schemas"]["App"][];
             /** @description Which websites may be visited. A policy that allows traffic can name one */
             webFilters?: components["schemas"]["WebFilter"][];
+            /** @description Your own file type objects, next to those that every firewall has. The proxy, policies, malware scanning and reverse proxies name them */
+            fileTypes?: components["schemas"]["FileType"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             containers?: components["schemas"]["Container"][];
             /** @description Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -9400,8 +9421,14 @@ export interface components {
             tag?: string;
             /** @description Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and *\/ads/ a part of all sites. Parts only work without encryption */
             blockSites?: string[];
-            /** @description Endings of files that the proxy does not fetch, such as exe. Works for FTP and for web pages without encryption */
+            /** @description Endings of files that the proxy does not fetch, such as exe. Earlier way to write block-file-type, which also looks at the content. Works for FTP and for web pages without encryption */
             blockFiles?: string[];
+            /** @description File type objects that the proxy does not pass on, by name and content. Works for FTP and for web pages without encryption. For others, use it in a policy with tls open */
+            blockFileTypes?: string[];
+            /** @description Web filter for everybody who uses the proxy, before the policies and their web filters */
+            webFilter?: string;
+            /** @description Apps and categories of apps that the proxy refuses to everybody, on any port */
+            blockApps?: string[];
             /** @description Let people only read files with FTP */
             ftpReadOnly?: boolean;
             /** @description Tenant restriction for connections through the proxy, where their policy has none of its own */
@@ -10752,6 +10779,8 @@ export interface components {
             antivirus?: components["schemas"]["AntivirusMode"];
             /** @description Web filter that decides which websites this policy allows. It goes by the name of the website, which the first data of a connection has */
             webFilter?: string;
+            /** @description File type objects that are not downloaded through web connections. Encrypted connections only count with tls open */
+            blockFileTypes?: string[];
             /** @description Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them */
             bandwidth?: string;
             /**
@@ -11213,6 +11242,8 @@ export interface components {
             seconds?: number;
             /** @description Largest upload. Requests that do not say how much they send are refused then */
             bodyKilobytes?: number;
+            /** @description File type objects that visitors can neither ask for nor upload. Goes by the name in the address, and with the web firewall also by name and content of uploaded files */
+            blockFileTypes?: string[];
         };
         /** @description Where the address of the visitor is when another proxy, such as Cloudflare, is in front of this firewall. Logs, limits, the web firewall and the servers then see that one */
         ProxyVisitorAddress: {
@@ -13688,6 +13719,8 @@ export interface components {
             onFailure: "allow" | "deny";
             /** @description Sites whose files are not scanned. example.com includes every name below it */
             exceptHosts?: string[];
+            /** @description File type objects that are not scanned, such as large disk images. The content decides where it is known, and otherwise the name */
+            exceptFileTypes?: string[];
             /** @description Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080 */
             ports?: string[];
         };
@@ -14091,6 +14124,16 @@ export interface components {
              * @enum {string}
              */
             unnamed?: "allow" | "block";
+        };
+        FileType: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description File extensions without the dot, such as exe or tar.gz. Where the content can be read, a file counts by what it really is, whatever its name says */
+            extensions?: string[];
+            /** @description Other file type objects that belong to this one, for a group */
+            members?: string[];
         };
         /** @enum {string} */
         WebCategoryName: "porn" | "violence" | "dating" | "gambling" | "social" | "streaming" | "games" | "shopping" | "piracy" | "malware" | "phishing" | "ads" | "vpn-proxies" | "doh" | "dynamic-dns" | "url-shorteners" | "smart-tv";
@@ -19940,6 +19983,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Address"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getKnownFileTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileType"][];
                 };
             };
             default: components["responses"]["Error"];

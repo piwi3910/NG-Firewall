@@ -3730,7 +3730,7 @@ print(dict(collections.Counter(concurrent.futures.ThreadPoolExecutor(30).map(one
 
 
 def t_antivirus():
-    "malware in downloads is stopped, plain and encrypted, in chosen policies only, and the log says where it came from"
+    "malware and chosen types of files in downloads are stopped, plain and encrypted, in chosen policies only, and the log says where it came from"
     d, seven, eight = tempfile.mkdtemp(dir=tmp), "198.51.100.7", "198.51.100.8"
     # Every scanner takes this for malware. In two parts, so none takes this file for it.
     bad = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$" + b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
@@ -3738,8 +3738,10 @@ def t_antivirus():
     z = io.BytesIO()
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f: f.writestr("eicar.com", bad)
     noise = os.urandom(5 << 20)
+    program = b"MZ" + bytes(58) + b"\x40\0\0\0PE\0\0" + bytes(9000)
     os.makedirs(d + "/files")
-    for name, data in {"good": b"good", "bad": bad, "bad.zip": z.getvalue(), "large": noise, "large-bad": noise + b"TEST-LARGE-MALWARE"}.items():
+    for name, data in {"good": b"good", "bad": bad, "bad.zip": z.getvalue(), "large": noise, "large-bad": noise + b"TEST-LARGE-MALWARE",
+                       "setup.exe": b"text", "photo.jpg": program}.items():
         open(f"{d}/files/{name}", "wb").write(data)
     ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
     real, ours = f"{d}/real.pem", f"{d}/ours.pem"
@@ -3755,7 +3757,8 @@ def t_antivirus():
         c["decryption"] = {"enabled": True}
         c["addresses"].append({"name": "eight", "type": "static", "values": [eight]})
         c["policies"][:0] = [{"name": "plain", "from": "inside", "to": "outside", "destinations": ["eight"], "action": "allow"},
-                             {"name": "scan", "from": "inside", "to": "outside", "action": "allow", "tls": "open", "antivirus": "block", "webFilter": "kids", "log": True}]
+                             {"name": "scan", "from": "inside", "to": "outside", "action": "allow", "tls": "open", "antivirus": "block", "webFilter": "kids", "blockFileTypes": ["setups"], "log": True}]
+        c["fileTypes"] = [{"name": "setups", "members": ["windows-programs"]}]
         c["webFilters"] = [{"name": "kids", "block": ["casino.example"]}]
     def get(name, a=seven, tls=False, more=""):
         """The status, and what arrived."""
@@ -3798,6 +3801,10 @@ def t_antivirus():
             for name, what in (("bad", b"Test.Eicar"), ("bad.zip", b"Test.Eicar")):
                 code, got = get(name, tls=tls)
                 assert code == 403 and what in got and bad not in got, (name, code, got[:300])
+            # By the name, and by the content of a file that is called something else.
+            for name in ("setup.exe", "photo.jpg"):
+                code, got = get(name, tls=tls)
+                assert code == 403 and b"type of file" in got, (name, tls, code, got[:300])
             code, got = get("large-bad", tls=tls)
             assert code < 0 and len(got) < len(noise), (code, len(got))
             assert get("large-bad", tls=tls, more="-r 5000000-")[0] == 403, "the rest of a stopped file"
@@ -3807,6 +3814,9 @@ def t_antivirus():
         e = wait(lambda: next(iter(api("GET", "/events?kind=policy&search=server:www.casino.example")), None), "the entry about the website")
         assert (e["policy"], e["action"]) == ("scan", "deny") and "web filter" in e["decryptionReason"], e
         assert get("bad", eight) == (200, bad), "another policy was scanned"
+        assert get("photo.jpg", eight) == (200, program), "another policy blocks files"
+        e = wait(lambda: next((e for e in api("GET", "/events?kind=policy&search=filetype:exe") if e.get("url") == "https://site.test/photo.jpg"), None), "the entry about the file")
+        assert (e["policy"], e["action"], e["source"], e["destination"], e["fileType"]) == ("scan", "block", "192.168.1.10", seven, "exe"), e
         e = wait(lambda: next((e for e in log() if e["url"] == "https://site.test/bad"), None), "the log entry")
         assert (e["policy"], e["action"], e["source"], e["destination"], e["destinationPort"], e["signature"], e.get("in"), e.get("out")) == \
             ("scan", "block", "192.168.1.10", seven, 443, "Test.Eicar.UNOFFICIAL", "lan0", "wan0"), e
@@ -3830,7 +3840,7 @@ def t_antivirus():
         mine.pop().terminate()
 
         # Only writing it down.
-        commit(lambda c: next(p for p in c["policies"] if p["name"] == "scan").update(antivirus="detect", tls=None, webFilter=None))
+        commit(lambda c: next(p for p in c["policies"] if p["name"] == "scan").update(antivirus="detect", tls=None, webFilter=None, blockFileTypes=None))
         assert get("bad.zip")[1] == z.getvalue()
         assert wait(lambda: log()[0]["action"] == "alert", "the alert")
         assert sh(f"curl -s -m 10 --cacert {real} --resolve site.test:443:{seven} https://site.test/bad", "lan").stdout.encode() == bad, "opened without tls open"
@@ -4080,9 +4090,12 @@ def t_proxy():
         c["proxy"] = {"enabled": True, "from": ["inside"], "announce": True, "blockSites": ["bad.test"], "blockFiles": ["exe"], "tag": "proxied"}
         c["tags"] = (c.get("tags") or []) + [{"name": "proxied", "number": 77}]
         c["dns"]["hosts"] += [{"name": "web.test", "address": seven}, {"name": "bad.test", "address": seven}, {"name": "eight.test", "address": eight}, {"name": "casino.test", "address": seven}]
+        c["dns"]["hosts"] += [{"name": n + ".test", "address": seven} for n in ("news", "game", "chat")]
+        c["apps"] = [{"name": n, "domains": [n + ".test"]} for n in ("game", "chat")]
         c["addresses"] += [{"name": "p-eight", "type": "static", "values": [eight]}]
-        c["webFilters"] = [{"name": "kids", "block": ["casino.test"]}]
+        c["webFilters"] = [{"name": "kids", "block": ["casino.test"]}, {"name": "everybody", "block": ["news.test"]}]
         c["policies"][:0] = [{"name": "p-no-eight", "from": "inside", "to": "outside", "destinations": ["p-eight"], "action": "deny", "log": True},
+                             {"name": "p-no-chat", "from": "inside", "to": "outside", "apps": ["chat"], "action": "deny", "log": True},
                              {"name": "p-web", "from": "inside", "to": "outside", "action": "allow", "webFilter": "kids", "log": True}]
     def curl(url, proxy="http://192.168.1.1:3128", ns="lan", more=""):
         r = sh(f"curl -s -m 10 -x {proxy} {more} -w ' %{{http_code}}' '{url}'", ns, check=False)
@@ -4098,7 +4111,7 @@ def t_proxy():
     try:
         commit(f)
         p = proxy()
-        mine.append(spawn(["dnsmasq", "-k", "-C", "/dev/null", "-R", "-h", "--log-queries", "--log-facility=-", "--address=/web.test/bad.test/casino.test/" + seven, f"--address=/eight.test/{eight}"], "fw", "proxied-names"))
+        mine.append(spawn(["dnsmasq", "-k", "-C", "/dev/null", "-R", "-h", "--log-queries", "--log-facility=-", "--address=/web.test/bad.test/casino.test/news.test/game.test/chat.test/" + seven, f"--address=/eight.test/{eight}"], "fw", "proxied-names"))
         mine.append(spawn([f"{bins}/kvguard-apps", "-apps", f"{gen}/apps.json", "-web-filters", f"{gen}/web-filters.json", "-lists", d, "-socket", f"{tmp}/root/run/kvguard-apps/control.sock"], "fw", "kvguard-apps"))
         wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()) == 3, "the classifier")
 
@@ -4125,17 +4138,31 @@ def t_proxy():
         for how in ("http://192.168.1.1:3128", "socks5h://192.168.1.1:1080"):
             assert "203.0.113.2" not in curl("http://eight.test:8081/", how), "a policy does not count"
             assert "203.0.113.2" not in curl("http://casino.test:8081/", how), "a web filter does not count"
+            assert "203.0.113.2" not in curl("http://chat.test:8081/", how), "an app in a policy does not count"
+            assert "203.0.113.2" in curl("http://news.test:8081/", how) and "203.0.113.2" in curl("http://game.test:8081/", how), how
+        wait(lambda: log("policy:p-no-chat"), "the refused app in the log")
         wait(lambda: log("policy:p-no-eight"), "the refusal in the log")
         assert curl("http://bad.test:8081/").endswith(" 403") and curl("http://web.test:8081/x.exe").endswith(" 403")
         wait(lambda: api("GET", "/events?kind=system&search=bad.test"), "the refusal of the proxy in the log")
+        # The same objects for everybody who uses the proxy.
+        commit(lambda c: c["proxy"].update(webFilter="everybody", blockApps=["game"], blockFileTypes=["archives"]))
+        p.send_signal(signal.SIGHUP)
+        wait(lambda: curl("http://news.test:8081/").endswith(" 403"), "the web filter of the proxy")
+        assert curl("http://game.test:8081/").endswith(" 403") and curl("http://web.test:8081/a.zip").endswith(" 403") and curl("http://web.test:8081/a.txt").endswith(" 200")
+        for host, ok in (("news", False), ("game", False), ("web", True)):
+            # By name, and by address with the name only in the request.
+            for how in ("socks5h://192.168.1.1:1080", "socks5://192.168.1.1:1080 --resolve " + f"{host}.test:8081:{seven}", "http://192.168.1.1:3128 -p"):
+                assert ("203.0.113.2" in curl(f"http://{host}.test:8081/", how)) == ok, (host, how)
+        for what in ("everybody", "game", "zip"):
+            wait(lambda: api("GET", "/events?kind=system&search=" + what), f"{what} in the log of the proxy")
         assert sh("curl -s -m 5 http://192.168.1.1:3128/wpad.dat", "lan").stdout.count("PROXY 192.168.1.1:3128") == 1
 
         # FTP, with files both ways.
         use = ("import ftplib,io,sys\nf=ftplib.FTP(); f.connect('192.168.1.1',2121,10); f.login('me@%s','x')\n"
                "def get(n):\n o=[]; f.retrbinary('RETR '+n,o.append); return b''.join(o)\n" % seven)
         ask = lambda code: sh(f"{sys.executable} -c " + shlex.quote(use + code), "lan", check=False, timeout=60)
-        r = ask("print(get('a.txt').decode(), len(get('big')))\nf.storbinary('STOR up',io.BytesIO(b'y'*300000))\nf.set_pasv(False); print(get('b.txt').decode())\ntry: get('c.exe')\nexcept ftplib.error_perm: print('no')")
-        assert r.stdout == f"file a.txt for 203.0.113.2 {20000 * len('file big for 203.0.113.2')}\nfile b.txt for 203.0.113.2\nno\n", r.stdout + r.stderr
+        r = ask("print(get('a.txt').decode(), len(get('big')))\nf.storbinary('STOR up',io.BytesIO(b'y'*300000))\nf.set_pasv(False); print(get('b.txt').decode())\ntry: get('c.exe')\nexcept ftplib.error_perm: print('no')\nf.set_pasv(True)\ntry: get('d.zip')\nexcept ftplib.error_perm: print('no')")
+        assert r.stdout == f"file a.txt for 203.0.113.2 {20000 * len('file big for 203.0.113.2')}\nfile b.txt for 203.0.113.2\nno\nno\n", r.stdout + r.stderr
         assert "stored 300000" in open(f"{tmp}/proxied-ftp.log").read()
         got = curl(f"ftp://{seven}/x.txt")
         assert got == "file x.txt for 203.0.113.2 200", got

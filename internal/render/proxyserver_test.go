@@ -40,3 +40,14 @@ func TestProxyServer(t *testing.T) {
 	}
 	has(t, dhcp, ",252,http://192.168.1.1:3128/wpad.dat")
 }
+
+func TestProxyServerUsesObjects(t *testing.T) {
+	r := result(t, "app chat domain chat.example\nweb-filter kids block casino.example\nfile-type mine extension dwg member pdf\nproxy from inside enabled true web-filter kids block-app chat block-file-type mine\n")
+	var s forward.Settings
+	if err := json.Unmarshal([]byte(r.Files[render.ForwardFile].Content), &s); err != nil {
+		t.Fatal(err)
+	}
+	if s.WebFilter == nil || s.WebFilter.Name != "kids" || strings.Join(s.FileTypes, " ") != "dwg pdf" || len(s.BlockApps) != 1 || len(s.Apps) != 1 {
+		t.Errorf("got %+v", s)
+	}
+}

@@ -178,6 +178,7 @@ var features = []func(v *checker){
 	(*checker).blockAttackers,
 	(*checker).apps,
 	(*checker).webFilters,
+	(*checker).fileTypes,
 	(*checker).containers,
 	(*checker).kubernetes,
 	(*checker).machines,

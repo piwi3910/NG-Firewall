@@ -11,6 +11,10 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+
+	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/filetype"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/websites"
 )
 
 const (
@@ -37,6 +41,13 @@ type Settings struct {
 	// Sites are not fetched, and files with these endings neither.
 	Sites []string `json:"sites,omitempty"`
 	Files []string `json:"files,omitempty"`
+	// FileTypes are extensions that a file must not have, by its name or its content.
+	FileTypes filetype.List `json:"fileTypes,omitempty"`
+	// WebFilter decides which websites are allowed.
+	WebFilter *websites.Filter `json:"webFilter,omitempty"`
+	// BlockApps are the apps and categories that are refused, and Apps the user's own.
+	BlockApps []string   `json:"blockApps,omitempty"`
+	Apps      []apps.App `json:"apps,omitempty"`
 }
 
 // ZoneSettings is a zone whose devices may use the proxy. A port that is
@@ -69,6 +80,6 @@ func (p *Proxy) Configure(s Settings) bool {
 	if !reflect.DeepEqual(old.Zones, s.Zones) || old.DataPorts != s.DataPorts {
 		return false
 	}
-	p.settings.Store(&s)
+	p.use(s)
 	return true
 }
