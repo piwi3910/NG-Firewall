@@ -98,10 +98,10 @@ function Rules() {
     <CollectionPage
       part
       name="watchdog.rules"
-      noun="rule"
+      noun="watchdog rule"
       title="Rules"
       about={texts.rules}
-      empty="No rules yet. An example: when 9.9.9.9 does not answer, take the internet interface down and up."
+      empty="No watchdog rules yet."
       fresh={() => ({ name: "", check: "ping", action: "restart-interface" })}
       columns={[
         nameColumn,

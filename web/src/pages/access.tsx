@@ -11,7 +11,7 @@ import { making, Making } from "../making";
 import { Select } from "../picker";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { fixedObjects, users } from "../objects";
+import { fixedObjects, users, radiusServers } from "../objects";
 import { sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 import { DetectionSettings, type DeviceKind, Found, kindFields, kinds, systems } from "./found";
@@ -21,7 +21,7 @@ export const roles = [
   { value: "admin", label: "Administrator: full access" },
   { value: "operator", label: "Operator: read-write, except users, authentication and the SSH bastion" },
   { value: "viewer", label: "Viewer: read-only" },
-  { value: "updater", label: "Updater: dynamic address objects only" },
+  { value: "updater", label: "Updater: dynamic address objects and Kubernetes clusters" },
   { value: "metrics", label: "Metrics: read metrics only" },
 ];
 
@@ -220,8 +220,9 @@ const providerFields: Field[] = [
   { key: "metadataUrl", label: "IdP metadata URL", help: texts.metadataUrl, show: kind("saml") },
   { key: "entityId", label: "Entity ID", help: texts.entityId, show: kind("saml") },
   { key: "ssoUrl", label: "SSO URL", help: texts.ssoUrl, show: kind("saml") },
-  { key: "server", label: "Server", placeholder: "ldaps://dc1.example.com", help: texts.server, show: kind("ldap", "radius") },
-  { key: "secret", label: "Shared secret", help: texts.secret, type: "password", show: kind("radius") },
+  { key: "server", label: "Server", placeholder: "ldaps://dc1.example.com", help: texts.server, show: (i) => i.type === "ldap" || (i.type === "radius" && Boolean(i.server)) },
+  { key: "radiusServers", label: "RADIUS servers", type: "list", only: true, any: "Default remote servers", options: radiusServers, help: texts.radiusServers, show: (i) => i.type === "radius" && !i.server },
+  { key: "secret", label: "Shared secret", help: texts.secret, type: "password", show: (i) => i.type === "radius" && Boolean(i.server) },
   { key: "baseDn", label: "Base DN", help: texts.baseDn, placeholder: "dc=example,dc=com", show: kind("ldap") },
   { key: "bindUser", label: "Bind DN", help: texts.bindUser, placeholder: "firewall@example.com", show: kind("ldap") },
   { key: "bindPassword", label: "Bind password", help: texts.bindPassword, type: "password", show: kind("ldap") },
@@ -237,7 +238,6 @@ const settings: Field[] = [
   { key: "requireTwoFactor", label: "Require MFA for local users", help: texts.requireTwoFactor, type: "check" },
   { key: "identifyDevices", label: "Map device IP to the signed-in user (User-ID)", type: "check", help: texts.identifyDevices },
   { key: "sessionHours", label: "Session lifetime (hours)", help: texts.sessionHours, type: "number", placeholder: "12" },
-  { key: "url", label: "External URL of the web interface", placeholder: "https://fw.example.com", help: texts.url },
   { key: "visitorHost", label: "Authentication portal hostname", placeholder: "Each server by itself", help: texts.visitorHost },
 ];
 
@@ -292,7 +292,10 @@ export function SignInSettings() {
             )}</Lines>
           </form>
         </Panel>
-        <Panel title="Identity providers">
+        <Panel
+          title="Identity providers"
+          actions={onFirewall && <Link className="text-sm text-link" to="/system">External URL: {config.signIn.url || "not set"}</Link>}
+        >
           <Table head={["Name", "Type", "Address", ""]} empty="None. People sign in with a password on this firewall.">
             {list.map((p, i) => (
               <tr key={p.name} className={offRow(p.disabled)}>
@@ -310,7 +313,7 @@ export function SignInSettings() {
                 </Cell>
                 <Cell>{{ oidc: "OpenID Connect", saml: "SAML", ldap: "LDAP", radius: "RADIUS" }[p.type]}</Cell>
                 <Cell>
-                  {p.server ? <code className="break-all">{p.server}</code> : (
+                  {p.type === "radius" && !p.server ? p.radiusServers?.join(", ") || "Default remote servers" : p.server ? <code className="break-all">{p.server}</code> : (
                     <>
                       Redirect URI <code className="break-all">{`${base}/api/v1/sign-in/${p.name}/${end(p.type)}`}</code>
                       {visited.map((h) => (

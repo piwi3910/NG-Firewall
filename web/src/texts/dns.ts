@@ -65,8 +65,10 @@ export const texts = {
   resolutionAuthorityPort: { doc: "dns-filtering", text: "Destination port for authoritative servers. The default is 53. Only change it for tests." },
   resolutionRecursorCacheMaxBytes: { doc: "dns-filtering", text: "Size of the cache for delegations and name servers in MB. The default is 64." },
   resolutionRootHints: { doc: "dns-filtering", text: "Root servers in JSON that replace the built-in ones, for a private root. The default is an empty list." },
-  resolverOtlpEndpoint: { doc: "dns-filtering", text: "OTLP endpoint for OpenTelemetry traces of queries, such as `http://192.168.1.20:4317`. Traces contain the names that clients look up. Empty sends none." },
-  resolverTraceSampleOneIn: { doc: "dns-filtering", text: "Sampling rate: traces one of this many queries. 0, the default, samples none." },
-  resolverTraceSlowThresholdUs: { doc: "dns-filtering", text: "Always traces queries that take longer than this, in milliseconds. The default is 100." },
+  resolverSettings: { doc: "dns-filtering#good-to-know", text: "Settings of the resolver in the DNS filter: forwarding or recursion, DNSSEC validation, access control and cache. By default it forwards to the DNS servers of the network, without DNSSEC validation. Tracing of queries is on the page Telemetry." },
+  dnsQueryTracing: { doc: "telemetry#traces-of-dns-queries", text: "OpenTelemetry traces of single queries in the resolver of the DNS filter: cache, upstream and time of each step. Off by default. Use it to find out why some names resolve slowly." },
+  resolverOtlpEndpoint: { doc: "telemetry#traces-of-dns-queries", text: "OTLP endpoint for OpenTelemetry traces of queries, such as `http://192.168.1.20:4317`. Traces contain the names that clients look up. Empty sends none." },
+  resolverTraceSampleOneIn: { doc: "telemetry#traces-of-dns-queries", text: "Sampling rate: traces one of this many queries. 0, the default, samples none." },
+  resolverTraceSlowThresholdUs: { doc: "telemetry#traces-of-dns-queries", text: "Always traces queries that take longer than this, in milliseconds. The default is 100." },
   dnsFilterResolver: { doc: "dns-filtering", text: "Optional upstreams and rewrites that only the DNS filter uses. Without any, it queries the DNS servers of the network." },
 } satisfies Record<string, Topic>;

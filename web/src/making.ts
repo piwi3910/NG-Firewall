@@ -20,6 +20,7 @@ export const nouns = {
   alerts: "channel",
   certificates: "certificate",
   authorities: "authority",
+  radiusServers: "RADIUS server",
   timeKeys: "key",
   dnsAccounts: "DNS account",
   serverPools: "load balancer",

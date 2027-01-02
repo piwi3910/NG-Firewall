@@ -1,6 +1,7 @@
 package model
 
 import (
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -94,6 +95,38 @@ func TestWeakEncryption(t *testing.T) {
 	w := WeakEncryption(c)
 	if i := slices.IndexFunc(w, func(w Weakness) bool { return w.Entry == "nas" }); !slices.Equal(w[i].Path, []string{"backups", "nas", "type"}) || w[i].Title() != "Backup destination nas: FTP sends the password and the copies in cleartext" {
 		t.Error(w[i].Path, w[i].Title())
+	}
+}
+
+func TestPlainServers(t *testing.T) {
+	pool := func(name, address string) api.ServerPool {
+		return api.ServerPool{Name: name, Servers: []api.PublishedServer{{Name: "s1", Address: address, Port: 80}}}
+	}
+	send := func(name, pool string, mode *api.SendToMode) api.Policy {
+		return api.Policy{Name: name, SendTo: &api.SendTo{Pool: &pool, Mode: mode}}
+	}
+	off := pool("off", "203.0.113.5")
+	off.Servers[0].Disabled = Ptr(true)
+	box := pool("box", "")
+	box.Servers, box.Kubernetes = nil, &api.KubernetesBackend{Container: Ptr("shop")}
+	c := Config{
+		ServerPools: &[]api.ServerPool{pool("near", "192.168.1.5"), pool("far", "203.0.113.5"), pool("sni", "203.0.113.5"), pool("db", "203.0.113.5"), pool("route", "192.168.1.6"), pool("unused", "203.0.113.5"), pool("set", "192.168.1.7"), off, box},
+		Policies:    []api.Policy{send("a", "near", Ptr(api.SendToModeHttp)), send("b", "db", nil), send("c", "off", Ptr(api.SendToModeTls)), send("d", "box", Ptr(api.SendToModeHttp))},
+		RuleSets:    &[]api.RuleSet{{Name: "r", Policies: []api.Policy{send("e", "set", Ptr(api.SendToModeHttps))}}},
+		ReverseProxies: &[]api.ReverseProxy{
+			{Name: "site", Pool: "far", Routes: &[]api.ProxyRoute{{Name: "x", Pool: Ptr("route")}}},
+			{Name: "through", Pool: "sni", Mode: Ptr(api.ReverseProxyModeTlsPassthrough)},
+		},
+	}
+	got := map[string]api.Importance{}
+	for _, w := range WeakEncryption(c) {
+		if w.Setting == "serverPools.serverTls" {
+			got[w.Entry] = w.Importance
+		}
+	}
+	want := map[string]api.Importance{"near": "low", "far": "medium", "route": "low", "set": "low", "off": "low"}
+	if !maps.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
 	}
 }
 
