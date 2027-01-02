@@ -1,5 +1,5 @@
 #!/bin/sh
-# Writes the settings of the kubelet with what it leaves to the firewall itself. All
+# Runs before Kubernetes. Writes the settings of the kubelet with what it leaves to the firewall itself. All
 # containers and virtual machines together get the rest of the memory and processes.
 set -eu
 here=$(dirname "$0")
@@ -20,3 +20,14 @@ mkdir -p "$(dirname "$to")"
 	printf 'systemReserved:\n  memory: %dMi\n  pid: "%d"\n' "$memory" $((processes / 4))
 } >"$to.new"
 mv "$to.new" "$to"
+
+# A container can write to files that the kubelet keeps, such as /etc/hosts. They belong on
+# the disk with the room for apps, not next to the system. Not below containers that run.
+kubelet=/var/lib/kubelet
+if [ $# = 0 ] && [ ! -d /sys/fs/cgroup/kubepods.slice ] && ! mountpoint -q "$kubelet"; then
+	mkdir -p "$kubelet" /var/lib/kvguard-platform/kubelet
+	mount --bind /var/lib/kvguard-platform/kubelet "$kubelet"
+	# What is mounted in it must not show up in the other place too.
+	mount --make-private "$kubelet"
+	mount --make-shared "$kubelet"
+fi

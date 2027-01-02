@@ -1,6 +1,8 @@
 [Unit]
 Description=Kubernetes for the modules and containers of Kuvryn Guard
 After=systemd-networkd.service
+# Without its disk, everything would land next to the system.
+RequiresMountsFor=/var/lib/kvguard-platform /var/lib/kvguard-volumes
 ConditionPathExists=/etc/kvguard/generated/k3s.yaml
 
 [Service]

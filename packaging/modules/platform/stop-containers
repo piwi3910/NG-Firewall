@@ -33,7 +33,8 @@ while pgrep -f '^/usr/lib/kvguard/platform/containerd-shim-runc-v2 ' >/dev/null;
 	[ "$i" -ge 80 ] && break
 	sleep 0.1
 done
-awk '$2 ~ "^(/run/k3s|/var/lib/kvguard-platform|/var/lib/kubelet|/run/netns/cni-)" { print $2 }' /proc/mounts | sort -r | while read -r m; do
+# Only what is below them: the directories themselves are mounts of the system.
+awk '$2 ~ "^(/run/k3s/|/var/lib/kvguard-platform/|/var/lib/kubelet/|/run/netns/cni-)" { print $2 }' /proc/mounts | sort -r | while read -r m; do
 	umount "$m" 2>/dev/null || umount -l "$m"
 done
 rm -f /run/netns/cni-*

@@ -145,13 +145,18 @@ func TestRealIsolation(t *testing.T) {
 		{"disk", "while true; do dd if=/dev/urandom bs=1M count=400 of=/data/$(date +%s%N); done"},
 		{"small files", "i=0; while true; do i=$((i+1)); mkdir /data/$i; for j in 1 2 3 4 5 6 7 8 9; do head -c 2000 /dev/urandom >/data/$i/$j; done; done"},
 		{"own layer", "while true; do dd if=/dev/urandom bs=1M count=400 of=/$(date +%s%N); done"},
+		{"files of Kubernetes", "while true; do dd if=/dev/urandom bs=1M count=100 >>/dev/termination-log; dd if=/dev/urandom bs=1M count=100 >>/etc/hosts; done"},
 		{"messages", "while true; do cat /dev/zero | tr '\\0' 'a' | fold -w 4000; done"},
 	} {
 		least = 1 << 62
+		system := free("/")
 		attack(d.name, d.script, 12, 75*time.Second, func() { least = min(least, free(logs)) })
 		t.Logf("%s: room left %d MB", d.name, least>>20)
 		if least < 400<<20 {
 			t.Errorf("%s: an app takes the room of the firewall", d.name)
+		}
+		if lost := system - free("/"); lost > 500<<20 {
+			t.Errorf("%s: an app took %d MB next to the system", d.name, lost>>20)
 		}
 		if out := sh("dd if=/dev/urandom of=/var/log/kvguard-test/probe bs=1M count=50 conv=fsync 2>&1 | tail -1; rm /var/log/kvguard-test/probe"); strings.Contains(out, "No space") {
 			t.Error(out)
