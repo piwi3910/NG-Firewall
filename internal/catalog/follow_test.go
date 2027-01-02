@@ -66,7 +66,7 @@ func TestDeletingTakesAllAlong(t *testing.T) {
 				if named(c, name) {
 					c.Policies = append(c.Policies, api.Policy{Name: "mine", From: zoneOf(c, places(c)[0].iface), To: "outside", Action: api.PolicyActionAllow, Sources: &[]string{name}})
 				}
-				changes, uses, err := Goes(c, name)
+				changes, uses, err := Goes(c, name, false)
 				if err != nil || len(uses) > 0 || len(changes) == 0 && where != "port" {
 					t.Errorf("%v, %v, %v", changes, uses, err)
 				}
@@ -92,7 +92,7 @@ func TestDeletingKeepsWhatIsShared(t *testing.T) {
 		api.Address{Name: "servers", Type: api.AddressTypeGroup, Members: &[]string{name, "other"}})
 	c.Policies = append(c.Policies, api.Policy{Name: "two", From: "inside", To: "apps", Action: api.PolicyActionAllow, Destinations: &[]string{name, "other"}})
 	valid(t, c)
-	_, uses, err := Goes(c, name)
+	_, uses, err := Goes(c, name, false)
 	if err != nil || len(uses) != 1 || uses[0].Path[1] != "servers" {
 		t.Errorf("%+v %v", uses, err)
 	}

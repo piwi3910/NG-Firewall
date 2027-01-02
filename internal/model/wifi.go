@@ -42,10 +42,11 @@ func WifiSecurity(i api.Interface) api.WifiSettingsSecurity {
 	return api.WifiSettingsSecurityWpa2Wpa3
 }
 
-// WifiAccounts reports whether a network of ours asks the RADIUS server who may join.
+// WifiAccounts reports whether a network of ours asks the built-in RADIUS server who may join.
 func WifiAccounts(c Config) bool {
 	return slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool {
-		return WifiAccessPoint(i) && WifiSecurity(i) == api.WifiSettingsSecurityAccounts
+		_, remote := WifiRemote(c, i)
+		return WifiAccessPoint(i) && WifiSecurity(i) == api.WifiSettingsSecurityAccounts && !remote
 	})
 }
 
@@ -127,8 +128,8 @@ func (v *checker) wifi() {
 		if Bool(w.FourAddress) {
 			v.add(p("wifi", "fourAddress"), "Only a client needs this. An access point can be in a bridge without it")
 		}
-		if sec == api.WifiSettingsSecurityAccounts && !RadiusOn(v.c) {
-			v.add(p("wifi", "security"), "Turn on the RADIUS server on the page Wi-Fi accounts, which knows the accounts")
+		if _, remote := WifiRemote(v.c, i); sec == api.WifiSettingsSecurityAccounts && !remote && !RadiusOn(v.c) {
+			v.add(p("wifi", "security"), "Turn on the built-in RADIUS server on the page 802.1X accounts, or choose remote servers")
 		}
 		card := i
 		if Str(i.Parent) != "" {

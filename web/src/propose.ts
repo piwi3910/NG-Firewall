@@ -272,6 +272,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   "telemetry.flowCollectors": (i, c) => join(["flows", server(i.host, c)]).replace(/^flows$/, ""),
   sshServers: (i, c) => server(i.address, c),
   portalApps: (i, c) => word(i.label) || server(i.address, c),
+  radiusServers: (i, c) => server(i.address, c),
   radiusClients: (i, c) => server(i.address, c),
   // Devices that connect to this firewall, or another firewall.
   vpnPeers: (i, c) => (i.who === "guest" ? "guest-phone" : i.who ? join([i.user, "phone"]) : i.endpoint ? server(i.endpoint, c) : i.user ? join([i.user, "device"]) : list(i.networks).length ? place(list(i.networks)[0]!, c) : ""),

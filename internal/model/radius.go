@@ -14,8 +14,14 @@ const RadiusServer = "radius.ngfw.internal"
 // Both programs that must agree on a secret read these characters alike.
 var radiusSecretRE = regexp.MustCompile(`^[A-Za-z0-9!#$%&()*+,./:;<=>?@^_|~-]{16,64}$`)
 
-// RadiusOn reports whether the RADIUS server runs.
-func RadiusOn(c Config) bool { return c.Radius != nil && Bool(c.Radius.Enabled) }
+// RadiusOn reports whether the built-in RADIUS server runs. Unless somebody decided that,
+// it does while a Wi-Fi network of ours needs it.
+func RadiusOn(c Config) bool {
+	if e := RadiusSettings(c).Enabled; e != nil {
+		return *e
+	}
+	return WifiAccounts(c)
+}
 
 // RadiusClients lists the access points and switches.
 func RadiusClients(c Config) []api.RadiusClient {
