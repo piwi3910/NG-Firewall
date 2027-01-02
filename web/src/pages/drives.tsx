@@ -59,7 +59,7 @@ export function Drives() {
   return (
     <>
       <PageHead title="Drives" about="Mirrors the firewall, so that it survives a failed drive." />
-      <div className="space-y-5">
+      <div className="space-y-4">
         {live.error && s?.job?.step !== "restarting" && <Notice tone="bad">{live.error.message}</Notice>}
         {failed && <Notice tone="bad">{failed.message}</Notice>}
         {s?.job && !s.job.error && <Notice tone="warn">{steps[s.job.step]}</Notice>}
@@ -91,7 +91,7 @@ export function Drives() {
                     )}{" "}
                     {members.length > 1 && members.includes(d) && (
                       <Button disabled={!manage || !!busy} onClick={() => ask(d, false)}>
-                        {d.state === "missing" ? "Forget it" : "Take out"}
+                        {d.state === "missing" ? "Forget" : "Remove"}
                       </Button>
                     )}
                   </Cell>
@@ -103,7 +103,7 @@ export function Drives() {
       </div>
       {asked && (
         <Dialog
-          title={asked.drive.state === "missing" ? "Forget the missing drives?" : asked.add ? `Erase ${asked.drive.name} and use it?` : `Take out ${asked.drive.name}?`}
+          title={asked.drive.state === "missing" ? "Forget the missing drives?" : asked.add ? `Erase ${asked.drive.name} and use it?` : `Remove ${asked.drive.name}?`}
           onClose={() => setAsked(null)}
         >
           <div className="space-y-4 text-sm">
@@ -130,7 +130,7 @@ export function Drives() {
                   setAsked(null);
                 }}
               >
-                {asked.drive.state === "missing" ? "Forget" : asked.add ? "Erase and use" : "Take out and erase"}
+                {asked.drive.state === "missing" ? "Forget" : asked.add ? "Erase and use" : "Remove and erase"}
               </Button>
             </div>
           </div>

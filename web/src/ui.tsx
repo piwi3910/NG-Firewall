@@ -80,10 +80,10 @@ export function Notice({ tone, children }: { tone: keyof typeof notices; childre
 
 export function PageHead({ title, about, children }: { title: string; about?: string; children?: ReactNode }) {
   return (
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
-      <div className="min-w-0">
+    <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0 flex-1 basis-80">
         <h1 className="text-xl leading-tight font-semibold tracking-[-0.02em] break-words">{title}</h1>
-        {about && <p className="mt-1 max-w-4xl text-sm text-soft">{about}</p>}
+        {about && <p className="mt-0.5 text-sm text-soft">{about}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {children}
@@ -93,14 +93,17 @@ export function PageHead({ title, about, children }: { title: string; about?: st
   );
 }
 
-export function Panel({ title, hush, actions, children, className = "", part }: { title?: string; /** The title says nothing new to the eye, so only screen readers get it. */ hush?: boolean; /** Buttons beside the title. */ actions?: ReactNode; children: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
+export function Panel({ title, hush, about, actions, children, className = "", part }: { title?: ReactNode; /** The title says nothing new to the eye, so only screen readers get it. */ hush?: boolean; /** What it is for, next to the title. */ about?: ReactNode; /** Buttons at the right of the title, where they need no line of their own. */ actions?: ReactNode; children?: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
   return (
     <section data-part={part} className={`az-card overflow-hidden ${className}`}>
-      {title && !actions && <h2 className={hush ? "sr-only" : "border-b border-line px-4 py-2.5 font-semibold"}>{title}</h2>}
-      {title && actions && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2">
-          <h2 className="font-semibold">{title}</h2>
-          {actions}
+      {title && hush && <h2 className="sr-only">{title}</h2>}
+      {title && !hush && (
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-line px-4 py-1.5 not-last:border-b">
+          <div className="flex min-w-0 flex-1 basis-36 flex-wrap items-baseline gap-x-3">
+            <h2 className="font-semibold">{title}</h2>
+            {about && <p className="text-sm text-soft">{about}</p>}
+          </div>
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
       {children}
@@ -173,7 +176,7 @@ export function Table({ head, children, empty, filtered, sorts }: { head: ReactN
     }
     setLeft(n);
   });
-  if (children.length === 0) return <p className="px-4 py-8 text-center text-sm text-soft">{empty}</p>;
+  if (children.length === 0) return <p className="px-4 py-3 text-center text-sm text-soft">{empty}</p>;
   const column = Number(by.replace("-", ""));
   const rows = by ? children.map((row) => ({ row, v: cellOf(row, column) })).sort((a, b) => order(a.v, b.v, by.startsWith("-"))).map((x) => x.row) : children;
   return (
@@ -198,7 +201,7 @@ export function Table({ head, children, empty, filtered, sorts }: { head: ReactN
           <tbody ref={body}>{rows}</tbody>
         </table>
       </div>
-      {words && left === 0 && <p className="px-4 py-8 text-center text-sm text-soft">Nothing matches.</p>}
+      {words && left === 0 && <p className="px-4 py-3 text-center text-sm text-soft">Nothing matches.</p>}
     </>
   );
 }
@@ -225,7 +228,7 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
       <legend className="mb-2 text-sm font-medium text-ink-2">{label}</legend>
       {options.map((o) => (
         <label key={o.value} className={`flex items-start gap-3 rounded-md border p-3 ${o.value === value ? "border-link bg-hover" : "border-line"} ${o.why ? "opacity-55" : "cursor-pointer"}`}>
-          <input type="radio" name={name} className="mt-1" value={o.value} checked={o.value === value} disabled={Boolean(o.why)} onChange={() => onChange(o.value)} />
+          <input type="radio" name={name} className="mt-1 accent-accent" value={o.value} checked={o.value === value} disabled={Boolean(o.why)} onChange={() => onChange(o.value)} />
           <span className="min-w-0">
             <span className="block text-sm font-medium text-ink">{o.label}</span>
             <span className="mt-0.5 block text-xs text-soft">{o.why ?? o.help}</span>
@@ -260,7 +263,7 @@ export function Dialog({ title, onClose, children, side = false, wide = false }:
         ref.current?.close();
       }}
       onCancel={(e) => e.target !== ref.current && e.stopPropagation()}
-      className={`p-0 ${side ? "az-drawer right-[var(--assist)] mr-0 ml-auto h-dvh max-h-none w-full max-w-[min(36rem,calc(100vw-var(--assist)))]" : `az-modal right-[var(--assist)] m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px-var(--assist)))]" : "max-w-[min(570px,calc(100vw-24px-var(--assist)))]"}`} not-open:hidden`}
+      className={`p-0 ${side ? "az-drawer right-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-[min(36rem,100vw)]" : `az-modal m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px))]" : "max-w-[min(570px,calc(100vw-24px))]"}`} not-open:hidden`}
     >
       <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 border-b border-line bg-raised px-6 py-3">
         <h2 className="text-lg font-semibold">{title}</h2>

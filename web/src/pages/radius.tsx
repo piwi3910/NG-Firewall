@@ -52,11 +52,11 @@ function Live() {
   if (!s.data?.enabled) return s.error ? <Notice tone="bad">{s.error.message}</Notice> : null;
   const listed = new Set(draft?.config.devices.flatMap((d) => d.macs ?? []).map((m) => m.toLowerCase().replaceAll("-", ":")));
   return (
-    <div className="mb-10 space-y-5">
+    <div className="mb-4 space-y-4">
       {s.error && <Notice tone="bad">{s.error.message}</Notice>}
       {!s.data.running && <Notice tone="bad">The RADIUS server does not answer. Nobody can join with an account now.</Notice>}
       <Panel title="Set up">
-        <dl className="space-y-4 p-5 text-sm">
+        <dl className="space-y-4 p-4 text-sm">
           <div>
             <dt className="text-soft">On the access point or switch</dt>
             <dd className="mt-1">
@@ -104,7 +104,7 @@ function Live() {
               <Cell className="w-0 py-1">
                 {operate && !x.accepted && !x.account && x.mac && !listed.has(x.mac) && (
                   <Button look="quiet" onClick={() => setAdding({ name: `device-${x.mac!.slice(9).replaceAll(":", "")}`, macs: [x.mac], admit: true })}>
-                    <Plus size={16} /> Let in
+                    <Plus size={16} /> Allow
                   </Button>
                 )}
               </Cell>
@@ -126,7 +126,7 @@ export function RadiusPage() {
   return (
     <>
       <PageHead title="Wi-Fi accounts" about="WPA Enterprise and 802.1X: each person has an own name and password." />
-      <div className="mb-10">
+      <div className="mb-4">
         <Feature
           title="RADIUS server"
           part="radius"
@@ -142,6 +142,7 @@ export function RadiusPage() {
         <Section config={config} part={{ key: "radius", title: "Settings", fields: settings }} />
       </div>
       <CollectionPage
+        part
         name="networkAccounts"
         minor
         noun="account"
@@ -157,8 +158,9 @@ export function RadiusPage() {
         ]}
         fields={accountFields}
       />
-      <div className="mt-10">
+      <div className="mt-4">
         <CollectionPage
+          part
           name="radiusClients"
           minor
           noun="access point or switch"
@@ -173,7 +175,7 @@ export function RadiusPage() {
         />
       </div>
       {onFirewall && (
-        <div className="mt-10">
+        <div className="mt-4">
           <Live />
         </div>
       )}

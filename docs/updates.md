@@ -1,6 +1,6 @@
 # Updates
 
-A firewall has four kinds of software, and each has updates of its own. **Look for updates** asks for all of
+A firewall has four kinds of software, and each has updates of its own. **Check for updates** asks for all of
 them at once:
 
 | Part | Where updates come from | What happens |
@@ -15,7 +15,7 @@ The firewall looks once a day, and installs nothing by itself unless you
 
 === "Web interface"
 
-    1. **System › Updates**: **Look for updates**.
+    1. **System › Updates**: **Check for updates**.
     2. **Update** or **Install** next to the part. **Show the packages** lists what is newer in Debian.
     3. If a part needs a restart, choose **Switch to B**, or A, when it suits you.
 

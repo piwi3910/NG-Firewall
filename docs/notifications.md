@@ -7,7 +7,7 @@ steps: a **channel** says where messages go, and a **rule** says what to tell an
 
 === "Web interface"
 
-    **Alerts and automation › Notifications**: **Add channel**. **Send a test** in the list tries it, also before
+    **Alerts and automation › Notifications**: **Add channel**. **Send test** in the list tries it, also before
     the commit.
 
     ![A channel for a phone](images/gui/notifications/notifications+phone.png)

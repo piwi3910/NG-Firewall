@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { renderSVG } from "uqr";
 import { type Config, home, take, useAction, useSession } from "../api";
 import { type Field, Input, type Item } from "../form";
+import { Lines } from "../lines";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, when } from "../ui";
 import { roles } from "./access";
 
@@ -13,6 +14,7 @@ const codeField: Field = { key: "code", label: "Code from the app", placeholder:
 function Password() {
   const [item, setItem] = useState<Item>({});
   const [done, setDone] = useState(false);
+  const form = useId();
   const change = useAction(() => take(home.POST("/password", { body: { current: String(item.current ?? ""), new: String(item.new ?? "") } })));
   const differ = item.new !== item.again;
   const fields: Field[] = [
@@ -21,9 +23,17 @@ function Password() {
     { key: "again", label: "Repeat the new password", type: "password" },
   ];
   return (
-    <Panel title="Password">
+    <Panel
+      title="Password"
+      actions={
+        <Button type="submit" form={form} disabled={!item.current || !item.new || differ || change.isPending}>
+          Change password
+        </Button>
+      }
+    >
       <form
-        className="space-y-5 p-5"
+        id={form}
+        className="@container space-y-3 px-4 py-3"
         onSubmit={(e) => {
           e.preventDefault();
           change.mutate(undefined, { onSuccess: () => (setItem({}), setDone(true)) });
@@ -31,14 +41,9 @@ function Password() {
       >
         {change.error && <Notice tone="bad">{change.error.message}</Notice>}
         {done && <Notice tone="good">Password changed. Other sessions are signed out.</Notice>}
-        {fields.map((f) => (
-          <Input key={f.key} field={f} item={item} config={none} onChange={(v) => (setDone(false), setItem({ ...item, [f.key]: v }))} problems={f.key === "again" && item.again && differ ? ["The passwords differ"] : []} />
-        ))}
-        <div className="flex justify-end">
-          <Button type="submit" disabled={!item.current || !item.new || differ || change.isPending}>
-            Change password
-          </Button>
-        </div>
+        <Lines fields={fields}>
+          {(f) => <Input key={f.key} field={f} item={item} config={none} onChange={(v) => (setDone(false), setItem({ ...item, [f.key]: v }))} problems={f.key === "again" && item.again && differ ? ["The passwords differ"] : []} />}
+        </Lines>
       </form>
     </Panel>
   );
@@ -61,7 +66,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
   const input = <Input field={codeField} item={{ code }} config={none} onChange={(v) => setCode(String(v))} />;
   return (
     <Panel title="Second factor">
-      <div className="space-y-5 p-5">
+      <div className="space-y-4 p-4">
         {(error || off.error) && <Notice tone="bad">{error || off.error?.message}</Notice>}
         {recovery ? (
           <>
@@ -76,7 +81,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
           </>
         ) : setup ? (
           <form
-            className="space-y-5"
+            className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               void run(async () => setRecovery((await take(home.PUT("/two-factor", { body: { code } }))).codes));
@@ -96,7 +101,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
           </form>
         ) : on ? (
           <form
-            className="space-y-5"
+            className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               off.mutate(undefined, { onSuccess: () => setCode("") });
@@ -112,8 +117,8 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
           </form>
         ) : (
           <>
-            <p>With a second factor, a stolen password is not enough to sign in. You need an authenticator app on your phone.</p>
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="min-w-0 flex-1 basis-60">With a second factor, a stolen password is not enough to sign in. You need an authenticator app on your phone.</p>
               <Button look="main" disabled={busy} onClick={() => void run(async () => setSetup(await take(home.POST("/two-factor"))))}>
                 Set up
               </Button>
@@ -156,7 +161,7 @@ function Tokens({ user }: { user: string }) {
         ))}
       </Table>
       <form
-        className="space-y-5 border-t border-line p-5"
+        className="@container space-y-4 border-t border-line p-4"
         onSubmit={(e) => {
           e.preventDefault();
           add.mutate(undefined, { onSuccess: (t) => (setMade(t.token), setItem({})) });
@@ -169,12 +174,12 @@ function Tokens({ user }: { user: string }) {
             <code data-private className="mt-1 block break-all">{made}</code>
           </Notice>
         )}
-        {fields.map((f) => (
-          <Input key={f.key} field={f} item={item} config={none} onChange={(v) => (setMade(""), setItem({ ...item, [f.key]: v }))} />
-        ))}
+        <Lines fields={fields}>
+          {(f) => <Input key={f.key} field={f} item={item} config={none} onChange={(v) => (setMade(""), setItem({ ...item, [f.key]: v }))} />}
+        </Lines>
         <div className="flex justify-end">
           <Button type="submit" disabled={!item.name || add.isPending}>
-            Make token
+            Create token
           </Button>
         </div>
       </form>
@@ -192,7 +197,7 @@ export function Account() {
   return (
     <>
       <PageHead title="Your account" about={session.username} />
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="space-y-4">
         {me.data?.password && <Password />}
         {me.data && me.data.password && <TwoFactor on={me.data.twoFactor} />}
         <Tokens user={session.username} />

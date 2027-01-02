@@ -281,7 +281,7 @@ function Following({ spot, flows, pending, onClose }: { spot: Spot; flows: Flow[
         ))}
       </div>
       <h3 className="px-4 pt-3 text-xs font-medium text-soft">Where its traffic goes now</h3>
-      {flows.length === 0 && <p className="px-4 py-5 text-sm text-soft">{pending ? "Measuring…" : "Nothing at this moment. Traffic shows here as soon as there is some."}</p>}
+      {flows.length === 0 && <p className="px-4 py-4 text-sm text-soft">{pending ? "Measuring…" : "Nothing at this moment. Traffic shows here as soon as there is some."}</p>}
       <ul className="max-h-[380px] overflow-y-auto py-1.5">
         {flows.map((f) => (
           <li key={`${f.peer} ${f.protocol} ${f.port} ${f.app}`}>
@@ -305,7 +305,7 @@ function Following({ spot, flows, pending, onClose }: { spot: Spot; flows: Flow[
             <Plus size={16} /> Add to object
           </Button>
         )}
-        {operate && <Button onClick={() => setCorrecting(true)}>Correct what it is</Button>}
+        {operate && <Button onClick={() => setCorrecting(true)}>Edit</Button>}
         {address && (
           <>
             <Link className="az-btn az-btn--secondary" to={`/live?${new URLSearchParams({ address })}`}>

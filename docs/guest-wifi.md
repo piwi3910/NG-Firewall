@@ -11,11 +11,11 @@ VLAN. It is off until you turn it on.
 
     1. **Users and devices › Guest Wi-Fi**: choose **On**. Under **Settings**, choose the zone and how guests get in. **Save to draft**.
     2. **Policies and objects › Policies**: allow the zone to reach the internet, and commit.
-    3. **Make vouchers** on the page Guest Wi-Fi. **Print** puts them on paper.
+    3. **Create vouchers** on the page Guest Wi-Fi. **Print** puts them on paper.
 
     ![The settings for guests](images/gui/guest-wifi/guests~settings.png)
 
-    ![Make vouchers](images/gui/guest-wifi/guests!make-vouchers.png)
+    ![Create vouchers](images/gui/guest-wifi/guests!create-vouchers.png)
 
 === "Command line"
 

@@ -272,7 +272,7 @@ function Shown({ view, range, search, onFilter, onView, sort, onSort, onRule }: 
             more={
               !!list?.rows.length && (
                 <Button look="quiet" onClick={() => save(`${view.value}-${range}`, list.rows, main)}>
-                  <Download size={14} /> Save as CSV
+                  <Download size={14} /> Export CSV
                 </Button>
               )
             }
@@ -314,7 +314,7 @@ function Shown({ view, range, search, onFilter, onView, sort, onSort, onRule }: 
                     <Cell className="whitespace-nowrap text-xs">{when(r.last)}</Cell>
                     <Cell className="w-0 whitespace-nowrap">
                       {seen && (
-                        <IconButton label={`Make a rule for ${name}`} onClick={() => onRule(seen)}>
+                        <IconButton label={`Create rule for ${name}`} onClick={() => onRule(seen)}>
                           <ShieldPlus size={16} />
                         </IconButton>
                       )}
@@ -363,7 +363,7 @@ function Suggestions({ range, onRule }: { range: Schemas["ReportRange"]; onRule?
       {advice.data?.length ? (
         <ul className="divide-y divide-line">
           {advice.data.map((a, i) => (
-            <li key={i} className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
+            <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <div className="min-w-64 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                   {a.title} <Tag tone={tones[a.importance]}>{weights[a.importance]}</Tag>
@@ -391,7 +391,7 @@ function Suggestions({ range, onRule }: { range: Schemas["ReportRange"]; onRule?
           ))}
         </ul>
       ) : (
-        <p className="px-4 py-10 text-center text-sm text-soft">{advice.isPending ? "Loading…" : "Nothing stands out. Policies count as unused after a week of records, so choose a longer time to see those."}</p>
+        <p className="px-4 py-4 text-center text-sm text-soft">{advice.isPending ? "Loading…" : "Nothing stands out. Policies count as unused after a week of records, so choose a longer time to see those."}</p>
       )}
     </Panel>
   );
