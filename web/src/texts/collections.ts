@@ -86,7 +86,7 @@ export const texts = {
   zones: { doc: "policies#zones", text: "Groups of interfaces with the same level of trust. Policies control the traffic between zones, and everything that no policy allows is denied. Traffic between interfaces in the same zone follows the zone defaults." },
   interfaces: { doc: "policies#zones", text: "Interfaces in this zone. Each interface can be in one zone only." },
   access: { doc: "policies#zones", text: 
-      "Services of the firewall itself that clients in this zone can use without a policy, such as `https` for this web interface, `ssh`, `ping`, `dns` and `ntp`. DHCP works wherever a DHCP server is set up.\n" +
+      "Services of the firewall itself that clients in this zone can use without a policy, such as `https` for this web interface and the API, `ssh`, `ping`, `dns` and `ntp`. `api` without `https` opens only the REST API and MCP, on the same port and with API keys. DHCP works wherever a DHCP server is set up.\n" +
       "\n" +
       "Never allow `https` or `ssh` in the external zone. Use a VPN for remote administration.",
   },

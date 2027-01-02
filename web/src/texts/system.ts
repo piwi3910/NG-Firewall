@@ -7,7 +7,7 @@ export const texts = {
   keyboard: { doc: "install", text: "Keyboard layout of the local console." },
   certificate: { doc: "certificates#which-service-uses-which", text: "TLS certificate of this web interface. The default is self-signed, and browsers warn about it. Use one of a public CA or your own CA for a name that resolves to this firewall." },
   webPort: { doc: "install#port-of-the-web-interface-and-api", text:
-      "TCP port of the web interface and API in all zones with `https` in their management access. The default is 4443.\n" +
+      "TCP port of the web interface and API in all zones with `https` or `api` in their management access. The default is 4443.\n" +
       "\n" +
       "- Ports 80 and 443 stay available for published services, the SSL VPN portal and OpenVPN\n" +
       "- Port 443 redirects to this port while nothing is published on it\n" +

@@ -5,7 +5,7 @@ info:
   description: |
     Every Kuvryn Guard interface, including the web interface and the command line, uses this API.
 
-    A program sends an API token with every request, as `Authorization: Bearer TOKEN`. Anything but a success has an
+    A program sends an API key with every request, as `Authorization: Bearer TOKEN`. Anything but a success has an
     `Error` as its answer, with a sentence in `message` and, for settings that are not valid, each of them in `problems`.
 
     Configuration changes go into a shared draft. Commit the draft to make it the running
@@ -34,7 +34,7 @@ tags:
   - name: Authentication
     description: Sign-in, sessions, the second factor and your own account.
   - name: Users
-    description: Users, their API tokens and the audit record.
+    description: Users, their API keys and the audit record.
   - name: Configuration
     description: The draft, commits and earlier versions. Everything that is set up goes through these requests.
   - name: Policies and objects
@@ -79,7 +79,7 @@ paths:
       summary: This documentation as an OpenAPI file
       description: |
         OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
-        operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+        operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API key may not do.
       responses:
         '200':
           description: The OpenAPI document
@@ -291,6 +291,202 @@ paths:
         - { name: token, in: path, required: true, schema: { type: string }, description: The name of the token }
       responses:
         '204': { description: Withdrawn }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateToken
+      tags: [Users]
+      summary: Change the limits of an API key
+      description: Replaces all its settings except the secret. Works at once, without a commit. Not with an API key.
+      parameters:
+        - { name: name, in: path, required: true, description: Name of the user, schema: { type: string } }
+        - { name: token, in: path, required: true, description: Name of the API key, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TokenSettings' }
+      responses:
+        '204': { description: Changed }
+        default: { $ref: '#/components/responses/Error' }
+  /users/{name}/tokens/{token}/rotate:
+    post:
+      operationId: rotateToken
+      tags: [Users]
+      summary: Give an API key a new secret
+      description: |
+        The name and limits stay. The old secret goes on working for `graceHours`, so that programs can
+        change over. Works at once, without a commit. Not with an API key.
+      parameters:
+        - { name: name, in: path, required: true, description: Name of the user, schema: { type: string } }
+        - { name: token, in: path, required: true, description: Name of the API key, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TokenRotation' }
+      responses:
+        '200':
+          description: The new secret, which is shown only in this answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewToken' }
+        default: { $ref: '#/components/responses/Error' }
+  /authorizations:
+    get:
+      operationId: getAuthorization
+      tags: [Authentication]
+      summary: Who asks for access with OAuth
+      description: |
+        For the consent page of the web interface. Looks up the metadata of the client and checks the
+        request. Only with a session.
+      parameters:
+        - { name: clientId, in: query, required: true, description: client_id of the request, schema: { type: string, maxLength: 4000 } }
+        - { name: redirectUri, in: query, required: true, description: redirect_uri of the request, schema: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: The client
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OauthClient' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: authorizeClient
+      tags: [Authentication]
+      summary: Let a client in with OAuth
+      description: |
+        Makes an API key without a secret of its own, for the MCP server only, and an authorization code
+        for the client. Only with a session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthorizationRequest' }
+      responses:
+        '200':
+          description: Where to send the browser
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthorizationAnswer' }
+        default: { $ref: '#/components/responses/Error' }
+  /change-requests:
+    get:
+      operationId: getChangeRequests
+      tags: [Configuration]
+      summary: Changes that API keys and users asked for
+      description: The newest first. An API key whose changes need approval sees only its own.
+      responses:
+        '200':
+          description: Change requests
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ChangeRequest' } }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createChangeRequest
+      tags: [Configuration]
+      summary: Ask for a change of the configuration
+      description: |
+        Checks the commands against the running configuration and keeps them until a person applies or
+        rejects them. Changes nothing by itself and does not touch the draft.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeRequestInput' }
+      responses:
+        '200':
+          description: The change request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Error' }
+  /change-requests/{id}:
+    get:
+      operationId: getChangeRequest
+      tags: [Configuration]
+      summary: One change request
+      parameters:
+        - { name: id, in: path, required: true, description: Number of the change request, schema: { type: integer } }
+      responses:
+        '200':
+          description: The change request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Error' }
+  /change-requests/{id}/apply:
+    post:
+      operationId: applyChangeRequest
+      tags: [Configuration]
+      summary: Commit a change request
+      description: |
+        Commits exactly the changes that it lists, without other edits in the draft. Refused when the
+        running configuration changed so that the result would be different. Only with a session.
+      parameters:
+        - { name: id, in: path, required: true, description: Number of the change request, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplyRequest' }
+      responses:
+        '200':
+          description: The new running version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        default: { $ref: '#/components/responses/Error' }
+  /change-requests/{id}/reject:
+    post:
+      operationId: rejectChangeRequest
+      tags: [Configuration]
+      summary: Reject or withdraw a change request
+      description: An API key whose changes need approval can only withdraw its own.
+      parameters:
+        - { name: id, in: path, required: true, description: Number of the change request, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeRequestRejection' }
+      responses:
+        '200':
+          description: The change request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Error' }
+  /changes:
+    post:
+      operationId: commitChange
+      tags: [Configuration]
+      summary: Commit commands at once
+      description: |
+        Runs the commands on the running configuration and commits the result, without other edits in
+        the draft. Meant for programs, which so cannot get in the way of people who edit the draft.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DirectChange' }
+      responses:
+        '200':
+          description: The new running version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/api:
+    get:
+      operationId: getApiStatus
+      tags: [System]
+      summary: State of the API and the MCP server
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiStatus' }
         default: { $ref: '#/components/responses/Error' }
   /desk:
     get:
@@ -1704,6 +1900,22 @@ paths:
       responses:
         '204': { description: The session will end }
         default: { $ref: '#/components/responses/Error' }
+  /status/bastion/requests/{id}:
+    put:
+      operationId: decideSshRequest
+      tags: [Remote access]
+      summary: Approve or deny an SSH session
+      description: For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'The `id` of a request in `/status/bastion`' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SshDecision' }
+      responses:
+        '204': { description: Decided }
+        default: { $ref: '#/components/responses/Error' }
   /status/bastion/host-keys/{name}:
     delete:
       operationId: forgetSshHostKey
@@ -1739,7 +1951,8 @@ paths:
       summary: Download an SSH recording
       description: For administrators. The file is an asciicast, which asciinema and other players show.
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string }, description: 'The `id` of a recording in `/status/bastion/recordings`' }
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'The `id` of a recording in `/status/bastion/recordings`. A recorded session that is open has the same `id` as in `/status/bastion`' }
+        - { name: follow, in: query, schema: { type: boolean }, description: Go on with what appears on the screen until the session ends }
       responses:
         '200':
           description: Recording
@@ -3900,13 +4113,34 @@ components:
           type: array
           description: Each works once instead of a code. They are not shown again
           items: { type: string }
+    TokenSettings:
+      type: object
+      properties:
+        description: { type: string, maxLength: 200, description: What the key is for }
+        role:
+          $ref: '#/components/schemas/Role'
+        approval: { type: boolean, description: Changes wait as change requests until a person applies them }
+        sections: { type: array, items: { type: string }, description: Parts of the configuration that it may change. Empty means all }
+        sources: { type: array, items: { type: string }, description: 'Addresses, networks or address objects that it may be used from. Empty means everywhere' }
+        requestsPerMinute: { type: integer, minimum: 1, maximum: 100000, description: Most requests in a minute. Empty means no limit }
+        expires: { type: string, format: date-time, description: Last moment it works. Empty means until it is withdrawn }
+        disabled: { type: boolean, description: Refuse it without deleting it }
+    TokenRotation:
+      type: object
+      properties:
+        graceHours: { type: integer, minimum: 0, maximum: 168, description: How long the old secret still works. Empty means not at all }
     TokenRequest:
       type: object
       required: [name]
       properties:
         name: { type: string }
+        description: { type: string, maxLength: 200, description: What the key is for }
         role:
           $ref: '#/components/schemas/Role'
+        approval: { type: boolean, description: Changes wait as change requests until a person applies them }
+        sections: { type: array, items: { type: string }, description: Parts of the configuration that it may change. Empty means all }
+        sources: { type: array, items: { type: string }, description: 'Addresses, networks or address objects that it may be used from. Empty means everywhere' }
+        requestsPerMinute: { type: integer, minimum: 1, maximum: 100000, description: Most requests in a minute. Empty means no limit }
         days: { type: integer, minimum: 1, maximum: 3650, description: How long it works. Empty means until it is withdrawn }
     NewToken:
       type: object
@@ -3923,7 +4157,126 @@ components:
         role:
           $ref: '#/components/schemas/Role'
         expires: { type: string, format: date-time }
-        lastUsed: { type: string, format: date-time, description: Since the last restart }
+        lastUsed: { type: string, format: date-time }
+        lastAddress: { type: string, description: Where it was last used from }
+        requests: { type: integer, format: int64, description: Requests since it was made }
+        disabled: { type: boolean }
+        description: { type: string, description: What the key is for }
+        approval: { type: boolean, description: Changes wait as change requests until a person applies them }
+        sections: { type: array, items: { type: string }, description: Parts of the configuration that it may change. Empty means all }
+        sources: { type: array, items: { type: string }, description: 'Addresses, networks or address objects that it may be used from. Empty means everywhere' }
+        requestsPerMinute: { type: integer, minimum: 1, maximum: 100000, description: Most requests in a minute. Empty means no limit }
+        client: { type: string, description: The program that signed in with OAuth. It has no secret of its own and works only for the MCP server }
+        previousUntil: { type: string, format: date-time, description: 'Until when the secret from before the last rotation works' }
+    OauthClient:
+      type: object
+      required: [name, redirectHost, local, verified]
+      properties:
+        name: { type: string, description: What the client calls itself. Anyone can claim any name }
+        host: { type: string, description: The website that vouches for the client. Missing for a client that registered itself }
+        redirectHost: { type: string, description: Where the browser goes with the code }
+        local: { type: boolean, description: The code goes to a program on the device of the user }
+        verified: { type: boolean, description: The metadata come from the website in host }
+    AuthorizationRequest:
+      type: object
+      required: [clientId, redirectUri, codeChallenge, name]
+      properties:
+        clientId: { type: string, maxLength: 4000 }
+        redirectUri: { type: string, maxLength: 2000 }
+        state: { type: string, maxLength: 2000 }
+        codeChallenge: { type: string, description: PKCE with S256 }
+        resource: { type: string, maxLength: 500, description: Address of the MCP server as the client has it. Empty means the one next to this web interface }
+        name: { type: string, description: Name for the key }
+        description: { type: string, maxLength: 200, description: What the key is for }
+        role:
+          $ref: '#/components/schemas/Role'
+        approval: { type: boolean, description: Changes wait as change requests until a person applies them }
+        sections: { type: array, items: { type: string }, description: Parts of the configuration that it may change. Empty means all }
+        sources: { type: array, items: { type: string }, description: 'Addresses, networks or address objects that it may be used from. Empty means everywhere' }
+        requestsPerMinute: { type: integer, minimum: 1, maximum: 100000, description: Most requests in a minute. Empty means no limit }
+        days: { type: integer, minimum: 1, maximum: 3650, description: How long the client may come back. Empty means until the key is withdrawn }
+    AuthorizationAnswer:
+      type: object
+      required: [redirect]
+      properties:
+        redirect: { type: string, description: Address of the client with the authorization code }
+    ChangeRequestState:
+      type: string
+      enum: [open, applied, rejected, withdrawn]
+    ChangeRequestInput:
+      type: object
+      required: [title, commands]
+      properties:
+        title: { type: string, maxLength: 200, description: 'What it does, in a few words' }
+        reason: { type: string, maxLength: 4000, description: Why }
+        commands:
+          type: array
+          maxItems: 100
+          description: 'Commands of the command line in order, each starting with set, delete or move, such as set policy web from inside to outside service https action allow'
+          items: { type: string, maxLength: 2000 }
+    ChangeRequestRejection:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 1000, description: For whoever asked }
+    ChangeRequest:
+      type: object
+      required: [id, state, title, user, created, commands, changes, warnings]
+      properties:
+        id: { type: integer }
+        state: { $ref: '#/components/schemas/ChangeRequestState' }
+        title: { type: string }
+        reason: { type: string }
+        user: { type: string, description: Who asked, or whose API key }
+        token: { type: string, description: Name of the API key }
+        created: { type: string, format: date-time }
+        commands: { type: array, items: { type: string } }
+        changes:
+          type: array
+          description: What applying it does. The firewall worked this out itself
+          items: { $ref: '#/components/schemas/Change' }
+        warnings:
+          type: array
+          description: What to look at before applying it. The firewall worked this out itself
+          items: { type: string }
+        touches:
+          type: array
+          description: What makes it need a second look. Access means that it changes who gets in, and data that it changes where data of this firewall goes
+          items: { type: string, enum: [access, data] }
+        outdated: { type: boolean, description: The running configuration changed since, so it can no longer be applied }
+        decidedBy: { type: string }
+        decided: { type: string, format: date-time }
+        answer: { type: string, description: Why it was rejected }
+        version: { type: integer, description: Version that has this change }
+    DirectChange:
+      type: object
+      required: [commands]
+      properties:
+        commands:
+          type: array
+          maxItems: 100
+          description: Commands of the command line in order, each starting with set, delete or move
+          items: { type: string, maxLength: 2000 }
+        comment: { type: string, maxLength: 500, description: For the history }
+        confirmMinutes: { type: integer, minimum: 0, maximum: 60, description: 'Go back by itself unless the commit is confirmed in this time. Empty means 5, and 0 means at once and for good' }
+    ApiStatus:
+      type: object
+      required: [port, mcp, sections]
+      properties:
+        port: { type: integer, description: Port of the web interface and the API }
+        zones: { type: array, items: { type: string }, description: 'Zones with access api and not https, which reach the API with API keys but not the web interface' }
+        mcp: { type: boolean, description: The MCP server answers }
+        mcpPath: { type: string }
+        sections:
+          type: array
+          description: Parts of the configuration that an API key can be limited to
+          items: { $ref: '#/components/schemas/ApiSection' }
+    ApiSection:
+      type: object
+      required: [name, word]
+      properties:
+        name: { type: string }
+        word: { type: string, description: Its word on the command line }
+        about: { type: string }
     UserStatus:
       type: object
       required: [name, groups, twoFactor, sessions, tokens]
@@ -4871,6 +5224,34 @@ components:
           type: array
           description: Keys of servers that were seen at the first connection
           items: { $ref: '#/components/schemas/SshHostKey' }
+        authority: { type: string, description: 'Public key of the certificate authority of the bastion, for TrustedUserCAKeys on servers that accept its certificates' }
+        requests:
+          type: array
+          description: Users who wait for approval, the oldest first
+          items: { $ref: '#/components/schemas/SshRequest' }
+    SshRequest:
+      type: object
+      required: [id, user, address, server, kind, asked]
+      properties:
+        id: { type: string }
+        user: { type: string }
+        address: { type: string, description: Where the user is }
+        server: { type: string }
+        kind: { type: string, enum: [shell, command, files, tunnel] }
+        command: { type: string }
+        asked: { type: string, format: date-time }
+    SshDecision:
+      type: object
+      required: [approve]
+      properties:
+        approve: { type: boolean, description: 'False denies the request' }
+        minutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: |
+            How long the user may use the server without asking again. Sessions end with that time. Empty
+            approves this one session, for as long as it takes
     SshSession:
       type: object
       required: [id, user, address, server, kind, started, recorded]
@@ -4883,6 +5264,8 @@ components:
         command: { type: string }
         started: { type: string, format: date-time }
         recorded: { type: boolean }
+        portal: { type: boolean, description: In a browser on the SSL VPN portal }
+        until: { type: string, format: date-time, description: 'When the approved time ends, if an administrator limited it' }
     SshHostKey:
       type: object
       required: [server, address, key, fingerprint]
@@ -6941,6 +7324,7 @@ components:
           items: { $ref: '#/components/schemas/Device' }
         deviceDetection: { $ref: '#/components/schemas/DeviceDetection' }
         signIn: { $ref: '#/components/schemas/SignIn' }
+        api: { $ref: '#/components/schemas/ApiAccess' }
         assistant: { $ref: '#/components/schemas/Assistant' }
         telemetry: { $ref: '#/components/schemas/Telemetry' }
         reporting: { $ref: '#/components/schemas/Reporting' }
@@ -7139,7 +7523,7 @@ components:
             central. With central these parts cannot be changed on the firewall and shared policies come
             before its own. With local they are only defaults, and shared policies come after its own
         config:
-          x-cli-omit: [controllers, kubernetesClusters, subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64, watchdog, workloadBackup]
+          x-cli-omit: [api, controllers, kubernetesClusters, subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64, watchdog, workloadBackup]
           $ref: '#/components/schemas/Config'
     CentralInvitation:
       type: object
@@ -7753,6 +8137,14 @@ components:
         hostKey: { type: string, x-cli-name: host-key, description: 'Public key of the server. Empty means the one it shows at the first connection, which is then remembered' }
         record: { type: boolean, description: Record what appears on the screen. Commands without a screen are recorded up to 1 MB. The contents of files are not }
         portal: { type: boolean, description: 'Also offer this server on the SSL VPN portal, as a terminal in the browser. This works without the bastion' }
+        certificate:
+          type: boolean
+          description: |
+            Sign in to the server with an SSH certificate that is made for each connection, ends after a few
+            minutes and names the user. The server has to trust the certificate authority of the bastion
+            (TrustedUserCAKeys). Instead of a password or the key of the bastion
+        approval: { type: boolean, description: An administrator has to approve each session before it starts }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which users may use this server, one of them. Open sessions end with it. Empty means always', items: { type: string } }
         tunnel: { type: boolean, description: 'Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there' }
     Token:
       type: object
@@ -7761,9 +8153,27 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of the token }
         disabled: { type: boolean, description: 'Refuse this token without deleting it' }
+        description: { type: string, description: What it is for }
         hash: { type: string, format: password, description: Hash of the token }
         role: { $ref: '#/components/schemas/Role' }
+        approval: { type: boolean, description: Changes wait as change requests until a person applies them }
+        sections:
+          type: array
+          x-cli-name: section
+          description: 'Parts of the configuration that it may change, such as policies and addresses. Empty means all that its role allows'
+          items: { type: string }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          x-object: network
+          description: Addresses or networks that it may be used from. Empty means everywhere
+          items: { type: string }
+        requestsPerMinute: { type: integer, minimum: 1, maximum: 100000, x-cli-name: requests-per-minute, description: Most requests in a minute. Empty means no limit }
         expires: { type: string, description: 'Last moment it works, such as 2027-12-31T00:00:00Z' }
+        client: { type: string, description: Program that signed in with OAuth instead of using a secret. Made by the firewall }
+        previousHash: { type: string, format: password, x-cli-name: previous-hash, description: Hash of the secret from before the last rotation }
+        previousUntil: { type: string, x-cli-name: previous-until, description: Last moment that secret works }
     Group:
       type: object
       required: [name]
@@ -7819,6 +8229,11 @@ components:
         listenOnly: { type: boolean, x-cli-name: listen-only, description: 'Only notice devices that use the firewall. Send nothing to look for others, and do not ask them for their name' }
         report: { type: boolean, description: 'Report every device that was never seen before, in the log and to alerts about the event device' }
         forgetDays: { type: integer, minimum: 1, maximum: 365, x-cli-name: forget-days, description: Forget devices that were away this long. Empty means 30 }
+    ApiAccess:
+      type: object
+      description: 'How programs and AI agents reach the API.'
+      properties:
+        mcp: { type: boolean, description: Answer AI agents with the Model Context Protocol (MCP) at /mcp }
     SignIn:
       type: object
       x-cli-name: sign-in
@@ -8352,7 +8767,7 @@ components:
         access:
           type: array
           description: Services of the firewall itself that this zone may use
-          items: { type: string, enum: [https, ssh, ping, dns, ntp, central] }
+          items: { type: string, enum: [https, ssh, ping, dns, ntp, central, api] }
     Address:
       type: object
       description: |
@@ -10603,7 +11018,7 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, watchdog, schedule, power, time, mobile, threat, malware, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, workload-backup, device, line]
+      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, watchdog, schedule, power, time, mobile, threat, malware, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, ssh-request, backup, workload-backup, device, line, api-key, change-request]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
@@ -10621,10 +11036,12 @@ components:
         intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
         the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
         central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
-        a server behind the SSH bastion with another key, backup is a copy of the configuration that
+        a server behind the SSH bastion with another key, ssh-request is a user who waits for approval of an SSH session, backup is a copy of the configuration that
         could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
         that failed or works again, or a restore that ended, device is one that was never seen before, if device
-        detection reports them, line is an internet line that does not work or is slower than promised
+        detection reports them, line is an internet line that does not work or is slower than promised,
+        api-key is an API key that ends soon or may have been copied, change-request is a change of the
+        configuration that waits for approval
     AlertTarget:
       type: object
       required: [name, type]

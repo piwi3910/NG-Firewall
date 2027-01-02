@@ -635,7 +635,52 @@ export const more = {
 const list = (name, title, entries, license, more = {}) => ({ name, title, used: true, entries, updated: ago(95), license, ...more });
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
+/** A short recording of a terminal. */
+export const cast = [
+  { version: 2, width: 100, height: 22 },
+  [0.2, "o", "root@nas:~# "],
+  [0.9, "o", "systemctl status nginx --no-pager\r\n"],
+  [1.2, "o", "\u001b[32m●\u001b[0m nginx.service - A high performance web server\r\n     Loaded: loaded (/lib/systemd/system/nginx.service; enabled)\r\n     Active: \u001b[32mactive (running)\u001b[0m since Mon 2026-06-01 08:12:44 UTC\r\n   Main PID: 812 (nginx)\r\n\r\nroot@nas:~# "],
+  [6, "o", "df -h /srv\r\nFilesystem      Size  Used Avail Use% Mounted on\r\n/dev/sda1       7.3T  4.1T  3.2T  57% /srv\r\nroot@nas:~# "],
+  [14, "o", "exit\r\n"],
+].map((x) => JSON.stringify(x)).join("\n") + "\n";
+
 export const inDoc = {
+  "ssh-bastion": {
+    "/status/bastion": () => ({
+      enabled: true, running: true,
+      publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOfTheBastionForServersInside00 kvguard-bastion",
+      authority: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleAuthorityOfTheBastionForServers kvguard-authority",
+      fingerprint: "SHA256:dGhpcyBpcyBvbmx5IGFuIGV4YW1wbGUgb2YgYSBrZXk",
+      requests: [{ id: "k3v9x2m7q4ab", user: "ann", address: "198.51.100.24", server: "billing", kind: "shell", asked: ago(1) }],
+      sessions: [
+        { id: "a", user: "ann", address: "198.51.100.24", server: "nas", kind: "shell", started: ago(12), recorded: true },
+        { id: "b", user: "ben", address: "203.0.113.90", server: "web", kind: "shell", started: ago(25), recorded: false, portal: true, until: ago(-35) },
+      ],
+      hostKeys: [],
+    }),
+    "/status/bastion/recordings": () => [
+      { id: "c", user: "ann", address: "198.51.100.24", server: "nas", started: ago(200), seconds: 14, size: 812 },
+      { id: "d", user: "ben", address: "203.0.113.90", server: "web", command: "apt list --upgradable", started: ago(1500), seconds: 3, size: 2210 },
+    ],
+  },
+  "api-access": {
+    "/status/api": { port: 4443, zones: ["lab"], mcp: true, mcpPath: "/mcp", sections: [{ name: "policies", word: "policy" }, { name: "addresses", word: "address" }] },
+    "/users": () => {
+      const at = (days) => new Date(Date.now() + days * 864e5).toISOString();
+      return [
+        { name: "admin", role: "admin", groups: [], password: true, twoFactor: true, sessions: 1, tokens: [
+          { name: "claude-code", client: "https://claude.ai/oauth/claude-code-client-metadata", description: "Claude Code on my laptop", approval: true, requestsPerMinute: 300, expires: at(81), lastUsed: at(-0.01), lastAddress: "192.168.1.34", requests: 1204 },
+          { name: "terraform", role: "operator", sections: ["policies", "addresses"], sources: ["192.168.1.20"], requestsPerMinute: 300, expires: at(60), lastUsed: at(-0.4), lastAddress: "192.168.1.20", requests: 8311 },
+        ] },
+        { name: "monitoring", role: "viewer", groups: [], password: false, twoFactor: false, sessions: 0, tokens: [{ name: "prometheus", role: "metrics", sources: ["192.168.1.21"], expires: at(5), lastUsed: at(-0.001), lastAddress: "192.168.1.21", requests: 412770 }] },
+      ];
+    },
+    "/change-requests": () => [
+      { id: 4, state: "open", title: "Let the printer reach the lab", reason: "The scan folder moved to the server in the lab.", user: "admin", token: "claude-code", created: new Date(Date.now() - 6e5).toISOString(), commands: ["set zone lab access ping"], warnings: [], changes: [{ path: ["zones", "lab", "access"], kind: "added", after: "ping" }] },
+      { id: 3, state: "applied", title: "Name the networks of the lab", user: "admin", token: "terraform", created: new Date(Date.now() - 9e7).toISOString(), commands: [], warnings: [], changes: [{ path: ["zones", "lab", "description"], kind: "added", after: "Lab" }], decidedBy: "admin", decided: new Date(Date.now() - 8e7).toISOString(), version: 12 },
+    ],
+  },
   routing: { "/status/routes": routingTable },
   kubernetes: {
     "/status/kubernetes": () => {

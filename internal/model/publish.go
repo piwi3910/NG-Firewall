@@ -213,7 +213,7 @@ func (l Listener) Challenged(c Config) bool {
 // effective configuration.
 func Manages(c Config, z api.Zone, port int) bool {
 	if port == WebPort(c) {
-		return ReachesWeb(c, z)
+		return ReachesWeb(c, z) || slices.Contains(List(z.Access), api.ZoneAccessApi)
 	}
 	own := map[api.ZoneAccess]int{api.ZoneAccessSsh: 22, api.ZoneAccessDns: 53}
 	return slices.ContainsFunc(List(z.Access), func(a api.ZoneAccess) bool { return own[a] == port })

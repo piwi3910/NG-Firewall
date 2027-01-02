@@ -137,7 +137,7 @@ If something does not work, see [When something is wrong](troubleshooting.md).
 
 ## Port of the web interface and API
 
-The web interface and the API answer on TCP port 4443 in the zones with the access `https`, so that ports 80 and 443
+The web interface and the API answer on TCP port 4443 in the zones with the access `https`, and the API alone in those with `api`, so that ports 80 and 443
 are free for [published services](published-services.md), the [SSL VPN portal](ssl-vpn.md) and
 [OpenVPN](vpn.md). As long as nothing else uses port 443 in such a zone, it redirects to port 4443, so
 `https://192.168.1.1` works too.

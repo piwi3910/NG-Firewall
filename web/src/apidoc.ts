@@ -18,7 +18,7 @@ export type Operation = {
   open: boolean;
   /** The roles that may use it. Without them, everybody who signed in may. */
   roles?: string[];
-  /** Not with an API token. */
+  /** Not with an API key. */
   sessionOnly: boolean;
   /** What a page cannot send: a WebSocket, or a way to another site. */
   elsewhere?: "socket" | "redirect";

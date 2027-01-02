@@ -51,6 +51,11 @@ Report each mistake with the path of the field and a sentence that says what to
 do. Everything that would make a generated file invalid must be caught here,
 because the values end up in files read by programs that run as root.
 
+Weak or missing encryption is never a default. A setting that allows it, because the other side can be old, gets an
+entry in `internal/model/weak.json` and a line in `docs/encryption.md`. The form, the command line, the commit and the
+security check then warn by themselves. Use `note` for what is common and fine for now. A form outside of `Editor` and
+`Section` needs `PartOf` from `form.tsx` around its inputs. Our own TLS servers use `strong.Server`.
+
 Subnets and allocations of the address plan are names that stand for addresses.
 `model.Effective` replaces them, adds them to the address objects and fills in what
 follows from them. The checks, `internal/render` and the followers of the engine get
@@ -347,7 +352,10 @@ Look at the page in both themes and at 390 pixels wide.
 - Security: what the firewall writes into files of other programs has to be checked with a
   pattern, or quoted. `internal/cli/hostile_test.go` tries hostile text in every setting that the
   documentation shows. A new operation of the API needs a sign-in unless `openPath` in
-  `internal/server/access.go` names it. A new service gets limits in its unit, and
+  `internal/server/access.go` names it. API keys with limits cannot use new operations that change
+  something, unless `needs` there gives them the right `Configure` or `Propose`. Put what only a person may
+  do in `personal`. A new section of the configuration that decides who gets in goes into `AccessParts` in
+  `internal/model/central.go`, so that no key can be limited to it. The MCP server finds new operations by itself. A new service gets limits in its unit, and
   `test/security/units.sh` checks them. `test/security/attack.py` attacks a running test
   firewall, so add new kinds of attacks there. The workflow Security looks for known weaknesses.
 

@@ -152,7 +152,7 @@ func centralAccess(path []string) bool {
 }
 
 // AccessParts are the parts of the configuration that say who may do what.
-var AccessParts = []string{"users", "groups", "signIn", "bastion", "sshServers", "portal", "portalApps", "cluster", "assistant", "backups", "workloadBackup"}
+var AccessParts = []string{"users", "groups", "signIn", "api", "bastion", "sshServers", "portal", "portalApps", "cluster", "assistant", "backups", "workloadBackup"}
 
 func accessPart(name string) bool { return slices.Contains(AccessParts, name) }
 

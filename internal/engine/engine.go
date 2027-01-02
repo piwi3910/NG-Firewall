@@ -978,14 +978,25 @@ func (e *Engine) goBack(ctx context.Context) error {
 }
 
 // Confirm keeps a commit that waits for confirmation.
-func (e *Engine) Confirm() (api.Version, error) { return e.ConfirmVersion(0) }
+func (e *Engine) Confirm(guards ...Guard) (api.Version, error) { return e.ConfirmVersion(0, guards...) }
 
 // ConfirmVersion is Confirm, but only if version n is the one that waits.
-func (e *Engine) ConfirmVersion(n int) (api.Version, error) {
+func (e *Engine) ConfirmVersion(n int, guards ...Guard) (api.Version, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.state.Pending == nil || n != 0 && n != e.state.Current {
 		return api.Version{}, ErrNotPending
+	}
+	if len(guards) > 0 {
+		prev, err := e.readVersion(e.state.Pending.Previous)
+		if err != nil {
+			return api.Version{}, err
+		}
+		for _, g := range guards {
+			if err := g(prev.Config, e.running.Config); err != nil {
+				return api.Version{}, err
+			}
+		}
 	}
 	if err := e.writeFile(e.running.Config); err != nil {
 		return api.Version{}, err

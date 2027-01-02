@@ -183,3 +183,12 @@ func TestKeepWebPort(t *testing.T) {
 		}
 	}
 }
+
+// A zone with access api gets the port, and no redirect, which programs would not follow.
+func TestWebPortOfAnApiZone(t *testing.T) {
+	c, _ := webConfig()
+	z := api.Zone{Name: "lab", Interfaces: []string{"lab0"}, Access: &[]api.ZoneAccess{api.ZoneAccessApi}}
+	if !Manages(c, z, 4443) || Manages(c, z, 443) || RedirectsToWeb(c, z) {
+		t.Errorf("4443 %t, 443 %t, redirect %t", Manages(c, z, 4443), Manages(c, z, 443), RedirectsToWeb(c, z))
+	}
+}

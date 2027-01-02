@@ -592,7 +592,7 @@ func (v *checker) zones(ifaces map[string]api.Interface) {
 				switch a {
 				case api.ZoneAccessHttps, api.ZoneAccessSsh:
 					manageable = manageable || len(z.Interfaces) > 0
-				case api.ZoneAccessPing, api.ZoneAccessDns, api.ZoneAccessNtp, api.ZoneAccessCentral:
+				case api.ZoneAccessPing, api.ZoneAccessDns, api.ZoneAccessNtp, api.ZoneAccessCentral, api.ZoneAccessApi:
 				default:
 					v.add(at("zones", z.Name, "access"), "%q is not a service of the firewall", a)
 				}
