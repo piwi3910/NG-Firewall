@@ -2209,6 +2209,7 @@ def xfrm_interface(name):
 def t_quarantine():
     "a device that attacks others is cut off, also in open connections, until somebody releases it"
     before = api("GET", "/config/running")
+    names = None
     echo()
     mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
     def talk():
@@ -2264,11 +2265,13 @@ def t_quarantine():
         # Restricted, it still has the internet and names, and nothing inside.
         commit(lambda c: c["quarantine"].update(overrides=[], notice=True, noticeText="Call IT") or c["policies"].insert(0, {"name": "to-guest", "from": "inside", "to": "guest", "action": "allow"}))
         for h in held(): api("DELETE", f"/status/quarantine/{h['id']}")
-        name = lambda: sh("dig +short +time=1 +tries=1 @192.168.1.1 nowhere.home.arpa", "lan", check=False)
+        names = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
+        name = lambda: sh("dig +short +time=2 +tries=1 @192.168.1.1 nas.home.arpa", "lan", check=False)
+        wait(lambda: name().stdout.strip() == "192.168.1.10", "a DNS answer")
         assert pings("lan", "192.168.20.10"), "no way to the guests"
         api("POST", "/status/quarantine", {"address": "192.168.1.10", "action": "restrict"})
         assert reaches("lan", "203.0.113.1", 80) and pings("lan", "203.0.113.1") and not pings("lan", "192.168.20.10"), "restricted"
-        assert name().returncode == 0, "no DNS for a restricted device"
+        assert name().stdout.strip() == "192.168.1.10", "no DNS for a restricted device"
         why = lambda to: api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": to, "protocol": "tcp", "port": 80})["action"]
         assert why("203.0.113.1") == "allow" and why("192.168.20.10") == "deny"
 
@@ -2286,6 +2289,7 @@ def t_quarantine():
         p = api("GET", "/status/quarantine-preview")
         assert any(x["device"] == mac and x["rule"] == "attacks" for x in p["devices"]), p
     finally:
+        if names: names.terminate()
         commit(lambda c: (c.clear(), c.update(before)))
     assert reaches("lan", "203.0.113.1", 80), "all is as before"
 
