@@ -131,7 +131,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
   },
   {
     title: "What policies match and apply",
-    pages: ["/addresses", "/address-plan", "/services", "/apps", "/time-ranges", "/web-filters"],
+    pages: ["/addresses", "/address-plan", "/services", "/apps", "/time-ranges", "/web-filters", "/company-accounts"],
     draw: (c) => [
       {
         icon: Tags, name: "Match",
@@ -151,6 +151,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         icon: ShieldCheck, name: "Security and QoS",
         parts: [
           count("Web filters", using(c, (p) => p.webFilter), "/web-filters"),
+          count("Tenants", using(c, (p) => p.tenantRestriction), "/company-accounts"),
           count("Intrusion prevention", using(c, (p) => p.ips && p.ips !== "off"), "/ips"),
           count("SSL inspection", using(c, (p) => p.tls), "/decryption"),
           count("Traffic shaping", using(c, (p) => p.bandwidth), "/shaping"),

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -19,12 +20,13 @@ import (
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/aigateway/front"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ctmark"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // rewriter changes the requests of one connection.
 type rewriter struct {
-	company []model.HostHeaders
+	tenants []model.HostHeaders
 	ai      bool // requests to AI services go to the AI gateway
 	stop    bool // or nowhere
 	gateway *gateway
@@ -46,23 +48,42 @@ func reaches(h model.HostHeaders, host string) bool {
 
 // rewrites returns what to change in requests to host, or nothing when they
 // stay as they are.
-func (c *chooser) rewrites(p *Policy, host string) *rewriter {
+func (c *chooser) rewrites(p *Policy, host string, m ctmark.Marks) *rewriter {
 	if p == nil {
 		return nil
 	}
 	r := &rewriter{host: host, stop: c.StopAi}
-	if p.Company {
-		for _, h := range c.Company {
-			if reaches(h, host) {
-				r.company = c.Company
-			}
-		}
+	if here := c.restriction(p, m); slices.ContainsFunc(here, func(h model.HostHeaders) bool { return reaches(h, host) }) {
+		r.tenants = here
 	}
 	r.ai = p.Ai != "" && model.AiHost(host)
-	if r.company == nil && !r.ai {
+	if r.tenants == nil && !r.ai {
 		return nil
 	}
 	return r
+}
+
+// restriction returns the services that only accept accounts of some tenants on a
+// connection of p, without those that its device or user is left out from.
+func (c *chooser) restriction(p *Policy, m ctmark.Marks) []model.HostHeaders {
+	name := p.Tenants
+	if name == "" && c.Proxied > 0 && m.Has(c.Proxied-1) {
+		name = c.ProxyTenants
+	}
+	i := slices.IndexFunc(c.Tenants, func(r Restriction) bool { return r.Name == name })
+	if name == "" || i < 0 {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(c.Tenants[i].Services), func(h model.HostHeaders) bool { return h.Bypass > 0 && m.Has(h.Bypass-1) })
+}
+
+// insists reports whether connections to host are opened although its apps are known to
+// refuse that: their maker says so for everybody, but the service can only be restricted
+// that way. Names below those of the service stay closed.
+func (r *rewriter) insists(host string) bool {
+	return r != nil && slices.ContainsFunc(refusing, func(n string) bool {
+		return covers([]string{n}, host) && slices.ContainsFunc(r.tenants, func(h model.HostHeaders) bool { return slices.Contains(h.Hosts, n) })
+	})
 }
 
 // forbidden reports whether p refuses the AI service at host, because it does
@@ -85,7 +106,7 @@ func (c *chooser) forbidden(p *Policy, app, host string) bool {
 
 // label sets the headers that tell a service which accounts it may accept.
 func (r *rewriter) label(h http.Header, host string) {
-	for _, x := range r.company {
+	for _, x := range r.tenants {
 		if !reaches(x, host) && !reaches(x, r.host) {
 			continue
 		}

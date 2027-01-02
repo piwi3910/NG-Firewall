@@ -4152,6 +4152,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ProxyServerStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/tenant-restrictions:
+    get:
+      operationId: getTenantRestrictionStatus
+      tags: [Protection]
+      summary: Whether each service of the tenant restrictions is restricted, and why not
+      responses:
+        '200':
+          description: Tenant restrictions of the running configuration
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TenantRestrictionStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/decryption/learned:
     delete:
       operationId: forgetRefusals
@@ -7841,6 +7855,12 @@ components:
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
         aiGateway: { $ref: '#/components/schemas/AiGateway' }
         companyAccounts: { $ref: '#/components/schemas/CompanyAccounts' }
+        tenantRestrictions:
+          type: array
+          x-cli-name: tenant-restriction
+          x-cli-key: name
+          description: Which accounts people may use in cloud services, for each service by itself. Policies and the proxy choose one of these
+          items: { $ref: '#/components/schemas/TenantRestriction' }
         proxy: { $ref: '#/components/schemas/ProxyServer' }
         decryption: { $ref: '#/components/schemas/Decryption' }
         guestAccess: { $ref: '#/components/schemas/GuestAccess' }
@@ -8466,6 +8486,7 @@ components:
           description: 'Endings of files that the proxy does not fetch, such as exe. Works for FTP and for web pages without encryption'
           items: { type: string }
         ftpReadOnly: { type: boolean, x-cli-name: ftp-read-only, description: Let people only read files with FTP }
+        tenantRestriction: { type: string, x-cli-name: tenant-restriction, x-ref: [tenantRestrictions], description: 'Tenant restriction for connections through the proxy, where their policy has none of its own' }
     ProxyProtocol:
       type: string
       enum: [http, socks, ftp]
@@ -8501,12 +8522,85 @@ components:
         open: { type: integer }
         total: { type: integer, format: int64 }
         seen: { type: string, format: date-time }
+    TenantRestriction:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        services:
+          type: array
+          x-cli-name: service
+          x-cli-key: service
+          description: Cloud services that only accept accounts of the tenants listed for them. A service that is not here stays as it is
+          items: { $ref: '#/components/schemas/TenantService' }
+    TenantService:
+      type: object
+      required: [service]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        service: { $ref: '#/components/schemas/TenantServiceName' }
+        disabled: { type: boolean, description: 'Do not restrict this service, without deleting its settings' }
+        tenants:
+          type: array
+          x-cli-name: tenant
+          description: |
+            Tenants whose accounts are allowed. A domain for google, microsoft and webex. An ID for the others, such as
+            org-abc123 for openai, T0123ABCD for slack or org:1001 and team:70 for cursor. Microsoft-v2 and atlassian
+            take one tenant and policy, written ID:ID
+          items: { type: string }
+        directory: { type: string, description: 'For microsoft - directory ID of your own tenant. Microsoft writes refused sign-ins to the log there' }
+        bypassUsers:
+          type: array
+          x-cli-name: bypass-user
+          x-ref: [users, groups]
+          description: Users and groups for whom this service is not restricted. The other services still are
+          items: { type: string }
+        bypassSources:
+          type: array
+          x-cli-name: bypass-source
+          x-ref: [addresses]
+          description: Address objects, also those of devices, for which this service is not restricted. The other services still are
+          items: { type: string }
+    TenantServiceName:
+      type: string
+      description: Cloud service that refuses accounts of other tenants when a header says so
+      enum: [google, microsoft, microsoft-v2, chatgpt, openai, claude, cursor, github, slack, atlassian, notion, webex, dropbox]
+    TenantRestrictionStatus:
+      type: object
+      required: [name, services]
+      properties:
+        name: { type: string, description: Name of the tenant restriction }
+        services:
+          type: array
+          items: { $ref: '#/components/schemas/TenantServiceStatus' }
+    TenantServiceStatus:
+      type: object
+      required: [service, state, hosts, devices]
+      properties:
+        service: { $ref: '#/components/schemas/TenantServiceName' }
+        state:
+          type: string
+          enum: [enforced, partial, not-decrypted, unused, disabled]
+          description: |
+            Enforced means that its connections are decrypted and restricted. Partial means that some hosts or devices are
+            left out. Not-decrypted means that the service cannot be restricted, because its connections stay closed.
+            Unused means that no policy and no proxy applies it
+        reason: { type: string, description: Why it is not enforced everywhere }
+        hosts:
+          type: array
+          description: Hosts whose connections are decrypted for it, with all names below them
+          items: { type: string }
+        devices:
+          type: array
+          description: Devices that refused the certificate, and hosts that could not be decrypted. They are not restricted until the time that is shown
+          items: { $ref: '#/components/schemas/DecryptionRefusal' }
     CompanyAccounts:
       type: object
+      x-legacy: true
       x-cli-name: company-accounts
-      description: |
-        Accounts that count as those of your company. Policies with company-accounts only let people
-        sign in with these. A service without an entry here stays as it is
+      description: Earlier form of tenant-restriction
       properties:
         google:
           type: array
@@ -9765,7 +9859,8 @@ components:
           type: string
           enum: [gateway, gateway-only]
           description: 'What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special'
-        companyAccounts: { type: boolean, x-cli-name: company-accounts, description: 'Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall' }
+        companyAccounts: { type: boolean, x-legacy: true, x-cli-name: company-accounts, description: Earlier way to choose a tenant restriction }
+        tenantRestriction: { type: string, x-cli-name: tenant-restriction, x-ref: [tenantRestrictions], description: 'Tenant restriction that decides which accounts people may use in cloud services. Devices have to trust the certificate of this firewall' }
         decrypt: { type: boolean, description: 'Earlier way to write tls open. Use tls instead' }
     SendTo:
       type: object

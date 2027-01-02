@@ -565,6 +565,20 @@ export const status = {
   "/status/load-balancers": () => balancers(),
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
   "/status/antivirus": () => ({ active: true, ready: true, version: "1.4.3", signatures: "27860", signaturesFrom: ago(400), scanned: 48210, found: 2, stopped: 2, skipped: 14, failed: 0 }),
+  "/status/tenant-restrictions": () => {
+    const service = (service, state, reason, devices = []) => ({ service, state, ...(reason && { reason }), hosts: [], devices });
+    return [
+      {
+        name: "office-accounts",
+        services: [
+          service("google", "enforced"),
+          service("microsoft", "enforced"),
+          service("slack", "partial", "Some connections could not be decrypted", [{ source: "192.168.1.34", host: "slack.com", until: ago(-20 * 60), reason: "The device refuses the certificate" }]),
+          service("github", "disabled"),
+        ],
+      },
+    ];
+  },
   "/status/proxy": () => ({
     active: true, running: true, refused: 12, failed: 31,
     protocols: [{ protocol: "http", port: 3128, open: 14, total: 8204 }, { protocol: "socks", port: 1080, open: 2, total: 96 }, { protocol: "ftp", port: 2121, open: 0, total: 7 }],

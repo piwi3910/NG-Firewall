@@ -4552,6 +4552,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/tenant-restrictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether each service of the tenant restrictions is restricted, and why not */
+        get: operations["getTenantRestrictionStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/decryption/learned": {
         parameters: {
             query?: never;
@@ -8671,6 +8688,8 @@ export interface components {
             dnsFilter?: components["schemas"]["DnsFilter"];
             aiGateway?: components["schemas"]["AiGateway"];
             companyAccounts?: components["schemas"]["CompanyAccounts"];
+            /** @description Which accounts people may use in cloud services, for each service by itself. Policies and the proxy choose one of these */
+            tenantRestrictions?: components["schemas"]["TenantRestriction"][];
             proxy?: components["schemas"]["ProxyServer"];
             decryption?: components["schemas"]["Decryption"];
             guestAccess?: components["schemas"]["GuestAccess"];
@@ -9154,6 +9173,8 @@ export interface components {
             blockFiles?: string[];
             /** @description Let people only read files with FTP */
             ftpReadOnly?: boolean;
+            /** @description Tenant restriction for connections through the proxy, where their policy has none of its own */
+            tenantRestriction?: string;
         };
         /** @enum {string} */
         ProxyProtocol: "http" | "socks" | "ftp";
@@ -9197,10 +9218,59 @@ export interface components {
             /** Format: date-time */
             seen: string;
         };
+        TenantRestriction: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Cloud services that only accept accounts of the tenants listed for them. A service that is not here stays as it is */
+            services?: components["schemas"]["TenantService"][];
+        };
+        TenantService: {
+            uuid?: components["schemas"]["Uuid"];
+            service: components["schemas"]["TenantServiceName"];
+            /** @description Do not restrict this service, without deleting its settings */
+            disabled?: boolean;
+            /**
+             * @description Tenants whose accounts are allowed. A domain for google, microsoft and webex. An ID for the others, such as
+             *     org-abc123 for openai, T0123ABCD for slack or org:1001 and team:70 for cursor. Microsoft-v2 and atlassian
+             *     take one tenant and policy, written ID:ID
+             */
+            tenants?: string[];
+            /** @description For microsoft - directory ID of your own tenant. Microsoft writes refused sign-ins to the log there */
+            directory?: string;
+            /** @description Users and groups for whom this service is not restricted. The other services still are */
+            bypassUsers?: string[];
+            /** @description Address objects, also those of devices, for which this service is not restricted. The other services still are */
+            bypassSources?: string[];
+        };
         /**
-         * @description Accounts that count as those of your company. Policies with company-accounts only let people
-         *     sign in with these. A service without an entry here stays as it is
+         * @description Cloud service that refuses accounts of other tenants when a header says so
+         * @enum {string}
          */
+        TenantServiceName: "google" | "microsoft" | "microsoft-v2" | "chatgpt" | "openai" | "claude" | "cursor" | "github" | "slack" | "atlassian" | "notion" | "webex" | "dropbox";
+        TenantRestrictionStatus: {
+            /** @description Name of the tenant restriction */
+            name: string;
+            services: components["schemas"]["TenantServiceStatus"][];
+        };
+        TenantServiceStatus: {
+            service: components["schemas"]["TenantServiceName"];
+            /**
+             * @description Enforced means that its connections are decrypted and restricted. Partial means that some hosts or devices are
+             *     left out. Not-decrypted means that the service cannot be restricted, because its connections stay closed.
+             *     Unused means that no policy and no proxy applies it
+             * @enum {string}
+             */
+            state: "enforced" | "partial" | "not-decrypted" | "unused" | "disabled";
+            /** @description Why it is not enforced everywhere */
+            reason?: string;
+            /** @description Hosts whose connections are decrypted for it, with all names below them */
+            hosts: string[];
+            /** @description Devices that refused the certificate, and hosts that could not be decrypted. They are not restricted until the time that is shown */
+            devices: components["schemas"]["DecryptionRefusal"][];
+        };
+        /** @description Earlier form of tenant-restriction */
         CompanyAccounts: {
             /** @description Domains of your Google Workspace, such as example.com */
             google?: string[];
@@ -10447,8 +10517,10 @@ export interface components {
              * @enum {string}
              */
             ai?: "gateway" | "gateway-only";
-            /** @description Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall */
+            /** @description Earlier way to choose a tenant restriction */
             companyAccounts?: boolean;
+            /** @description Tenant restriction that decides which accounts people may use in cloud services. Devices have to trust the certificate of this firewall */
+            tenantRestriction?: string;
             /** @description Earlier way to write tls open. Use tls instead */
             decrypt?: boolean;
         };
@@ -21044,6 +21116,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProxyServerStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTenantRestrictionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tenant restrictions of the running configuration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRestrictionStatus"][];
                 };
             };
             default: components["responses"]["Error"];

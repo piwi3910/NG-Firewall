@@ -240,9 +240,9 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
           {!config.aiGateway?.enabled ? "AI gateway disabled" : p.ai === "gateway-only" ? "AI gateway, others blocked" : "AI gateway"}
         </Chip>
       )}
-      {p.companyAccounts && (
-        <Chip icon={Building2} to="/company-accounts" state={state} tone={config.decryption?.enabled ? "good" : "warn"}>
-          tenant restrictions
+      {p.tenantRestriction && (
+        <Chip icon={Building2} to={openAt("/company-accounts", "tenantRestrictions", p.tenantRestriction)} state={state} tone={config.decryption?.enabled ? "good" : "warn"}>
+          tenants: {p.tenantRestriction}
         </Chip>
       )}
       {p.bandwidth && <Chip icon={Gauge} to={openAt("/shaping", "bandwidths", p.bandwidth)} state={state}>shaping: {p.bandwidth}{p.bandwidthFor === "receiver" && " (destination)"}</Chip>}
@@ -318,7 +318,7 @@ const kinds = {
   servers: (p: Policy) => !!p.sendTo,
   addresses: (p: Policy) => !!p.sender || !!p.sendTo,
   way: (p: Policy) => !!p.wayOut,
-  checks: (p: Policy) => !!(p.ips || p.antivirus || p.webFirewall || p.signIn?.enabled || p.tls || p.webFilter || p.ai || p.companyAccounts),
+  checks: (p: Policy) => !!(p.ips || p.antivirus || p.webFirewall || p.signIn?.enabled || p.tls || p.webFilter || p.ai || p.tenantRestriction),
 };
 
 export const standardFields: Field[] = [

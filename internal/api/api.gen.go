@@ -6481,6 +6481,84 @@ func (e TelemetryStatusType) Valid() bool {
 	}
 }
 
+// Defines values for TenantServiceName.
+const (
+	TenantServiceNameAtlassian   TenantServiceName = "atlassian"
+	TenantServiceNameChatgpt     TenantServiceName = "chatgpt"
+	TenantServiceNameClaude      TenantServiceName = "claude"
+	TenantServiceNameCursor      TenantServiceName = "cursor"
+	TenantServiceNameDropbox     TenantServiceName = "dropbox"
+	TenantServiceNameGithub      TenantServiceName = "github"
+	TenantServiceNameGoogle      TenantServiceName = "google"
+	TenantServiceNameMicrosoft   TenantServiceName = "microsoft"
+	TenantServiceNameMicrosoftV2 TenantServiceName = "microsoft-v2"
+	TenantServiceNameNotion      TenantServiceName = "notion"
+	TenantServiceNameOpenai      TenantServiceName = "openai"
+	TenantServiceNameSlack       TenantServiceName = "slack"
+	TenantServiceNameWebex       TenantServiceName = "webex"
+)
+
+// Valid indicates whether the value is a known member of the TenantServiceName enum.
+func (e TenantServiceName) Valid() bool {
+	switch e {
+	case TenantServiceNameAtlassian:
+		return true
+	case TenantServiceNameChatgpt:
+		return true
+	case TenantServiceNameClaude:
+		return true
+	case TenantServiceNameCursor:
+		return true
+	case TenantServiceNameDropbox:
+		return true
+	case TenantServiceNameGithub:
+		return true
+	case TenantServiceNameGoogle:
+		return true
+	case TenantServiceNameMicrosoft:
+		return true
+	case TenantServiceNameMicrosoftV2:
+		return true
+	case TenantServiceNameNotion:
+		return true
+	case TenantServiceNameOpenai:
+		return true
+	case TenantServiceNameSlack:
+		return true
+	case TenantServiceNameWebex:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TenantServiceStatusState.
+const (
+	TenantServiceStatusStateDisabled     TenantServiceStatusState = "disabled"
+	TenantServiceStatusStateEnforced     TenantServiceStatusState = "enforced"
+	TenantServiceStatusStateNotDecrypted TenantServiceStatusState = "not-decrypted"
+	TenantServiceStatusStatePartial      TenantServiceStatusState = "partial"
+	TenantServiceStatusStateUnused       TenantServiceStatusState = "unused"
+)
+
+// Valid indicates whether the value is a known member of the TenantServiceStatusState enum.
+func (e TenantServiceStatusState) Valid() bool {
+	switch e {
+	case TenantServiceStatusStateDisabled:
+		return true
+	case TenantServiceStatusStateEnforced:
+		return true
+	case TenantServiceStatusStateNotDecrypted:
+		return true
+	case TenantServiceStatusStatePartial:
+		return true
+	case TenantServiceStatusStateUnused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ThreatBlockingEarlyDrop.
 const (
 	ThreatBlockingEarlyDropAuto ThreatBlockingEarlyDrop = "auto"
@@ -10081,8 +10159,7 @@ type CompanionStatus struct {
 	State    ModuleState `json:"state"`
 }
 
-// CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
-// sign in with these. A service without an entry here stays as it is
+// CompanyAccounts Earlier form of tenant-restriction
 type CompanyAccounts struct {
 	// Chatgpt IDs of your ChatGPT Enterprise workspaces
 	Chatgpt *[]string `json:"chatgpt,omitempty"`
@@ -10172,8 +10249,7 @@ type Config struct {
 	// interfaces is on one of them at a time
 	Cluster *Cluster `json:"cluster,omitempty"`
 
-	// CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
-	// sign in with these. A service without an entry here stays as it is
+	// CompanyAccounts Earlier form of tenant-restriction
 	CompanyAccounts *CompanyAccounts `json:"companyAccounts,omitempty"`
 
 	// Containers Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do
@@ -10365,6 +10441,9 @@ type Config struct {
 
 	// Telemetry Send logs, measurements and flow records to monitoring tools, and answer SNMP
 	Telemetry *Telemetry `json:"telemetry,omitempty"`
+
+	// TenantRestrictions Which accounts people may use in cloud services, for each service by itself. Policies and the proxy choose one of these
+	TenantRestrictions *[]TenantRestriction `json:"tenantRestrictions,omitempty"`
 
 	// ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
 	// never blocked here
@@ -15514,7 +15593,7 @@ type Policy struct {
 	// BandwidthFor Whose speed the bandwidth is. Sender: download is towards the side that opens the connection. Receiver: download is towards the side it goes to, and with share each, every address there has the speed for itself. Empty means sender
 	BandwidthFor *PolicyBandwidthFor `json:"bandwidthFor,omitempty"`
 
-	// CompanyAccounts Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall
+	// CompanyAccounts Earlier way to choose a tenant restriction
 	CompanyAccounts *bool `json:"companyAccounts,omitempty"`
 
 	// Decrypt Earlier way to write tls open. Use tls instead
@@ -15577,6 +15656,9 @@ type Policy struct {
 
 	// Tags Tags of the traffic, one of them. Empty means any
 	Tags *[]string `json:"tags,omitempty"`
+
+	// TenantRestriction Tenant restriction that decides which accounts people may use in cloud services. Devices have to trust the certificate of this firewall
+	TenantRestriction *string `json:"tenantRestriction,omitempty"`
 
 	// Tls What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
 	// only looks at the certificate of the server and stops the connection when it is not in order,
@@ -16298,6 +16380,9 @@ type ProxyServer struct {
 
 	// Tag Tag for connections through the proxy, so that policies can tell them from direct ones
 	Tag *string `json:"tag,omitempty"`
+
+	// TenantRestriction Tenant restriction for connections through the proxy, where their policy has none of its own
+	TenantRestriction *string `json:"tenantRestriction,omitempty"`
 }
 
 // ProxyServerStatus defines model for ProxyServerStatus.
@@ -18873,6 +18958,86 @@ type TelemetryStatusState string
 
 // TelemetryStatusType defines model for TelemetryStatus.Type.
 type TelemetryStatusType string
+
+// TenantRestriction defines model for TenantRestriction.
+type TenantRestriction struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Services Cloud services that only accept accounts of the tenants listed for them. A service that is not here stays as it is
+	Services *[]TenantService `json:"services,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// TenantRestrictionStatus defines model for TenantRestrictionStatus.
+type TenantRestrictionStatus struct {
+	// Name Name of the tenant restriction
+	Name     string                `json:"name"`
+	Services []TenantServiceStatus `json:"services"`
+}
+
+// TenantService defines model for TenantService.
+type TenantService struct {
+	// BypassSources Address objects, also those of devices, for which this service is not restricted. The other services still are
+	BypassSources *[]string `json:"bypassSources,omitempty"`
+
+	// BypassUsers Users and groups for whom this service is not restricted. The other services still are
+	BypassUsers *[]string `json:"bypassUsers,omitempty"`
+
+	// Directory For microsoft - directory ID of your own tenant. Microsoft writes refused sign-ins to the log there
+	Directory *string `json:"directory,omitempty"`
+
+	// Disabled Do not restrict this service, without deleting its settings
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Service Cloud service that refuses accounts of other tenants when a header says so
+	Service TenantServiceName `json:"service"`
+
+	// Tenants Tenants whose accounts are allowed. A domain for google, microsoft and webex. An ID for the others, such as
+	// org-abc123 for openai, T0123ABCD for slack or org:1001 and team:70 for cursor. Microsoft-v2 and atlassian
+	// take one tenant and policy, written ID:ID
+	Tenants *[]string `json:"tenants,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// TenantServiceName Cloud service that refuses accounts of other tenants when a header says so
+type TenantServiceName string
+
+// TenantServiceStatus defines model for TenantServiceStatus.
+type TenantServiceStatus struct {
+	// Devices Devices that refused the certificate, and hosts that could not be decrypted. They are not restricted until the time that is shown
+	Devices []DecryptionRefusal `json:"devices"`
+
+	// Hosts Hosts whose connections are decrypted for it, with all names below them
+	Hosts []string `json:"hosts"`
+
+	// Reason Why it is not enforced everywhere
+	Reason *string `json:"reason,omitempty"`
+
+	// Service Cloud service that refuses accounts of other tenants when a header says so
+	Service TenantServiceName `json:"service"`
+
+	// State Enforced means that its connections are decrypted and restricted. Partial means that some hosts or devices are
+	// left out. Not-decrypted means that the service cannot be restricted, because its connections stay closed.
+	// Unused means that no policy and no proxy applies it
+	State TenantServiceStatusState `json:"state"`
+}
+
+// TenantServiceStatusState Enforced means that its connections are decrypted and restricted. Partial means that some hosts or devices are
+// left out. Not-decrypted means that the service cannot be restricted, because its connections stay closed.
+// Unused means that no policy and no proxy applies it
+type TenantServiceStatusState string
 
 // ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
 // never blocked here
@@ -23910,6 +24075,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 	GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTenantRestrictionStatus Whether each service of the tenant restrictions is restricted, and why not
+	//
+	// Corresponds with GET /status/tenant-restrictions (the `GetTenantRestrictionStatus` operationId).
+	GetTenantRestrictionStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetThreatSummary How many threats each part of the firewall found, and where they came from
 	//
@@ -28964,6 +29134,21 @@ func (c *Client) GetSwitched(ctx context.Context, reqEditors ...RequestEditorFn)
 // Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 func (c *Client) GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetTelemetryStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTenantRestrictionStatus Whether each service of the tenant restrictions is restricted, and why not
+//
+// Corresponds with GET /status/tenant-restrictions (the `GetTenantRestrictionStatus` operationId).
+func (c *Client) GetTenantRestrictionStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTenantRestrictionStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -38406,6 +38591,33 @@ func NewGetTelemetryStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetTenantRestrictionStatusRequest constructs an http.Request for the GetTenantRestrictionStatus method
+func NewGetTenantRestrictionStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/tenant-restrictions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetThreatSummaryRequest constructs an http.Request for the GetThreatSummary method
 func NewGetThreatSummaryRequest(server string, params *GetThreatSummaryParams) (*http.Request, error) {
 	var err error
@@ -43024,6 +43236,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 	GetTelemetryStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTelemetryStatusResponse, error)
+
+	// GetTenantRestrictionStatusWithResponse Whether each service of the tenant restrictions is restricted, and why not
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/tenant-restrictions (the `GetTenantRestrictionStatus` operationId).
+	GetTenantRestrictionStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTenantRestrictionStatusResponse, error)
 
 	// GetThreatSummaryWithResponse How many threats each part of the firewall found, and where they came from
 	//
@@ -53272,6 +53491,54 @@ func (r GetTelemetryStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetTenantRestrictionStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]TenantRestrictionStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTenantRestrictionStatusResponse) GetJSON200() *[]TenantRestrictionStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetTenantRestrictionStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTenantRestrictionStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTenantRestrictionStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTenantRestrictionStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTenantRestrictionStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetThreatSummaryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -59743,6 +60010,19 @@ func (c *ClientWithResponses) GetTelemetryStatusWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetTelemetryStatusResponse(rsp)
+}
+
+// GetTenantRestrictionStatusWithResponse Whether each service of the tenant restrictions is restricted, and why not
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/tenant-restrictions (the `GetTenantRestrictionStatus` operationId).
+func (c *ClientWithResponses) GetTenantRestrictionStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTenantRestrictionStatusResponse, error) {
+	rsp, err := c.GetTenantRestrictionStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTenantRestrictionStatusResponse(rsp)
 }
 
 // GetThreatSummaryWithResponse How many threats each part of the firewall found, and where they came from
@@ -67585,6 +67865,39 @@ func ParseGetTelemetryStatusResponse(rsp *http.Response) (*GetTelemetryStatusRes
 	return response, nil
 }
 
+// ParseGetTenantRestrictionStatusResponse parses an HTTP response from a GetTenantRestrictionStatusWithResponse call
+func ParseGetTenantRestrictionStatusResponse(rsp *http.Response) (*GetTenantRestrictionStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTenantRestrictionStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []TenantRestrictionStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetThreatSummaryResponse parses an HTTP response from a GetThreatSummaryWithResponse call
 func ParseGetThreatSummaryResponse(rsp *http.Response) (*GetThreatSummaryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -70135,6 +70448,9 @@ type ServerInterface interface {
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(w http.ResponseWriter, r *http.Request)
+	// GetTenantRestrictionStatus Whether each service of the tenant restrictions is restricted, and why not
+	// (GET /status/tenant-restrictions)
+	GetTenantRestrictionStatus(w http.ResponseWriter, r *http.Request)
 	// GetThreatSummary How many threats each part of the firewall found, and where they came from
 	// (GET /status/threat-center)
 	GetThreatSummary(w http.ResponseWriter, r *http.Request, params GetThreatSummaryParams)
@@ -75053,6 +75369,20 @@ func (siw *ServerInterfaceWrapper) GetTelemetryStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetTenantRestrictionStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetTenantRestrictionStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTenantRestrictionStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetThreatSummary operation middleware
 func (siw *ServerInterfaceWrapper) GetThreatSummary(w http.ResponseWriter, r *http.Request) {
 
@@ -76786,6 +77116,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/decryption", wrapper.GetDecryptionStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/antivirus", wrapper.GetAntivirusStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/proxy", wrapper.GetProxyStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/tenant-restrictions", wrapper.GetTenantRestrictionStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/decryption/learned", wrapper.ForgetRefusals)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/decryption/authority", wrapper.GetDecryptionAuthority)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/decryption/authority", wrapper.MakeDecryptionAuthority)
@@ -84645,6 +84976,44 @@ func (response GetTelemetryStatusdefaultJSONResponse) VisitGetTelemetryStatusRes
 	return err
 }
 
+type GetTenantRestrictionStatusRequestObject struct {
+}
+
+type GetTenantRestrictionStatusResponseObject interface {
+	VisitGetTenantRestrictionStatusResponse(w http.ResponseWriter) error
+}
+
+type GetTenantRestrictionStatus200JSONResponse []TenantRestrictionStatus
+
+func (response GetTenantRestrictionStatus200JSONResponse) VisitGetTenantRestrictionStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantRestrictionStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetTenantRestrictionStatusdefaultJSONResponse) VisitGetTenantRestrictionStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetThreatSummaryRequestObject struct {
 	Params GetThreatSummaryParams
 }
@@ -87551,6 +87920,9 @@ type StrictServerInterface interface {
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(ctx context.Context, request GetTelemetryStatusRequestObject) (GetTelemetryStatusResponseObject, error)
+	// GetTenantRestrictionStatus Whether each service of the tenant restrictions is restricted, and why not
+	// (GET /status/tenant-restrictions)
+	GetTenantRestrictionStatus(ctx context.Context, request GetTenantRestrictionStatusRequestObject) (GetTenantRestrictionStatusResponseObject, error)
 	// GetThreatSummary How many threats each part of the firewall found, and where they came from
 	// (GET /status/threat-center)
 	GetThreatSummary(ctx context.Context, request GetThreatSummaryRequestObject) (GetThreatSummaryResponseObject, error)
@@ -93207,6 +93579,30 @@ func (sh *strictHandler) GetTelemetryStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTelemetryStatusResponseObject); ok {
 		if err := validResponse.VisitGetTelemetryStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTenantRestrictionStatus operation middleware
+func (sh *strictHandler) GetTenantRestrictionStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetTenantRestrictionStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTenantRestrictionStatus(ctx, request.(GetTenantRestrictionStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTenantRestrictionStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTenantRestrictionStatusResponseObject); ok {
+		if err := validResponse.VisitGetTenantRestrictionStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -133,6 +133,7 @@ var operational = []command{
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
+		leaf("tenant-restrictions", "Cloud services that only accept accounts of your tenants, and where that does not work"),
 		{word: "decryption-certificate", help: "The certificate that devices have to trust, or its file", next: []command{
 			leaf("pem", "As text, for Linux and Firefox"),
 			leaf("mobileconfig", "As a profile, for iPhone and iPad"),

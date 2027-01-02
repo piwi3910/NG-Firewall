@@ -88,6 +88,8 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"events":           {About: "Recent events that can raise an alert", Log: true, Read: source(s.GetAlerts, api.GetAlertsRequestObject{})},
 		"history":          {About: "Committed versions of the configuration", Read: source(s.GetHistory, api.GetHistoryRequestObject{})},
 		"audit":            {About: "Who did what on the firewall, the newest 100", Log: true, Read: source(s.GetAudit, api.GetAuditRequestObject{})},
+
+		"tenant-restrictions": {About: "Cloud services that only accept accounts of some tenants, and why one is not restricted", Read: source(s.GetTenantRestrictionStatus, api.GetTenantRestrictionStatusRequestObject{})},
 	}
 }
 
