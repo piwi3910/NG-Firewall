@@ -900,9 +900,10 @@ def synchronize(con, token):
     except RuntimeError as e:
         assert "busy" in str(e), e
     con.run("systemctl kill -s KILL kvguard-update.service")
-    wait("the end of it", lambda: con.run("systemctl is-active kvguard-update.service")[0] != 0, 60)
+    # For a moment systemd still cleans up after it.
+    wait("the end of it", lambda: "interrupted" in ((status().get("job") or {}).get("error") or ""), 60)
     s = status()
-    assert [x["name"] for x in s["systems"]] == [running["name"]] and "interrupted" in s["job"]["error"], s
+    assert [x["name"] for x in s["systems"]] == [running["name"]], s
     code, out = con.run(f"grep -c \"id '{other}'\" /var/lib/kvguard/boot/grub/grub.cfg")
     assert code != 0, "the boot menu has an incomplete copy"
     traffic, start = Traffic(), time.time()
