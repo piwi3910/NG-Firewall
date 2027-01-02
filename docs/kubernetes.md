@@ -31,7 +31,7 @@ The small Kubernetes on the firewall itself needs no operator. A load balancer c
     fw> token add k8s home-cluster updater
     ```
 
-The zone in which the cluster is needs access to the web interface (`https`).
+The zone in which the cluster is needs the access `api`, or `https` for the web interface as well.
 The role `updater` fills dynamic objects and clusters and nothing else. It covers **every** dynamic object, also those
 that other things fill, but only the clusters that name this user or none.
 

@@ -31,19 +31,32 @@ const (
 	rootUser   = "root"
 )
 
-const everything = model.Read | model.Operate | model.Objects | model.Manage | model.Metrics
+const everything = model.Read | model.Operate | model.Objects | model.Manage | model.Metrics | model.Propose | model.Configure
 
 // caller says who sent a request.
 type caller struct {
 	auth.Caller
 	signedIn bool
-	session  string // the session token, not set for API tokens
+	session  string // the session token, not set for API keys
+	refused  error  // why an API key that exists does not work now
+	agent    bool   // through the MCP server
 	addr     string
 	request  *http.Request
 	detail   string // for the audit record
 }
 
 type callerKey struct{}
+
+// limited reports whether the caller is an API key that may do less than its role.
+func (c *caller) limited() bool { return c.Approval || len(c.Sections) > 0 }
+
+// refusal tells somebody who is not signed in why.
+func (c *caller) refusal() error {
+	if c.refused != nil {
+		return c.refused
+	}
+	return fail(http.StatusUnauthorized, "Sign in first")
+}
 
 func from(ctx context.Context) *caller {
 	if c, ok := ctx.Value(callerKey{}).(*caller); ok {
@@ -79,7 +92,12 @@ var needs = map[string]model.Rights{
 	"GetApiDescription": 0,
 	"GetSession":        0, "DeleteSession": 0, "ChangePassword": 0, "GetDesk": 0, "SetDesk": 0,
 	"SetChangelogSeen": model.Read,
-	"GetUsers":         0, "CreateToken": 0, "DeleteToken": 0,
+	"GetUsers":         0, "CreateToken": 0, "DeleteToken": 0, "UpdateToken": 0, "RotateToken": 0, "GetApiStatus": 0,
+	"GetAuthorization": 0, "AuthorizeClient": 0,
+	// Limited API keys have these rights and not Operate.
+	"PutDraft": model.Configure, "RenameEntry": model.Configure, "ReplaceEntry": model.Configure, "CommitDraft": model.Configure, "ConfirmCommit": model.Configure,
+	"CancelCommit": model.Configure, "CommitChange": model.Configure, "ApplyChangeRequest": model.Configure,
+	"CreateChangeRequest": model.Propose, "RejectChangeRequest": model.Propose,
 	"BeginTwoFactor": 0, "EnableTwoFactor": 0, "DisableTwoFactor": 0,
 	"SetUserPassword": model.Manage, "ResetTwoFactor": model.Manage, "GetAudit": model.Manage,
 	"GetAssistant": model.Manage, "GetAssistantModels": model.Manage, "AskAssistant": model.Manage, "CheckWithAssistant": model.Manage, "GetConversation": model.Manage,
@@ -104,21 +122,22 @@ var needs = map[string]model.Rights{
 // Operations that a user without the required second factor can still use.
 var enrolling = []string{"GetSession", "DeleteSession", "BeginTwoFactor", "EnableTwoFactor"}
 
-// Operations that change credentials. A token must not make another one.
-var personal = []string{"ChangePassword", "CreateToken", "DeleteToken", "BeginTwoFactor", "EnableTwoFactor", "DisableTwoFactor", "SetUserPassword", "ResetTwoFactor"}
+// Operations that only a person may use. An API key must not make another one, and
+// must not approve what it asked for.
+var personal = []string{"ApplyChangeRequest", "GetAuthorization", "AuthorizeClient", "ChangePassword", "CreateToken", "DeleteToken", "UpdateToken", "RotateToken", "BeginTwoFactor", "EnableTwoFactor", "DisableTwoFactor", "SetUserPassword", "ResetTwoFactor"}
 
 func allowed(op string, c *caller) error {
 	if slices.Contains(open, op) {
 		return nil
 	}
 	if !c.signedIn {
-		return fail(http.StatusUnauthorized, "Sign in first")
+		return c.refusal()
 	}
 	if c.NeedsTwoFactor && !slices.Contains(enrolling, op) {
 		return fail(http.StatusForbidden, "Set up your second factor first")
 	}
 	if c.Token != "" && slices.Contains(personal, op) {
-		return fail(http.StatusForbidden, "This does not work with an API token. Sign in instead")
+		return fail(http.StatusForbidden, "This does not work with an API key. Sign in instead")
 	}
 	need, special := needs[op]
 	if !special {
@@ -128,6 +147,13 @@ func allowed(op string, c *caller) error {
 		}
 	}
 	if need != 0 && c.Rights&need == 0 {
+		switch {
+		case c.Ceiling&need == 0 || !c.limited():
+		case c.Approval && need&(model.Configure|model.Operate) != 0:
+			return fail(http.StatusForbidden, "Changes of this API key need approval. Ask for them with POST /change-requests, or the tool request_change")
+		default:
+			return fail(http.StatusForbidden, "The limits of this API key do not allow this")
+		}
 		return fail(http.StatusForbidden, "Your role does not allow this")
 	}
 	return nil
@@ -161,8 +187,21 @@ func (s *Server) identify(local bool, next http.Handler) http.Handler {
 				}
 			}
 			if t := tokenOf(r); t != "" {
-				if c.Caller, c.signedIn = s.auth.Lookup(t); c.signedIn && c.Token == "" {
-					c.session = t
+				var err error
+				c.Caller, err = s.auth.Use(t, c.addr)
+				switch {
+				case err != nil:
+					// What it may do is not for somebody who may not use it here.
+					c.Caller, c.refused = auth.Caller{}, nil
+					if !errors.Is(err, auth.ErrWrong) {
+						c.refused = err
+					}
+				case c.OnlyMCP && !agentPath(r.URL.Path):
+					c.Caller, c.refused = auth.Caller{}, fail(http.StatusForbidden, "This access is only for the MCP server")
+				default:
+					if c.signedIn = true; c.Token == "" {
+						c.session = t
+					}
 				}
 			}
 		}
@@ -244,8 +283,14 @@ func watch(ctx context.Context) engine.Guard {
 	return func(old, next model.Config) error {
 		changes := model.Diff(old, next)
 		c.detail = describe(changes)
+		if c.Token != "" && newKeys(old, next) {
+			return fail(http.StatusForbidden, "An API key cannot make or change API keys. Sign in instead")
+		}
+		if err := within(c.Sections, changes); err != nil {
+			return err
+		}
 		if c.Rights&model.Manage == 0 && model.AccessChanged(changes) {
-			return fail(http.StatusForbidden, "Only an administrator can change users, groups, sign-in, the SSH bastion, the assistant and backups elsewhere")
+			return fail(http.StatusForbidden, "Only an administrator can change users, groups, sign-in, access to the API, the SSH bastion, the assistant and backups elsewhere")
 		}
 		return nil
 	}
@@ -501,40 +546,12 @@ func (s *Server) ResetTwoFactor(ctx context.Context, r api.ResetTwoFactorRequest
 	return api.ResetTwoFactor204Response{}, s.auth.ResetTwoFactor(r.Name)
 }
 
-// own lets users change their own tokens, and administrators all.
+// own lets users change their own API keys, and administrators all.
 func own(c *caller, user string) error {
 	if c.Name != user && c.Rights&model.Manage == 0 {
 		return fail(http.StatusForbidden, "Only an administrator can do this for someone else")
 	}
 	return nil
-}
-
-func (s *Server) CreateToken(ctx context.Context, r api.CreateTokenRequestObject) (api.CreateTokenResponseObject, error) {
-	c := from(ctx)
-	c.detail = r.Name + " " + r.Body.Name
-	if err := own(c, r.Name); err != nil {
-		return nil, err
-	}
-	if !model.UserName(r.Body.Name) {
-		return nil, fail(http.StatusUnprocessableEntity, "Name the token with letters, digits, dots and dashes")
-	}
-	if r.Body.Role != nil && model.RightsOf(r.Body.Role) == 0 {
-		return nil, fail(http.StatusUnprocessableEntity, "%q is not a role", *r.Body.Role)
-	}
-	if d := model.Int(r.Body.Days); d < 0 || d > 3650 {
-		return nil, fail(http.StatusUnprocessableEntity, "A token works for 1 to 3650 days")
-	}
-	token, expires, err := s.auth.NewToken(r.Name, r.Body.Name, r.Body.Role, model.Int(r.Body.Days))
-	return api.CreateToken200JSONResponse{Name: r.Body.Name, Token: token, Expires: expires}, err
-}
-
-func (s *Server) DeleteToken(ctx context.Context, r api.DeleteTokenRequestObject) (api.DeleteTokenResponseObject, error) {
-	c := from(ctx)
-	c.detail = r.Name + " " + r.Token
-	if err := own(c, r.Name); err != nil {
-		return nil, err
-	}
-	return api.DeleteToken204Response{}, s.auth.DeleteToken(r.Name, r.Token)
 }
 
 func (s *Server) BeginTwoFactor(ctx context.Context, _ api.BeginTwoFactorRequestObject) (api.BeginTwoFactorResponseObject, error) {

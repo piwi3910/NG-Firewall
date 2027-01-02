@@ -101,7 +101,7 @@ func (n *nft) proxyRedirects() []string {
 			m += fmt.Sprintf("ip daddr %s ", l.Address)
 		case l.Address.IsValid():
 			m += fmt.Sprintf("ip6 daddr %s ", l.Address)
-		case model.Manages(z, l.Port):
+		case model.Manages(c, z, l.Port):
 			// On the address where this zone manages the firewall, the
 			// firewall itself keeps answering.
 			m += "fib daddr type local fib daddr . iif type != local "
@@ -142,7 +142,7 @@ func (n *nft) proxyRedirects() []string {
 				continue
 			}
 			own := ""
-			if model.Manages(z, x.port) {
+			if model.Manages(c, z, x.port) {
 				// The web interface answers the authority itself.
 				own = "fib daddr . iif type != local "
 			}

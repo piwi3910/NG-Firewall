@@ -14,7 +14,7 @@ export interface paths {
         /**
          * This documentation as an OpenAPI file
          * @description OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
-         *     operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+         *     operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API key may not do.
          */
         get: operations["getApiDescription"];
         put?: never;
@@ -239,13 +239,185 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Change the limits of an API key
+         * @description Replaces all its settings except the secret. Works at once, without a commit. Not with an API key.
+         */
+        put: operations["updateToken"];
         post?: never;
         /**
          * Withdraw an API token
          * @description Works at once, without a commit.
          */
         delete: operations["deleteToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{name}/tokens/{token}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give an API key a new secret
+         * @description The name and limits stay. The old secret goes on working for `graceHours`, so that programs can
+         *     change over. Works at once, without a commit. Not with an API key.
+         */
+        post: operations["rotateToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/authorizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who asks for access with OAuth
+         * @description For the consent page of the web interface. Looks up the metadata of the client and checks the
+         *     request. Only with a session.
+         */
+        get: operations["getAuthorization"];
+        put?: never;
+        /**
+         * Let a client in with OAuth
+         * @description Makes an API key without a secret of its own, for the MCP server only, and an authorization code
+         *     for the client. Only with a session.
+         */
+        post: operations["authorizeClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Changes that API keys and users asked for
+         * @description The newest first. An API key whose changes need approval sees only its own.
+         */
+        get: operations["getChangeRequests"];
+        put?: never;
+        /**
+         * Ask for a change of the configuration
+         * @description Checks the commands against the running configuration and keeps them until a person applies or
+         *     rejects them. Changes nothing by itself and does not touch the draft.
+         */
+        post: operations["createChangeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One change request */
+        get: operations["getChangeRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit a change request
+         * @description Commits exactly the changes that it lists, without other edits in the draft. Refused when the
+         *     running configuration changed so that the result would be different. Only with a session.
+         */
+        post: operations["applyChangeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject or withdraw a change request
+         * @description An API key whose changes need approval can only withdraw its own.
+         */
+        post: operations["rejectChangeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit commands at once
+         * @description Runs the commands on the running configuration and commits the result, without other edits in
+         *     the draft. Meant for programs, which so cannot get in the way of people who edit the draft.
+         */
+        post: operations["commitChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/api": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of the API and the MCP server */
+        get: operations["getApiStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4269,9 +4441,43 @@ export interface components {
             /** @description Each works once instead of a code. They are not shown again */
             codes: string[];
         };
+        TokenSettings: {
+            /** @description What the key is for */
+            description?: string;
+            role?: components["schemas"]["Role"];
+            /** @description Changes wait as change requests until a person applies them */
+            approval?: boolean;
+            /** @description Parts of the configuration that it may change. Empty means all */
+            sections?: string[];
+            /** @description Addresses, networks or address objects that it may be used from. Empty means everywhere */
+            sources?: string[];
+            /** @description Most requests in a minute. Empty means no limit */
+            requestsPerMinute?: number;
+            /**
+             * Format: date-time
+             * @description Last moment it works. Empty means until it is withdrawn
+             */
+            expires?: string;
+            /** @description Refuse it without deleting it */
+            disabled?: boolean;
+        };
+        TokenRotation: {
+            /** @description How long the old secret still works. Empty means not at all */
+            graceHours?: number;
+        };
         TokenRequest: {
             name: string;
+            /** @description What the key is for */
+            description?: string;
             role?: components["schemas"]["Role"];
+            /** @description Changes wait as change requests until a person applies them */
+            approval?: boolean;
+            /** @description Parts of the configuration that it may change. Empty means all */
+            sections?: string[];
+            /** @description Addresses, networks or address objects that it may be used from. Empty means everywhere */
+            sources?: string[];
+            /** @description Most requests in a minute. Empty means no limit */
+            requestsPerMinute?: number;
             /** @description How long it works. Empty means until it is withdrawn */
             days?: number;
         };
@@ -4286,11 +4492,140 @@ export interface components {
             role?: components["schemas"]["Role"];
             /** Format: date-time */
             expires?: string;
+            /** Format: date-time */
+            lastUsed?: string;
+            /** @description Where it was last used from */
+            lastAddress?: string;
+            /**
+             * Format: int64
+             * @description Requests since it was made
+             */
+            requests?: number;
+            disabled?: boolean;
+            /** @description What the key is for */
+            description?: string;
+            /** @description Changes wait as change requests until a person applies them */
+            approval?: boolean;
+            /** @description Parts of the configuration that it may change. Empty means all */
+            sections?: string[];
+            /** @description Addresses, networks or address objects that it may be used from. Empty means everywhere */
+            sources?: string[];
+            /** @description Most requests in a minute. Empty means no limit */
+            requestsPerMinute?: number;
+            /** @description The program that signed in with OAuth. It has no secret of its own and works only for the MCP server */
+            client?: string;
             /**
              * Format: date-time
-             * @description Since the last restart
+             * @description Until when the secret from before the last rotation works
              */
-            lastUsed?: string;
+            previousUntil?: string;
+        };
+        OauthClient: {
+            /** @description What the client calls itself. Anyone can claim any name */
+            name: string;
+            /** @description The website that vouches for the client. Missing for a client that registered itself */
+            host?: string;
+            /** @description Where the browser goes with the code */
+            redirectHost: string;
+            /** @description The code goes to a program on the device of the user */
+            local: boolean;
+            /** @description The metadata come from the website in host */
+            verified: boolean;
+        };
+        AuthorizationRequest: {
+            clientId: string;
+            redirectUri: string;
+            state?: string;
+            /** @description PKCE with S256 */
+            codeChallenge: string;
+            /** @description Address of the MCP server as the client has it. Empty means the one next to this web interface */
+            resource?: string;
+            /** @description Name for the key */
+            name: string;
+            /** @description What the key is for */
+            description?: string;
+            role?: components["schemas"]["Role"];
+            /** @description Changes wait as change requests until a person applies them */
+            approval?: boolean;
+            /** @description Parts of the configuration that it may change. Empty means all */
+            sections?: string[];
+            /** @description Addresses, networks or address objects that it may be used from. Empty means everywhere */
+            sources?: string[];
+            /** @description Most requests in a minute. Empty means no limit */
+            requestsPerMinute?: number;
+            /** @description How long the client may come back. Empty means until the key is withdrawn */
+            days?: number;
+        };
+        AuthorizationAnswer: {
+            /** @description Address of the client with the authorization code */
+            redirect: string;
+        };
+        /** @enum {string} */
+        ChangeRequestState: "open" | "applied" | "rejected" | "withdrawn";
+        ChangeRequestInput: {
+            /** @description What it does, in a few words */
+            title: string;
+            /** @description Why */
+            reason?: string;
+            /** @description Commands of the command line in order, each starting with set, delete or move, such as set policy web from inside to outside service https action allow */
+            commands: string[];
+        };
+        ChangeRequestRejection: {
+            /** @description For whoever asked */
+            reason?: string;
+        };
+        ChangeRequest: {
+            id: number;
+            state: components["schemas"]["ChangeRequestState"];
+            title: string;
+            reason?: string;
+            /** @description Who asked */
+            user: string;
+            /** @description Name of the API key */
+            token?: string;
+            /** Format: date-time */
+            created: string;
+            commands: string[];
+            /** @description What applying it does. The firewall worked this out itself */
+            changes: components["schemas"]["Change"][];
+            /** @description What to look at before applying it. The firewall worked this out itself */
+            warnings: string[];
+            /** @description What makes it need a second look. Access means that it changes who gets in, and data that it changes where data of this firewall goes */
+            touches?: ("access" | "data")[];
+            /** @description The running configuration changed since */
+            outdated?: boolean;
+            decidedBy?: string;
+            /** Format: date-time */
+            decided?: string;
+            /** @description Why it was rejected */
+            answer?: string;
+            /** @description Version that has this change */
+            version?: number;
+        };
+        DirectChange: {
+            /** @description Commands of the command line in order, each starting with set, delete or move */
+            commands: string[];
+            /** @description For the history */
+            comment?: string;
+            /** @description Go back by itself unless the commit is confirmed in this time. Empty means 5, and 0 means at once and for good */
+            confirmMinutes?: number;
+        };
+        ApiStatus: {
+            /** @description Port of the web interface and the API */
+            port: number;
+            /** @description Zones with access api and not https, which reach the API with API keys but not the web interface */
+            zones?: string[];
+            /** @description The MCP server answers */
+            mcp: boolean;
+            mcpPath?: string;
+            /** @description Parts of the configuration that an API key can be limited to */
+            sections: components["schemas"]["ApiSection"][];
+        };
+        ApiSection: {
+            name: string;
+            /** @description Its word on the command line */
+            word: string;
+            about?: string;
         };
         UserStatus: {
             name: string;
@@ -7571,6 +7906,7 @@ export interface components {
             devices: components["schemas"]["Device"][];
             deviceDetection?: components["schemas"]["DeviceDetection"];
             signIn: components["schemas"]["SignIn"];
+            api?: components["schemas"]["ApiAccess"];
             assistant?: components["schemas"]["Assistant"];
             telemetry?: components["schemas"]["Telemetry"];
             reporting?: components["schemas"]["Reporting"];
@@ -8322,14 +8658,33 @@ export interface components {
             name: string;
             /** @description Refuse this token without deleting it */
             disabled?: boolean;
+            /** @description What it is for */
+            description?: string;
             /**
              * Format: password
              * @description Hash of the token
              */
             hash?: string;
             role?: components["schemas"]["Role"];
+            /** @description Changes wait as change requests until a person applies them */
+            approval?: boolean;
+            /** @description Parts of the configuration that it may change, such as policies and addresses. Empty means all that its role allows */
+            sections?: string[];
+            /** @description Addresses or networks that it may be used from. Empty means everywhere */
+            sources?: string[];
+            /** @description Most requests in a minute. Empty means no limit */
+            requestsPerMinute?: number;
             /** @description Last moment it works, such as 2027-12-31T00:00:00Z */
             expires?: string;
+            /** @description Program that signed in with OAuth instead of using a secret. Made by the firewall */
+            client?: string;
+            /**
+             * Format: password
+             * @description Hash of the secret from before the last rotation
+             */
+            previousHash?: string;
+            /** @description Last moment that secret works */
+            previousUntil?: string;
         };
         Group: {
             uuid?: components["schemas"]["Uuid"];
@@ -8375,6 +8730,11 @@ export interface components {
             report?: boolean;
             /** @description Forget devices that were away this long. Empty means 30 */
             forgetDays?: number;
+        };
+        /** @description How programs and AI agents reach the API. */
+        ApiAccess: {
+            /** @description Answer AI agents with the Model Context Protocol (MCP) at /mcp */
+            mcp?: boolean;
         };
         /** @description How users sign in */
         SignIn: {
@@ -8919,7 +9279,7 @@ export interface components {
             /** @description Ports in this zone */
             interfaces: string[];
             /** @description Services of the firewall itself that this zone may use */
-            access?: ("https" | "ssh" | "ping" | "dns" | "ntp" | "central")[];
+            access?: ("https" | "ssh" | "ping" | "dns" | "ntp" | "central" | "api")[];
         };
         /**
          * @description A named set of IPv4 and IPv6 addresses. Policies, NAT and routes refer to it by name, so
@@ -11317,10 +11677,12 @@ export interface components {
          *     a server behind the SSH bastion with another key, ssh-request is a user who waits for approval of an SSH session, backup is a copy of the configuration that
          *     could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
          *     that failed or works again, or a restore that ended, device is one that was never seen before, if device
-         *     detection reports them, line is an internet line that does not work or is slower than promised
+         *     detection reports them, line is an internet line that does not work or is slower than promised,
+         *     api-key is an API key that ends soon or may have been copied, change-request is a change of the
+         *     configuration that waits for approval
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "ssh-request" | "backup" | "workload-backup" | "device" | "line";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "ssh-request" | "backup" | "workload-backup" | "device" | "line" | "api-key" | "change-request";
         AlertTarget: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -13399,6 +13761,34 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    updateToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the user */
+                name: string;
+                /** @description Name of the API key */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenSettings"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     deleteToken: {
         parameters: {
             query?: never;
@@ -13419,6 +13809,259 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rotateToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the user */
+                name: string;
+                /** @description Name of the API key */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRotation"];
+            };
+        };
+        responses: {
+            /** @description The new secret, which is shown only in this answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewToken"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAuthorization: {
+        parameters: {
+            query: {
+                /** @description client_id of the request */
+                clientId: string;
+                /** @description redirect_uri of the request */
+                redirectUri: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The client */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OauthClient"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    authorizeClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Where to send the browser */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizationAnswer"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getChangeRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Change requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequest"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createChangeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The change request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequest"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getChangeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Number of the change request */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequest"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyChangeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Number of the change request */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description The new running version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rejectChangeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Number of the change request */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRequestRejection"];
+            };
+        };
+        responses: {
+            /** @description The change request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequest"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    commitChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectChange"];
+            };
+        };
+        responses: {
+            /** @description The new running version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getApiStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiStatus"];
+                };
             };
             default: components["responses"]["Error"];
         };
