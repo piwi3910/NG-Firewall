@@ -18,14 +18,14 @@ const addresses = names("addresses");
 const ownAuthorities = making((c: Config) => (c.authorities ?? []).filter((a) => a.type === "own").map((a) => ({ value: a.name })), { kind: "authorities", with: { type: "own" } });
 
 const limitFields = (at: Partial<Field>): Field[] => [
-  { key: "limits.requests", label: "Requests per client, at most", type: "number", placeholder: "No limit", ...at },
-  { key: "limits.seconds", label: "In this many seconds", type: "number", placeholder: "10", ...at, show: (i) => (at.show?.(i) ?? true) && Boolean(i["limits.requests"]) },
-  { key: "limits.bodyKilobytes", label: "Largest upload in KB", type: "number", placeholder: "No limit", ...at },
+  { key: "limits.requests", label: "Rate limit (requests per client)", type: "number", placeholder: "No limit", ...at },
+  { key: "limits.seconds", label: "Rate limit window (s)", type: "number", placeholder: "10", ...at, show: (i) => (at.show?.(i) ?? true) && Boolean(i["limits.requests"]) },
+  { key: "limits.bodyKilobytes", label: "Max. body size (KB)", type: "number", placeholder: "No limit", ...at },
 ];
 
 const matchFields: Field[] = [
   { key: "name", label: "Name", placeholder: "X-Version" },
-  { key: "value", label: "Value, * for anything", placeholder: "Any value" },
+  { key: "value", label: "Value (* as wildcard)", placeholder: "Any value" },
 ];
 const headerFields: Field[] = [
   { key: "name", label: "Header", placeholder: "X-Tenant" },
@@ -40,7 +40,7 @@ const routeFields: Field[] = [
   { key: "name", label: "Name", placeholder: "api" },
   {
     key: "match",
-    label: "Compare the path",
+    label: "Path match",
     type: "choice",
     none: "Prefix",
     options: () => [
@@ -63,16 +63,16 @@ const routeFields: Field[] = [
     ],
   },
   { key: "pool", label: "Servers (load balancer)", type: "choice", none: "Those of the reverse proxy", options: pools, show: proxies },
-  { key: "rewrite", label: "Rewrite path to", placeholder: "Unchanged", show: (i) => proxies(i) && Boolean(i.path), help: "/ leaves the path above out" },
+  { key: "rewrite", label: "Path rewrite", placeholder: "Unchanged", show: (i) => proxies(i) && Boolean(i.path), help: "/ leaves the path above out" },
   { key: "location", label: "Redirect to", placeholder: "https://www.example.com{uri}", show: redirects, help: "{host}, {path}, {query} and {uri} come from the request" },
   { key: "status", label: "Status code", type: "choice", number: true, none: "302 Found", options: () => [["301", "Moved Permanently"], ["303", "See Other"], ["307", "Temporary Redirect"], ["308", "Permanent Redirect"]].map(([value, label]) => ({ value: value!, label: `${value} ${label}` })), show: redirects },
   { key: "status", label: "Status code", type: "number", placeholder: "200", show: responds },
   { key: "contentType", label: "Content type", placeholder: "text/plain", show: responds },
   { key: "text", label: "Body", type: "file", show: responds },
-  { key: "headers", label: "Only with these headers", type: "items", fields: matchFields, more: true },
-  { key: "query", label: "Only with these query parameters", type: "items", fields: matchFields, more: true },
-  { key: "percent", label: "Share of the requests in %", type: "number", placeholder: "100", more: true, help: "For a canary release" },
-  { key: "hostHeader", label: "Host header for the servers", placeholder: "As in the reverse proxy", more: true, show: proxies },
+  { key: "headers", label: "Header match", type: "items", fields: matchFields, more: true },
+  { key: "query", label: "Query parameter match", type: "items", fields: matchFields, more: true },
+  { key: "percent", label: "Traffic weight (%)", type: "number", placeholder: "100", more: true, help: "For a canary release" },
+  { key: "hostHeader", label: "Upstream Host header", placeholder: "As in the reverse proxy", more: true, show: proxies },
   ...limitFields({ more: true }),
   { key: "disabled", label: "Off", type: "check", more: true },
 ];
@@ -147,16 +147,16 @@ export const websiteFields: Field[] = [
       { value: "tls-passthrough", label: "TLS passthrough, by SNI" },
     ],
   },
-  { key: "hostNames", label: "Host names, or any", type: "list", placeholder: "www.example.com" },
+  { key: "hostNames", label: "Host names", type: "list", placeholder: "Any, or www.example.com" },
   { key: "certificate", label: "Certificate", type: "choice", none: "Automatic, by host name", options: certificates, show: https, with: certified },
-  { key: "path", label: "Only below this path", placeholder: "Every path", show: reads },
+  { key: "path", label: "Path prefix", placeholder: "Every path", show: reads },
   { key: "redirectHttp", label: "Redirect HTTP to HTTPS", type: "check", show: https },
   { key: "http3", label: "HTTP/3 (QUIC)", type: "check", show: https },
-  { key: "routes", tab: "Routes", label: "Routes, the first match counts", type: "own", show: reads, edit: (v, set, config) => <Routes value={(v as Item[] | undefined) ?? []} onChange={set} config={config} /> },
-  { key: "certificates", tab: "TLS", label: "More certificates (SNI)", type: "list", only: true, any: "None", options: certificates, show: https, with: certified },
-  { key: "tls.minimum", tab: "TLS", label: "Oldest TLS version", type: "choice", none: "TLS 1.2", options: () => [{ value: "1.3", label: "TLS 1.3" }], show: https },
-  { key: "tls.hstsDays", tab: "TLS", label: "HSTS in days", type: "number", placeholder: "Off", show: https },
-  { key: "tls.hstsSubdomains", tab: "TLS", label: "HSTS for all subdomains", type: "check", show: (i) => https(i) && Boolean(i["tls.hstsDays"]) },
+  { key: "routes", tab: "Routes", label: "Routes (first match wins)", type: "own", show: reads, edit: (v, set, config) => <Routes value={(v as Item[] | undefined) ?? []} onChange={set} config={config} /> },
+  { key: "certificates", tab: "TLS", label: "Additional certificates (SNI)", type: "list", only: true, any: "None", options: certificates, show: https, with: certified },
+  { key: "tls.minimum", tab: "TLS", label: "Minimum TLS version", type: "choice", none: "TLS 1.2", options: () => [{ value: "1.3", label: "TLS 1.3" }], show: https },
+  { key: "tls.hstsDays", tab: "TLS", label: "HSTS max-age (days)", type: "number", placeholder: "Off", show: https },
+  { key: "tls.hstsSubdomains", tab: "TLS", label: "HSTS includeSubDomains", type: "check", show: (i) => https(i) && Boolean(i["tls.hstsDays"]) },
   { key: "tls.hstsPreload", tab: "TLS", label: "HSTS preload", type: "check", show: (i) => https(i) && Boolean(i["tls.hstsDays"]) },
   {
     key: "tls.clientCertificates",
@@ -170,9 +170,9 @@ export const websiteFields: Field[] = [
     ],
     show: https,
   },
-  { key: "tls.clientAuthorities", tab: "TLS", label: "Signed by", type: "list", only: true, any: "Choose an own authority", options: ownAuthorities, show: (i) => https(i) && Boolean(i["tls.clientCertificates"]), help: "Certificates > More authorities makes one for each device" },
-  { key: "tls.clientAuthorityCertificates", tab: "TLS", label: "Or by other authorities", type: "file", placeholder: "-----BEGIN CERTIFICATE-----", show: (i) => https(i) && Boolean(i["tls.clientCertificates"]) },
-  { key: "hostHeader", tab: "Headers", label: "Host header for the servers", placeholder: "As the client sent it", show: reads },
+  { key: "tls.clientAuthorities", tab: "TLS", label: "Client CA", type: "list", only: true, any: "Choose an own authority", options: ownAuthorities, show: (i) => https(i) && Boolean(i["tls.clientCertificates"]), help: "Certificates > More authorities makes one for each device" },
+  { key: "tls.clientAuthorityCertificates", tab: "TLS", label: "Client CA certificates (PEM)", type: "file", placeholder: "-----BEGIN CERTIFICATE-----", show: (i) => https(i) && Boolean(i["tls.clientCertificates"]) },
+  { key: "hostHeader", tab: "Headers", label: "Upstream Host header", placeholder: "As the client sent it", show: reads },
   { key: "securityHeaders", tab: "Headers", label: "Add security headers", type: "check", show: reads, help: "X-Content-Type-Options, X-Frame-Options and Referrer-Policy, where the server sends none" },
   { key: "requestHeaders", tab: "Headers", label: "Request headers", type: "items", fields: headerFields, show: reads, help: "Values can have {client}, {host}, {path}, {uri}, {scheme} and {certificate}" },
   { key: "responseHeaders", tab: "Headers", label: "Response headers", type: "items", fields: headerFields, show: reads },
@@ -180,7 +180,7 @@ export const websiteFields: Field[] = [
   {
     key: "visitorAddress.from",
     tab: "Access",
-    label: "Real client address from",
+    label: "Real IP from",
     type: "choice",
     none: "The connection",
     options: () => [
@@ -193,7 +193,7 @@ export const websiteFields: Field[] = [
   },
   { key: "visitorAddress.trusted", tab: "Access", label: "Trusted proxies", type: "list", only: true, any: "Choose address objects", options: addresses, show: (i) => Boolean(i["visitorAddress.from"]) },
   { key: "accounts", tab: "Access", label: "Basic authentication", type: "items", show: reads, fields: [{ key: "name", label: "User" }, { key: "password", label: "Password", type: "password" }] },
-  { key: "compression", tab: "Performance", label: "Compress with gzip", type: "check", show: reads },
-  { key: "cacheMegabytes", tab: "Performance", label: "Cache in MB", type: "number", placeholder: "Off", show: reads },
-  { key: "cacheSeconds", tab: "Performance", label: "Keep at most, in seconds", type: "number", placeholder: "60", show: (i) => reads(i) && Boolean(i.cacheMegabytes) },
+  { key: "compression", tab: "Performance", label: "gzip compression", type: "check", show: reads },
+  { key: "cacheMegabytes", tab: "Performance", label: "Cache size (MB)", type: "number", placeholder: "Off", show: reads },
+  { key: "cacheSeconds", tab: "Performance", label: "Cache TTL (s)", type: "number", placeholder: "60", show: (i) => reads(i) && Boolean(i.cacheMegabytes) },
 ];
