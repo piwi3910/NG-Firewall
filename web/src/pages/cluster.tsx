@@ -6,6 +6,7 @@ import { Editor, type Field, Input, type Item } from "../form";
 import { ports } from "../objects";
 import { scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { texts } from "../texts/cluster";
 
 type Settings = NonNullable<Config["cluster"]>;
 type Member = NonNullable<ReturnType<typeof useCluster>["data"]>["members"][number];
@@ -40,7 +41,7 @@ function Create() {
     type: "choice",
     none: "Choose an interface",
     options: (c) => ports(c, c.interfaces.filter((i) => i.type === "ethernet" && !used.has(i.name))),
-    help: "It is for the two firewalls only, so it must not be in a zone",
+    help: texts.link,
   };
   return (
     <Panel title="Create cluster">
@@ -155,20 +156,20 @@ const memberFields: Field[] = [
     type: "list",
     only: true,
     options: (c) => ports(c, c.interfaces.filter((i) => i.name !== c.cluster?.link)),
-    help: "What no member has belongs to the first one. Give each member some for active/active, or leave this empty for active/backup",
+    help: texts.interfaces,
   },
   {
     key: "addresses",
     label: "Active virtual IPs (active/active)",
     type: "list",
     placeholder: "203.0.113.3/24",
-    help: "One of several addresses on an interface, so that both members can use the same internet line",
+    help: texts.addresses,
   },
 ];
 
 const failback: Field = {
   key: "failback",
-  label: "Preemption",
+  label: "Preemption", help: texts.failback,
   type: "choice",
   none: "Automatic: preempt only in active/active",
   options: () => [
@@ -204,7 +205,7 @@ function Members({ settings }: { settings: Settings }) {
             {p.path.slice(1).join(" › ")}: {p.message}
           </Notice>
         ))}
-      <Panel title={both ? (shared ? "Members, active/active" : "Members, active/backup") : "Members"}>
+      <Panel about={{ doc: "cluster", text: "Members of the cluster with their state. Standby hands over all work of a member before maintenance. It ends when the member restarts." }} title={both ? (shared ? "Members, active/active" : "Members, active/backup") : "Members"}>
         <Table head={["Name", "State", "Active for", "Preferred active for", ""]} empty="No members.">
           {members.map((m, n) => {
             const s = status.data.members.find((x) => x.name === m.name);
@@ -260,7 +261,7 @@ function Members({ settings }: { settings: Settings }) {
           })}
         </Table>
         <p className="border-t border-line px-4 py-4 text-xs text-soft">
-          Interconnect interface: <span className="font-mono">{settings.link}</span>. Standby takes the work away from a member before an update or repair, until it restarts.
+          Interconnect interface: <span className="font-mono">{settings.link}</span>.
         </p>
       </Panel>
       {both && (
@@ -346,7 +347,7 @@ export function Cluster() {
   const settings = draft.data?.config.cluster;
   return (
     <>
-      <PageHead title="Cluster" about="High availability: when one firewall fails, the other takes over." />
+      <PageHead title="Cluster" about={texts.cluster} />
       {status.error && <Notice tone="bad">{status.error.message}</Notice>}
       {!status.data || !draft.data ? (
         !status.error && <p className="text-soft">Loading…</p>

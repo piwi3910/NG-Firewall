@@ -16,6 +16,8 @@ import { Choice, CopyButton, Notice, PageHead, Panel, Tag } from "../ui";
 import { descriptionField, disabledField, nameField, names } from "./collections";
 import { mono } from "./live";
 import { Section } from "./system";
+import { Help } from "../help";
+import { texts } from "../texts/ai";
 
 type Used = components["schemas"]["AiUsed"];
 
@@ -59,11 +61,11 @@ function limits(i: Item): string[] {
 }
 
 const settings: Field[] = [
-  { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: "No policy is needed for it" },
-  { key: "port", label: "Port", type: "number", placeholder: "4000" },
+  { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: texts.from },
+  { key: "port", label: "Port", help: texts.port, type: "number", placeholder: "4000" },
   {
     key: "onFailure",
-    label: "When the gateway is unavailable",
+    label: "When the gateway is unavailable", help: texts.onFailure,
     type: "choice",
     none: "Fail open: connect directly to the provider",
     options: () => [{ value: "deny", label: "Fail closed: reject requests" }],
@@ -170,7 +172,7 @@ export function AiUsage() {
       .map((x) => ({ key: x.key, label: x.key || none, value: measure.of(x), text: measure.text(measure.of(x)), title: `${many(x.requests)} requests, ${many(x.inputTokens)} tokens in and ${many(x.outputTokens)} out, ${dollars(x.dollars)}` }));
   return (
     <>
-      <PageHead title="AI usage" about="Questions and answers are never stored.">
+      <PageHead title="AI usage" about={texts.aiUsage}>
         <GatewayState />
         <Choice
           label="Time"
@@ -240,7 +242,7 @@ export const AiProviders = () => (
   <CollectionPage
     name="aiGateway.providers"
     title="AI providers"
-    about="Outside services with your key, or servers of your own. Programs never see the keys."
+    about={texts.aiProviders}
     noun="provider"
     empty="No providers. Add the service where you have an account, or a server of your own such as Ollama."
     fresh={() => ({ name: "", type: "anthropic" })}
@@ -256,9 +258,9 @@ export const AiProviders = () => (
     fields={[
       { ...nameField, placeholder: "anthropic" },
       descriptionField,
-      { key: "type", label: "Service", type: "choice", options: () => Object.entries(services).map(([value, label]) => ({ value, label })), help: "Another one must understand the OpenAI format, as Ollama and vLLM do" },
-      { key: "address", label: "Address", placeholder: "http://192.168.1.20:11434/v1", show: (i) => i.type === "other" },
-      { key: "key", label: "API key", help: "You make it on the website of the service. It is not shown again after saving. A server of your own often needs none" },
+      { key: "type", label: "Service", type: "choice", options: () => Object.entries(services).map(([value, label]) => ({ value, label })), help: texts.type },
+      { key: "address", label: "Address", help: texts.address, placeholder: "http://192.168.1.20:11434/v1", show: (i) => i.type === "other" },
+      { key: "key", label: "API key", help: texts.key },
       disabledField,
     ]}
   />
@@ -307,14 +309,14 @@ export function useTargetFields(same: boolean, show?: (i: Item) => boolean): Fie
       type: "items",
       show,
       fields: [
-        { key: "provider", label: "Provider", type: "choice", options: providers },
-        { key: "model", label: "Upstream model name", placeholder: same ? "The same name" : "claude-opus-5-6", options: (_, i) => (offered?.[String(i.provider)] ?? []).map((value) => ({ value })) },
+        { key: "provider", label: "Provider", help: texts.provider, type: "choice", options: providers },
+        { key: "model", label: "Upstream model name", help: texts.model, placeholder: same ? "The same name" : "claude-opus-5-6", options: (_, i) => (offered?.[String(i.provider)] ?? []).map((value) => ({ value })) },
       ],
-      help: "If one fails, another one answers",
+      help: texts.targets,
     },
     {
       key: "balance",
-      label: "Load balancing",
+      label: "Load balancing", help: texts.balance,
       type: "choice",
       none: "Priority order (failover)",
       options: () => Object.entries(shares).map(([value, x]) => ({ value, label: x.label })),
@@ -349,7 +351,7 @@ export function AiModels() {
     <CollectionPage
       name="aiGateway.models"
       title="AI models"
-      about="Names that programs ask for. With several targets, the next one answers when one fails."
+      about={texts.aiModels}
       noun="model"
       empty="No models. Add the ones that programs may ask for."
       fresh={() => ({ name: "", targets: ["/"] })}
@@ -366,7 +368,7 @@ export function AiModels() {
         },
       ]}
       fields={[
-        { key: "name", label: "Name", placeholder: "claude-sonnet-5-6", help: "What programs ask for. This can be the real name of a model, or your own, such as fast" },
+        { key: "name", label: "Name", placeholder: "claude-sonnet-5-6", help: texts.name },
         descriptionField,
         ...answer,
         disabledField,
@@ -387,7 +389,7 @@ export const AiProfiles = () => (
   <CollectionPage
     name="aiGateway.profiles"
     title="Access profiles"
-    about="The first match decides. Without a match, the gateway refuses."
+    about={texts.accessProfiles}
     noun="profile"
     empty="No profiles, so nobody can use the gateway yet."
     ordered
@@ -405,18 +407,18 @@ export const AiProfiles = () => (
     fields={[
       { ...nameField, placeholder: "team" },
       descriptionField,
-      { key: "users", label: "Users and groups", type: "list", only: true, any: "Any user", options: people, help: "The firewall knows people by their devices or their sign-in" },
-      { key: "sources", label: "Devices", type: "list", only: true, any: "Any device", options: names("addresses") },
-      { key: "models", label: "Models", type: "list", only: true, any: "All models", options: models },
-      { key: "tools", label: "MCP servers", type: "list", only: true, any: "None", options: toolServers, help: "For AI programs that use tools (MCP)" },
-      { key: "budget.period", label: "Budget period", type: "choice", none: "month", options: () => ["day", "week"].map((value) => ({ value })) },
-      { key: "budget.dollars", label: "Cost limit (USD)", type: "number", placeholder: "No limit", help: "For everybody in this profile together. Only models with a known price count" },
-      { key: "budget.tokens", label: "Token limit", type: "number", placeholder: "No limit", help: "Questions and answers together" },
-      { key: "mask", label: "Redact sensitive data (DLP)", type: "list", only: true, any: "Nothing", options: () => Object.entries(masks).map(([value, label]) => ({ value, label })), help: "The service gets a word such as [email 1] instead, and its answers have that too" },
-      { key: "replaceKey", label: "Override client credentials and models for redirected traffic", type: "check", more: true, help: "Otherwise each program pays with its own key and gets the model that it asks for" },
-      { key: "requestsPerMinute", label: "Rate limit (requests/min)", type: "number", placeholder: "No limit", more: true },
-      { key: "tokensPerMinute", label: "Rate limit (tokens/min)", type: "number", placeholder: "No limit", more: true },
-      { key: "disabled", label: "Disabled", type: "check", more: true },
+      { key: "users", label: "Users and groups", type: "list", only: true, any: "Any user", options: people, help: texts.users },
+      { key: "sources", label: "Devices", help: texts.sources, type: "list", only: true, any: "Any device", options: names("addresses") },
+      { key: "models", label: "Models", help: texts.models, type: "list", only: true, any: "All models", options: models },
+      { key: "tools", label: "MCP servers", type: "list", only: true, any: "None", options: toolServers, help: texts.tools },
+      { key: "budget.period", label: "Budget period", help: texts.budgetPeriod, type: "choice", none: "month", options: () => ["day", "week"].map((value) => ({ value })) },
+      { key: "budget.dollars", label: "Cost limit (USD)", type: "number", placeholder: "No limit", help: texts.budgetDollars },
+      { key: "budget.tokens", label: "Token limit", type: "number", placeholder: "No limit", help: texts.budgetTokens },
+      { key: "mask", label: "Redact sensitive data (DLP)", type: "list", only: true, any: "Nothing", options: () => Object.entries(masks).map(([value, label]) => ({ value, label })), help: texts.mask },
+      { key: "replaceKey", label: "Override client credentials and models for redirected traffic", type: "check", more: true, help: texts.replaceKey },
+      { key: "requestsPerMinute", label: "Rate limit (requests/min)", help: texts.requestsPerMinute, type: "number", placeholder: "No limit", more: true },
+      { key: "tokensPerMinute", label: "Rate limit (tokens/min)", help: texts.tokensPerMinute, type: "number", placeholder: "No limit", more: true },
+      { key: "disabled", label: "Disabled", help: texts.disabled, type: "check", more: true },
     ]}
   />
 );
@@ -432,7 +434,7 @@ function Programs({ config }: { config: Config }) {
     { title: "Clients using the OpenAI API", text: `OPENAI_BASE_URL=${address}/v1` },
   ];
   return (
-    <Panel title="Client configuration">
+    <Panel title="Client configuration" about={{ doc: "ai-gateway#set-up-your-programs", text: "Base URLs for applications, compatible with the APIs of OpenAI and Anthropic. Clients are identified by their device or sign-in. If an application requires an API key, enter any text. From another network, use the address of the firewall in that network." }}>
       <div className="space-y-4 p-4 text-sm">
         <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           {lines.map((l) => (
@@ -444,7 +446,6 @@ function Programs({ config }: { config: Config }) {
             </div>
           ))}
         </dl>
-        <p className="text-soft">If a program insists on a key, enter any text. The firewall knows who asks by the device. From another network, use the address of the firewall there.</p>
       </div>
     </Panel>
   );
@@ -454,19 +455,18 @@ function Programs({ config }: { config: Config }) {
 function Steps({ config }: { config: Config }) {
   const g = config.aiGateway;
   const steps = [
-    { done: Boolean(g?.providers?.length), to: "/ai-providers", label: "Add a provider", about: "A service with your key, or a server of your own" },
-    { done: Boolean(g?.models?.length), to: "/ai-models", label: "Add a model", about: "The name that programs ask for" },
-    { done: Boolean(g?.profiles?.some((p) => !p.disabled)), to: "/ai-profiles", label: "Add an access profile", about: "A profile without limits lets everybody in" },
+    { done: Boolean(g?.providers?.length), to: "/ai-providers", label: "Add a provider", about: texts.addAProvider },
+    { done: Boolean(g?.models?.length), to: "/ai-models", label: "Add a model", about: texts.addAModel },
+    { done: Boolean(g?.profiles?.some((p) => !p.disabled)), to: "/ai-profiles", label: "Add an access profile", about: texts.addAnAccessProfile },
   ];
-  if (steps.every((s) => s.done)) return <p className="text-sm text-soft">Questions and answers are never stored, only how much was used. The firewall downloads the prices of models from openrouter.ai and GitHub.</p>;
+  if (steps.every((s) => s.done)) return null;
   return (
     <ol className="grid gap-3 sm:grid-cols-3" aria-label="Setup">
       {steps.map((s, i) => (
         <li key={s.to} className="rounded-lg border border-line px-3.5 py-2.5 text-sm">
           <p className="flex flex-wrap items-center gap-2">
-            <span className="text-soft">{i + 1}.</span> <Link to={s.to}>{s.label}</Link> {s.done && <Tag tone="good">done</Tag>}
+            <span className="text-soft">{i + 1}.</span> <Link to={s.to}>{s.label}</Link> <Help title={s.label} about={s.about} /> {s.done && <Tag tone="good">done</Tag>}
           </p>
-          <p className="mt-0.5 text-xs text-soft">{s.about}</p>
         </li>
       ))}
     </ol>
@@ -482,7 +482,7 @@ export function Ai() {
   const on = Boolean(config.aiGateway?.enabled);
   return (
     <>
-      <PageHead title="AI gateway" about="One address for programs that use AI services by API. The keys stay on the firewall.">
+      <PageHead title="AI gateway" about={texts.aiGateway}>
         <GatewayState />
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
@@ -493,8 +493,8 @@ export function Ai() {
         part="aiGateway"
         value={on ? "on" : "off"}
         modes={[
-          { value: "off", label: "Off", about: "Programs reach AI services directly, if your policies allow it." },
-          { value: "on", label: "On", about: "Programs can use the gateway. Needs about 650 MB of memory, with Kubernetes." },
+          { value: "off", label: "Off", about: texts.off },
+          { value: "on", label: "On", about: texts.on },
         ]}
         modules={["platform", "ai-gateway"]}
         onChange={(c, v) => turn(c, "aiGateway", v === "on")}
@@ -508,7 +508,7 @@ export function Ai() {
           <div>
           <PolicyModes
             title="Transparent redirect"
-            about="Policies can redirect requests to known AI services here, so that the profiles count. Each program keeps its own key."
+            about={texts.transparentRedirect}
             value={(p) => p.ai ?? "none"}
             modes={[
               { value: "none", label: "Disabled" },

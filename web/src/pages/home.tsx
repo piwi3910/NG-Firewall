@@ -10,6 +10,7 @@ import { openAt } from "../policy";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 import { type Part, Section } from "./system";
 import { live as onFirewall } from "../scope";
+import { texts } from "../texts/home";
 
 const first = { highest: "Highest (real-time, voice)", high: "High (interactive video)", normal: "Normal", low: "Low (bulk)" };
 
@@ -51,7 +52,7 @@ export const Shaping = () => (
     name="bandwidths"
     noun="bandwidth"
     title="Traffic shaping"
-    about="Speed limits and priorities. They only count in policies that choose them."
+    about={texts.trafficShaping}
     empty="No bandwidth yet. Add one, then choose it in a policy."
     fresh={() => ({ name: "" })}
     columns={[
@@ -66,10 +67,10 @@ export const Shaping = () => (
     fields={[
       nameField,
       descriptionField,
-      { key: "downloadMbit", label: "Download bandwidth (Mbit/s)", type: "number", placeholder: "No limit", help: "Towards the side that opened the connection" },
-      { key: "uploadMbit", label: "Upload bandwidth (Mbit/s)", type: "number", placeholder: "No limit", help: "From the side that opened the connection" },
-      { key: "share", label: "Scope", type: "choice", none: "Shared by all sessions", options: () => [{ value: "each", label: "Per source IP" }], show: (i) => !!i.downloadMbit || !!i.uploadMbit },
-      { key: "priority", label: "Queue priority", type: "choice", none: "By DSCP", options: () => Object.entries(first).map(([value, label]) => ({ value, label })), help: "Needs the speed of the internet connection, see the page Internet lines" },
+      { key: "downloadMbit", label: "Download bandwidth (Mbit/s)", type: "number", placeholder: "No limit", help: texts.downloadMbit },
+      { key: "uploadMbit", label: "Upload bandwidth (Mbit/s)", type: "number", placeholder: "No limit", help: texts.uploadMbit },
+      { key: "share", label: "Scope", help: texts.share, type: "choice", none: "Shared by all sessions", options: () => [{ value: "each", label: "Per source IP" }], show: (i) => !!i.downloadMbit || !!i.uploadMbit },
+      { key: "priority", label: "Queue priority", type: "choice", none: "By DSCP", options: () => Object.entries(first).map(([value, label]) => ({ value, label })), help: texts.priority },
     ]}
   />
 );
@@ -100,7 +101,7 @@ function serviceFields(s: Service): Field[] {
       ? [{
           key: "account", label: "DNS account", type: "choice" as const, show: only,
           none: s.accountOnly ? undefined : "None, enter credentials",
-          help: s.accountOnly ? `${s.name} needs one. Certificates can use it too` : "The same accounts as for certificates",
+          help: texts.account,
           options: making((c) => (c.dnsAccounts ?? []).filter((a) => a.provider === s.account).map((a) => ({ value: a.name })), { kind: "dnsAccounts", with: { provider: s.account } }),
         }]
       : []),
@@ -122,7 +123,7 @@ export function DynamicDns() {
       noun="dynamic DNS name"
       keyField="hostname"
       title="Dynamic DNS"
-      about="Names that follow your internet address."
+      about={texts.dynamicDns}
       empty="No names yet."
       fresh={() => ({ hostname: "", interface: "", provider: "cloudflare" })}
       columns={[
@@ -153,16 +154,16 @@ export function DynamicDns() {
         },
       ]}
       fields={[
-        { key: "hostname", label: "Name", placeholder: "home.example.com" },
-        { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
+        { key: "hostname", label: "Name", help: texts.hostname, placeholder: "home.example.com" },
+        { key: "interface", label: "Interface", help: texts.interface, type: "choice", options: names("interfaces") },
         {
-          key: "provider", label: "Service", type: "choice", options: serviceOptions(services),
+          key: "provider", label: "Service", help: texts.provider, type: "choice", options: serviceOptions(services),
           // What belongs to one service means nothing to another.
           then: () => ({ account: undefined, username: undefined, password: undefined, record: undefined }),
         },
         ...services.flatMap(serviceFields),
-        { key: "hostPart", label: "IPv6 interface ID of a device", placeholder: "::10", show: ipv6, help: "Then choose the interface the device is connected to. Only its IPv6 address is published" },
-        { key: "ipv6", label: "Update AAAA record", type: "check", show: (i) => ipv6(i) && !i.hostPart },
+        { key: "hostPart", label: "IPv6 interface ID of a device", placeholder: "::10", show: ipv6, help: texts.hostPart },
+        { key: "ipv6", label: "Update AAAA record", help: texts.ipv6, type: "check", show: (i) => ipv6(i) && !i.hostPart },
         disabledField,
       ]}
     />
@@ -173,17 +174,17 @@ const parts: Part[] = [
   {
     key: "mdns",
     title: "mDNS repeater",
-    about: "Lets phones find printers, speakers and televisions in another network. A policy must still allow the connections between them.",
-    fields: [{ key: "interfaces", label: "Interfaces", type: "list", only: true, options: names("interfaces"), help: "Choose at least two. Empty turns it off" }],
+    about: texts.mDNSRepeater,
+    fields: [{ key: "interfaces", label: "Interfaces", type: "list", only: true, options: names("interfaces"), help: texts.interfaces }],
   },
   {
     key: "igmpProxy",
     title: "IGMP proxy",
-    about: "Passes on the channels that receivers ask for. It also needs a policy from the zone of the provider to the zone of the receivers.",
+    about: texts.igmpProxy,
     fields: [
-      { key: "upstream", label: "Upstream interface", type: "choice", none: "Off", options: names("interfaces") },
-      { key: "downstream", label: "Downstream interfaces", type: "list", only: true, options: names("interfaces") },
-      { key: "ipv6", label: "MLD proxy (IPv6)", type: "check" },
+      { key: "upstream", label: "Upstream interface", help: texts.upstream, type: "choice", none: "Off", options: names("interfaces") },
+      { key: "downstream", label: "Downstream interfaces", help: texts.downstream, type: "list", only: true, options: names("interfaces") },
+      { key: "ipv6", label: "MLD proxy (IPv6)", help: texts.ipv6_2, type: "check" },
     ],
   },
 ];

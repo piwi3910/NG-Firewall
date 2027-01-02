@@ -9,6 +9,8 @@ import { Editor, type Field, type Item } from "../form";
 import { live } from "../scope";
 import { Button, Cell, Dialog, Notice, Panel, Switch, Table, Tag } from "../ui";
 import { descriptionField, disabledField, nameField } from "./collections";
+import { Help } from "../help";
+import { texts } from "../texts/switches";
 
 type Status = components["schemas"]["ControllerStatus"];
 type Equipment = components["schemas"]["ControllerEquipment"];
@@ -22,29 +24,29 @@ const states: Record<Status["state"], ["good" | "bad" | "plain", string]> = { co
 const is = (...types: string[]) => (i: Item) => types.includes(String(i.type));
 
 const fields: Field[] = [
-  { key: "type", label: "Vendor", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik, OpenWrt, SONiC and SNMP, add each device by itself. The VLANs of Aruba, RUCKUS and SNMP are only read" },
+  { key: "type", label: "Vendor", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: texts.type },
   nameField,
-  { key: "address", label: "Address", net: {}, placeholder: "192.168.1.5", show: is("unifi", "omada", "mikrotik", "openwrt", "sonic", "snmp"), help: "Of its web interface. Add a port if it is not the usual one, such as 192.168.1.5:8443" },
-  { key: "address", label: "Address", placeholder: "The usual one", show: is("meraki", "nebula"), more: true, help: "Of the API, for regions with their own, such as api.meraki.cn" },
-  { key: "address", label: "Address", placeholder: "de1.api.central.arubanetworks.com", show: is("aruba"), help: "Of the API in your region" },
-  { key: "address", label: "Address", placeholder: "api.eu.ruckus.cloud", show: is("ruckus"), help: "Of the API in your region. api.ruckus.cloud is North America" },
-  { key: "key", label: "API key", type: "password", show: is("unifi"), help: "Made by an administrator of the site. On a current UniFi console it is all that the firewall needs" },
-  { key: "username", label: "Username", show: is("unifi"), help: "Only without an API key, or if the check asks for it. A local account that may change settings, without a second factor" },
-  { key: "username", label: "Username", show: is("mikrotik", "openwrt", "sonic"), help: "A local account that may change settings, without a second factor" },
-  { key: "password", label: "Password", type: "password", show: is("unifi", "mikrotik", "openwrt", "sonic") },
-  { key: "username", label: "Username", show: is("snmp"), help: "Of SNMP version 3, with SHA and AES. To turn ports on and off, it needs the right to write" },
-  { key: "password", label: "Password", type: "password", show: is("snmp"), help: "The same for signing in and for encryption" },
-  { key: "key", label: "Community", type: "password", show: is("snmp"), help: "Instead of a user, for switches that only have version 2c. It crosses the network unencrypted" },
-  { key: "key", label: "API key or client secret", type: "password", show: is("omada") },
-  { key: "key", label: "API key", type: "password", show: is("meraki", "nebula") },
-  { key: "clientId", label: "Client ID", show: is("omada"), help: "Only with a client secret. Empty with an API key" },
-  { key: "clientId", label: "Client ID", show: is("aruba", "ruckus") },
-  { key: "key", label: "Client secret", type: "password", show: is("aruba", "ruckus") },
-  { key: "site", label: "Tenant ID", show: is("ruckus") },
-  { key: "site", label: "Network", placeholder: "The first", show: is("meraki") },
-  { key: "site", label: "Site", placeholder: "The first", show: is("unifi", "omada", "nebula", "aruba"), more: true },
-  { key: "certificate", label: "Certificate fingerprint (SHA-256)", placeholder: "Only a valid certificate", more: true, help: "The check fills it in when you accept the certificate" },
-  { key: "skip", label: "Ignored differences", type: "list", more: true, help: "Those you left out in the check" },
+  { key: "address", label: "Address", net: {}, placeholder: "192.168.1.5", show: is("unifi", "omada", "mikrotik", "openwrt", "sonic", "snmp"), help: texts.address },
+  { key: "address", label: "Address", placeholder: "The usual one", show: is("meraki", "nebula"), more: true, help: texts.address2 },
+  { key: "address", label: "Address", placeholder: "de1.api.central.arubanetworks.com", show: is("aruba"), help: texts.address3 },
+  { key: "address", label: "Address", placeholder: "api.eu.ruckus.cloud", show: is("ruckus"), help: texts.address4 },
+  { key: "key", label: "API key", type: "password", show: is("unifi"), help: texts.key },
+  { key: "username", label: "Username", show: is("unifi"), help: texts.username },
+  { key: "username", label: "Username", show: is("mikrotik", "openwrt", "sonic"), help: texts.username2 },
+  { key: "password", label: "Password", help: texts.password, type: "password", show: is("unifi", "mikrotik", "openwrt", "sonic") },
+  { key: "username", label: "Username", show: is("snmp"), help: texts.username3 },
+  { key: "password", label: "Password", type: "password", show: is("snmp"), help: texts.password2 },
+  { key: "key", label: "Community", type: "password", show: is("snmp"), help: texts.key2 },
+  { key: "key", label: "API key or client secret", help: texts.key3, type: "password", show: is("omada") },
+  { key: "key", label: "API key", help: texts.key4, type: "password", show: is("meraki", "nebula") },
+  { key: "clientId", label: "Client ID", show: is("omada"), help: texts.clientId },
+  { key: "clientId", label: "Client ID", help: texts.clientId2, show: is("aruba", "ruckus") },
+  { key: "key", label: "Client secret", help: texts.key5, type: "password", show: is("aruba", "ruckus") },
+  { key: "site", label: "Tenant ID", help: texts.site, show: is("ruckus") },
+  { key: "site", label: "Network", help: texts.site2, placeholder: "The first", show: is("meraki") },
+  { key: "site", label: "Site", help: texts.site3, placeholder: "The first", show: is("unifi", "omada", "nebula", "aruba"), more: true },
+  { key: "certificate", label: "Certificate fingerprint (SHA-256)", placeholder: "Only a valid certificate", more: true, help: texts.certificate },
+  { key: "skip", label: "Ignored differences", type: "list", more: true, help: texts.skip },
   { ...descriptionField, more: true },
   disabledField,
 ];
@@ -126,8 +128,8 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
     </li>
   );
   const sides = [
-    { side: "controller", title: `On ${name}`, about: "These work at once." },
-    { side: "firewall", title: "On this firewall", about: "These go into the draft. Commit them afterwards." },
+    { side: "controller", title: `On ${name}`, about: texts.onName },
+    { side: "firewall", title: "On this firewall", about: texts.onThisFirewall },
   ];
   const failed = results?.filter((r) => !r.done) ?? [];
   return (
@@ -167,8 +169,7 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
           return (
             list.length > 0 && (
               <section key={side} aria-label={title}>
-                <h3 className="font-semibold">{title}</h3>
-                {list.some((f) => f.change) && <p className="text-xs text-soft">{about}</p>}
+                <div className="flex items-center gap-1.5"><h3 className="font-semibold">{title}</h3><Help title={title} about={about} /></div>
                 <ul>{list.map(row)}</ul>
               </section>
             )
@@ -299,7 +300,7 @@ function Interfaces({ status, equipment, onClose }: { status: Status; equipment:
   const all = interfacesOf(status, equipment);
   const own = all.filter((i) => !i.port);
   return (
-    <Dialog title={`Interfaces of ${equipment.name}`} onClose={onClose} wide>
+    <Dialog title={`Interfaces of ${equipment.name}`} about={texts.interfaces} onClose={onClose} wide>
       <Table head={["Interface", "Type", "State", "VLAN"]} empty="No interfaces reported.">
         {own.map((i) => (
           <tr key={i.id}>
@@ -379,7 +380,7 @@ export function Switches() {
         name="controllers"
         noun="controller"
         title="Network integrations"
-        about="Switches, access points and routers of other makers, such as UniFi and MikroTik."
+        about={texts.networkIntegrations}
         empty="No controller yet. Add UniFi Network, TP-Link Omada, or a device with RouterOS, OpenWrt, SONiC or SNMP, or a service such as Meraki."
         fresh={() => ({ name: "", type: "unifi", address: "" })}
         adder={(x) => <Add {...x} />}
@@ -414,7 +415,7 @@ export function Switches() {
         fields={fields}
       >
         {all.some((s) => s.equipment.length) && (
-          <Panel title="Network devices" className="mt-4" about={{ doc: "switches#enable-and-disable-interfaces-and-reboot-devices", text: "Interfaces lists the ports and other interfaces of a device. Each can be enabled or disabled, and its access VLAN (PVID) changed, where the API of the vendor allows it. Changes apply immediately, without a commit. An interface that is the uplink to this firewall or to other equipment, or that has the management address, can't be disabled. Actions do the same for the watchdog, monitors and schedules." }}>
+          <Panel title="Network devices" className="mt-4">
             <Table head={["Name", "Type", "Connected to", "Address", "Version", ""]} empty="">
               {all.flatMap((s) =>
                 s.equipment.map((e) => {

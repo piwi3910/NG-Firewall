@@ -9,6 +9,7 @@ import type { components } from "../schema";
 import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Choice, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Tile } from "../card";
+import { texts } from "../texts/securitycheck";
 
 type Schemas = components["schemas"];
 export type Finding = Schemas["SecurityFinding"];
@@ -38,8 +39,8 @@ export function useSecurityCheck(draft: boolean) {
 }
 
 const acceptFields: Field[] = [
-  { key: "finding", label: "Finding", placeholder: "unused/old-camera", help: "As the list above names it" },
-  { key: "reason", label: "Justification", placeholder: "Only used in the holidays" },
+  { key: "finding", label: "Finding", placeholder: "unused/old-camera", help: texts.finding },
+  { key: "reason", label: "Justification", help: texts.reason, placeholder: "Only used in the holidays" },
 ];
 
 function Findings({ title, list, empty, inDraft, changed, onAccept }: { title: string; list: Finding[]; empty: string; changed: boolean; inDraft: boolean; onAccept: (f: Finding) => void }) {
@@ -179,14 +180,14 @@ function Live() {
 export function SecurityCheck() {
   return (
     <>
-      <PageHead title="Security posture" about="Looks for risky settings and unused policies. It changes nothing by itself." />
+      <PageHead title="Security posture" about={texts.securityPosture} />
       {scope.kind !== "shared" && <Live />}
       <CollectionPage
         part
         name="securityCheck.accepted"
         keyField="finding"
         title="Accepted risks"
-        about="These do not lower the score."
+        about={texts.acceptedRisks}
         noun="accepted risk"
         columns={[
           { head: "Finding", cell: (i) => <span className="font-mono">{String(i.finding)}</span> },

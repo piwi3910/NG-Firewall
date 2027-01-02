@@ -5,6 +5,7 @@ import { choices, type Item } from "../form";
 import { doubles, serviceOptions, traffic, useServices } from "../services";
 import { Button, Cell, Notice, Panel, Table } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
+import { texts } from "../texts/services";
 
 const withPorts = (i: Item) => i.protocol === "tcp" || i.protocol === "udp";
 
@@ -37,9 +38,9 @@ export function Services() {
       fields={[
         nameField,
         descriptionField,
-        { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp", "icmp", "esp", "ah", "gre", "group") },
-        { key: "ports", label: "Ports", type: "list", placeholder: "443 or 8000-8100", help: "Empty means all ports", show: withPorts },
-        { key: "members", label: "Members", type: "list", only: true, options: serviceOptions, show: (i) => i.protocol === "group" },
+        { key: "protocol", label: "Protocol", help: texts.protocol, type: "choice", options: choices("tcp", "udp", "icmp", "esp", "ah", "gre", "group") },
+        { key: "ports", label: "Ports", type: "list", placeholder: "443 or 8000-8100", help: texts.ports, show: withPorts },
+        { key: "members", label: "Members", help: texts.members, type: "list", only: true, options: serviceOptions, show: (i) => i.protocol === "group" },
       ]}
     >
       {operate && same.length > 0 && (
@@ -67,7 +68,7 @@ export function Services() {
       <Panel
         className="mt-4"
         title="Predefined services"
-        about="To change one, add a service with the same name."
+        about={texts.predefinedServices}
         actions={<input aria-label="Search predefined services" type="search" className="field w-72! max-w-full" placeholder="Search by name, use or port" value={search} onChange={(e) => setSearch(e.target.value)} />}
       >
         <Table filtered head={["Service", "Identifier", "Protocol and ports"]} empty={known.isPending ? "Loading…" : (known.error?.message ?? "Nothing matches.")}>
