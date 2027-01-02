@@ -65,7 +65,7 @@ take over the address of any device in its network. The [security check](securit
 === "Command line"
 
     ```
-    fw# set virtual-machine router other-addresses
+    fw# set virtual-machine debian other-addresses
     ```
 
 Also then, a machine can't be a DHCP server or an IPv6 router for its network.
