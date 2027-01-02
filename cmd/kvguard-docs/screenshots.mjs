@@ -111,7 +111,11 @@ async function start() {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.5, reducedMotion: "reduce", colorScheme: "light", timezoneId: "UTC", locale: "en-GB" });
   page = await context.newPage();
   page.setDefaultTimeout(8000);
-  await page.goto(`${home}/`);
+  // Chrome loads its list of authorities after it started, and drops what it was connecting to then.
+  await page.goto(`${home}/`).catch((e) => {
+    if (!e.message.includes("ERR_CERT_VERIFIER_CHANGED")) throw e;
+    return page.goto(`${home}/`);
+  });
   await page.getByLabel("Setup code", { exact: true }).waitFor();
 }
 
