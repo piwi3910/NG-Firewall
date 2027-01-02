@@ -4,6 +4,27 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.4.0](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.4.0), 2027-01-02
+
+The reverse proxy and the load balancer can do what people know from nginx and HAProxy: routes by host name and path, SNI, TLS passthrough, client certificates, HTTP/3, a cache, health checks, and live status of each frontend, backend and server. Both can follow the services and Ingresses of a Kubernetes cluster. Programs and AI agents can work with the firewall through API keys with limits, and through an MCP server that is off until you switch it on. A key can be limited to asking for changes, which a person then commits. Files for Docker Compose, Kubernetes and Helm can be imported. The SSH bastion plays recordings, shows sessions live and can ask for approval first. Pages have diagrams that show how a feature works, more help behind each question mark, and the network map can be dragged and zoomed.
+
+Two things to know. The web interface, the API and the page for guests no longer accept old TLS 1.2 ciphers with AES-CBC, so very old clients cannot connect any more. OpenWrt devices that are linked need the new file kuvryn-guard.json from the documentation before their interfaces can be switched from here.
+
+- Reverse proxy with routes, SNI, TLS passthrough, client certificates, HTTP/3, headers, limits and cache ([#220](https://github.com/azrtydxb/Kuvryn-Guard/pull/220))
+- Load balancer with the features of HAProxy, live status, cards and a report ([#232](https://github.com/azrtydxb/Kuvryn-Guard/pull/232))
+- Load balancers and the reverse proxy follow Kubernetes services, Ingresses and certificates ([#230](https://github.com/azrtydxb/Kuvryn-Guard/pull/230))
+- API keys with limits, change requests and an MCP server ([#236](https://github.com/azrtydxb/Kuvryn-Guard/pull/236))
+- Import Docker Compose files, Kubernetes manifests and Helm charts ([#234](https://github.com/azrtydxb/Kuvryn-Guard/pull/234))
+- SSH bastion: play and watch sessions, approval, time ranges, certificates and a log of copied files ([#247](https://github.com/azrtydxb/Kuvryn-Guard/pull/247))
+- Enable and disable interfaces of linked devices, and reboot them, also by the watchdog and schedules ([#240](https://github.com/azrtydxb/Kuvryn-Guard/pull/240))
+- Diagrams on pages show how each feature works ([#243](https://github.com/azrtydxb/Kuvryn-Guard/pull/243))
+- Comprehensive technical help behind the question marks ([#238](https://github.com/azrtydxb/Kuvryn-Guard/pull/238))
+- Move the network map by dragging, and zoom it ([#244](https://github.com/azrtydxb/Kuvryn-Guard/pull/244))
+- Warnings for weak encryption, and only strong TLS for the web interface ([#242](https://github.com/azrtydxb/Kuvryn-Guard/pull/242))
+- Commands, OpenVPN settings and guide texts that were missing ([#241](https://github.com/azrtydxb/Kuvryn-Guard/pull/241))
+- Ready-made image of the Kubernetes operator with each release ([#249](https://github.com/azrtydxb/Kuvryn-Guard/pull/249))
+- Fix: after an update with a restart, the watchdog reported a start that nobody asked for
+
 ## [0.3.3](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.3.3), 2027-01-02
 
 The web interface is denser: all pages have one layout with less scrolling, and buttons, switches and fields have one height. It uses the usual technical terms. Explanations are behind a question mark, which also opens with F1 and links to the documentation. The page Policies has a map of the zones that shows what is allowed between them. The light theme is the default, and you can still choose the dark one. System > API documents every request, and you can send them from there.
