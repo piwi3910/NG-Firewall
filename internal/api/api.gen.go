@@ -11642,7 +11642,7 @@ type Container struct {
 	// Interface Bridge that connects the container. A bridge without members keeps containers apart from other devices
 	Interface string `json:"interface"`
 
-	// MemoryMb Most memory it may use. Empty means no limit
+	// MemoryMb Most memory it may use. Empty means half of the memory of the firewall
 	MemoryMb *int `json:"memoryMb,omitempty"`
 
 	// Name Small letters, digits and dashes
@@ -11752,7 +11752,7 @@ type ContainerCompanion struct {
 	// Image Image to run, such as docker.io/library/mongo:8.0.40
 	Image string `json:"image"`
 
-	// MemoryMb Most memory it may use. Empty means no limit
+	// MemoryMb Most memory it may use. Empty means half of the memory of the firewall
 	MemoryMb *int `json:"memoryMb,omitempty"`
 
 	// Name Small letters, digits and dashes, such as db
@@ -22535,6 +22535,9 @@ type VirtualMachine struct {
 
 	// Name Small letters, digits and dashes. It is also the name of the system in it
 	Name string `json:"name"`
+
+	// OtherAddresses Let the machine send from other IP addresses than its own, as a router, a cluster with addresses of its own or a VPN gateway does. It can then also pose as another device in its network, so only allow it for a system that you trust
+	OtherAddresses *bool `json:"otherAddresses,omitempty"`
 
 	// Password Password of this user
 	Password *string `json:"password,omitempty"`

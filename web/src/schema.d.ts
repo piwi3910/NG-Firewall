@@ -15327,7 +15327,7 @@ export interface components {
             sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Directories on a storage profile, such as a NAS, in place of a volume on the firewall */
             disks?: components["schemas"]["ContainerDisk"][];
-            /** @description Most memory it may use. Empty means no limit */
+            /** @description Most memory it may use. Empty means half of the memory of the firewall */
             memoryMb?: number;
             /** @description Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little */
             hostDevices?: components["schemas"]["ContainerDevice"][];
@@ -15365,7 +15365,7 @@ export interface components {
             sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Directories on a storage profile, such as a NAS, in place of a volume on the firewall */
             disks?: components["schemas"]["ContainerDisk"][];
-            /** @description Most memory it may use. Empty means no limit */
+            /** @description Most memory it may use. Empty means half of the memory of the firewall */
             memoryMb?: number;
             /** @description Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little */
             hostDevices?: components["schemas"]["ContainerDevice"][];
@@ -15473,6 +15473,8 @@ export interface components {
              * @default
              */
             address: string;
+            /** @description Let the machine send from other IP addresses than its own, as a router, a cluster with addresses of its own or a VPN gateway does. It can then also pose as another device in its network, so only allow it for a system that you trust */
+            otherAddresses?: boolean;
             /**
              * @description Processors
              * @default 2

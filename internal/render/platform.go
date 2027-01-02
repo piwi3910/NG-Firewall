@@ -24,6 +24,8 @@ const (
 	PlatformFile = GeneratedDir + "/k3s.yaml"
 	// NetworksFile tells which bridge and address each container has.
 	NetworksFile = GeneratedDir + "/container-networks.json"
+	// KubeletFile is written when Kubernetes starts, by packaging/modules/platform/reserve.
+	KubeletFile = "/run/kvguard-platform/kubelet.yaml"
 	// PauseImage holds the network of a container. It comes with the package.
 	PauseImage = "ngfw.local/pause:2"
 
@@ -33,10 +35,14 @@ const (
 // Attachment is the place of a container in the network.
 type Attachment struct {
 	Bridge string `json:"bridge,omitempty"`
-	// Port is in place of Bridge for a machine at any other interface. MAC is then the
-	// hardware address of the machine.
+	// Port is in place of Bridge for a machine at any other interface.
 	Port string `json:"port,omitempty"`
-	MAC  string `json:"mac,omitempty"`
+	// MAC is the hardware address of the container or machine.
+	MAC string `json:"mac,omitempty"`
+	// Apart keeps it away from the others at its bridge, unless a policy allows it.
+	Apart bool `json:"apart,omitempty"`
+	// Free lets a machine use other addresses than its own.
+	Free bool `json:"free,omitempty"`
 	// Address is without prefix length and Gateway is empty where a DHCP server tells the
 	// firewall about the network.
 	Address string `json:"address"`
@@ -75,7 +81,8 @@ func Attachments(c model.Config) map[string]Attachment {
 	for _, x := range model.Containers(c) {
 		if n, ok := model.ContainerNetwork(c, x); ok {
 			a, _ := netip.ParseAddr(x.Address)
-			out[PodName(x.Name)] = Attachment{Bridge: x.Interface, Address: netip.PrefixFrom(a, n.Bits()).String(), Gateway: n.Addr().String(), HostPart: model.Str(x.HostPart)}
+			i, _ := model.FindInterface(c, x.Interface)
+			out[PodName(x.Name)] = Attachment{Bridge: x.Interface, MAC: ContainerMAC(PodName(x.Name)), Apart: model.KeepsApart(i), Address: netip.PrefixFrom(a, n.Bits()).String(), Gateway: n.Addr().String(), HostPart: model.Str(x.HostPart)}
 		}
 	}
 	for _, x := range model.Machines(c) {
@@ -84,16 +91,16 @@ func Attachments(c model.Config) map[string]Attachment {
 		if !ok || err != nil {
 			continue
 		}
-		p := Attachment{Address: x.Address}
+		p := Attachment{Address: x.Address, MAC: model.MachineAddress(x), Free: model.Bool(x.OtherAddresses)}
 		if n, ok := model.MachineNetwork(c, x); ok {
 			p.Address, p.Gateway = netip.PrefixFrom(a, n.Bits()).String(), n.Addr().String()
 		} else if i.Mode != api.InterfaceModeDhcp {
 			continue
 		}
 		if i.Type == api.InterfaceTypeBridge {
-			p.Bridge = x.Interface
+			p.Bridge, p.Apart = x.Interface, model.KeepsApart(i)
 		} else {
-			p.Port, p.MAC = x.Interface, model.MachineAddress(x)
+			p.Port = x.Interface
 		}
 		out[machinePod+x.Name] = p
 	}
@@ -159,7 +166,7 @@ disable-cloud-controller: true
 disable-helm-controller: true
 disable: [coredns, servicelb, traefik, local-storage, metrics-server, runtimes]
 kubelet-arg:
-  - config=` + PlatformBin + `/kubelet.yaml
+  - config=` + KubeletFile + `
   - housekeeping-interval=30s
 # One small node: leave out what only a cluster needs, to use less memory and
 # processor time when idle.
