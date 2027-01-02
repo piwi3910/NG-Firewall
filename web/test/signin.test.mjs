@@ -20,7 +20,7 @@ test("the sign-in page asks only for what needs no sign-in", async (t) => {
     const client = new QueryClient();
     client.setQueryData(["setup"], { required });
     const html = renderToString(createElement(QueryClientProvider, { client }, createElement(SignIn)));
-    assert.match(html, required ? /Setup code/ : /User name/);
+    assert.match(html, required ? /Setup code/ : /Username/);
     const asked = client.getQueryCache().getAll().filter((q) => q.options.enabled !== false).map((q) => q.queryKey[0]);
     assert.deepEqual(asked.filter((k) => !open.includes(k)), [], "these need a sign-in");
     client.clear();

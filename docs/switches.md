@@ -76,7 +76,7 @@ SONiC forgets changes at a restart until you save them there with `write memory`
     Then commit.
 
 Changes on the switches work at once. Changes on the firewall go into the draft. What you leave out
-stays in the list but is not chosen next time. **Check settings** repeats the check whenever you like.
+stays in the list but is not chosen next time. **Check configuration** repeats the check whenever you like.
 
 ## What is checked
 
@@ -100,7 +100,7 @@ VLANs that only the switches know are listed too, because their traffic does not
 
 === "Web interface"
 
-    **Network › Interfaces**: add a VLAN. **Also create it on these switches** already names your controllers.
+    **Network › Interfaces**: add a VLAN. **Provision on switches** already names your controllers.
 
     ![A VLAN that is also created on the switches](images/gui/switches/interfaces+cameras.png)
 

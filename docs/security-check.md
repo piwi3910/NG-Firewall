@@ -1,4 +1,4 @@
-# Security check
+# Security posture
 
 The firewall looks at its own configuration and tells you two things: which settings let attackers in, and which
 policies are not used, allow too much or are not needed. Most of what it finds comes with a change that you can
@@ -6,11 +6,11 @@ take over with one click. It changes nothing by itself, and nothing leaves the f
 
 === "Web interface"
 
-    1. **Protection › Security check** shows the score and what to do, the most important first.
+    1. **Protection › Security posture** shows the score and what to do, the most important first.
     2. **Open** leads to the setting. A button such as **Turn the policy off** makes the change in your draft.
     3. Look at the draft and commit it as always.
 
-    ![The page Security check](images/gui/security-check/security-check.png)
+    ![The page Security posture](images/gui/security-check/security-check.png)
 
 === "Command line"
 
@@ -102,7 +102,7 @@ Some things are as they are for a reason. Accept them, and they no longer lower 
 
 === "Web interface"
 
-    Choose **Accept…** next to it and say why. The list **Accepted** below shows all of them, and there you can take it back.
+    Choose **Accept risk…** next to it and say why. The list **Accepted risks** below shows all of them, and there you can take it back.
 
     ![Accepting a finding](images/gui/security-check/security-check!accept-a-password-is-enough-to-manage-this-firewall.png)
 

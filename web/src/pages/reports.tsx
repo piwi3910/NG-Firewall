@@ -31,11 +31,11 @@ const ranges: { value: Schemas["ReportRange"]; label: string }[] = [
 ];
 
 const titles: Record<By, string> = {
-  device: "Device", user: "User", from: "From zone", to: "To zone", policy: "Policy", app: "App", category: "Kind of app", site: "Website", host: "Server", port: "Port", country: "Country",
-  direction: "Direction", action: "Result", decryption: "SSL inspection", reason: "Why not inspected", service: "Service", status: "Answer", detail: "What", severity: "Severity",
+  device: "Device", user: "User", from: "From zone", to: "To zone", policy: "Policy", app: "App", category: "App category", site: "Website", host: "Server", port: "Port", country: "Country",
+  direction: "Direction", action: "Result", decryption: "SSL inspection", reason: "Bypass reason", service: "Service", status: "HTTP status", detail: "What", severity: "Severity",
 };
 const many: Partial<Record<By, string>> = {
-  device: "Devices", user: "Users", policy: "Policies", app: "Apps", category: "Kinds of apps", site: "Websites", host: "Servers", port: "Ports", country: "Countries", service: "Services", status: "Answers",
+  device: "Devices", user: "Users", policy: "Policies", app: "Apps", category: "App categories", site: "Websites", host: "Servers", port: "Ports", country: "Countries", service: "Services", status: "HTTP status codes",
 };
 
 type View = { value: string; label: string; kind?: Schemas["ReportKind"]; /** Words that belong to it. */ only?: string; /** The first is the table. */ by: By[]; /** Traffic does not count, only how often. */ often?: boolean; empty: string };
@@ -43,7 +43,7 @@ const views: View[] = [
   { value: "", label: "Overview", by: ["site", "app", "device", "category", "country", "policy", "user", "port"], empty: "Nothing on record at this time." },
   { value: "websites", label: "Websites", only: "-site:none", by: ["site", "category", "device", "host"], empty: "No websites on record." },
   { value: "apps", label: "Apps", by: ["app", "category", "device", "port"], empty: "No apps on record." },
-  { value: "devices", label: "Devices and users", only: "-device:none", by: ["device", "user", "site", "app"], empty: "No devices on record." },
+  { value: "devices", label: "Sources", only: "-device:none", by: ["device", "user", "site", "app"], empty: "No devices on record." },
   { value: "policies", label: "Policies", by: ["policy", "from", "to", "port"], empty: "No policy decided about anything." },
   { value: "blocked", label: "Blocked", only: "action:blocked", by: ["site", "device", "port", "policy", "country"], often: true, empty: "Nothing was blocked." },
   { value: "attacks", label: "Attacks", kind: "attack", by: ["detail", "severity", "device", "country"], often: true, empty: "No alerts. Intrusion prevention has to be on in the policies." },
@@ -53,11 +53,11 @@ const views: View[] = [
 ];
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
-const results: Record<string, string> = { allow: "Allowed", blocked: "Blocked", decrypted: "Inspected", passed: "Not inspected", stopped: "Stopped" };
+const results: Record<string, string> = { allow: "Allowed", blocked: "Blocked", decrypted: "Decrypted", passed: "Not decrypted", stopped: "Blocked" };
 
 function nameOf(by: By, key: string, label?: string) {
-  if (key === "") return by === "policy" ? "No policy matched" : by === "reason" ? "Inspected" : by === "user" ? "Nobody signed in" : "Not known";
-  if (key === "*") return "Many small ones";
+  if (key === "") return by === "policy" ? "No matching policy" : by === "reason" ? "Decrypted" : by === "user" ? "Unidentified user" : "Unknown";
+  if (key === "*") return "Other";
   if (label) return label;
   if (by === "country" && /^[A-Z]{2}$/.test(key)) return countryNames.of(key) ?? key;
   return results[key] ?? key;
@@ -114,7 +114,7 @@ export function Reports() {
   const on = !!config.reporting?.enabled;
   const toggleReports = (
     <Feature
-      title="Keep records for reports"
+      title="Traffic reporting"
       part="reporting"
       value={on ? "on" : "off"}
       modes={[
@@ -140,7 +140,7 @@ export function Reports() {
         <Select label="Time" className="w-auto!" value={range} onChange={(v) => set({ range: v })} options={ranges} />
       </PageHead>
       <div className="mb-3">
-        <Choice label="Report" value={extra || view.value} options={[...views.map(({ value, label }) => ({ value, label })), { value: "advice", label: "Suggestions" }, { value: "settings", label: "Settings" }]} onChange={(v) => set({ view: v, sort: "" })} />
+        <Choice label="Report" value={extra || view.value} options={[...views.map(({ value, label }) => ({ value, label })), { value: "advice", label: "Recommendations" }, { value: "settings", label: "Settings" }]} onChange={(v) => set({ view: v, sort: "" })} />
       </div>
       {(!on || extra === "settings") && toggleReports}
       {extra === "settings" ? (
@@ -194,7 +194,7 @@ function Shown({ view, range, search, onFilter, onView, sort, onSort, onRule }: 
   const series = often
     ? [
         { label: "Blocked", color: colors.stopped, values: d.bars.map((b) => b.blocked) },
-        { label: view.kind ? "Let through" : "Allowed", color: colors.receive, values: d.bars.map((b) => b.count - b.blocked) },
+        { label: view.kind ? "Allowed" : "Allowed", color: colors.receive, values: d.bars.map((b) => b.count - b.blocked) },
       ]
     : [
         { label: "Received", color: colors.receive, values: d.bars.map((b) => b.receivedBytes) },
@@ -234,7 +234,7 @@ function Shown({ view, range, search, onFilter, onView, sort, onSort, onRule }: 
   return (
     <div className={`space-y-3 transition-opacity ${report.isPlaceholderData ? "opacity-60" : ""}`}>
       {report.error && <Notice tone="bad">{report.error.message}</Notice>}
-      {d.enabled && d.since && Date.parse(d.since) > from + step && <p className="text-xs text-soft">Records begin {when(d.since)}.</p>}
+      {d.enabled && d.since && Date.parse(d.since) > from + step && <p className="text-xs text-soft">Data since {when(d.since)}.</p>}
       <Part
         title={`${counted(d.total.count)} ${noun}${d.total.blocked ? `, ${counted(d.total.blocked)} blocked` : ""}${view.kind === "attack" || view.kind === "threat" ? "" : `, ${bytes(d.total.receivedBytes)} received, ${bytes(d.total.sentBytes)} sent`}`}
         className="h-52"
@@ -334,7 +334,7 @@ function Shown({ view, range, search, onFilter, onView, sort, onSort, onRule }: 
           </Part>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
             {view.by.slice(1).map((by) => (
-              <Part key={by} title={by === "host" && view.kind === "request" ? "Visitors" : (many[by] ?? titles[by])}>
+              <Part key={by} title={by === "host" && view.kind === "request" ? "Clients" : (many[by] ?? titles[by])}>
                 {ranking(by)}
               </Part>
             ))}
@@ -349,7 +349,7 @@ function Shown({ view, range, search, onFilter, onView, sort, onSort, onRule }: 
 }
 
 const tones = { high: "bad", medium: "warn", low: "plain" } as const;
-const weights = { high: "Important", medium: "Look at it", low: "Good to know" };
+const weights = { high: "High", medium: "Medium", low: "Info" };
 
 function Suggestions({ range, onRule }: { range: Schemas["ReportRange"]; onRule?: (s: Seen) => void }) {
   const advice = useQuery({ queryKey: ["reports", "advice", range], queryFn: () => take(client.GET("/reports/advice", { params: { query: { range } } })), refetchInterval: 60_000, placeholderData: keepPreviousData });
@@ -358,7 +358,7 @@ function Suggestions({ range, onRule }: { range: Schemas["ReportRange"]; onRule?
     onRule?.({ ...r, action, search: a.search });
   };
   return (
-    <Panel title="Suggestions from your traffic and policies">
+    <Panel title="Policy recommendations">
       {advice.error && <Notice tone="bad">{advice.error.message}</Notice>}
       {advice.data?.length ? (
         <ul className="divide-y divide-line">
@@ -399,12 +399,12 @@ function Suggestions({ range, onRule }: { range: Schemas["ReportRange"]; onRule?
 
 const timed = (i: Item) => Boolean((i.during as string[] | undefined)?.length);
 const settings: Field[] = [
-  { key: "keepDays", label: "Days to keep", type: "number", placeholder: "90", help: "Older records are deleted. The size on disk stays limited" },
-  { key: "noSites", label: "Do not remember websites and servers", type: "check", help: "Apps, devices and policies still show. The log leaves out the names too" },
-  { key: "email", label: "Send by email with", type: "choice", none: "Do not send", options: (c) => (c.alerts ?? []).filter((a) => ["email", "microsoft365", "google"].includes(a.type)).map((a) => ({ value: a.name })), help: "A channel for email, from the page Notifications. The report goes to its recipients" },
-  { key: "every", label: "How often", type: "choice", none: "Every week, on Monday", options: () => [{ value: "day", label: "Every day" }, { value: "month", label: "Every month, on the first" }], show: (i) => !!i.email && !timed(i) },
-  { key: "every", label: "It covers", type: "choice", none: "The last week", options: () => [{ value: "day", label: "The last day" }, { value: "month", label: "The last month" }], show: (i) => !!i.email && timed(i) },
-  { key: "during", label: "Or when a time range begins", type: "list", only: true, options: timeRanges, any: "None", show: (i) => !!i.email, help: "Such as every first Monday. The report goes out each time it begins" },
+  { key: "keepDays", label: "Retention (days)", type: "number", placeholder: "90", help: "Older records are deleted. The size on disk stays limited" },
+  { key: "noSites", label: "Exclude websites and servers (privacy)", type: "check", help: "Apps, devices and policies still show. The log leaves out the names too" },
+  { key: "email", label: "Email channel", type: "choice", none: "None", options: (c) => (c.alerts ?? []).filter((a) => ["email", "microsoft365", "google"].includes(a.type)).map((a) => ({ value: a.name })), help: "A channel for email, from the page Notifications. The report goes to its recipients" },
+  { key: "every", label: "Frequency", type: "choice", none: "Weekly, on Monday", options: () => [{ value: "day", label: "Daily" }, { value: "month", label: "Monthly, on the 1st" }], show: (i) => !!i.email && !timed(i) },
+  { key: "every", label: "Period", type: "choice", none: "The last week", options: () => [{ value: "day", label: "The last day" }, { value: "month", label: "The last month" }], show: (i) => !!i.email && timed(i) },
+  { key: "during", label: "Or schedule", type: "list", only: true, options: timeRanges, any: "None", show: (i) => !!i.email, help: "Such as every first Monday. The report goes out each time it begins" },
 ];
 
 export function ReportSettings() {
@@ -419,7 +419,7 @@ export function ReportSettings() {
       {onFirewall && config.reporting?.email && (
         <div className="flex flex-wrap items-center gap-3">
           <Button disabled={!operate || test.isPending} onClick={() => test.mutate(undefined)}>
-            Send the report now
+            Send report now
           </Button>
           {test.error && <Notice tone="bad">{test.error.message}</Notice>}
           {test.isSuccess && <span role="status" className="text-sm text-good">Sent.</span>}

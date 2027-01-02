@@ -9,7 +9,7 @@ firewall, `set system time-zone`.
 === "Web interface"
 
     1. **Policies and objects › Time ranges**: **Add time range**, and give it a name such as `maintenance`.
-    2. Under **Repeats**, choose **On a weekday of the month**. Then choose **Third** and **Fri**.
+    2. Under **Recurrence**, choose **Monthly, by weekday**. Then choose **Third** and **Fri**.
     3. Enter when it begins and ends. An end before the start is on the next day.
     4. The calendar and **Next times** show when it holds. Save, and then commit.
 
@@ -30,8 +30,8 @@ firewall, `set system time-zone`.
 
 === "Web interface"
 
-    Under **Repeats**, choose **On chosen dates**, and click the days in the calendar. Hold Shift to choose all days in between.
-    For a day that comes every month, such as the 1st and the 15th, choose **On a day of the month**.
+    Under **Recurrence**, choose **Specific dates**, and click the days in the calendar. Hold Shift to choose all days in between.
+    For a day that comes every month, such as the 1st and the 15th, choose **Monthly, by date**.
 
     ![Dates of your choice](images/gui/time-ranges/time-ranges+moving.png)
 
@@ -66,10 +66,10 @@ For updates in the night after every third Friday:
 
 === "Web interface"
 
-    **System › Updates**, below **Channel and times**: choose what happens **When there is a new version**, and then the time range
-    under **Or install in a time range**.
+    **System › Updates**, below **Release channel and schedule**: choose what happens **Update policy**, and then the time range
+    under **Or maintenance window**.
 
-    ![Updates in a time range](images/gui/time-ranges/updates~channel-and-times.png)
+    ![Updates in a time range](images/gui/time-ranges/updates~release-channel-and-schedule.png)
 
 === "Command line"
 

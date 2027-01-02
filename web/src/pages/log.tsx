@@ -15,15 +15,15 @@ import { asks, both, toggle, word } from "../search";
 import { Button, bytes, IconButton, Notice, PageHead, SortHead, Tag } from "../ui";
 
 const kinds = [
-  { value: "", label: "What is logged" },
-  { value: "connection", label: "All connections" },
+  { value: "", label: "Logging settings" },
+  { value: "connection", label: "All traffic" },
   { value: "policy", label: "Policies" },
   { value: "ips", label: "Attacks" },
   { value: "malware", label: "Malware" },
   { value: "threat", label: "Threats" },
   { value: "web", label: "Web firewall" },
   { value: "service", label: "All services" },
-  { value: "system", label: "Important events" },
+  { value: "system", label: "System events" },
 ] as const;
 type Kind = Exclude<(typeof kinds)[number]["value"], "">;
 
@@ -36,8 +36,8 @@ function Show({ kind, part, onChange }: { kind: string; part?: Part; onChange: (
   const found = counts.data?.top.find((t) => t.field === "part")?.values;
   const note = (p: Part) => found && (found.find((v) => v.value === p)?.count.toLocaleString() ?? "nothing yet");
   const elsewhere = [
-    ...(config?.dnsFilter?.enabled ? [{ value: "/dns-activity", label: "DNS questions of devices", group: groupOf("dns") }] : []),
-    ...(config?.aiGateway?.enabled ? [{ value: "/ai-usage", label: "Requests to AI models", group: groupOf("ai-gateway") }] : []),
+    ...(config?.dnsFilter?.enabled ? [{ value: "/dns-activity", label: "DNS queries", group: groupOf("dns") }] : []),
+    ...(config?.aiGateway?.enabled ? [{ value: "/ai-usage", label: "AI requests", group: groupOf("ai-gateway") }] : []),
   ];
   const options = [
     ...kinds.map((k) => ({ value: k.value as string, label: k.label as string, group: k.value === "service" || k.value === "system" ? "Services" : "Traffic" })),
@@ -147,15 +147,15 @@ function moment(iso: string) {
 /** What an entry says beyond its columns. */
 const says = (e: Event) => e.signature ?? e.text ?? (e.url || e.serverName) ?? (e.list ? `on the list ${e.list}` : e.request);
 
-const shownAction = (v: string) => ({ continue: "log only", blocked: "any that is blocked" })[v] ?? v;
-const partField: FilterField = { field: "part", label: "Service of the firewall", show: (v) => (isPart(v) ? parts[v].label : v) };
+const shownAction = (v: string) => ({ continue: "log only", blocked: "any, blocked" })[v] ?? v;
+const partField: FilterField = { field: "part", label: "System service", show: (v) => (isPart(v) ? parts[v].label : v) };
 const serviceFields: FilterField[] = [
   { field: "level", label: "Level", show: (v) => (v === "info" ? "message" : v) },
   { ...partField, label: "Service" },
-  { field: "name", label: "About" },
+  { field: "name", label: "Subject" },
   { field: "user", label: "User" },
   { field: "source", label: "Source", hint: "Address or network" },
-  { field: "event", label: "Kind of event" },
+  { field: "event", label: "Event type" },
 ];
 const fields: FilterField[] = [
   { field: "action", label: "Result", show: shownAction },
@@ -163,7 +163,7 @@ const fields: FilterField[] = [
   { field: "destination", label: "Destination", hint: "Address or network, such as 203.0.113.0/24" },
   { field: "port", label: "Port", hint: "Such as 443 or >1023" },
   { field: "app", label: "App" },
-  { field: "policy", label: "Policy", show: (v) => (v === "none" ? "no policy matched" : v) },
+  { field: "policy", label: "Policy", show: (v) => (v === "none" ? "no matching policy" : v) },
   { field: "device", label: "Device" },
   { field: "site", label: "Website", hint: "Such as example.com or exam*" },
   { field: "user", label: "User" },
@@ -174,8 +174,8 @@ const fields: FilterField[] = [
   { field: "from", label: "From zone" },
   { field: "to", label: "To zone" },
   { field: "interface", label: "Interface" },
-  { field: "in", label: "Came in at" },
-  { field: "out", label: "Left at" },
+  { field: "in", label: "Ingress interface" },
+  { field: "out", label: "Egress interface" },
   { field: "keyword", label: "Keyword" },
   { field: "severity", label: "Severity" },
   { field: "category", label: "Category" },
@@ -185,8 +185,8 @@ const fields: FilterField[] = [
   { field: "webfilter", label: "Web filter" },
   { field: "decryption", label: "SSL inspection", show: (v) => results[v as keyof typeof results] ?? v },
   partField,
-  { field: "event", label: "Kind of event" },
-  { field: "name", label: "About" },
+  { field: "event", label: "Event type" },
+  { field: "name", label: "Subject" },
   { field: "url", label: "File" },
 ];
 
@@ -298,7 +298,7 @@ export function Log() {
       <PageHead title="Log">
         <span role="status" className="flex items-center gap-1.5 text-xs text-soft">
           {to ? (
-            "A time in the past"
+            "Custom time range"
           ) : live ? (
             <>
               <span aria-hidden className="size-2 animate-pulse rounded-full bg-[var(--az-good)]" /> Live
@@ -309,8 +309,8 @@ export function Log() {
           {summary.data && <span className="tabular-nums">· {summary.data.total.toLocaleString()} entries</span>}
         </span>
         {operate && part !== "changes" && (
-          <Link className="az-btn az-btn--secondary" to={`/notifications?${new URLSearchParams({ log: both(part ? `part:${part}` : kind && `kind:${kind}`, search) })}`} title="Make a rule that sends a message about entries like these">
-            <Bell size={16} /> Tell me about these
+          <Link className="az-btn az-btn--secondary" to={`/notifications?${new URLSearchParams({ log: both(part ? `part:${part}` : kind && `kind:${kind}`, search) })}`} title="Create a notification rule from this filter">
+            <Bell size={16} /> Create alert
           </Link>
         )}
         <Button disabled={!!to} onClick={() => setLive(!live)}>
@@ -319,7 +319,7 @@ export function Log() {
       </PageHead>
       <FilterBar f={filters} first={services ? serviceFields.length : 9} placeholder={services ? "Any words, such as an address or the name of a device" : "Any words, or (device:tablet or site:example.com) not port:53"}>
         <Show kind={kind} part={part} onChange={(q) => set({ ...q, search: services === !!(q.part || q.kind === "service") ? search : "", sort: "", event: "" })} />
-        <Select label="Time" className="w-auto! max-md:w-full!" value={chosen || to ? "chosen" : range} onChange={(v) => (v === "chosen" ? set({ back: "", from: new Date(Date.now() - 3_600_000).toISOString(), to: new Date().toISOString() }) : set({ back: v, from: "", to: "" }))} options={[...times, { value: "chosen", label: "From and until" }]} />
+        <Select label="Time" className="w-auto! max-md:w-full!" value={chosen || to ? "chosen" : range} onChange={(v) => (v === "chosen" ? set({ back: "", from: new Date(Date.now() - 3_600_000).toISOString(), to: new Date().toISOString() }) : set({ back: v, from: "", to: "" }))} options={[...times, { value: "chosen", label: "Custom range" }]} />
         {(chosen || to) && (
           <span className="flex flex-wrap items-center gap-1.5 text-xs text-soft">
             <Moment label="From" value={from} onChange={(v) => set({ from: v })} /> to <Moment label="Until" value={to} onChange={(v) => set({ to: v })} />
@@ -338,7 +338,7 @@ export function Log() {
               <Legend series={series} />
             </div>
             <div className="h-[86px]">
-              <TimeChart bars label="Entries over time" series={series} from={Date.parse(summary.data?.from ?? "") || 0} step={(summary.data?.stepSeconds ?? 1) * 1000} format={(v) => v.toLocaleString()} empty={summary.isPending ? "Loading…" : "No entries."} onPick={(a, b) => set({ back: "", from: new Date(a).toISOString(), to: new Date(b).toISOString() })} />
+              <TimeChart bars label="Log volume over time" series={series} from={Date.parse(summary.data?.from ?? "") || 0} step={(summary.data?.stepSeconds ?? 1) * 1000} format={(v) => v.toLocaleString()} empty={summary.isPending ? "Loading…" : "No entries."} onPick={(a, b) => set({ back: "", from: new Date(a).toISOString(), to: new Date(b).toISOString() })} />
             </div>
           </section>
           <section className="az-card relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -407,7 +407,7 @@ export function Log() {
                             <Result e={e} />
                           </td>
                           <td className="whitespace-nowrap">{e.part && parts[e.part].label}</td>
-                          <td className="max-w-48 truncate font-medium text-ink" title={e.name} onContextMenu={(ev) => offer(ev, "About", "name", e.name)}>
+                          <td className="max-w-48 truncate font-medium text-ink" title={e.name} onContextMenu={(ev) => offer(ev, "Subject", "name", e.name)}>
                             {e.name}
                           </td>
                           <td className="w-full max-w-0 min-w-72 truncate" title={e.text}>
@@ -419,7 +419,7 @@ export function Log() {
                           <td>
                             <Result e={e} />
                           </td>
-                          <td colSpan={shown.length} className="w-full max-w-0 min-w-72 truncate" title={e.text} onContextMenu={(ev) => offer(ev, "About", "name", e.name)}>
+                          <td colSpan={shown.length} className="w-full max-w-0 min-w-72 truncate" title={e.text} onContextMenu={(ev) => offer(ev, "Subject", "name", e.name)}>
                             <span className="font-medium text-ink">{e.name ?? "Firewall"}</span> {e.text}
                           </td>
                         </>
@@ -458,9 +458,9 @@ export function Log() {
             {near.label}: {near.value}
           </p>
           {[
-            { label: asks(search, near.w) ? "Remove this filter" : "Only this", to: toggle(search, near.w) },
-            { label: "Leave this out", to: toggle(search, `-${near.w}`) },
-            ...(search ? [{ label: "Or this, next to what shows now", to: `${search} or ${near.w}` }, { label: "Only this, and no other filter", to: near.w }] : []),
+            { label: asks(search, near.w) ? "Remove this filter" : "Include", to: toggle(search, near.w) },
+            { label: "Exclude", to: toggle(search, `-${near.w}`) },
+            ...(search ? [{ label: "Add as OR", to: `${search} or ${near.w}` }, { label: "Filter by this only", to: near.w }] : []),
           ].map((x) => (
             <button key={x.label} type="button" className="w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-hover focus-visible:bg-hover" onClick={() => set({ search: x.to, event: "" })}>
               {x.label}
@@ -490,10 +490,10 @@ function Details({ e, search, onFilter, onClose }: { e: Event; search: string; o
         <dd className="break-words text-ink">{shown ?? value}</dd>
         {w && (
           <span className="flex gap-0.5">
-            <button type="button" aria-label={`Only ${label.toLowerCase()} ${value}`} title="Only these" aria-pressed={asks(search, w)} className="rounded-sm p-0.5 text-soft hover:text-ink aria-pressed:text-link" onClick={() => onFilter(w)}>
+            <button type="button" aria-label={`Only ${label.toLowerCase()} ${value}`} title="Include" aria-pressed={asks(search, w)} className="rounded-sm p-0.5 text-soft hover:text-ink aria-pressed:text-link" onClick={() => onFilter(w)}>
               <Filter size={13} aria-hidden />
             </button>
-            <button type="button" aria-label={`Leave out ${label.toLowerCase()} ${value}`} title="Leave these out" className="rounded-sm p-0.5 text-soft hover:text-ink aria-pressed:text-link" aria-pressed={asks(search, `-${w}`)} onClick={() => onFilter(`-${w}`)}>
+            <button type="button" aria-label={`Leave out ${label.toLowerCase()} ${value}`} title="Exclude" className="rounded-sm p-0.5 text-soft hover:text-ink aria-pressed:text-link" aria-pressed={asks(search, `-${w}`)} onClick={() => onFilter(`-${w}`)}>
               <FilterX size={13} aria-hidden />
             </button>
           </span>
@@ -533,9 +533,9 @@ function Details({ e, search, onFilter, onClose }: { e: Event; search: string; o
         {rule && <RuleDialog seen={rule} onClose={() => setRule(undefined)} />}
         <dl>
           {row("Service", e.part, "part", e.part && parts[e.part].label)}
-          {row("About", e.name, "name")}
-          {row("Policy", e.policy ?? (e.kind === "policy" ? "none" : undefined), "policy", e.policy ?? "No policy matched")}
-          {row("Over the limit", e.limit && { new: "new connections a minute", open: "open connections", scan: "different targets a minute" }[e.limit])}
+          {row("Subject", e.name, "name")}
+          {row("Policy", e.policy ?? (e.kind === "policy" ? "none" : undefined), "policy", e.policy ?? "No matching policy")}
+          {row("Limit exceeded", e.limit && { new: "new connections per minute", open: "open connections", scan: "distinct destinations per minute" }[e.limit])}
           {row("Keyword", e.keyword, "keyword")}
           {row("Device", e.device, "device", e.deviceName ? <>{e.deviceName} <span className="font-mono text-soft">{e.device}</span></> : mono(e.device))}
           {row("User", e.user, "user")}
@@ -551,8 +551,8 @@ function Details({ e, search, onFilter, onClose }: { e: Event; search: string; o
           {row("Country", e.country, "country")}
           {row("From zone", e.from, "from")}
           {row("To zone", e.to, "to")}
-          {row("Came in at", e.in, "in", mono(e.in))}
-          {row("Left at", e.out, "out", mono(e.out))}
+          {row("Ingress interface", e.in, "in", mono(e.in))}
+          {row("Egress interface", e.out, "out", mono(e.out))}
           {row("List", e.list, "list", `${e.list}, which has the ${e.listed}`)}
           {row("Severity", e.severity, "severity")}
           {row("Category", e.category, "category")}

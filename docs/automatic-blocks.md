@@ -1,4 +1,4 @@
-# Automatic blocks
+# Automatic blocklist
 
 Whoever on the internet keeps guessing passwords is blocked for a while, for
 everything and not only for signing in. Other systems use fail2ban for this. It is
@@ -6,10 +6,10 @@ off until you turn it on:
 
 === "Web interface"
 
-    1. **Protection › Automatic blocks**: choose **On**. This picks the zones where the firewall hides inside addresses.
-    2. Under **Settings**, add your office or another fixed address to **Never blocked**.
+    1. **Protection › Automatic blocklist**: choose **On**. This picks the zones where the firewall hides inside addresses.
+    2. Under **Settings**, add your office or another fixed address to **Allowlist**.
 
-    ![The page Automatic blocks](images/gui/automatic-blocks/blocked.png)
+    ![The page Automatic blocklist](images/gui/automatic-blocks/blocked.png)
 
 === "Command line"
 
@@ -27,7 +27,7 @@ off until you turn it on:
 - `set block-attackers reason sign-in reason attack` also blocks senders of a major or
   critical attack that [intrusion prevention](intrusion-prevention.md) finds.
   The sender of a single UDP packet can be forged, so somebody could get another
-  address blocked this way. Add addresses you depend on to **Never blocked**.
+  address blocked this way. Add addresses you depend on to **Allowlist**.
 - A blocked sender gets no answer to anything, and its open connections end. Nobody
   inside gets an answer from it either. The time counts from the last time.
 - With IPv6, the whole /64 network of the sender is blocked, because one attacker

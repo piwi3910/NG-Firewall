@@ -296,9 +296,9 @@ To see what would happen to a connection, ask. Nothing is sent:
 
 === "Web interface"
 
-    **Alerts and automation › Troubleshoot**, part **Which policy decides?** It can also try the draft before you commit.
+    **Alerts and automation › Diagnostics**, part **Policy lookup** It can also try the draft before you commit.
 
-    ![Which policy decides](images/gui/policies/troubleshoot~which-policy-decides.png)
+    ![Which policy decides](images/gui/policies/troubleshoot~policy-lookup.png)
 
 === "Command line"
 
@@ -432,7 +432,7 @@ same network, or when IPv6 addresses inside should stay the same with every prov
 
 === "Web interface"
 
-    **Policies and objects › Policies**, view **NAT**: **Add translation** under **Network translation**.
+    **Policies and objects › Policies**, view **NAT**: **Add translation** under **1:1 NAT (NETMAP)**.
 
     ![A network that others see under other addresses](images/gui/policies/policies.addresses+partner-net.png)
 
