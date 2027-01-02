@@ -92,6 +92,11 @@ def said():
     return log.read()[-4000:]
 
 
+def kernel_says():
+    """What the kernel knows, for a test that failed."""
+    return sh("ip -d -s link show fw0; for n in f1 f2 f3; do ip -d -s link show $n; done; cat /proc/net/softnet_stat; uptime", check=False)
+
+
 def clean():
     sh("for n in fw0 sw0 f1 f2 f3; do ip link del $n; done; ip netns del net", check=False)
 
@@ -295,6 +300,12 @@ def t_kernel():
     os.chmod(HELPER, 0o600)
     network()
     write(bridge(f1={}, f2={}))
+    # Enough packets go round to drown the BPDUs. That has to end too.
+    s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
+    s.bind(("fw0", 0))
+    for _ in range(5000):
+        s.send(b"\xff" * 6 + b"\x02" + bytes(5) + b"\x88\xb5" + bytes(1000))
+    assert storm() > 1000, "no storm without a spanning tree"
     start()
     wait(lambda: "error" in status().get("fw0", {}) and one_way(), "STP of the kernel", 20)
     assert storm() < 50
@@ -343,7 +354,7 @@ try:
         except AssertionError as e:
             failed = True
             line = e.__traceback__.tb_next.tb_lineno
-            print(f"FAIL {t.__name__[2:]}, line {line}: {e} {states('f1', 'f2')}\n{said()}")
+            print(f"FAIL {t.__name__[2:]}, line {line}: {e} {states('f1', 'f2')}\n{said()}\n{kernel_says()}")
             break
         print(f"ok {t.__name__[2:]} ({time.time() - began:.0f} s){': ' + result if result else ''}", flush=True)
 finally:
