@@ -86,8 +86,8 @@ func TestKubernetesFile(t *testing.T) {
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
 	mustInstall(t, &c, "ntfy", api.InstallRequest{}) // makes the network for apps
 	before := model.Clone(c)
-	r := api.KubernetesFile{Text: wikiFile, From: &[]string{"inside"}}
-	out, err := Apply(&c, r, around())
+	r := api.KubernetesFile{Text: model.Ptr(wikiFile), From: &[]string{"inside"}}
+	out, err := Apply(&c, r, nil, around())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,19 +131,19 @@ func TestKubernetesFile(t *testing.T) {
 	// The same file again changes nothing, and what somebody added stays.
 	c.Policies[len(c.Policies)-1].Log = model.Ptr(true)
 	same := model.Clone(c)
-	if _, err := Apply(&c, r, around()); err != nil || len(model.Diff(same, c)) > 0 {
+	if _, err := Apply(&c, r, nil, around()); err != nil || len(model.Diff(same, c)) > 0 {
 		t.Errorf("%v %+v", err, model.Diff(same, c))
 	}
 	// Another version of it changes what it made.
-	r.Text = strings.NewReplacer("wiki:2", "wiki:3", "port: 80, targetPort", "port: 81, targetPort", "number: 80", "number: 81").Replace(wikiFile)
-	if _, err := Apply(&c, r, around()); err != nil {
+	r.Text = model.Ptr(strings.NewReplacer("wiki:2", "wiki:3", "port: 80, targetPort", "port: 81, targetPort", "number: 80", "number: 81").Replace(wikiFile))
+	if _, err := Apply(&c, r, nil, around()); err != nil {
 		t.Fatal(err)
 	}
 	if p := model.List(c.ServerPools); len(p) != 2 || p[0].Name != "wiki-81" || p[1].Name != "wiki-81-web" || model.Containers(c)[1].Address != l[0].Address || !strings.HasSuffix(model.Containers(c)[1].Image, ":3") {
 		t.Errorf("%+v %+v", p, model.Containers(c)[1])
 	}
 	r.Remove = model.Ptr(true)
-	if _, err := Apply(&c, r, around()); err != nil || len(model.Diff(before, c)) > 0 {
+	if _, err := Apply(&c, r, nil, around()); err != nil || len(model.Diff(before, c)) > 0 {
 		t.Errorf("%v, left: %+v", err, model.Diff(before, c))
 	}
 }
@@ -156,34 +156,31 @@ func TestKubernetesFileRefuses(t *testing.T) {
 		"":              "The file is empty",
 		"a: [":          "no Kubernetes file",
 		"kind: CronJob": "this kind is not possible",
-		pod("hostNetwork: true, containers: [{ name: x, image: y }]"):                                                                                                                                   "hostNetwork is not possible",
-		pod("containers: [{ name: x, image: y, command: [sh] }]"):                                                                                                                                       "command is not possible",
-		pod("containers: [{ name: x, image: y, securityContext: { privileged: true } }]"):                                                                                                               "privileged is not possible",
-		pod("containers: [{ name: x, image: y, securityContext: { capabilities: { add: [NET_ADMIN] } } }]"):                                                                                             "more capabilities",
-		pod("volumes: [{ name: v, hostPath: { path: /etc } }], containers: [{ name: x, image: y, volumeMounts: [{ name: v, mountPath: /etc }] }]"):                                                      "the volume v is a hostPath",
-		pod("volumes: [{ name: v, emptyDir: {} }], containers: [{ name: x, image: y, volumeMounts: [{ name: v, mountPath: /a }] }, { name: z, image: y, volumeMounts: [{ name: v, mountPath: /a }] }]"): "used in two places",
-		pod("initContainers: [{ name: i, image: y }], containers: [{ name: x, image: y }]"):                                                                                                             "runs once before the others",
-		pod("containers: [{ name: x, image: y, env: [{ name: A, valueFrom: { secretKeyRef: { name: s, key: k } } }] }]"):                                                                                "no Secret s k",
-		pod("containers: [{ name: x, image: y }]") + "---\nkind: Service\nmetadata: { name: s }\nspec: { type: NodePort, selector: { a: b }, ports: [{ port: 80 }] }":                                   "type NodePort",
-		pod("containers: [{ name: x, image: y }]") + "---\nkind: Service\nmetadata: { name: s }\nspec: { selector: { a: c }, ports: [{ port: 80 }] }":                                                   "has its labels",
-		pod("containers: [{ name: x, image: y }]") + "---\nkind: Service\nmetadata: { name: s }\nspec: { type: LoadBalancer, loadBalancerIP: 10.9.9.9, selector: { a: b }, ports: [{ port: 80 }] }":     "in no network",
+		pod("hostNetwork: true, containers: [{ name: x, image: y }]"):                                                                                                                               "hostNetwork is not possible",
+		pod("containers: [{ name: x, image: y, securityContext: { privileged: true } }]"):                                                                                                           "privileged is not possible",
+		pod("containers: [{ name: x, image: y, securityContext: { capabilities: { add: [NET_ADMIN] } } }]"):                                                                                         "more capabilities",
+		pod("volumes: [{ name: v, hostPath: { path: /etc } }], containers: [{ name: x, image: y, volumeMounts: [{ name: v, mountPath: /etc }] }]"):                                                  "the volume v is a hostPath",
+		pod("containers: [{ name: x, image: y, env: [{ name: A, valueFrom: { secretKeyRef: { name: s, key: k } } }] }]"):                                                                            "no Secret s k",
+		pod("containers: [{ name: x, image: y }]") + "---\nkind: Service\nmetadata: { name: s }\nspec: { selector: { a: c }, ports: [{ port: 80 }] }":                                               "has its labels",
+		pod("containers: [{ name: x, image: y }]") + "---\nkind: Service\nmetadata: { name: s }\nspec: { type: LoadBalancer, loadBalancerIP: 10.9.9.9, selector: { a: b }, ports: [{ port: 80 }] }": "in no network",
 		pod("containers: [{ name: x, image: y }]") + "---\nkind: Service\nmetadata: { name: s }\nspec: { selector: { a: b }, ports: [{ port: 80 }] }\n---\nkind: Ingress\nmetadata: { name: i }\nspec: { tls: [{ hosts: [a.example.com] }], rules: [{ host: a.example.com, http: { paths: [{ backend: { service: { name: s, port: { number: 80 } } } }] } }] }": "Add a certificate for a.example.com",
-		pod("securityContext: { runAsNonRoot: true }, containers: [{ name: x, image: y }]"):                                                                                                                                                                       "runAsNonRoot is only possible",
-		pod("containers: [{ name: x, image: y, securityContext: { readOnlyRootFilesystem: true } }]"):                                                                                                                                                             "readOnlyRootFilesystem is not possible",
-		pod("volumes: [{ name: v, emptyDir: {} }], containers: [{ name: x, image: y, volumeMounts: [{ name: v, mountPath: /a, readOnly: true }] }]"):                                                                                                              "the volume v is readOnly",
+		pod("securityContext: { runAsNonRoot: true }, containers: [{ name: x, image: y }]"): "runAsNonRoot is only possible",
 		"kind: Secret\nmetadata: { name: s }\nstringData: { k: hush }\n---\n" + pod("containers: [{ name: x, image: y, args: [\"--db=$(URL)\"], env: [{ name: P, valueFrom: { secretKeyRef: { name: s, key: k } } }, { name: URL, value: \"pg://$(P)@db\" }] }]"): "the argument --db=$(URL) contains something from a Secret",
 		pod("containers: [{ name: x, image: y }]") + "---\nkind: Service\nmetadata: { name: s }\nspec: { selector: { c: \"\" }, ports: [{ port: 80 }] }":                                                                                                          "has its labels",
 		strings.Replace(wikiFile, "path: /api, pathType: Prefix", "path: /api, pathType: Exact", 1):                                                                                                                                                               "the pathType Exact of /api",
+		pod("containers: [{ name: x, image: y, lifecycle: { postStart: { exec: { command: [a] } } } }]"):                                                                                                                                                          "postStart is not possible",
+		pod("volumes: [{ name: v, configMap: { name: c } }], containers: [{ name: x, image: y, volumeMounts: [{ name: v, mountPath: /a }] }]"):                                                                                                                    "no ConfigMap c",
+		"kind: Secret\nmetadata: { name: s }\nstringData: { k: hush }\n---\n" + pod("containers: [{ name: x, image: y, command: [\"$(P)\"], env: [{ name: P, valueFrom: { secretKeyRef: { name: s, key: k } } }] }]"):                                             "contains something from a Secret",
 	} {
 		c := engine.FirstConfig([]string{"eth0", "eth1"})
-		if _, err := Apply(&c, api.KubernetesFile{Text: text, From: &[]string{"inside"}}, around()); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := Apply(&c, api.KubernetesFile{Text: &text, From: &[]string{"inside"}}, nil, around()); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s\ngot %v\nwant %s", text, err, want)
 		}
 	}
 	// What others made stays theirs.
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
 	mustInstall(t, &c, "ntfy", api.InstallRequest{})
-	if _, err := Apply(&c, api.KubernetesFile{Text: strings.ReplaceAll(pod("containers: [{ name: x, image: y }]"), "name: x, labels", "name: ntfy, labels")}, around()); err == nil || !strings.Contains(err.Error(), "already a container ntfy") {
+	if _, err := Apply(&c, api.KubernetesFile{Text: model.Ptr(strings.ReplaceAll(pod("containers: [{ name: x, image: y }]"), "name: x, labels", "name: ntfy, labels"))}, nil, around()); err == nil || !strings.Contains(err.Error(), "already a container ntfy") {
 		t.Error(err)
 	}
 }
@@ -191,7 +188,7 @@ func TestKubernetesFileRefuses(t *testing.T) {
 // UDP is forwarded, and the address can be one in a network that is there.
 func TestKubernetesAddress(t *testing.T) {
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
-	out, err := Apply(&c, api.KubernetesFile{From: &[]string{"inside"}, Text: `
+	out, err := Apply(&c, api.KubernetesFile{From: &[]string{"inside"}, Text: model.Ptr(`
 kind: Pod
 metadata: { name: dns, labels: { a: b } }
 spec: { containers: [{ name: dns, image: y }] }
@@ -199,7 +196,7 @@ spec: { containers: [{ name: dns, image: y }] }
 kind: Service
 metadata: { name: dns }
 spec: { type: LoadBalancer, loadBalancerIP: 192.168.1.60, selector: { a: b }, ports: [{ port: 53, targetPort: 5353, protocol: UDP }] }
-`}, around())
+`)}, nil, around())
 	if err != nil || len(out.Offered) != 1 || out.Offered[0] != "192.168.1.60:53 (udp)" {
 		t.Fatalf("%+v %v", out, err)
 	}
@@ -210,7 +207,7 @@ spec: { type: LoadBalancer, loadBalancerIP: 192.168.1.60, selector: { a: b }, po
 
 func applied(t *testing.T, c *model.Config, text string, from ...string) Offered {
 	t.Helper()
-	out, err := Apply(c, api.KubernetesFile{Text: text, From: &from}, around())
+	out, err := Apply(c, api.KubernetesFile{Text: &text, From: &from}, nil, around())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,12 +220,12 @@ func applied(t *testing.T, c *model.Config, text string, from ...string) Offered
 // All problems are in the answer, not only the first.
 func TestKubernetesFileTellsAll(t *testing.T) {
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
-	_, err := Apply(&c, api.KubernetesFile{Text: strings.Repeat("---\nkind: Job\nmetadata: { name: N }\n", 1) + func() (s string) {
+	_, err := Apply(&c, api.KubernetesFile{Text: model.Ptr(strings.Repeat("---\nkind: Job\nmetadata: { name: N }\n", 1) + func() (s string) {
 		for _, n := range strings.Split("abcdefghijklmnopqrst", "") {
 			s += "---\nkind: Job\nmetadata: { name: " + n + " }\n"
 		}
 		return
-	}()}, around())
+	}())}, nil, around())
 	if n := strings.Count(err.Error(), "not possible"); n != 21 {
 		t.Errorf("%d: %v", n, err)
 	}
@@ -295,7 +292,7 @@ func TestKubernetesFileChanges(t *testing.T) {
 func TestKubernetesFileOwners(t *testing.T) {
 	refused := func(c model.Config, text, want string) {
 		t.Helper()
-		if _, err := Apply(&c, api.KubernetesFile{Text: text, From: &[]string{"inside"}}, around()); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := Apply(&c, api.KubernetesFile{Text: &text, From: &[]string{"inside"}}, nil, around()); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("got %v, want %s", err, want)
 		}
 	}
@@ -333,7 +330,7 @@ func TestKubernetesNamesAndChecks(t *testing.T) {
 	if l := model.List(c.ServerPools); l[1].HealthPath != nil {
 		t.Errorf("%+v", l)
 	}
-	if _, err := Apply(&c, api.KubernetesFile{Text: text, Remove: model.Ptr(true)}, around()); err != nil {
+	if _, err := Apply(&c, api.KubernetesFile{Text: &text, Remove: model.Ptr(true)}, nil, around()); err != nil {
 		t.Fatal(err)
 	}
 	c.Interfaces, c.Zones, c.Containers = before.Interfaces, before.Zones, before.Containers
@@ -350,7 +347,7 @@ func TestKubernetesFileMoves(t *testing.T) {
 	other.Name, other.Addresses = "apps2", &[]string{"10.77.0.1/24"}
 	c.Interfaces = append(c.Interfaces, other)
 	c.Zones = append(c.Zones, api.Zone{Name: "apps2", Interfaces: []string{"apps2"}})
-	if _, err := Apply(&c, api.KubernetesFile{Text: wikiFile, From: &[]string{"inside"}, Interface: model.Ptr("apps2")}, around()); err != nil {
+	if _, err := Apply(&c, api.KubernetesFile{Text: model.Ptr(wikiFile), From: &[]string{"inside"}, Interface: model.Ptr("apps2")}, nil, around()); err != nil {
 		t.Fatal(err)
 	}
 	if p := model.Validate(c); len(p) > 0 {

@@ -4,6 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 func TestDeleteDataStaysInItsDirectory(t *testing.T) {
@@ -25,6 +28,10 @@ func TestDeleteDataStaysInItsDirectory(t *testing.T) {
 	d, err := Data(dir)
 	if err != nil || len(d) != 2 || d[0].Name != "one" || d[0].Bytes != 15 || d[1].Bytes != 1 || d[0].InUse {
 		t.Errorf("%v %v", d, err)
+	}
+	shared := model.Config{Containers: &[]api.Container{{Name: "one", Volumes: &[]string{"/log"}, Companions: &[]api.ContainerCompanion{{Name: "db", SharedDirectories: &[]api.ContainerShare{{Name: "data", Path: "/d"}}}}}}}
+	if used, _ := directoriesOf("one", []model.Config{shared}); !used["shared:data"] || !used["log"] || used["data"] {
+		t.Errorf("it uses %v", used)
 	}
 	for _, bad := range []string{"", ".", "..", "../outside", "one/data", "none"} {
 		if DeleteData(dir, bad, "") == nil || bad != "" && DeleteData(dir, "one", bad) == nil {

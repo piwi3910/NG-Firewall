@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -15,22 +16,27 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/compose"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
-// Kubernetes files become ordinary settings of the firewall, not objects in its
+// Files for Kubernetes become ordinary settings of the firewall, not objects in its
 // Kubernetes: so the commit, its undo, the policies and the address plan cover them,
 // and nothing in a file can give a container more rights than one made by hand. What
 // has no counterpart is refused, because a program that silently lacks a part of its
 // description fails in ways that nobody can explain.
 
-// fromFile starts the description of what a Kubernetes file made. What it was made
-// for follows, such as Service default/wiki, and only that may change it again.
-const fromFile = "From a Kubernetes file, "
+// These start the description of what a file or chart made. What it was made for
+// follows, such as Service default/wiki, and only that may change it again.
+const (
+	fromFile    = "From a Kubernetes file, "
+	fromCompose = "From a Docker Compose file, "
+	fromChart   = "From a Helm chart, "
+)
 
 // mark is the description of what was made for an object in a file.
-func mark(kind, space, name string, more ...string) *string {
-	s := fromFile + kind + " " + space + "/" + name
+func mark(from, kind, space, name string, more ...string) *string {
+	s := from + kind + " " + space + "/" + name
 	for _, x := range more {
 		s += ", " + x
 	}
@@ -39,16 +45,27 @@ func mark(kind, space, name string, more ...string) *string {
 
 // ownerOf returns mark without more, or nothing for what no file made.
 func ownerOf(description *string) string {
-	rest, ok := strings.CutPrefix(model.Str(description), fromFile)
-	if !ok {
-		return ""
+	for _, from := range []string{fromFile, fromCompose, fromChart} {
+		if rest, ok := strings.CutPrefix(model.Str(description), from); ok {
+			owner, _, _ := strings.Cut(rest, ", ")
+			return from + owner
+		}
 	}
-	owner, _, _ := strings.Cut(rest, ", ")
-	return fromFile + owner
+	return ""
 }
 
-func (s kubeService) owner() string { return *mark("Service", s.space, s.name) }
-func (x kubeIngress) owner() string { return *mark("Ingress", x.space, x.name) }
+// objectOf takes the owner apart into what made it, and the kind, namespace and name of
+// the object.
+func objectOf(owner string) (from, kind, space, name string) {
+	from, rest, _ := strings.Cut(owner, ", ")
+	kind, rest, _ = strings.Cut(rest, " ")
+	space, name, _ = strings.Cut(rest, "/")
+	return from + ", ", kind, space, name
+}
+
+func (p kubePod) owner() string     { return ownerOf(p.container.Description) }
+func (s kubeService) owner() string { return *mark(s.from, "Service", s.space, s.name) }
+func (x kubeIngress) owner() string { return *mark(x.from, "Ingress", x.space, x.name) }
 
 // brief returns s, or something like it if that is too long for a name.
 func brief(s string) string {
@@ -61,7 +78,12 @@ func brief(s string) string {
 type object = map[string]any
 
 type kube struct {
-	text     string
+	text string
+	// from is what this is. project is the name of a whole that only this file makes, for
+	// Docker Compose and Helm: what the file no longer has goes.
+	from     string
+	project  string
+	more     string // what the descriptions of containers say besides
 	problems []string
 	notes    []string
 	values   map[string]map[string]string // of ConfigMap and Secret, by kind, namespace and name
@@ -70,10 +92,13 @@ type kube struct {
 	ingress  []kubeIngress
 	claims   map[string]string // who uses a PersistentVolumeClaim
 	at       map[string]bool   // addresses that the containers of the file have or had
+	all      bool              // everything of a project goes, also what its file does not tell
+	gone     map[string]bool   // those of containers that the file no longer has
 }
 
 type kubePod struct {
 	space     string
+	names     []string // by which the other pods of a project find it
 	labels    map[string]string
 	ports     map[string]int
 	container api.Container
@@ -97,6 +122,7 @@ type kubePort struct {
 }
 
 type kubeService struct {
+	from        string
 	space, name string
 	selector    map[string]string
 	ports       []kubePort
@@ -111,6 +137,7 @@ type kubeRule struct {
 }
 
 type kubeIngress struct {
+	from        string
 	space, name string
 	rules       []kubeRule
 	tls         map[string]string // host to the name of the secret
@@ -134,7 +161,7 @@ func (k *kube) only(at string, o object, known string) {
 	words := strings.Fields(known)
 	var more []string
 	for n, v := range o {
-		if v != nil && !slices.Contains(words, n) {
+		if !slices.Contains(words, n) && says(v) {
 			more = append(more, n)
 		}
 	}
@@ -142,6 +169,24 @@ func (k *kube) only(at string, o object, known string) {
 	for _, n := range more {
 		k.problem("%s: %s is not possible on this firewall", at, n)
 	}
+}
+
+// says reports whether a setting asks for something. Charts write down much that they
+// do not want.
+func says(v any) bool {
+	switch v := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return v
+	case string:
+		return v != ""
+	case []any:
+		return len(v) > 0
+	case object:
+		return len(v) > 0
+	}
+	return true
 }
 
 func part(o object, name string) object { x, _ := o[name].(object); return x }
@@ -201,6 +246,16 @@ func (k *kube) read() {
 	if len(parts) == 0 {
 		k.problem("The file is empty")
 	}
+	parts = slices.DeleteFunc(parts, func(o object) bool {
+		return strings.Contains(words(part(o, "metadata"), "annotations")["helm.sh/hook"], "test")
+	})
+	if k.project != "" {
+		for _, o := range parts {
+			if m := part(o, "metadata"); m != nil && word(m, "namespace") == "" {
+				m["namespace"] = k.project
+			}
+		}
+	}
 	// Settings first, because they can come after what uses them.
 	for _, o := range parts {
 		kind := word(o, "kind")
@@ -241,6 +296,13 @@ func (k *kube) read() {
 			k.service(o)
 		case "Ingress":
 			k.route(o)
+		case "ServiceAccount", "Role", "RoleBinding", "ClusterRole", "ClusterRoleBinding":
+			k.tell("Its programs get no access to Kubernetes itself, so what the file says about accounts and roles has no effect.")
+		case "NetworkPolicy":
+			k.tell("The NetworkPolicy %s has no effect. The policies of this firewall decide who reaches what.", name(o))
+		case "PodDisruptionBudget", "HorizontalPodAutoscaler", "VerticalPodAutoscaler", "PriorityClass", "LimitRange", "ResourceQuota", "StorageClass",
+			"ServiceMonitor", "PodMonitor", "PrometheusRule", "IngressClass":
+			k.tell("%s has no effect here.", title(o))
 		case "":
 			k.problem("A part of the file has no kind")
 		default:
@@ -262,14 +324,18 @@ func title(o object) string { return word(o, "kind") + " " + name(o) }
 
 func (k *kube) pod(o, meta, spec object, claims []object) {
 	at := title(o)
-	k.only(at, spec, "containers initContainers volumes securityContext restartPolicy terminationGracePeriodSeconds dnsPolicy serviceAccountName serviceAccount automountServiceAccountToken enableServiceLinks nodeSelector affinity tolerations topologySpreadConstraints priorityClassName hostname")
+	k.only(at, spec, "containers initContainers volumes securityContext restartPolicy terminationGracePeriodSeconds dnsPolicy serviceAccountName serviceAccount automountServiceAccountToken enableServiceLinks nodeSelector affinity tolerations topologySpreadConstraints priorityClassName hostname schedulerName hostAliases imagePullSecrets dnsConfig preemptionPolicy overhead readinessGates hostUsers")
+	if says(spec["imagePullSecrets"]) {
+		k.tell("The firewall downloads images without signing in, so those of %s have to be public.", name(o))
+	}
 	if s := word(spec, "serviceAccountName"); s != "" && s != "default" {
-		k.tell("%s gets no access to Kubernetes itself, so its service account %s has no effect.", name(o), s)
+		k.tell("Its programs get no access to Kubernetes itself, so what the file says about accounts and roles has no effect.")
 	}
 	secure := part(spec, "securityContext")
 	k.only(at+": securityContext", secure, "runAsUser runAsGroup runAsNonRoot fsGroup fsGroupChangePolicy seccompProfile supplementalGroups")
 	p := kubePod{space: space(o), labels: words(meta, "labels"), ports: map[string]int{}}
 	volumes := map[string]string{} // what each one is, for somebody who uses it
+	files := map[string]map[string]string{}
 	for _, v := range claims {
 		volumes[name(v)] = "own"
 	}
@@ -278,31 +344,34 @@ func (k *kube) pod(o, meta, spec object, claims []object) {
 		switch {
 		case v["persistentVolumeClaim"] != nil:
 			volumes[n] = "claim " + space(o) + "/" + word(part(v, "persistentVolumeClaim"), "claimName")
-		case v["emptyDir"] != nil:
+		case v["emptyDir"] != nil, v["ephemeral"] != nil:
 			volumes[n] = "own"
+		case v["configMap"] != nil || v["secret"] != nil || v["projected"] != nil:
+			volumes[n], files[n] = "files", k.files(at, space(o), v)
 		default:
 			for kind := range v {
 				if kind != "name" {
-					k.problem("%s: the volume %s is a %s. Only directories for data are possible, and settings in environment variables", at, n, kind)
+					k.problem("%s: the volume %s is a %s. Only directories for data, ConfigMaps and Secrets are possible", at, n, kind)
 				}
 			}
 			volumes[n] = ""
 		}
 	}
-	used := map[string]string{} // volume and path in it to the container
+	mounts := k.share(o, spec, volumes)
+	mounts.files = files
 	var all []api.ContainerCompanion
 	var ready []*kubeProbe
 	main := 0
 	inits := list(spec, "initContainers")
 	for n, x := range append(slices.Clone(inits), list(spec, "containers")...) {
-		if n < len(inits) && word(x, "restartPolicy") != "Always" {
-			k.problem("%s: %s runs once before the others, which is not possible on this firewall", at, word(x, "name"))
-			continue
-		}
 		if n >= len(inits) && (len(all) == len(inits) || word(x, "name") == name(o)) {
 			main = len(all)
 		}
-		all = append(all, k.program(o, x, secure, volumes, used, p.ports))
+		c := k.program(o, x, secure, mounts, p.ports)
+		if n < len(inits) && word(x, "restartPolicy") != "Always" {
+			c.Once = model.Ptr(true)
+		}
+		all = append(all, c)
 		for _, n := range []string{"livenessProbe", "startupProbe"} {
 			if x[n] != nil {
 				k.tell("The %s of %s has no effect. The firewall starts a program again when it ends, not when it stops answering.", n, word(x, "name"))
@@ -322,7 +391,18 @@ func (k *kube) pod(o, meta, spec object, claims []object) {
 	}
 	m := all[main]
 	all = slices.Delete(all, main, main+1)
-	p.container = api.Container{Name: name(o), Description: mark("pod", space(o), name(o)), Image: m.Image, User: m.User, Environment: m.Environment, Volumes: m.Volumes, Arguments: m.Arguments, MemoryMb: m.MemoryMb, Address: Auto}
+	p.container = container(m)
+	p.container.Name, p.container.Description = brief(name(o)), mark(k.from, "pod", space(o), name(o), k.about()...)
+	var hosts []api.ContainerHost
+	for _, h := range list(spec, "hostAliases") {
+		l, _ := h["hostnames"].([]any)
+		for _, n := range l {
+			hosts = append(hosts, api.ContainerHost{Name: strings.ToLower(fmt.Sprint(n)), Address: word(h, "ip")})
+		}
+	}
+	if hosts != nil {
+		p.container.Hosts = &hosts
+	}
 	if len(all) > 0 {
 		p.container.Companions = &all
 	}
@@ -330,6 +410,123 @@ func (k *kube) pod(o, meta, spec object, claims []object) {
 		k.problem("%s: two programs in this file have this name", at)
 	}
 	k.pods = append(k.pods, p)
+}
+
+// container is the main one of a pod, with what m says about its program.
+func container(m api.ContainerCompanion) api.Container {
+	return api.Container{Image: m.Image, User: m.User, Group: m.Group, Command: m.Command, Arguments: m.Arguments, WorkingDirectory: m.WorkingDirectory, Environment: m.Environment,
+		Files: m.Files, Volumes: m.Volumes, SharedDirectories: m.SharedDirectories, ReadOnly: m.ReadOnly, MemoryMb: m.MemoryMb, Address: Auto}
+}
+
+func (k *kube) about() []string {
+	if k.more == "" {
+		return nil
+	}
+	return []string{k.more}
+}
+
+// files reads a volume with the contents of ConfigMaps and Secrets, by their path in it.
+func (k *kube) files(at, space string, v object) map[string]string {
+	out := map[string]string{}
+	sources := []object{v}
+	if p := part(v, "projected"); p != nil {
+		sources = list(p, "sources")
+	}
+	for _, s := range sources {
+		kind, ref, n := "ConfigMap", part(s, "configMap"), ""
+		if ref == nil {
+			if kind, ref = "Secret", part(s, "secret"); ref == nil {
+				k.tell("Its programs get no access to Kubernetes itself, so what the file says about accounts and roles has no effect.")
+				continue
+			}
+			n = word(ref, "secretName")
+		}
+		if n == "" {
+			n = word(ref, "name")
+		}
+		values, ok := k.values[kind+" "+space+"/"+n]
+		if !ok && ref["optional"] != true {
+			k.problem("%s: the file has no %s %s", at, kind, n)
+		}
+		items := list(ref, "items")
+		if len(items) == 0 {
+			for n, v := range values {
+				out[n] = v
+			}
+		}
+		for _, i := range items {
+			text, found := values[word(i, "key")]
+			if ok && !found && ref["optional"] != true {
+				k.problem("%s: the file has no %s %s %s", at, kind, n, word(i, "key"))
+			}
+			if p := path.Clean("/" + word(i, "path")); found {
+				out[p[1:]] = text
+			}
+		}
+	}
+	return out
+}
+
+// kubeMounts is what the volumes of a pod are.
+type kubeMounts struct {
+	volumes map[string]string            // what each is
+	files   map[string]map[string]string // the contents of those with files
+	shared  map[string]string            // the name of the directory for those that several use
+}
+
+// share finds the volumes that need a directory with a name: those that are in several
+// places, or that somebody may only read. The others stay as they are, because their data
+// is where it was before this firewall knew shared directories.
+func (k *kube) share(o, spec object, volumes map[string]string) kubeMounts {
+	out := kubeMounts{volumes: volumes, shared: map[string]string{}}
+	places := map[string]map[string]int{} // by what the volume is, the directories in it
+	what := func(n string) string {
+		if strings.HasPrefix(volumes[n], "claim ") {
+			return volumes[n]
+		}
+		return n
+	}
+	names, limited := map[string]string{}, map[string]bool{}
+	for _, x := range append(list(spec, "initContainers"), list(spec, "containers")...) {
+		for _, v := range list(x, "volumeMounts") {
+			n := what(word(v, "name"))
+			if places[n] == nil {
+				places[n], names[n] = map[string]int{}, shareName(word(v, "name"))
+			}
+			places[n][strings.Trim(word(v, "subPath"), "/")]++
+			limited[n] = limited[n] || v["readOnly"] == true
+		}
+	}
+	for v, is := range volumes {
+		n := what(v)
+		several := limited[n] || k.project != "" || len(places[n]) > 1 && places[n][""] > 0
+		for _, times := range places[n] {
+			several = several || times > 1
+		}
+		if several && places[n] != nil && is != "files" {
+			out.shared[v] = names[n]
+		}
+		// Others can only share a claim with this one in the same pod.
+		if strings.HasPrefix(is, "claim ") && places[n] != nil {
+			if other := k.claims[is]; other != "" && other != name(o) {
+				k.problem("%s: the volume %s is also used by %s, and they can only share data in one pod on this firewall", title(o), v, other)
+			}
+			k.claims[is] = name(o)
+		}
+	}
+	return out
+}
+
+var notInNameRE = regexp.MustCompile(`[^a-z0-9-]+`)
+
+// shareName makes the name of a shared directory of s. What does not fit gets a part that
+// tells it from others.
+func shareName(s string) string {
+	clean := strings.Trim(notInNameRE.ReplaceAllString(strings.ToLower(s), "-"), "-")
+	if clean == s && len(s) <= 31 {
+		return s
+	}
+	return strings.Trim(fmt.Sprintf("%s-%x", clean[:min(len(clean), 22)], sha256.Sum256([]byte(s)))[:min(len(clean), 22)+7], "-")
 }
 
 // probe reads a readinessProbe. Only one that asks for a page has a path.
@@ -353,24 +550,38 @@ func probe(o object) *kubeProbe {
 var variableRE = regexp.MustCompile(`\$\$|\$\(([A-Za-z_][A-Za-z0-9_.-]*)\)`)
 
 // program reads one container of o.
-func (k *kube) program(o, x, pod object, volumes, used map[string]string, ports map[string]int) api.ContainerCompanion {
+func (k *kube) program(o, x, pod object, mounts kubeMounts, ports map[string]int) api.ContainerCompanion {
 	at := title(o)
 	if n := word(x, "name"); n != name(o) {
 		at += ", container " + n
 	}
-	k.only(at, x, "name image imagePullPolicy args env envFrom ports resources volumeMounts securityContext livenessProbe readinessProbe startupProbe restartPolicy terminationMessagePath terminationMessagePolicy stdin tty")
+	k.only(at, x, "name image imagePullPolicy command args workingDir lifecycle env envFrom ports resources volumeMounts securityContext livenessProbe readinessProbe startupProbe restartPolicy terminationMessagePath terminationMessagePolicy stdin tty")
 	secure := part(x, "securityContext")
 	if secure["privileged"] == true {
 		k.problem("%s: privileged is not possible on this firewall", at)
 	}
-	if part(secure, "capabilities")["add"] != nil {
-		k.problem("%s: more capabilities are not possible on this firewall", at)
+	more, _ := part(secure, "capabilities")["add"].([]any)
+	for _, c := range more {
+		if !slices.Contains(usualRights, strings.TrimPrefix(strings.ToUpper(fmt.Sprint(c)), "CAP_")) {
+			k.problem("%s: more capabilities, such as %v, are not possible on this firewall", at, c)
+		}
+	}
+	if part(x, "lifecycle")["postStart"] != nil {
+		k.problem("%s: lifecycle with postStart is not possible on this firewall", at)
+	} else if part(x, "lifecycle")["preStop"] != nil {
+		k.tell("The preStop of %s has no effect. The firewall asks it to stop in the usual way.", word(x, "name"))
 	}
 	k.only(at+": securityContext", secure, "privileged allowPrivilegeEscalation capabilities runAsUser runAsGroup runAsNonRoot readOnlyRootFilesystem seccompProfile")
-	out := api.ContainerCompanion{Name: word(x, "name"), Image: word(x, "image")}
+	out := api.ContainerCompanion{Name: brief(word(x, "name")), Image: word(x, "image")}
+	if out.Name == model.WaitName {
+		out.Name += "-first"
+	}
 	for _, s := range []object{secure, pod} {
 		if n, ok := number(s, "runAsUser"); ok && out.User == nil {
 			out.User = &n
+		}
+		if n, ok := number(s, "runAsGroup"); ok && out.Group == nil {
+			out.Group = &n
 		}
 	}
 	// Kubernetes would not start it as root, so neither do we.
@@ -382,7 +593,10 @@ func (k *kube) program(o, x, pod object, volumes, used map[string]string, ports 
 		k.problem("%s: runAsNonRoot is only possible with the number of a user in runAsUser", at)
 	}
 	if secure["readOnlyRootFilesystem"] == true {
-		k.problem("%s: readOnlyRootFilesystem is not possible on this firewall", at)
+		out.ReadOnly = model.Ptr(true)
+	}
+	if d := word(x, "workingDir"); d != "" {
+		out.WorkingDirectory = &d
 	}
 	for _, p := range list(x, "ports") {
 		if n, ok := number(p, "containerPort"); ok && word(p, "name") != "" {
@@ -456,6 +670,17 @@ func (k *kube) program(o, x, pod object, volumes, used map[string]string, ports 
 			set(n, name(o), false)
 		case word(part(ref, "fieldRef"), "fieldPath") == "metadata.namespace":
 			set(n, space(o), false)
+		case word(part(ref, "fieldRef"), "fieldPath") == "spec.serviceAccountName":
+			set(n, "default", false)
+		case strings.HasPrefix(word(part(ref, "fieldRef"), "fieldPath"), "status.podIP"):
+			set(n, ownAddress, false)
+			k.tell("%s of %s has the address that it gets now. Change both when you change its address by hand.", n, name(o))
+		case ref["resourceFieldRef"] != nil:
+			if r := word(part(ref, "resourceFieldRef"), "resource"); r == "limits.memory" && out.MemoryMb != nil {
+				set(n, strconv.Itoa(*out.MemoryMb<<20), false)
+			} else {
+				k.tell("%s of %s is left out, because there is no such limit here.", n, name(o))
+			}
 		default:
 			k.problem("%s: the value of %s comes from something that does not exist here", at, n)
 		}
@@ -463,53 +688,84 @@ func (k *kube) program(o, x, pod object, volumes, used map[string]string, ports 
 	if len(env) > 0 {
 		out.Environment = &env
 	}
-	var args []string
-	l, _ := x["args"].([]any)
-	for _, a := range l {
-		v, secret := fill(fmt.Sprint(a))
-		if secret {
-			// Everybody who may see the configuration can read arguments.
-			k.problem("%s: the argument %s contains something from a Secret. That is only possible in environment variables", at, a)
+	for key, to := range map[string]**[]string{"command": &out.Command, "args": &out.Arguments} {
+		var parts []string
+		l, _ := x[key].([]any)
+		for _, a := range l {
+			v, secret := fill(fmt.Sprint(a))
+			if secret {
+				// Everybody who may see the configuration can read arguments.
+				k.problem("%s: the argument %s contains something from a Secret. That is only possible in environment variables and files", at, a)
+			}
+			parts = append(parts, v)
 		}
-		args = append(args, v)
-	}
-	if args != nil {
-		out.Arguments = &args
+		if parts != nil {
+			*to = &parts
+		}
 	}
 
 	var dirs []string
+	var shared []api.ContainerShare
+	var files []api.ContainerFile
 	for _, v := range list(x, "volumeMounts") {
 		n := word(v, "name")
-		k.only(at+": volumeMounts", v, "name mountPath subPath readOnly")
-		if v["readOnly"] == true {
-			k.problem("%s: the volume %s is readOnly, which is not possible on this firewall", at, n)
+		k.only(at+": volumeMounts", v, "name mountPath subPath subPathExpr readOnly recursiveReadOnly mountPropagation")
+		what, ok := mounts.volumes[n]
+		to, sub := path.Clean(word(v, "mountPath")), strings.Trim(word(v, "subPath"), "/")
+		if s := word(v, "subPathExpr"); s != "" {
+			sub, _ = fill(s)
+			sub = strings.Trim(sub, "/")
 		}
-		what, ok := volumes[n]
-		if !ok {
+		switch {
+		case !ok:
 			k.problem("%s: there is no volume %s", at, n)
-		}
-		if what == "" {
-			continue // told already
-		}
-		// Each directory here has data of its own.
-		key, who := n+"/"+word(v, "subPath"), name(o)+" "+word(x, "name")+" "+word(v, "mountPath")
-		if strings.HasPrefix(what, "claim ") {
-			key = what + "/" + word(v, "subPath")
-			if other := k.claims[key]; other != "" && other != who {
-				k.problem("%s: the volume %s is used in two places, and they cannot share data on this firewall", at, n)
+		case what == "": // told already
+		case what == "files":
+			found := false
+			for _, f := range sorted(mounts.files[n]) {
+				at, fits := path.Join(to, f), sub == ""
+				if f == sub {
+					at, fits = to, true
+				} else if rest, ok := strings.CutPrefix(f, sub+"/"); ok && sub != "" {
+					at, fits = path.Join(to, rest), true
+				}
+				if fits {
+					files, found = append(files, api.ContainerFile{Path: at, Text: mounts.files[n][f]}), true
+				}
 			}
-			k.claims[key] = who
-		} else if other := used[key]; other != "" {
-			k.problem("%s: the volume %s is used in two places, and they cannot share data on this firewall", at, n)
+			if !found && sub != "" {
+				k.problem("%s: the volume %s has no %s", at, n, sub)
+			}
+		case mounts.shared[n] != "":
+			d := api.ContainerShare{Path: to, Name: mounts.shared[n]}
+			if sub != "" {
+				d.Directory = &sub
+			}
+			if v["readOnly"] == true {
+				d.ReadOnly = model.Ptr(true)
+			}
+			shared = append(shared, d)
+		default:
+			dirs = append(dirs, to)
 		}
-		used[key] = who
-		dirs = append(dirs, word(v, "mountPath"))
+	}
+	if shared != nil {
+		out.SharedDirectories = &shared
+	}
+	if files != nil {
+		out.Files = &files
 	}
 	if dirs != nil {
 		out.Volumes = &dirs
 	}
 	return out
 }
+
+// ownAddress stands for the address of the container in a variable, until it has one.
+const ownAddress = "\x00address"
+
+// usualRights are the capabilities that every container here has.
+var usualRights = strings.Fields("CHOWN DAC_OVERRIDE FSETID FOWNER MKNOD SETGID SETUID SETFCAP SETPCAP NET_BIND_SERVICE SYS_CHROOT KILL AUDIT_WRITE")
 
 func sorted(m map[string]string) []string {
 	var out []string
@@ -536,19 +792,27 @@ func megabytes(s string) (int, bool) {
 	return max(int(mb+0.999), 16), true
 }
 
+var serviceRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
 func (k *kube) service(o object) {
 	at, spec := title(o), part(o, "spec")
-	k.only(at, spec, "type selector ports clusterIP clusterIPs loadBalancerIP loadBalancerClass sessionAffinity externalTrafficPolicy internalTrafficPolicy ipFamilies ipFamilyPolicy publishNotReadyAddresses allocateLoadBalancerNodePorts")
-	s := kubeService{space: space(o), name: name(o), selector: words(spec, "selector"), address: word(spec, "loadBalancerIP")}
+	k.only(at, spec, "type selector ports clusterIP clusterIPs loadBalancerIP loadBalancerClass sessionAffinity externalTrafficPolicy internalTrafficPolicy ipFamilies ipFamilyPolicy publishNotReadyAddresses allocateLoadBalancerNodePorts loadBalancerSourceRanges sessionAffinityConfig trafficDistribution healthCheckNodePort")
+	if says(spec["loadBalancerSourceRanges"]) {
+		k.tell("The loadBalancerSourceRanges of %s have no effect. The zones that you choose decide who reaches it.", name(o))
+	}
+	s := kubeService{from: k.from, space: space(o), name: name(o), selector: words(spec, "selector"), address: word(spec, "loadBalancerIP")}
 	switch word(spec, "type") {
 	case "", "ClusterIP":
 	case "LoadBalancer":
 		s.balanced = true
+	case "NodePort":
+		s.balanced = true
+		k.tell("%s is of the type NodePort. The load balancer offers it at its own ports instead.", s.name)
 	default:
 		k.problem("%s: the type %s is not possible on this firewall. Use LoadBalancer", at, word(spec, "type"))
 	}
-	if !model.ContainerName(s.name) {
-		k.problem("%s: use up to 31 small letters, digits and dashes for the name", at)
+	if !serviceRE.MatchString(s.name) {
+		k.problem("%s: use up to 63 small letters, digits and dashes for the name", at)
 	}
 	if len(s.selector) == 0 {
 		k.problem("%s does not say which pods it is for", at)
@@ -575,9 +839,9 @@ func (k *kube) service(o object) {
 func (k *kube) route(o object) {
 	at, spec := title(o), part(o, "spec")
 	k.only(at, spec, "ingressClassName rules tls")
-	x := kubeIngress{space: space(o), name: name(o), tls: map[string]string{}}
-	if !model.ContainerName(x.name) {
-		k.problem("%s: use up to 31 small letters, digits and dashes for the name", at)
+	x := kubeIngress{from: k.from, space: space(o), name: name(o), tls: map[string]string{}}
+	if !serviceRE.MatchString(x.name) {
+		k.problem("%s: use up to 63 small letters, digits and dashes for the name", at)
 	}
 	for n, v := range words(part(o, "metadata"), "annotations") {
 		if strings.HasSuffix(n, "/backend-protocol") {
@@ -634,14 +898,90 @@ func (k *kube) route(o object) {
 
 // Offered is what Apply did with a file.
 type Offered struct {
+	Name                       string // for Docker Compose and Helm
 	Containers, Offered, Notes []string
 }
 
-// Apply puts what the Kubernetes file in r describes into c, or takes it out.
-func Apply(c *model.Config, r api.KubernetesFile, s Surroundings) (Offered, error) {
-	k := &kube{text: r.Text, values: map[string]map[string]string{}, claims: map[string]string{}, at: map[string]bool{}}
-	k.read()
+// Chart is what a Helm chart became: a file for Kubernetes.
+type Chart struct {
+	Name, Version string
+	Again         string // the file of a second time, if the chart makes up passwords
+}
+
+// passwords puts back what the chart made up when it was used first, because the data of
+// its programs still has that. What differs between two times is made up.
+func (k *kube) passwords(c *model.Config, again string) {
+	if again == "" {
+		return
+	}
+	k2 := newKube(again)
+	k2.from, k2.project = k.from, k.project
+	k2.read()
+	for n, p := range k.pods {
+		i := slices.IndexFunc(model.Containers(*c), func(x api.Container) bool { return x.Name == p.container.Name && ownerOf(x.Description) == p.owner() })
+		j := slices.IndexFunc(k2.pods, func(y kubePod) bool { return y.container.Name == p.container.Name })
+		if i < 0 || j < 0 {
+			continue
+		}
+		had, other, x := model.Containers(*c)[i], k2.pods[j].container, &k.pods[n].container
+		keepSettings(x.Environment, other.Environment, had.Environment)
+		keepFiles(x.Files, other.Files, had.Files)
+		for m := range model.List(x.Companions) {
+			y := &(*x.Companions)[m]
+			same := func(z api.ContainerCompanion) bool { return z.Name == y.Name }
+			i, j := slices.IndexFunc(model.Companions(had), same), slices.IndexFunc(model.Companions(other), same)
+			if i < 0 || j < 0 {
+				continue
+			}
+			keepSettings(y.Environment, model.Companions(other)[j].Environment, model.Companions(had)[i].Environment)
+			keepFiles(y.Files, model.Companions(other)[j].Files, model.Companions(had)[i].Files)
+		}
+	}
+}
+
+func keepSettings(now, again, had *[]api.ContainerSetting) {
+	for i, x := range model.List(now) {
+		same := func(y api.ContainerSetting) bool { return y.Name == x.Name }
+		a, h := slices.IndexFunc(model.List(again), same), slices.IndexFunc(model.List(had), same)
+		if a >= 0 && h >= 0 && (*again)[a].Value != x.Value {
+			(*now)[i].Value = (*had)[h].Value
+		}
+	}
+}
+
+func keepFiles(now, again, had *[]api.ContainerFile) {
+	for i, x := range model.List(now) {
+		same := func(y api.ContainerFile) bool { return y.Path == x.Path }
+		a, h := slices.IndexFunc(model.List(again), same), slices.IndexFunc(model.List(had), same)
+		if a >= 0 && h >= 0 && (*again)[a].Text != x.Text {
+			(*now)[i].Text = (*had)[h].Text
+		}
+	}
+}
+
+func newKube(text string) *kube {
+	return &kube{text: text, from: fromFile, values: map[string]map[string]string{}, claims: map[string]string{}, at: map[string]bool{}}
+}
+
+// Apply puts what the file in r describes into c, or takes it out. For a Helm chart, that
+// is the file that the chart made.
+func Apply(c *model.Config, r api.KubernetesFile, chart *Chart, s Surroundings) (Offered, error) {
+	k := newKube(model.Str(r.Text))
 	out := Offered{}
+	switch {
+	case chart != nil:
+		k.from, k.project, k.more = fromChart, model.Str(r.Name), chart.Name+" "+chart.Version
+		if !projectRE.MatchString(k.project) {
+			return out, errBadName
+		}
+		k.read()
+	case compose.Is(k.text):
+		k.from = fromCompose
+		k.compose(r)
+	default:
+		k.read()
+	}
+	out.Name = k.project
 	for _, p := range k.pods {
 		out.Containers = append(out.Containers, p.container.Name)
 	}
@@ -663,6 +1003,10 @@ func Apply(c *model.Config, r api.KubernetesFile, s Surroundings) (Offered, erro
 	} else if i, ok := model.FindInterface(model.Effective(*c), iface); !ok || !joins(i, false) {
 		return out, fmt.Errorf("%s is not a bridge with a fixed address", iface)
 	}
+	k.orphans(c)
+	if chart != nil {
+		k.passwords(c, chart.Again)
+	}
 	k.containers(c, iface)
 	if err := k.err(); err != nil {
 		return out, err
@@ -670,7 +1014,12 @@ func Apply(c *model.Config, r api.KubernetesFile, s Surroundings) (Offered, erro
 	if err := Assign(c, s); err != nil {
 		return out, err
 	}
-	k.names(c)
+	if k.from == fromCompose {
+		k.hosts(c)
+	} else {
+		k.names(c)
+	}
+	k.addresses(c)
 	from := model.List(r.From)
 	for _, z := range from {
 		if !slices.ContainsFunc(c.Zones, func(x api.Zone) bool { return x.Name == z }) {
@@ -683,7 +1032,7 @@ func Apply(c *model.Config, r api.KubernetesFile, s Surroundings) (Offered, erro
 	if err := k.err(); err != nil {
 		return out, err
 	}
-	m := &maker{kube: k, c: c, s: s, iface: iface, zone: zoneOf(*c, iface), from: from, internet: outside(*c), made: map[string]bool{}}
+	m := &maker{kube: k, c: c, s: s, iface: iface, zone: zoneOf(*c, iface), from: from, atFirewall: model.Bool(r.FirewallAddress), internet: outside(*c), made: map[string]bool{}}
 	for _, x := range k.services {
 		if x.balanced {
 			m.balance(x)
@@ -695,6 +1044,16 @@ func Apply(c *model.Config, r api.KubernetesFile, s Surroundings) (Offered, erro
 	// What an earlier version of the file made and this one does not.
 	m.drop(c, m.made)
 	m.leftover()
+	for a := range k.gone {
+		attempt(c, func(x *model.Config) { forget(x, a) })
+	}
+	if len(k.pods) > 0 && len(m.offered) == 0 && k.project != "" && !slices.ContainsFunc(from, func(z string) bool { return m.internet[z] }) {
+		if k.from == fromChart {
+			k.tell("Nothing in it is offered to other devices. Many charts do so with the value service.type: LoadBalancer.")
+		} else {
+			k.tell("Nothing in it is offered to other devices, because the file has no ports.")
+		}
+	}
 	out.Offered, out.Notes = m.offered, k.notes
 	return out, k.err()
 }
@@ -717,8 +1076,8 @@ func (k *kube) containers(c *model.Config, iface string) {
 			l = append(l, x)
 			continue
 		}
-		if ownerOf(l[i].Description) != *x.Description {
-			k.problem("There is already a container %s, which was not made for the %s", x.Name, strings.TrimPrefix(*x.Description, fromFile))
+		if ownerOf(l[i].Description) != p.owner() {
+			k.problem("There is already a container %s, which was not made for the %s", x.Name, strings.TrimPrefix(p.owner(), k.from))
 			continue
 		}
 		k.at[l[i].Address] = true
@@ -727,6 +1086,11 @@ func (k *kube) containers(c *model.Config, iface string) {
 			x.Address = l[i].Address
 		} else if l[i].Address == x.Name {
 			forget(c, x.Name)
+		}
+		for _, d := range model.List(x.SharedDirectories) {
+			if slices.Contains(model.List(l[i].Volumes), d.Path) {
+				k.tell("%s of %s is now shared and empty. Its earlier data stays in the directory of the container on the firewall.", d.Path, x.Name)
+			}
 		}
 		for n, y := range model.Companions(x) {
 			for _, was := range model.Companions(l[i]) {
@@ -738,6 +1102,50 @@ func (k *kube) containers(c *model.Config, iface string) {
 		l[i] = x
 	}
 	c.Containers = &l
+}
+
+// orphans takes out the containers that an earlier version of a project had.
+func (k *kube) orphans(c *model.Config) {
+	k.gone = map[string]bool{}
+	if k.project == "" {
+		return
+	}
+	l := slices.DeleteFunc(slices.Clone(model.Containers(*c)), func(x api.Container) bool {
+		owner := ownerOf(x.Description)
+		from, _, space, _ := objectOf(owner)
+		if from != k.from || space != k.project || slices.ContainsFunc(k.pods, func(p kubePod) bool { return p.owner() == owner }) {
+			return false
+		}
+		k.at[x.Address], k.gone[x.Address] = true, true
+		k.tell("The container %s goes, because it is no longer there. Its data stays until you delete it.", x.Name)
+		return true
+	})
+	if c.Containers = &l; len(l) == 0 {
+		c.Containers = nil
+	}
+}
+
+// addresses fills in those that were not known before.
+func (k *kube) addresses(c *model.Config) {
+	e := model.Effective(*c)
+	for _, p := range k.pods {
+		for _, x := range model.Containers(*c) {
+			if x.Name != p.container.Name {
+				continue
+			}
+			programs := []*[]api.ContainerSetting{x.Environment}
+			for _, y := range model.Companions(x) {
+				programs = append(programs, y.Environment)
+			}
+			for _, l := range programs {
+				for n := range model.List(l) {
+					if (*l)[n].Value == ownAddress {
+						(*l)[n].Value = addressOf(e, x.Name)
+					}
+				}
+			}
+		}
+	}
 }
 
 // behind lists the pods of a service.
@@ -826,14 +1234,16 @@ func (k *kube) names(c *model.Config) {
 // maker adds what the file offers to zones.
 type maker struct {
 	*kube
-	c        *model.Config
-	s        Surroundings
-	iface    string
-	zone     string
-	from     []string
-	internet map[string]bool
-	made     map[string]bool // what the file needs, as the list and the name
-	offered  []string
+	c     *model.Config
+	s     Surroundings
+	iface string
+	zone  string
+	from  []string
+	// atFirewall offers services at the addresses that the firewall has.
+	atFirewall bool
+	internet   map[string]bool
+	made       map[string]bool // what the file needs, as the list and the name
+	offered    []string
 }
 
 const balancedSuffix = "-lb"
@@ -988,7 +1398,7 @@ func (m *maker) check(s kubeService, p kubePort, pods []kubePod, encrypted bool)
 // balance lets the load balancer answer for a service.
 func (m *maker) balance(s kubeService) {
 	object, at := brief(s.name+balancedSuffix), ""
-	own := func(z string) bool { return s.address != "" || !m.internet[z] }
+	own := func(z string) bool { return s.address != "" || !m.internet[z] && !m.atFirewall }
 	if slices.ContainsFunc(m.from, own) {
 		if at = m.address(object, s.address, s.owner()); at == "" {
 			return
@@ -1004,8 +1414,9 @@ func (m *maker) balance(s kubeService) {
 		}
 		m.made["services "+service] = true
 		to := api.SendTo{}
-		if p.protocol == "udp" {
-			// The proxy knows only TCP, so the rules forward this.
+		if p.protocol == "udp" || (m.atFirewall && s.address == "" || s.from == fromCompose) && len(m.behind(s)) == 1 {
+			// The proxy knows only TCP, so the rules forward this. At the address of the firewall,
+			// and for Docker Compose, they do it for a single program too, which then sees who asks.
 			pods := m.behind(s)
 			if len(pods) != 1 {
 				m.problem("Service %s: UDP can go to one program only", s.name)
@@ -1016,23 +1427,44 @@ func (m *maker) balance(s kubeService) {
 			to.Pool, to.Mode = model.Ptr(m.pool(s, p, false, false)), model.Ptr(api.SendToModeTcp)
 		}
 		for _, z := range m.from {
-			x := api.Policy{Name: brief(fmt.Sprintf("%s-to-%s", z, service)), Description: mark("Service", s.space, s.name, fmt.Sprintf("%s %d", p.protocol, p.port)), From: z, Services: &[]string{service}, SendTo: model.Ptr(to)}
+			x := api.Policy{Name: brief(fmt.Sprintf("%s-to-%s", z, service)), Description: mark(s.from, "Service", s.space, s.name, fmt.Sprintf("%s %d", p.protocol, p.port)), From: z, Services: &[]string{service}, SendTo: model.Ptr(to)}
 			if own(z) {
 				x.Destinations = &[]string{object}
 			} else if !slices.ContainsFunc(m.c.Policies, func(y api.Policy) bool { return y.From == z && model.Str(y.Description) == *x.Description }) {
 				if by := model.Occupied(model.Effective(*m.c), z, netip.Addr{}, p.protocol, p.port); by != "" {
-					m.problem("Service %s: port %d is already used by %s in the zone %s", s.name, p.port, by, z)
+					more := ""
+					if m.atFirewall {
+						more = ". Give what it offers an address of its own, or use another port"
+					}
+					m.problem("Service %s: port %d is already used by %s in the zone %s%s", s.name, p.port, by, z, more)
 				}
 			}
 			m.policy(x)
 		}
 		if at != "" {
 			m.offered = append(m.offered, fmt.Sprintf("%s:%d (%s)", at, p.port, p.protocol))
+		} else if a := m.firewall(); a.IsValid() {
+			m.offered = append(m.offered, fmt.Sprintf("%s:%d (%s)", a, p.port, p.protocol))
 		}
 	}
-	if slices.ContainsFunc(m.from, func(z string) bool { return !own(z) }) {
+	if slices.ContainsFunc(m.from, func(z string) bool { return !own(z) && m.internet[z] }) {
 		m.tell("From the internet, %s answers at the internet address of this firewall.", s.name)
 	}
+}
+
+// firewall is an address of the firewall in one of the zones inside.
+func (m *maker) firewall() netip.Addr {
+	e := model.Effective(*m.c)
+	for _, z := range m.from {
+		for _, n := range zoneInterfaces(*m.c, z) {
+			if i, ok := model.FindInterface(e, n); ok && !m.internet[z] {
+				if a := own(i, m.s.Own); a.IsValid() {
+					return a
+				}
+			}
+		}
+	}
+	return netip.Addr{}
 }
 
 // certificate finds the one for host.
@@ -1094,7 +1526,7 @@ func (m *maker) publish(x kubeIngress, want string) {
 			to.Path = &q.path
 		}
 		for _, z := range m.from {
-			p := api.Policy{Name: m.spare(z, x), Description: mark("Ingress", x.space, x.name, q.host+q.path), From: z, Services: &[]string{service}, SendTo: model.Ptr(to)}
+			p := api.Policy{Name: m.spare(z, x), Description: mark(x.from, "Ingress", x.space, x.name, q.host+q.path), From: z, Services: &[]string{service}, SendTo: model.Ptr(to)}
 			if !m.internet[z] {
 				p.Destinations = &[]string{object}
 			}
@@ -1133,7 +1565,7 @@ func (m *maker) spare(zone string, x kubeIngress) string {
 func (m *maker) order(x kubeIngress) {
 	rank := map[string]int{}
 	for n, q := range x.rules {
-		rank[*mark("Ingress", x.space, x.name, q.host+q.path)] = n
+		rank[*mark(x.from, "Ingress", x.space, x.name, q.host+q.path)] = n
 	}
 	for _, z := range m.from {
 		var at []int
@@ -1159,7 +1591,7 @@ func (m *maker) leftover() {
 	}
 	for _, x := range model.Containers(*m.c) {
 		owner := ownerOf(x.Description)
-		if slices.ContainsFunc(m.pods, func(p kubePod) bool { return *p.container.Description == owner }) {
+		if m.project != "" || slices.ContainsFunc(m.pods, func(p kubePod) bool { return p.owner() == owner }) {
 			continue
 		}
 		if slices.ContainsFunc(m.pods, func(p kubePod) bool { return strings.HasPrefix(owner, fromFile+"pod "+p.space+"/") }) {
@@ -1263,7 +1695,7 @@ func addressOwner(c model.Config, name string) string {
 func (k *kube) takeAway(c *model.Config) {
 	l := slices.Clone(model.Containers(*c))
 	for _, p := range k.pods {
-		if i := slices.IndexFunc(l, func(x api.Container) bool { return ownerOf(x.Description) == *p.container.Description }); i >= 0 {
+		if i := slices.IndexFunc(l, func(x api.Container) bool { return ownerOf(x.Description) == p.owner() }); i >= 0 {
 			k.at[l[i].Address] = true
 			l = slices.Delete(l, i, i+1)
 		}
@@ -1276,7 +1708,7 @@ func (k *kube) takeAway(c *model.Config) {
 			known[n] = true
 		}
 	}
-	hosts := slices.DeleteFunc(slices.Clone(model.List(c.Dns.Hosts)), func(h api.DnsHost) bool { return k.at[h.Address] && known[strings.ToLower(h.Name)] })
+	hosts := slices.DeleteFunc(slices.Clone(model.List(c.Dns.Hosts)), func(h api.DnsHost) bool { return k.at[h.Address] && (k.all || known[strings.ToLower(h.Name)]) })
 	if c.Dns.Hosts = &hosts; len(hosts) == 0 {
 		c.Dns.Hosts = nil
 	}

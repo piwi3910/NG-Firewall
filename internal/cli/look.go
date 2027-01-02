@@ -403,10 +403,16 @@ func (c *CLI) updateAppCatalog(ctx context.Context) error {
 // showRemoval says what a container or virtual machine takes along, before somebody deletes it.
 func (c *CLI) showRemoval(ctx context.Context, name string) error {
 	if name == "" {
-		return errors.New("use: show removal <container or virtual machine>")
+		return errors.New("use: show removal <container, virtual machine or imported project>")
 	}
 	var x api.Removal
-	r, err := c.Client.GetContainerRemoval(ctx, name)
+	// What is no container can be an imported project.
+	if err := c.load(ctx); err != nil {
+		return err
+	}
+	installed := !slices.ContainsFunc(model.Containers(c.draft.Config), func(x api.Container) bool { return x.Name == name }) &&
+		!slices.ContainsFunc(model.Machines(c.draft.Config), func(x api.VirtualMachine) bool { return x.Name == name })
+	r, err := c.Client.GetContainerRemoval(ctx, name, &api.GetContainerRemovalParams{Installed: &installed})
 	if err := read(r, err, &x); err != nil {
 		return err
 	}

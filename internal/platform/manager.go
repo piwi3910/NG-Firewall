@@ -344,9 +344,13 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 		return nil, err
 	}
 	if m.applied != string(b) || time.Since(m.when) > repeat {
+		if err := makeFiles(containerFiles, render.VolumesDir, c); err != nil {
+			return nil, err
+		}
 		if err := m.apply(ctx, want); err != nil {
 			return nil, err
 		}
+		dropFiles(containerFiles, c)
 		m.applied, m.when = string(b), time.Now()
 	}
 	pods := map[string][]pod{}
@@ -552,6 +556,8 @@ func companions(x api.Container, p pod) *[]api.CompanionStatus {
 				s.State, s.Message = api.ModuleStateFault, &t
 			} else if c.State.Running != nil {
 				s.State = api.ModuleStateRunning
+			} else if t := c.State.Terminated; model.Bool(y.Once) && t != nil && t.ExitCode == 0 {
+				s.State, s.Message = api.ModuleStateOff, model.Ptr("It did its work")
 			}
 		}
 		out = append(out, s)

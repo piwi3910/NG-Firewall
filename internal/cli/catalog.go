@@ -6,23 +6,28 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/compose"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
-const appUsage = "use: app install <app> [version <version>] [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [publish <host name> [certificate <name>] publish-to <zone>...] [set <setting>=<value>]... [accept-terms], app update <name>, app remove <name> [delete-data | keep-data], app delete-data <name>, app keep-data <name>, or app apply <Kubernetes file> [from <zone>]... [interface <bridge>] [certificate <name>] [remove]"
+const appUsage = "use: app install <app> [version <version>] [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [publish <host name> [certificate <name>] publish-to <zone>...] [set <setting>=<value>]... [accept-terms], app update <name>, app remove <name> [delete-data | keep-data], app delete-data <name>, app keep-data <name>, app apply <file> or app chart <chart> [repository <address>] [version <version>], both with [name <name>] [values <file>] [from <zone>]... [firewall-address] [interface <bridge>] [certificate <name>]. app apply also takes [remove]"
 
 var appCommands = []command{
 	{word: "install", help: "Add an app to the draft. See: show app-catalog", args: installArgs},
 	{word: "update", help: "Bring an app in the draft to the version of the catalogue", args: installedArg},
-	{word: "remove", help: "Take an app out of the draft, with its data or without", args: removeArgs},
+	{word: "remove", help: "Take an app, or what a file or chart made, out of the draft, with its data or without", args: removeArgs},
 	{word: "delete-data", help: "Also delete the data of a container or virtual machine that the draft deletes, once the commit is confirmed", args: goingArg(false)},
 	{word: "keep-data", help: "Keep the data after all", args: goingArg(true)},
-	{word: "apply", help: "Put the containers, services and ingresses of a Kubernetes file in the draft", args: applyArgs},
+	{word: "apply", help: "Put what a file for Docker Compose or Kubernetes describes in the draft", args: applyArgs},
+	{word: "chart", help: "Put what a Helm chart describes in the draft", args: chartArgs},
 }
 
 func (c *CLI) catalog(ctx context.Context) ([]api.ContainerApp, error) {
@@ -111,67 +116,245 @@ func installArgs(c *CLI, ws []string) []Option {
 	}
 }
 
+// applyOptions are for app apply and app chart.
+var applyOptions = []Option{
+	{"name", "What to call it here. Its containers begin with this. Without it, the name in the file or of the chart"},
+	{"values", "File on the machine where you run this: the variables for Docker Compose, in place of .env, or the values for a chart"},
+	{"from", "Zone whose devices may use what it offers. Can be repeated"},
+	{"firewall-address", "Offer that at the addresses of the firewall. Without it, each service gets an address of its own"},
+	{"interface", "Bridge for its containers. Without it, the network for apps"},
+	{"certificate", "Certificate for its ingresses. Without it, the one with their name"},
+}
+
+// applyValue completes what follows a word of applyOptions.
+func applyValue(c *CLI, word string) ([]Option, bool) {
+	switch word {
+	case "from":
+		return c.names("zones"), true
+	case "interface":
+		return c.names("interfaces"), true
+	case "certificate":
+		return c.names("certificates"), true
+	case "name":
+		return []Option{{"<name>", "Up to 20 small letters, digits and dashes"}}, true
+	case "values":
+		return []Option{{"<file>", "File on the machine where you run this"}}, true
+	case "repository":
+		return []Option{{"<address>", "Such as https://grafana.github.io/helm-charts"}}, true
+	case "version":
+		return []Option{{"<version>", "Version of the chart"}}, true
+	}
+	return nil, false
+}
+
 func applyArgs(c *CLI, ws []string) []Option {
 	if len(ws) == 0 {
 		return []Option{{"<file>", "File in YAML, on the machine where you run this"}}
 	}
-	switch ws[len(ws)-1] {
-	case "from":
-		return c.names("zones")
-	case "interface":
-		return c.names("interfaces")
-	case "certificate":
-		return c.names("certificates")
+	if l, ok := applyValue(c, ws[len(ws)-1]); ok {
+		return l
 	}
-	return []Option{
-		{"from", "Zone whose devices may use its services of the type LoadBalancer and its ingresses. Can be repeated"},
-		{"interface", "Bridge for its containers. Without it, the network for apps"},
-		{"certificate", "Certificate for its ingresses. Without it, the one with their name"},
-		{"remove", "Take what the file made out of the draft instead"},
-	}
+	return append(slices.Clone(applyOptions), Option{"remove", "Take what the file made out of the draft instead"})
 }
 
-func (c *CLI) apply(ctx context.Context, ws []string) error {
-	if err := c.files(); err != nil {
-		return fmt.Errorf("%w. In the web interface, paste it at Services, Containers, Kubernetes file", err)
+func chartArgs(c *CLI, ws []string) []Option {
+	if len(ws) == 0 {
+		return []Option{{"<chart>", "Such as oci://registry-1.docker.io/bitnamicharts/redis, its name in a repository, or a .tgz file"}}
 	}
-	q := api.KubernetesFile{}
+	if l, ok := applyValue(c, ws[len(ws)-1]); ok {
+		return l
+	}
+	return append([]Option{{"repository", "Address of the repository that has the chart. Not for oci://"}, {"version", "Version of the chart. Without it, the newest"}}, applyOptions...)
+}
+
+// fileText reads a file of the user, which cannot be larger than what the firewall takes.
+func (c *CLI) fileText(name string, most int64) ([]byte, error) {
+	f, err := c.openFile(name, os.O_RDONLY)
+	if err != nil {
+		return nil, err
+	}
+	b, err := io.ReadAll(io.LimitReader(f, most+1))
+	if err := errors.Join(err, f.Close()); err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > most {
+		return nil, fmt.Errorf("%s is larger than %s", name, size(most))
+	}
+	return b, nil
+}
+
+const mostText, mostChart = 1000000, 6000000
+
+// beside adds the files that a file for Docker Compose names. They have to be in its
+// directory: a file from somebody else could name a key of the user otherwise.
+func (c *CLI) beside(q *api.KubernetesFile, at string) error {
+	dir := filepath.Dir(at)
+	if q.Values == nil {
+		if b, err := c.fileText(filepath.Join(dir, ".env"), mostText); err == nil {
+			q.Values = model.Ptr(string(b))
+			fmt.Fprintln(c.Out, "With the variables in .env")
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	top, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return err
+	}
+	var files []api.NamedFile
+	var add func(name string) error
+	add = func(name string) error {
+		at, err := filepath.EvalSymlinks(filepath.Join(top, name))
+		if err != nil {
+			return nil // the firewall says that it misses this one
+		}
+		if in, err := filepath.Rel(top, at); err != nil || !filepath.IsLocal(in) {
+			return fmt.Errorf("%s leads to a file outside %s", name, dir)
+		}
+		f, err := c.openFile(at, os.O_RDONLY)
+		if err != nil {
+			return err
+		}
+		i, err := f.Stat()
+		if err != nil || !i.Mode().IsDir() && !i.Mode().IsRegular() {
+			return errors.Join(err, f.Close())
+		}
+		if i.IsDir() {
+			l, err := f.ReadDir(-1)
+			if err := errors.Join(err, f.Close()); err != nil {
+				return err
+			}
+			for _, e := range l {
+				if err := add(filepath.Join(name, e.Name())); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		if err := f.Close(); err != nil {
+			return err
+		}
+		if len(files) == 200 {
+			return errors.New("the file names more than 200 files")
+		}
+		b, err := c.fileText(at, mostText)
+		if err != nil {
+			return err
+		}
+		if !utf8.Valid(b) {
+			return fmt.Errorf("%s is not text", name)
+		}
+		files = append(files, api.NamedFile{Name: filepath.ToSlash(name), Text: string(b)})
+		return nil
+	}
+	wanted, maybe := compose.Wanted(model.Str(q.Text), model.Str(q.Values))
+	for _, name := range wanted {
+		if name = filepath.Clean(name); filepath.IsLocal(name) {
+			if err := add(name); err != nil {
+				return err
+			}
+		}
+	}
+	// A directory with a few small texts has the configuration of a program. All others
+	// have its data, which does not belong in the configuration of a firewall.
+	for _, name := range maybe {
+		if name = filepath.Clean(name); name == "." || !filepath.IsLocal(name) {
+			continue
+		}
+		before := len(files)
+		err := add(name)
+		size := 0
+		for _, f := range files[before:] {
+			size += len(f.Text)
+		}
+		if err != nil || len(files)-before > 20 || size > 200000 {
+			files = files[:before]
+		}
+	}
+	if len(files) > 0 {
+		q.Files = &files
+		var l []string
+		for _, f := range files {
+			l = append(l, f.Name)
+		}
+		fmt.Fprintf(c.Out, "With the files %s\n", strings.Join(l, ", "))
+	}
+	return nil
+}
+
+func (c *CLI) apply(ctx context.Context, ws []string, chart bool) error {
+	known := []string{"name", "values", "from", "firewall-address", "interface", "certificate", "remove"}
+	if chart {
+		known = append(known[:len(known)-1], "repository", "version")
+	} else if err := c.files(); err != nil {
+		return fmt.Errorf("%w. There, it is at Apps and modules, Containers, Import project", err)
+	}
+	q, values := api.KubernetesFile{}, ""
 	var from []string
 	for i := 1; i < len(ws); i++ {
-		k, err := conf.Pick(ws[i], []string{"from", "interface", "certificate", "remove"})
+		k, err := conf.Pick(ws[i], known)
 		if err != nil {
 			return errors.New(appUsage)
 		}
-		if k == "remove" {
-			yes := true
-			q.Remove = &yes
+		switch k {
+		case "remove":
+			q.Remove = model.Ptr(true)
+			continue
+		case "firewall-address":
+			q.FirewallAddress = model.Ptr(true)
 			continue
 		}
 		i++
 		v := arg(ws, i)
-		switch {
-		case v == "":
+		if v == "" {
 			return errors.New(appUsage)
-		case k == "from":
+		}
+		switch k {
+		case "from":
 			from = append(from, v)
-		case k == "interface":
-			q.Interface = &v
+		case "values":
+			values = v
 		default:
-			q.Certificate = &v
+			*map[string]**string{"name": &q.Name, "interface": &q.Interface, "certificate": &q.Certificate, "repository": &q.Repository, "version": &q.Version}[k] = &v
 		}
 	}
 	if from != nil {
 		q.From = &from
 	}
-	f, err := c.openFile(ws[0], os.O_RDONLY)
-	if err != nil {
-		return err
+	if values != "" {
+		b, err := c.fileText(values, mostText)
+		if err != nil {
+			return err
+		}
+		q.Values = model.Ptr(string(b))
 	}
-	b, err := io.ReadAll(f)
-	if err := errors.Join(err, f.Close()); err != nil {
-		return err
+	switch {
+	case !chart:
+		b, err := c.fileText(ws[0], mostText)
+		if err != nil {
+			return err
+		}
+		if q.Text = model.Ptr(string(b)); !compose.Is(*q.Text) {
+			break
+		}
+		if q.Name == nil && compose.Read(*q.Text, "", nil).Name == "" {
+			// Docker takes the name of the directory as well.
+			if at, err := filepath.Abs(ws[0]); err == nil {
+				q.Name = model.Ptr(strings.Trim(notInName.ReplaceAllString(strings.ToLower(filepath.Base(filepath.Dir(at))), "-"), "-"))
+			}
+		}
+		if err := c.beside(&q, ws[0]); err != nil {
+			return err
+		}
+	case q.Repository == nil && strings.HasSuffix(ws[0], ".tgz") && !strings.Contains(ws[0], "://"):
+		b, err := c.fileText(ws[0], mostChart)
+		if err != nil {
+			return err
+		}
+		q.Archive = &b
+	default:
+		q.Chart = &ws[0]
 	}
-	q.Text = string(b)
 	var a api.KubernetesResult
 	r, err := c.Client.ApplyKubernetesFile(ctx, q)
 	if err := read(r, err, &a); err != nil {
@@ -181,6 +364,9 @@ func (c *CLI) apply(ctx context.Context, ws []string) error {
 		fmt.Fprintln(c.Out, "What the file made goes with the next commit")
 	} else {
 		fmt.Fprintf(c.Out, "In the draft: %s. Commit it to download and start them\n", strings.Join(a.Containers, ", "))
+		if a.Name != nil {
+			fmt.Fprintf(c.Out, "To change it, do the same again with the name %s. To take it away: app remove %s\n", *a.Name, *a.Name)
+		}
 	}
 	for _, o := range a.Offered {
 		fmt.Fprintf(c.Out, "Reach it at %s\n", o)
@@ -189,6 +375,32 @@ func (c *CLI) apply(ctx context.Context, ws []string) error {
 		fmt.Fprintln(c.Out, n)
 	}
 	return c.keep(a.Draft)
+}
+
+var notInName = regexp.MustCompile(`[^a-z0-9-]+`)
+
+// madeBy finds the name of what a file or chart made in the description of its containers.
+var madeBy = regexp.MustCompile(`^From a (?:Docker Compose file|Kubernetes file|Helm chart), pod ([^/]+)/`)
+
+// removableArg also lists what files and charts made.
+func removableArg(c *CLI, ws []string) []Option {
+	out := installedArg(c, ws)
+	if len(ws) > 0 {
+		return out
+	}
+	list, _ := c.tree()["containers"].([]any)
+	for _, e := range list {
+		m := e.(conf.Tree)
+		about, _ := m["description"].(string)
+		name := ""
+		if m := madeBy.FindStringSubmatch(about); m != nil {
+			name = m[1]
+		}
+		if name != "" && !slices.ContainsFunc(out, func(o Option) bool { return o.Word == name }) {
+			out = append(out, Option{name, strings.SplitN(about, ",", 2)[0]})
+		}
+	}
+	return out
 }
 
 func installedArg(c *CLI, ws []string) []Option {
@@ -212,7 +424,7 @@ func removeArgs(c *CLI, ws []string) []Option {
 	if len(ws) == 1 {
 		return []Option{{"delete-data", "Delete its volumes and disks for good, once the commit is confirmed"}, {"keep-data", "Keep them as orphaned data"}}
 	}
-	return installedArg(c, ws)
+	return removableArg(c, ws)
 }
 
 // goingArg offers what the draft deletes, by whether its data goes too.
@@ -445,12 +657,12 @@ func (c *CLI) showContainerData(ctx context.Context) error {
 
 func (c *CLI) app(ctx context.Context, ws []string) error {
 	op, err := conf.Pick(arg(ws, 0), words(appCommands))
-	if err != nil || len(ws) < 2 || op != "install" && op != "apply" && len(ws) != 2 && (op != "remove" || len(ws) != 3) {
+	if err != nil || len(ws) < 2 || !slices.Contains([]string{"install", "apply", "chart"}, op) && len(ws) != 2 && (op != "remove" || len(ws) != 3) {
 		return errors.New(appUsage)
 	}
 	switch op {
-	case "apply":
-		return c.apply(ctx, ws[1:])
+	case "apply", "chart":
+		return c.apply(ctx, ws[1:], op == "chart")
 	case "delete-data", "keep-data":
 		return c.eraseData(ctx, ws[1], op == "delete-data")
 	case "update", "remove":

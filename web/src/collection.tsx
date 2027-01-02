@@ -558,9 +558,9 @@ function UseList({ paths, open, setOpen }: { paths: string[][]; open: string[] |
 }
 
 /** What goes with a container or virtual machine, and what still names its address afterwards. */
-export function Along({ name, erase, onErase }: { name: string; /** Whether its data goes too. */ erase: boolean; onErase: (erase: boolean) => void }) {
+export function Along({ name, installed, erase, onErase }: { name: string; /** It is an installed app or an imported project. */ installed?: boolean; /** Whether its data goes too. */ erase: boolean; onErase: (erase: boolean) => void }) {
   const revision = useDraft().data?.revision;
-  const { data, error } = useQuery({ queryKey: ["removal", name, revision], queryFn: () => take(client.GET("/containers/{name}/removal", { params: { path: { name } } })) });
+  const { data, error } = useQuery({ queryKey: ["removal", name, installed, revision], queryFn: () => take(client.GET("/containers/{name}/removal", { params: { path: { name }, query: { installed } } })) });
   const [open, setOpen] = useState<string[] | null>(null);
   if (error) return <Notice tone="bad">{error.message}</Notice>;
   if (!data) return <p className="text-soft">Looking for what belongs to it…</p>;

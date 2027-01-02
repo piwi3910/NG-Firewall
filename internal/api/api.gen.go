@@ -445,11 +445,13 @@ func (e AlertEventImportance) Valid() bool {
 // Defines values for AlertKind.
 const (
 	AlertKindAccess              AlertKind = "access"
+	AlertKindApiKey              AlertKind = "api-key"
 	AlertKindAssistant           AlertKind = "assistant"
 	AlertKindAttack              AlertKind = "attack"
 	AlertKindBackup              AlertKind = "backup"
 	AlertKindBehaviour           AlertKind = "behaviour"
 	AlertKindCertificate         AlertKind = "certificate"
+	AlertKindChangeRequest       AlertKind = "change-request"
 	AlertKindCluster             AlertKind = "cluster"
 	AlertKindCommit              AlertKind = "commit"
 	AlertKindContainer           AlertKind = "container"
@@ -472,6 +474,7 @@ const (
 	AlertKindSignIn              AlertKind = "sign-in"
 	AlertKindSignatures          AlertKind = "signatures"
 	AlertKindSshHostKey          AlertKind = "ssh-host-key"
+	AlertKindSshRequest          AlertKind = "ssh-request"
 	AlertKindStorage             AlertKind = "storage"
 	AlertKindThreat              AlertKind = "threat"
 	AlertKindTime                AlertKind = "time"
@@ -485,6 +488,8 @@ func (e AlertKind) Valid() bool {
 	switch e {
 	case AlertKindAccess:
 		return true
+	case AlertKindApiKey:
+		return true
 	case AlertKindAssistant:
 		return true
 	case AlertKindAttack:
@@ -494,6 +499,8 @@ func (e AlertKind) Valid() bool {
 	case AlertKindBehaviour:
 		return true
 	case AlertKindCertificate:
+		return true
+	case AlertKindChangeRequest:
 		return true
 	case AlertKindCluster:
 		return true
@@ -538,6 +545,8 @@ func (e AlertKind) Valid() bool {
 	case AlertKindSignatures:
 		return true
 	case AlertKindSshHostKey:
+		return true
+	case AlertKindSshRequest:
 		return true
 	case AlertKindStorage:
 		return true
@@ -1084,6 +1093,48 @@ func (e ChangeKind) Valid() bool {
 	case ChangeKindRemoved:
 		return true
 	case ChangeKindRenamed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangeRequestTouches.
+const (
+	ChangeRequestTouchesAccess ChangeRequestTouches = "access"
+	ChangeRequestTouchesData   ChangeRequestTouches = "data"
+)
+
+// Valid indicates whether the value is a known member of the ChangeRequestTouches enum.
+func (e ChangeRequestTouches) Valid() bool {
+	switch e {
+	case ChangeRequestTouchesAccess:
+		return true
+	case ChangeRequestTouchesData:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangeRequestState.
+const (
+	ChangeRequestStateApplied   ChangeRequestState = "applied"
+	ChangeRequestStateOpen      ChangeRequestState = "open"
+	ChangeRequestStateRejected  ChangeRequestState = "rejected"
+	ChangeRequestStateWithdrawn ChangeRequestState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the ChangeRequestState enum.
+func (e ChangeRequestState) Valid() bool {
+	switch e {
+	case ChangeRequestStateApplied:
+		return true
+	case ChangeRequestStateOpen:
+		return true
+	case ChangeRequestStateRejected:
+		return true
+	case ChangeRequestStateWithdrawn:
 		return true
 	default:
 		return false
@@ -5461,6 +5512,30 @@ func (e SpeedTestProgressStep) Valid() bool {
 	}
 }
 
+// Defines values for SshRequestKind.
+const (
+	SshRequestKindCommand SshRequestKind = "command"
+	SshRequestKindFiles   SshRequestKind = "files"
+	SshRequestKindShell   SshRequestKind = "shell"
+	SshRequestKindTunnel  SshRequestKind = "tunnel"
+)
+
+// Valid indicates whether the value is a known member of the SshRequestKind enum.
+func (e SshRequestKind) Valid() bool {
+	switch e {
+	case SshRequestKindCommand:
+		return true
+	case SshRequestKindFiles:
+		return true
+	case SshRequestKindShell:
+		return true
+	case SshRequestKindTunnel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SshSessionKind.
 const (
 	SshSessionKindCommand SshSessionKind = "command"
@@ -6870,6 +6945,7 @@ func (e WorkloadDestinationStatusState) Valid() bool {
 
 // Defines values for ZoneAccess.
 const (
+	ZoneAccessApi     ZoneAccess = "api"
 	ZoneAccessCentral ZoneAccess = "central"
 	ZoneAccessDns     ZoneAccess = "dns"
 	ZoneAccessHttps   ZoneAccess = "https"
@@ -6881,6 +6957,8 @@ const (
 // Valid indicates whether the value is a known member of the ZoneAccess enum.
 func (e ZoneAccess) Valid() bool {
 	switch e {
+	case ZoneAccessApi:
+		return true
 	case ZoneAccessCentral:
 		return true
 	case ZoneAccessDns:
@@ -7687,10 +7765,12 @@ type AlertEventImportance string
 // intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
 // the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
 // central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
-// a server behind the SSH bastion with another key, backup is a copy of the configuration that
+// a server behind the SSH bastion with another key, ssh-request is a user who waits for approval of an SSH session, backup is a copy of the configuration that
 // could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
 // that failed or works again, or a restore that ended, device is one that was never seen before, if device
-// detection reports them, line is an internet line that does not work or is slower than promised
+// detection reports them, line is an internet line that does not work or is slower than promised,
+// api-key is an API key that ends soon or may have been copied, change-request is a change of the
+// configuration that waits for approval
 type AlertKind string
 
 // AlertTarget defines model for AlertTarget.
@@ -7856,6 +7936,37 @@ type AntivirusStatus struct {
 
 	// Version Version of ClamAV
 	Version *string `json:"version,omitempty"`
+}
+
+// ApiAccess How programs and AI agents reach the API.
+type ApiAccess struct {
+	// Mcp Answer AI agents with the Model Context Protocol (MCP) at /mcp
+	Mcp *bool `json:"mcp,omitempty"`
+}
+
+// ApiSection defines model for ApiSection.
+type ApiSection struct {
+	About *string `json:"about,omitempty"`
+	Name  string  `json:"name"`
+
+	// Word Its word on the command line
+	Word string `json:"word"`
+}
+
+// ApiStatus defines model for ApiStatus.
+type ApiStatus struct {
+	// Mcp The MCP server answers
+	Mcp     bool    `json:"mcp"`
+	McpPath *string `json:"mcpPath,omitempty"`
+
+	// Port Port of the web interface and the API
+	Port int `json:"port"`
+
+	// Sections Parts of the configuration that an API key can be limited to
+	Sections []ApiSection `json:"sections"`
+
+	// Zones Zones with access api and not https, which reach the API with API keys but not the web interface
+	Zones *[]string `json:"zones,omitempty"`
 }
 
 // App defines model for App.
@@ -8028,6 +8139,50 @@ type AuthorityStatus struct {
 
 	// Subject The name that devices show
 	Subject string `json:"subject"`
+}
+
+// AuthorizationAnswer defines model for AuthorizationAnswer.
+type AuthorizationAnswer struct {
+	// Redirect Address of the client with the authorization code
+	Redirect string `json:"redirect"`
+}
+
+// AuthorizationRequest defines model for AuthorizationRequest.
+type AuthorizationRequest struct {
+	// Approval Changes wait as change requests until a person applies them
+	Approval *bool  `json:"approval,omitempty"`
+	ClientId string `json:"clientId"`
+
+	// CodeChallenge PKCE with S256
+	CodeChallenge string `json:"codeChallenge"`
+
+	// Days How long the client may come back. Empty means until the key is withdrawn
+	Days *int `json:"days,omitempty"`
+
+	// Description What the key is for
+	Description *string `json:"description,omitempty"`
+
+	// Name Name for the key
+	Name        string `json:"name"`
+	RedirectUri string `json:"redirectUri"`
+
+	// RequestsPerMinute Most requests in a minute. Empty means no limit
+	RequestsPerMinute *int `json:"requestsPerMinute,omitempty"`
+
+	// Resource Address of the MCP server as the client has it. Empty means the one next to this web interface
+	Resource *string `json:"resource,omitempty"`
+
+	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+	// the measurements. Without a role a user cannot manage the firewall
+	Role *Role `json:"role,omitempty"`
+
+	// Sections Parts of the configuration that it may change. Empty means all
+	Sections *[]string `json:"sections,omitempty"`
+
+	// Sources Addresses, networks or address objects that it may be used from. Empty means everywhere
+	Sources *[]string `json:"sources,omitempty"`
+	State   *string   `json:"state,omitempty"`
 }
 
 // BackupPlace defines model for BackupPlace.
@@ -8237,7 +8392,9 @@ type Bastion struct {
 
 // BastionStatus defines model for BastionStatus.
 type BastionStatus struct {
-	Enabled bool `json:"enabled"`
+	// Authority Public key of the certificate authority of the bastion, for TrustedUserCAKeys on servers that accept its certificates
+	Authority *string `json:"authority,omitempty"`
+	Enabled   bool    `json:"enabled"`
 
 	// Fingerprint What users see when they connect to the bastion for the first time
 	Fingerprint *string `json:"fingerprint,omitempty"`
@@ -8247,6 +8404,9 @@ type BastionStatus struct {
 
 	// PublicKey Key of the bastion. Put it in ~/.ssh/authorized_keys on servers without a password here
 	PublicKey *string `json:"publicKey,omitempty"`
+
+	// Requests Users who wait for approval, the oldest first
+	Requests *[]SshRequest `json:"requests,omitempty"`
 
 	// Running The service answers
 	Running  bool         `json:"running"`
@@ -8796,6 +8956,65 @@ type Change struct {
 // ChangeKind With renamed, before and after are the names, and what follows from the new name is not listed
 type ChangeKind string
 
+// ChangeRequest defines model for ChangeRequest.
+type ChangeRequest struct {
+	// Answer Why it was rejected
+	Answer *string `json:"answer,omitempty"`
+
+	// Changes What applying it does. The firewall worked this out itself
+	Changes   []Change   `json:"changes"`
+	Commands  []string   `json:"commands"`
+	Created   time.Time  `json:"created"`
+	Decided   *time.Time `json:"decided,omitempty"`
+	DecidedBy *string    `json:"decidedBy,omitempty"`
+	Id        int        `json:"id"`
+
+	// Outdated The running configuration changed since
+	Outdated *bool              `json:"outdated,omitempty"`
+	Reason   *string            `json:"reason,omitempty"`
+	State    ChangeRequestState `json:"state"`
+	Title    string             `json:"title"`
+
+	// Token Name of the API key
+	Token *string `json:"token,omitempty"`
+
+	// Touches What makes it need a second look. Access means that it changes who gets in, and data that it changes where data of this firewall goes
+	Touches *[]ChangeRequestTouches `json:"touches,omitempty"`
+
+	// User Who asked
+	User string `json:"user"`
+
+	// Version Version that has this change
+	Version *int `json:"version,omitempty"`
+
+	// Warnings What to look at before applying it. The firewall worked this out itself
+	Warnings []string `json:"warnings"`
+}
+
+// ChangeRequestTouches defines model for ChangeRequest.Touches.
+type ChangeRequestTouches string
+
+// ChangeRequestInput defines model for ChangeRequestInput.
+type ChangeRequestInput struct {
+	// Commands Commands of the command line in order, each starting with set, delete or move, such as set policy web from inside to outside service https action allow
+	Commands []string `json:"commands"`
+
+	// Reason Why
+	Reason *string `json:"reason,omitempty"`
+
+	// Title What it does, in a few words
+	Title string `json:"title"`
+}
+
+// ChangeRequestRejection defines model for ChangeRequestRejection.
+type ChangeRequestRejection struct {
+	// Reason For whoever asked
+	Reason *string `json:"reason,omitempty"`
+}
+
+// ChangeRequestState defines model for ChangeRequestState.
+type ChangeRequestState string
+
 // Changelog defines model for Changelog.
 type Changelog struct {
 	// Modules Our own programs that modules run, such as Nexora
@@ -9010,6 +9229,9 @@ type Config struct {
 
 	// Antivirus Scans downloads for malware with ClamAV. Policies choose whose downloads
 	Antivirus *Antivirus `json:"antivirus,omitempty"`
+
+	// Api How programs and AI agents reach the API.
+	Api *ApiAccess `json:"api,omitempty"`
 
 	// Apps Your own apps, next to those the firewall knows
 	Apps *[]App `json:"apps,omitempty"`
@@ -9350,6 +9572,9 @@ type Container struct {
 	// Arguments Arguments for the program in the image
 	Arguments *[]string `json:"arguments,omitempty"`
 
+	// Command Program to start, with its first arguments, in place of the one that the image names
+	Command *[]string `json:"command,omitempty"`
+
 	// Companions More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last
 	Companions *[]ContainerCompanion `json:"companions,omitempty"`
 
@@ -9362,8 +9587,17 @@ type Container struct {
 	// Environment Settings for the program
 	Environment *[]ContainerSetting `json:"environment,omitempty"`
 
+	// Files Files that the program reads, such as its configuration
+	Files *[]ContainerFile `json:"files,omitempty"`
+
+	// Group Number of the group that runs the program. Empty means what the image says
+	Group *int `json:"group,omitempty"`
+
 	// HostPart End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice
 	HostPart *string `json:"hostPart,omitempty"`
+
+	// Hosts Names that only the programs in this pod know, such as db for the database in another container
+	Hosts *[]ContainerHost `json:"hosts,omitempty"`
 
 	// Image Image to run, such as docker.io/library/nginx:1.29
 	Image string `json:"image"`
@@ -9376,6 +9610,12 @@ type Container struct {
 
 	// Name Small letters, digits and dashes
 	Name string `json:"name"`
+
+	// ReadOnly The program can only write to its directories, not to the rest of its container
+	ReadOnly *bool `json:"readOnly,omitempty"`
+
+	// SharedDirectories Directories that are kept on the firewall, and that several containers of the same pod can use
+	SharedDirectories *[]ContainerShare `json:"sharedDirectories,omitempty"`
 
 	// User Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall
 	User *int `json:"user,omitempty"`
@@ -9390,6 +9630,9 @@ type Container struct {
 
 	// WaitFor Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database
 	WaitFor *string `json:"waitFor,omitempty"`
+
+	// WorkingDirectory Directory to start the program in, such as /app. Empty means what the image says
+	WorkingDirectory *string `json:"workingDirectory,omitempty"`
 }
 
 // ContainerApp defines model for ContainerApp.
@@ -9448,8 +9691,17 @@ type ContainerCompanion struct {
 	// Arguments Arguments for the program in the image
 	Arguments *[]string `json:"arguments,omitempty"`
 
+	// Command Program to start, with its first arguments, in place of the one that the image names
+	Command *[]string `json:"command,omitempty"`
+
 	// Environment Settings for the program
 	Environment *[]ContainerSetting `json:"environment,omitempty"`
+
+	// Files Files that the program reads, such as its configuration
+	Files *[]ContainerFile `json:"files,omitempty"`
+
+	// Group Number of the group that runs the program. Empty means what the image says
+	Group *int `json:"group,omitempty"`
 
 	// Image Image to run, such as docker.io/library/mongo:8.0.40
 	Image string `json:"image"`
@@ -9459,6 +9711,15 @@ type ContainerCompanion struct {
 
 	// Name Small letters, digits and dashes, such as db
 	Name string `json:"name"`
+
+	// Once It prepares something and ends. What comes after it in the list, and the main container, start only then
+	Once *bool `json:"once,omitempty"`
+
+	// ReadOnly The program can only write to its directories, not to the rest of its container
+	ReadOnly *bool `json:"readOnly,omitempty"`
+
+	// SharedDirectories Directories that are kept on the firewall, and that several containers of the same pod can use
+	SharedDirectories *[]ContainerShare `json:"sharedDirectories,omitempty"`
 
 	// User Number of the user inside the container that runs the program. Empty means what the image says
 	User *int `json:"user,omitempty"`
@@ -9470,6 +9731,9 @@ type ContainerCompanion struct {
 
 	// Volumes Directory in the container that is kept on the firewall, such as /data/db
 	Volumes *[]string `json:"volumes,omitempty"`
+
+	// WorkingDirectory Directory to start the program in, such as /app. Empty means what the image says
+	WorkingDirectory *string `json:"workingDirectory,omitempty"`
 }
 
 // ContainerData defines model for ContainerData.
@@ -9493,6 +9757,34 @@ type ContainerData struct {
 	UsedBytes int64 `json:"usedBytes"`
 }
 
+// ContainerFile defines model for ContainerFile.
+type ContainerFile struct {
+	// Path Where the program finds it, such as /etc/nginx/nginx.conf
+	Path string `json:"path"`
+
+	// Text What is in it. It can have passwords, so it is hidden like one
+	Text string `json:"text"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// ContainerHost defines model for ContainerHost.
+type ContainerHost struct {
+	// Address IPv4 address, or the name of one in IPAM
+	Address string `json:"address"`
+
+	// Name Such as db
+	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
 // ContainerSetting defines model for ContainerSetting.
 type ContainerSetting struct {
 	// Name Such as TZ
@@ -9505,6 +9797,26 @@ type ContainerSetting struct {
 
 	// Value Can be a password
 	Value string `json:"value"`
+}
+
+// ContainerShare defines model for ContainerShare.
+type ContainerShare struct {
+	// Directory Use only this directory in it, such as uploads
+	Directory *string `json:"directory,omitempty"`
+
+	// Name Small letters, digits and dashes, such as data. Containers of the pod that use the same name have the same files there
+	Name string `json:"name"`
+
+	// Path Where the program finds it, such as /data
+	Path string `json:"path"`
+
+	// ReadOnly This program may not change the files
+	ReadOnly *bool `json:"readOnly,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ContainerStatus defines model for ContainerStatus.
@@ -10290,6 +10602,18 @@ type DhcpServer struct {
 
 // DhcpServerIpv6 How devices get an address from an IPv6 network of the interface. Automatic lets them choose, assigned gives them one with DHCPv6, and both does both. Android has no DHCPv6
 type DhcpServerIpv6 string
+
+// DirectChange defines model for DirectChange.
+type DirectChange struct {
+	// Commands Commands of the command line in order, each starting with set, delete or move
+	Commands []string `json:"commands"`
+
+	// Comment For the history
+	Comment *string `json:"comment,omitempty"`
+
+	// ConfirmMinutes Go back by itself unless the commit is confirmed in this time. Empty means 5, and 0 means at once and for good
+	ConfirmMinutes *int `json:"confirmMinutes,omitempty"`
+}
 
 // Dns DNS service of the firewall
 type Dns struct {
@@ -12565,20 +12889,44 @@ type KubernetesEndpoint struct {
 
 // KubernetesFile defines model for KubernetesFile.
 type KubernetesFile struct {
+	// Archive Helm - the chart itself as a .tgz file
+	Archive *[]byte `json:"archive,omitempty"`
+
 	// Certificate Certificate for every Ingress. Empty means the one with its name, if there is one
 	Certificate *string `json:"certificate,omitempty"`
 
-	// From Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress
+	// Chart Helm - the chart: oci://ghcr.io/owner/chart, the address of a .tgz file, or its name in repository
+	Chart *string `json:"chart,omitempty"`
+
+	// Files Docker Compose - the files that the file names
+	Files *[]NamedFile `json:"files,omitempty"`
+
+	// FirewallAddress Offer its services at the addresses that the firewall has. Otherwise each gets an address of its own
+	FirewallAddress *bool `json:"firewallAddress,omitempty"`
+
+	// From Zones whose devices may use what it offers, which is each port under ports of Docker Compose, each Service of the type LoadBalancer or NodePort and each Ingress
 	From *[]string `json:"from,omitempty"`
 
 	// Interface Bridge for its containers. Empty means the network for apps
 	Interface *string `json:"interface,omitempty"`
 
+	// Name Docker Compose and Helm - what to call it here. The names of its containers begin with it, and the same name again changes what was made before. Empty means the name in the file or that of the chart
+	Name *string `json:"name,omitempty"`
+
 	// Remove Take what the file made out of the draft instead. The data of its containers stays
 	Remove *bool `json:"remove,omitempty"`
 
-	// Text The file, in YAML. It can have several parts with --- between them
-	Text string `json:"text"`
+	// Repository Helm - address of the repository, such as https://grafana.github.io/helm-charts
+	Repository *string `json:"repository,omitempty"`
+
+	// Text The file for Docker Compose or Kubernetes, in YAML. One for Kubernetes can have several parts with --- between them
+	Text *string `json:"text,omitempty"`
+
+	// Values Docker Compose - the variables of the file, one NAME=value on each line, as in .env. Helm - the values that differ from those of the chart, in YAML
+	Values *string `json:"values,omitempty"`
+
+	// Version Helm - version of the chart. Empty means the newest
+	Version *string `json:"version,omitempty"`
 }
 
 // KubernetesPort defines model for KubernetesPort.
@@ -12607,7 +12955,10 @@ type KubernetesResult struct {
 	Containers []string `json:"containers"`
 	Draft      Draft    `json:"draft"`
 
-	// Notes What is different from other Kubernetes systems, and what to do next
+	// Name What it is called here, to change or remove it later
+	Name *string `json:"name,omitempty"`
+
+	// Notes What is different from Docker or other Kubernetes systems, and what to do next
 	Notes []string `json:"notes"`
 
 	// Offered Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp)
@@ -13178,6 +13529,13 @@ type MonitorStatus struct {
 // Name Letters, digits, dash and underscore, starting with a letter
 type Name = string
 
+// NamedFile defines model for NamedFile.
+type NamedFile struct {
+	// Name As the file names it, such as ./nginx.conf
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
 // Nat64 Lets devices without an IPv4 address reach the IPv4 internet (NAT64 and DNS64). Policies
 // decide about this traffic as if it went straight to the zone
 type Nat64 struct {
@@ -13340,6 +13698,24 @@ type Ntp struct {
 
 	// Servers Time servers this firewall follows. Those that need a key, encryption or other settings are time sources
 	Servers []string `json:"servers"`
+}
+
+// OauthClient defines model for OauthClient.
+type OauthClient struct {
+	// Host The website that vouches for the client. Missing for a client that registered itself
+	Host *string `json:"host,omitempty"`
+
+	// Local The code goes to a program on the device of the user
+	Local bool `json:"local"`
+
+	// Name What the client calls itself. Anyone can claim any name
+	Name string `json:"name"`
+
+	// RedirectHost Where the browser goes with the code
+	RedirectHost string `json:"redirectHost"`
+
+	// Verified The metadata come from the website in host
+	Verified bool `json:"verified"`
 }
 
 // ObjectContents defines model for ObjectContents.
@@ -16239,6 +16615,16 @@ type SpeedTestProgress struct {
 // SpeedTestProgressStep defines model for SpeedTestProgress.Step.
 type SpeedTestProgressStep string
 
+// SshDecision defines model for SshDecision.
+type SshDecision struct {
+	// Approve False denies the request
+	Approve bool `json:"approve"`
+
+	// Minutes How long the user may use the server without asking again. Sessions end with that time. Empty
+	// approves this one session, for as long as it takes
+	Minutes *int `json:"minutes,omitempty"`
+}
+
 // SshHostKey defines model for SshHostKey.
 type SshHostKey struct {
 	Address     string `json:"address"`
@@ -16280,16 +16666,42 @@ type SshRecording struct {
 	User    string    `json:"user"`
 }
 
+// SshRequest defines model for SshRequest.
+type SshRequest struct {
+	// Address Where the user is
+	Address string         `json:"address"`
+	Asked   time.Time      `json:"asked"`
+	Command *string        `json:"command,omitempty"`
+	Id      string         `json:"id"`
+	Kind    SshRequestKind `json:"kind"`
+	Server  string         `json:"server"`
+	User    string         `json:"user"`
+}
+
+// SshRequestKind defines model for SshRequest.Kind.
+type SshRequestKind string
+
 // SshServer defines model for SshServer.
 type SshServer struct {
 	// Address Host name or IP address
 	Address string `json:"address"`
+
+	// Approval An administrator has to approve each session before it starts
+	Approval *bool `json:"approval,omitempty"`
+
+	// Certificate Sign in to the server with an SSH certificate that is made for each connection, ends after a few
+	// minutes and names the user. The server has to trust the certificate authority of the bastion
+	// (TrustedUserCAKeys). Instead of a password or the key of the bastion
+	Certificate *bool `json:"certificate,omitempty"`
 
 	// Description Free text. Users see it when they choose a server
 	Description *string `json:"description,omitempty"`
 
 	// Disabled Refuse connections to this server
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Time ranges in which users may use this server, one of them. Open sessions end with it. Empty means always
+	During *[]string `json:"during,omitempty"`
 
 	// HostKey Public key of the server. Empty means the one it shows at the first connection, which is then remembered
 	HostKey *string `json:"hostKey,omitempty"`
@@ -16327,14 +16739,20 @@ type SshServer struct {
 // SshSession defines model for SshSession.
 type SshSession struct {
 	// Address Where the user is
-	Address  string         `json:"address"`
-	Command  *string        `json:"command,omitempty"`
-	Id       string         `json:"id"`
-	Kind     SshSessionKind `json:"kind"`
-	Recorded bool           `json:"recorded"`
-	Server   string         `json:"server"`
-	Started  time.Time      `json:"started"`
-	User     string         `json:"user"`
+	Address string         `json:"address"`
+	Command *string        `json:"command,omitempty"`
+	Id      string         `json:"id"`
+	Kind    SshSessionKind `json:"kind"`
+
+	// Portal In a browser on the SSL VPN portal
+	Portal   *bool     `json:"portal,omitempty"`
+	Recorded bool      `json:"recorded"`
+	Server   string    `json:"server"`
+	Started  time.Time `json:"started"`
+
+	// Until When the approved time ends, if an administrator limited it
+	Until *time.Time `json:"until,omitempty"`
+	User  string     `json:"user"`
 }
 
 // SshSessionKind defines model for SshSession.Kind.
@@ -17053,6 +17471,15 @@ type TimeStatus struct {
 
 // Token defines model for Token.
 type Token struct {
+	// Approval Changes wait as change requests until a person applies them
+	Approval *bool `json:"approval,omitempty"`
+
+	// Client Program that signed in with OAuth instead of using a secret. Made by the firewall
+	Client *string `json:"client,omitempty"`
+
+	// Description What it is for
+	Description *string `json:"description,omitempty"`
+
 	// Disabled Refuse this token without deleting it
 	Disabled *bool `json:"disabled,omitempty"`
 
@@ -17065,10 +17492,25 @@ type Token struct {
 	// Name Name of the token
 	Name string `json:"name"`
 
+	// PreviousHash Hash of the secret from before the last rotation
+	PreviousHash *string `json:"previousHash,omitempty"`
+
+	// PreviousUntil Last moment that secret works
+	PreviousUntil *string `json:"previousUntil,omitempty"`
+
+	// RequestsPerMinute Most requests in a minute. Empty means no limit
+	RequestsPerMinute *int `json:"requestsPerMinute,omitempty"`
+
 	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
 	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
 	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
+
+	// Sections Parts of the configuration that it may change, such as policies and addresses. Empty means all that its role allows
+	Sections *[]string `json:"sections,omitempty"`
+
+	// Sources Addresses or networks that it may be used from. Empty means everywhere
+	Sources *[]string `json:"sources,omitempty"`
 
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
@@ -17078,28 +17520,103 @@ type Token struct {
 
 // TokenRequest defines model for TokenRequest.
 type TokenRequest struct {
+	// Approval Changes wait as change requests until a person applies them
+	Approval *bool `json:"approval,omitempty"`
+
 	// Days How long it works. Empty means until it is withdrawn
-	Days *int   `json:"days,omitempty"`
-	Name string `json:"name"`
+	Days *int `json:"days,omitempty"`
+
+	// Description What the key is for
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+
+	// RequestsPerMinute Most requests in a minute. Empty means no limit
+	RequestsPerMinute *int `json:"requestsPerMinute,omitempty"`
 
 	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
 	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
 	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
+
+	// Sections Parts of the configuration that it may change. Empty means all
+	Sections *[]string `json:"sections,omitempty"`
+
+	// Sources Addresses, networks or address objects that it may be used from. Empty means everywhere
+	Sources *[]string `json:"sources,omitempty"`
+}
+
+// TokenRotation defines model for TokenRotation.
+type TokenRotation struct {
+	// GraceHours How long the old secret still works. Empty means not at all
+	GraceHours *int `json:"graceHours,omitempty"`
+}
+
+// TokenSettings defines model for TokenSettings.
+type TokenSettings struct {
+	// Approval Changes wait as change requests until a person applies them
+	Approval *bool `json:"approval,omitempty"`
+
+	// Description What the key is for
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Refuse it without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Expires Last moment it works. Empty means until it is withdrawn
+	Expires *time.Time `json:"expires,omitempty"`
+
+	// RequestsPerMinute Most requests in a minute. Empty means no limit
+	RequestsPerMinute *int `json:"requestsPerMinute,omitempty"`
+
+	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+	// the measurements. Without a role a user cannot manage the firewall
+	Role *Role `json:"role,omitempty"`
+
+	// Sections Parts of the configuration that it may change. Empty means all
+	Sections *[]string `json:"sections,omitempty"`
+
+	// Sources Addresses, networks or address objects that it may be used from. Empty means everywhere
+	Sources *[]string `json:"sources,omitempty"`
 }
 
 // TokenStatus defines model for TokenStatus.
 type TokenStatus struct {
-	Expires *time.Time `json:"expires,omitempty"`
+	// Approval Changes wait as change requests until a person applies them
+	Approval *bool `json:"approval,omitempty"`
 
-	// LastUsed Since the last restart
-	LastUsed *time.Time `json:"lastUsed,omitempty"`
-	Name     string     `json:"name"`
+	// Client The program that signed in with OAuth. It has no secret of its own and works only for the MCP server
+	Client *string `json:"client,omitempty"`
+
+	// Description What the key is for
+	Description *string    `json:"description,omitempty"`
+	Disabled    *bool      `json:"disabled,omitempty"`
+	Expires     *time.Time `json:"expires,omitempty"`
+
+	// LastAddress Where it was last used from
+	LastAddress *string    `json:"lastAddress,omitempty"`
+	LastUsed    *time.Time `json:"lastUsed,omitempty"`
+	Name        string     `json:"name"`
+
+	// PreviousUntil Until when the secret from before the last rotation works
+	PreviousUntil *time.Time `json:"previousUntil,omitempty"`
+
+	// Requests Requests since it was made
+	Requests *int64 `json:"requests,omitempty"`
+
+	// RequestsPerMinute Most requests in a minute. Empty means no limit
+	RequestsPerMinute *int `json:"requestsPerMinute,omitempty"`
 
 	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
 	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
 	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
+
+	// Sections Parts of the configuration that it may change. Empty means all
+	Sections *[]string `json:"sections,omitempty"`
+
+	// Sources Addresses, networks or address objects that it may be used from. Empty means everywhere
+	Sources *[]string `json:"sources,omitempty"`
 }
 
 // TrafficReport defines model for TrafficReport.
@@ -18745,6 +19262,15 @@ type GetAuditParams struct {
 // DownloadAuthorityParamsFormat defines parameters for DownloadAuthority.
 type DownloadAuthorityParamsFormat string
 
+// GetAuthorizationParams defines parameters for GetAuthorization.
+type GetAuthorizationParams struct {
+	// ClientId client_id of the request
+	ClientId string `form:"clientId" json:"clientId"`
+
+	// RedirectUri redirect_uri of the request
+	RedirectUri string `form:"redirectUri" json:"redirectUri"`
+}
+
 // ApplyAdviceJSONBody defines body for ApplyAdvice for application/json ContentType.
 type ApplyAdviceJSONBody struct {
 	// Finding Finding of the security check, such as unused/old-camera
@@ -18761,6 +19287,12 @@ type GetReferencesParams struct {
 
 	// Shared Look in this configuration for several firewalls instead
 	Shared *string `form:"shared,omitempty" json:"shared,omitempty"`
+}
+
+// GetContainerRemovalParams defines parameters for GetContainerRemoval.
+type GetContainerRemovalParams struct {
+	// Installed Tell what DELETE /installed-apps/{name} takes away. The name can then also be that of an imported file or chart
+	Installed *bool `form:"installed,omitempty" json:"installed,omitempty"`
 }
 
 // DownloadDecryptionAuthorityParamsFormat defines parameters for DownloadDecryptionAuthority.
@@ -18890,6 +19422,12 @@ type GetAddressUserParams struct {
 type GetAiUsageParams struct {
 	// Range How far back, a day unless you say otherwise
 	Range *HistoryRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
+// GetSshRecordingParams defines parameters for GetSshRecording.
+type GetSshRecordingParams struct {
+	// Follow Go on with what appears on the screen until the session ends
+	Follow *bool `form:"follow,omitempty" json:"follow,omitempty"`
 }
 
 // UnblockSenderParams defines parameters for UnblockSender.
@@ -19208,6 +19746,9 @@ type ApplyProposalJSONRequestBody = ApplyRequest
 // MakeClientCertificateJSONRequestBody defines body for MakeClientCertificate for application/json ContentType.
 type MakeClientCertificateJSONRequestBody = ClientCertificateRequest
 
+// AuthorizeClientJSONRequestBody defines body for AuthorizeClient for application/json ContentType.
+type AuthorizeClientJSONRequestBody = AuthorizationRequest
+
 // InviteFirewallJSONRequestBody defines body for InviteFirewall for application/json ContentType.
 type InviteFirewallJSONRequestBody = CentralInvitation
 
@@ -19216,6 +19757,18 @@ type JoinCentralJSONRequestBody = CentralJoin
 
 // ReadCertificateFileJSONRequestBody defines body for ReadCertificateFile for application/json ContentType.
 type ReadCertificateFileJSONRequestBody = CertificateFile
+
+// CreateChangeRequestJSONRequestBody defines body for CreateChangeRequest for application/json ContentType.
+type CreateChangeRequestJSONRequestBody = ChangeRequestInput
+
+// ApplyChangeRequestJSONRequestBody defines body for ApplyChangeRequest for application/json ContentType.
+type ApplyChangeRequestJSONRequestBody = ApplyRequest
+
+// RejectChangeRequestJSONRequestBody defines body for RejectChangeRequest for application/json ContentType.
+type RejectChangeRequestJSONRequestBody = ChangeRequestRejection
+
+// CommitChangeJSONRequestBody defines body for CommitChange for application/json ContentType.
+type CommitChangeJSONRequestBody = DirectChange
 
 // CreateClusterJSONRequestBody defines body for CreateCluster for application/json ContentType.
 type CreateClusterJSONRequestBody = ClusterCreate
@@ -19307,6 +19860,9 @@ type CreateSessionJSONRequestBody = Credentials
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
 
+// DecideSshRequestJSONRequestBody defines body for DecideSshRequest for application/json ContentType.
+type DecideSshRequestJSONRequestBody = SshDecision
+
 // BlockSenderJSONRequestBody defines body for BlockSender for application/json ContentType.
 type BlockSenderJSONRequestBody = QuarantineRequest
 
@@ -19363,6 +19919,12 @@ type SetUserPasswordJSONRequestBody = NewPassword
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenRequest
+
+// UpdateTokenJSONRequestBody defines body for UpdateToken for application/json ContentType.
+type UpdateTokenJSONRequestBody = TokenSettings
+
+// RotateTokenJSONRequestBody defines body for RotateToken for application/json ContentType.
+type RotateTokenJSONRequestBody = TokenRotation
 
 // AddPhoneJSONRequestBody defines body for AddPhone for application/json ContentType.
 type AddPhoneJSONRequestBody = PhoneRequest
@@ -19574,6 +20136,34 @@ type ClientInterface interface {
 	// Corresponds with GET /authorities/{name}/{format} (the `DownloadAuthority` operationId).
 	DownloadAuthority(ctx context.Context, name string, format DownloadAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAuthorization Who asks for access with OAuth
+	//
+	// For the consent page of the web interface. Looks up the metadata of the client and checks the
+	// request. Only with a session.
+	//
+	// Corresponds with GET /authorizations (the `GetAuthorization` operationId).
+	GetAuthorization(ctx context.Context, params *GetAuthorizationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AuthorizeClientWithBody Let a client in with OAuth
+	//
+	// Makes an API key without a secret of its own, for the MCP server only, and an authorization code
+	// for the client. Only with a session.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /authorizations (the `AuthorizeClient` operationId).
+	AuthorizeClientWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AuthorizeClient Let a client in with OAuth
+	//
+	// Makes an API key without a secret of its own, for the MCP server only, and an authorization code
+	// for the client. Only with a session.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /authorizations (the `AuthorizeClient` operationId).
+	AuthorizeClient(ctx context.Context, body AuthorizeClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// InviteFirewallWithBody Make a code with which a firewall joins this server
 	//
 	// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -19674,6 +20264,76 @@ type ClientInterface interface {
 	// Corresponds with POST /certificates/{name}/revoke (the `RevokeCertificate` operationId).
 	RevokeCertificate(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetChangeRequests Changes that API keys and users asked for
+	//
+	// The newest first. An API key whose changes need approval sees only its own.
+	//
+	// Corresponds with GET /change-requests (the `GetChangeRequests` operationId).
+	GetChangeRequests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateChangeRequestWithBody Ask for a change of the configuration
+	//
+	// Checks the commands against the running configuration and keeps them until a person applies or
+	// rejects them. Changes nothing by itself and does not touch the draft.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /change-requests (the `CreateChangeRequest` operationId).
+	CreateChangeRequestWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateChangeRequest Ask for a change of the configuration
+	//
+	// Checks the commands against the running configuration and keeps them until a person applies or
+	// rejects them. Changes nothing by itself and does not touch the draft.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /change-requests (the `CreateChangeRequest` operationId).
+	CreateChangeRequest(ctx context.Context, body CreateChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetChangeRequest One change request
+	//
+	// Corresponds with GET /change-requests/{id} (the `GetChangeRequest` operationId).
+	GetChangeRequest(ctx context.Context, id int, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyChangeRequestWithBody Commit a change request
+	//
+	// Commits exactly the changes that it lists, without other edits in the draft. Refused when the
+	// running configuration changed so that the result would be different. Only with a session.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /change-requests/{id}/apply (the `ApplyChangeRequest` operationId).
+	ApplyChangeRequestWithBody(ctx context.Context, id int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyChangeRequest Commit a change request
+	//
+	// Commits exactly the changes that it lists, without other edits in the draft. Refused when the
+	// running configuration changed so that the result would be different. Only with a session.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /change-requests/{id}/apply (the `ApplyChangeRequest` operationId).
+	ApplyChangeRequest(ctx context.Context, id int, body ApplyChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RejectChangeRequestWithBody Reject or withdraw a change request
+	//
+	// An API key whose changes need approval can only withdraw its own.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /change-requests/{id}/reject (the `RejectChangeRequest` operationId).
+	RejectChangeRequestWithBody(ctx context.Context, id int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RejectChangeRequest Reject or withdraw a change request
+	//
+	// An API key whose changes need approval can only withdraw its own.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /change-requests/{id}/reject (the `RejectChangeRequest` operationId).
+	RejectChangeRequest(ctx context.Context, id int, body RejectChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetChangelog What is new in each version
 	//
 	// Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
@@ -19687,6 +20347,26 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /changelog/seen (the `SetChangelogSeen` operationId).
 	SetChangelogSeen(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CommitChangeWithBody Commit commands at once
+	//
+	// Runs the commands on the running configuration and commits the result, without other edits in
+	// the draft. Meant for programs, which so cannot get in the way of people who edit the draft.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /changes (the `CommitChange` operationId).
+	CommitChangeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CommitChange Commit commands at once
+	//
+	// Runs the commands on the running configuration and commits the result, without other edits in
+	// the draft. Meant for programs, which so cannot get in the way of people who edit the draft.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /changes (the `CommitChange` operationId).
+	CommitChange(ctx context.Context, body CommitChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateClusterWithBody Make this firewall the first member of a cluster
 	//
@@ -20023,7 +20703,7 @@ type ClientInterface interface {
 	// it, whether installing an app made them or a person.
 	//
 	// Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
-	GetContainerRemoval(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetContainerRemoval(ctx context.Context, name string, params *GetContainerRemovalParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateContainer Give a container in the draft the newer image that was found
 	//
@@ -20222,7 +20902,7 @@ type ClientInterface interface {
 	//
 	// Removes its containers or virtual machine, and the policies, services, addresses and objects that are
 	// only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
-	// deleteData is true.
+	// deleteData is true. Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 	//
 	// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
 	RemoveInstalledApp(ctx context.Context, name string, params *RemoveInstalledAppParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20242,7 +20922,10 @@ type ClientInterface interface {
 	// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
 	GetKnownAddresses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ApplyKubernetesFileWithBody Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFileWithBody Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+	//
+	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+	// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 	//
 	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -20255,7 +20938,10 @@ type ClientInterface interface {
 	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
 	ApplyKubernetesFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+	//
+	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+	// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 	//
 	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -20339,7 +21025,7 @@ type ClientInterface interface {
 	// GetApiDescription This documentation as an OpenAPI file
 	//
 	// OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
-	// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+	// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API key may not do.
 	//
 	// Corresponds with GET /openapi.json (the `GetApiDescription` operationId).
 	GetApiDescription(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20532,6 +21218,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/antivirus (the `GetAntivirusStatus` operationId).
 	GetAntivirusStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetApiStatus State of the API and the MCP server
+	//
+	// Corresponds with GET /status/api (the `GetApiStatus` operationId).
+	GetApiStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAppCatalogStatus How new the app catalogue is
 	//
 	// Corresponds with GET /status/app-catalog (the `GetAppCatalogStatus` operationId).
@@ -20572,7 +21263,25 @@ type ClientInterface interface {
 	// For administrators. The file is an asciicast, which asciinema and other players show.
 	//
 	// Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
-	GetSshRecording(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetSshRecording(ctx context.Context, id string, params *GetSshRecordingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideSshRequestWithBody Approve or deny an SSH session
+	//
+	// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+	DecideSshRequestWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideSshRequest Approve or deny an SSH session
+	//
+	// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+	DecideSshRequest(ctx context.Context, id string, body DecideSshRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EndSshSession End an SSH session
 	//
@@ -21450,6 +22159,44 @@ type ClientInterface interface {
 	// Corresponds with DELETE /users/{name}/tokens/{token} (the `DeleteToken` operationId).
 	DeleteToken(ctx context.Context, name string, token string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateTokenWithBody Change the limits of an API key
+	//
+	// Replaces all its settings except the secret. Works at once, without a commit. Not with an API key.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /users/{name}/tokens/{token} (the `UpdateToken` operationId).
+	UpdateTokenWithBody(ctx context.Context, name string, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateToken Change the limits of an API key
+	//
+	// Replaces all its settings except the secret. Works at once, without a commit. Not with an API key.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /users/{name}/tokens/{token} (the `UpdateToken` operationId).
+	UpdateToken(ctx context.Context, name string, token string, body UpdateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateTokenWithBody Give an API key a new secret
+	//
+	// The name and limits stay. The old secret goes on working for `graceHours`, so that programs can
+	// change over. Works at once, without a commit. Not with an API key.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /users/{name}/tokens/{token}/rotate (the `RotateToken` operationId).
+	RotateTokenWithBody(ctx context.Context, name string, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateToken Give an API key a new secret
+	//
+	// The name and limits stay. The old secret goes on working for `graceHours`, so that programs can
+	// change over. Works at once, without a commit. Not with an API key.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /users/{name}/tokens/{token}/rotate (the `RotateToken` operationId).
+	RotateToken(ctx context.Context, name string, token string, body RotateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ResetTwoFactor Turn off the second factor of another user
 	//
 	// For administrators, when a user lost the device. Works at once, without a commit.
@@ -21893,6 +22640,64 @@ func (c *Client) DownloadAuthority(ctx context.Context, name string, format Down
 	return c.Client.Do(req)
 }
 
+// GetAuthorization Who asks for access with OAuth
+//
+// For the consent page of the web interface. Looks up the metadata of the client and checks the
+// request. Only with a session.
+//
+// Corresponds with GET /authorizations (the `GetAuthorization` operationId).
+func (c *Client) GetAuthorization(ctx context.Context, params *GetAuthorizationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAuthorizationRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AuthorizeClientWithBody Let a client in with OAuth
+//
+// Makes an API key without a secret of its own, for the MCP server only, and an authorization code
+// for the client. Only with a session.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /authorizations (the `AuthorizeClient` operationId).
+func (c *Client) AuthorizeClientWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAuthorizeClientRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AuthorizeClient Let a client in with OAuth
+//
+// Makes an API key without a secret of its own, for the MCP server only, and an authorization code
+// for the client. Only with a session.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /authorizations (the `AuthorizeClient` operationId).
+func (c *Client) AuthorizeClient(ctx context.Context, body AuthorizeClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAuthorizeClientRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // InviteFirewallWithBody Make a code with which a firewall joins this server
 //
 // The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -22123,6 +22928,156 @@ func (c *Client) RevokeCertificate(ctx context.Context, name string, reqEditors 
 	return c.Client.Do(req)
 }
 
+// GetChangeRequests Changes that API keys and users asked for
+//
+// The newest first. An API key whose changes need approval sees only its own.
+//
+// Corresponds with GET /change-requests (the `GetChangeRequests` operationId).
+func (c *Client) GetChangeRequests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChangeRequestsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateChangeRequestWithBody Ask for a change of the configuration
+//
+// Checks the commands against the running configuration and keeps them until a person applies or
+// rejects them. Changes nothing by itself and does not touch the draft.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /change-requests (the `CreateChangeRequest` operationId).
+func (c *Client) CreateChangeRequestWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateChangeRequestRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateChangeRequest Ask for a change of the configuration
+//
+// Checks the commands against the running configuration and keeps them until a person applies or
+// rejects them. Changes nothing by itself and does not touch the draft.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /change-requests (the `CreateChangeRequest` operationId).
+func (c *Client) CreateChangeRequest(ctx context.Context, body CreateChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateChangeRequestRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetChangeRequest One change request
+//
+// Corresponds with GET /change-requests/{id} (the `GetChangeRequest` operationId).
+func (c *Client) GetChangeRequest(ctx context.Context, id int, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChangeRequestRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyChangeRequestWithBody Commit a change request
+//
+// Commits exactly the changes that it lists, without other edits in the draft. Refused when the
+// running configuration changed so that the result would be different. Only with a session.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /change-requests/{id}/apply (the `ApplyChangeRequest` operationId).
+func (c *Client) ApplyChangeRequestWithBody(ctx context.Context, id int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyChangeRequestRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyChangeRequest Commit a change request
+//
+// Commits exactly the changes that it lists, without other edits in the draft. Refused when the
+// running configuration changed so that the result would be different. Only with a session.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /change-requests/{id}/apply (the `ApplyChangeRequest` operationId).
+func (c *Client) ApplyChangeRequest(ctx context.Context, id int, body ApplyChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyChangeRequestRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RejectChangeRequestWithBody Reject or withdraw a change request
+//
+// An API key whose changes need approval can only withdraw its own.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /change-requests/{id}/reject (the `RejectChangeRequest` operationId).
+func (c *Client) RejectChangeRequestWithBody(ctx context.Context, id int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRejectChangeRequestRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RejectChangeRequest Reject or withdraw a change request
+//
+// An API key whose changes need approval can only withdraw its own.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /change-requests/{id}/reject (the `RejectChangeRequest` operationId).
+func (c *Client) RejectChangeRequest(ctx context.Context, id int, body RejectChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRejectChangeRequestRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetChangelog What is new in each version
 //
 // Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
@@ -22147,6 +23102,46 @@ func (c *Client) GetChangelog(ctx context.Context, reqEditors ...RequestEditorFn
 // Corresponds with PUT /changelog/seen (the `SetChangelogSeen` operationId).
 func (c *Client) SetChangelogSeen(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetChangelogSeenRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CommitChangeWithBody Commit commands at once
+//
+// Runs the commands on the running configuration and commits the result, without other edits in
+// the draft. Meant for programs, which so cannot get in the way of people who edit the draft.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /changes (the `CommitChange` operationId).
+func (c *Client) CommitChangeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommitChangeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CommitChange Commit commands at once
+//
+// Runs the commands on the running configuration and commits the result, without other edits in
+// the draft. Meant for programs, which so cannot get in the way of people who edit the draft.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /changes (the `CommitChange` operationId).
+func (c *Client) CommitChange(ctx context.Context, body CommitChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommitChangeRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22892,8 +23887,8 @@ func (c *Client) InstallContainerApp(ctx context.Context, app string, body Insta
 // it, whether installing an app made them or a person.
 //
 // Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
-func (c *Client) GetContainerRemoval(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetContainerRemovalRequest(c.Server, name)
+func (c *Client) GetContainerRemoval(ctx context.Context, name string, params *GetContainerRemovalParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetContainerRemovalRequest(c.Server, name, params)
 	if err != nil {
 		return nil, err
 	}
@@ -23361,7 +24356,7 @@ func (c *Client) GetEventSummary(ctx context.Context, params *GetEventSummaryPar
 //
 // Removes its containers or virtual machine, and the policies, services, addresses and objects that are
 // only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
-// deleteData is true.
+// deleteData is true. Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 //
 // Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
 func (c *Client) RemoveInstalledApp(ctx context.Context, name string, params *RemoveInstalledAppParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -23421,7 +24416,10 @@ func (c *Client) GetKnownAddresses(ctx context.Context, reqEditors ...RequestEdi
 	return c.Client.Do(req)
 }
 
-// ApplyKubernetesFileWithBody Put what a Kubernetes file describes in the draft
+// ApplyKubernetesFileWithBody Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+//
+// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 //
 // Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 // PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -23444,7 +24442,10 @@ func (c *Client) ApplyKubernetesFileWithBody(ctx context.Context, contentType st
 	return c.Client.Do(req)
 }
 
-// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+//
+// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 //
 // Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 // PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -23618,7 +24619,7 @@ func (c *Client) ReplaceObject(ctx context.Context, name string, body ReplaceObj
 // GetApiDescription This documentation as an OpenAPI file
 //
 // OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
-// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API key may not do.
 //
 // Corresponds with GET /openapi.json (the `GetApiDescription` operationId).
 func (c *Client) GetApiDescription(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -24111,6 +25112,21 @@ func (c *Client) GetAntivirusStatus(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
+// GetApiStatus State of the API and the MCP server
+//
+// Corresponds with GET /status/api (the `GetApiStatus` operationId).
+func (c *Client) GetApiStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetApiStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetAppCatalogStatus How new the app catalogue is
 //
 // Corresponds with GET /status/app-catalog (the `GetAppCatalogStatus` operationId).
@@ -24211,8 +25227,46 @@ func (c *Client) GetSshRecordings(ctx context.Context, reqEditors ...RequestEdit
 // For administrators. The file is an asciicast, which asciinema and other players show.
 //
 // Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
-func (c *Client) GetSshRecording(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetSshRecordingRequest(c.Server, id)
+func (c *Client) GetSshRecording(ctx context.Context, id string, params *GetSshRecordingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSshRecordingRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideSshRequestWithBody Approve or deny an SSH session
+//
+// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+func (c *Client) DecideSshRequestWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideSshRequestRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideSshRequest Approve or deny an SSH session
+//
+// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+func (c *Client) DecideSshRequest(ctx context.Context, id string, body DecideSshRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideSshRequestRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -26389,6 +27443,84 @@ func (c *Client) DeleteToken(ctx context.Context, name string, token string, req
 	return c.Client.Do(req)
 }
 
+// UpdateTokenWithBody Change the limits of an API key
+//
+// Replaces all its settings except the secret. Works at once, without a commit. Not with an API key.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /users/{name}/tokens/{token} (the `UpdateToken` operationId).
+func (c *Client) UpdateTokenWithBody(ctx context.Context, name string, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateTokenRequestWithBody(c.Server, name, token, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateToken Change the limits of an API key
+//
+// Replaces all its settings except the secret. Works at once, without a commit. Not with an API key.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /users/{name}/tokens/{token} (the `UpdateToken` operationId).
+func (c *Client) UpdateToken(ctx context.Context, name string, token string, body UpdateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateTokenRequest(c.Server, name, token, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateTokenWithBody Give an API key a new secret
+//
+// The name and limits stay. The old secret goes on working for `graceHours`, so that programs can
+// change over. Works at once, without a commit. Not with an API key.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /users/{name}/tokens/{token}/rotate (the `RotateToken` operationId).
+func (c *Client) RotateTokenWithBody(ctx context.Context, name string, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateTokenRequestWithBody(c.Server, name, token, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateToken Give an API key a new secret
+//
+// The name and limits stay. The old secret goes on working for `graceHours`, so that programs can
+// change over. Works at once, without a commit. Not with an API key.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /users/{name}/tokens/{token}/rotate (the `RotateToken` operationId).
+func (c *Client) RotateToken(ctx context.Context, name string, token string, body RotateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateTokenRequest(c.Server, name, token, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ResetTwoFactor Turn off the second factor of another user
 //
 // For administrators, when a user lost the device. Works at once, without a commit.
@@ -27254,6 +28386,104 @@ func NewDownloadAuthorityRequest(server string, name string, format DownloadAuth
 	return req, nil
 }
 
+// NewGetAuthorizationRequest constructs an http.Request for the GetAuthorization method
+func NewGetAuthorizationRequest(server string, params *GetAuthorizationParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/authorizations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "clientId", params.ClientId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "redirectUri", params.RedirectUri, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAuthorizeClientRequest calls the generic AuthorizeClient builder with application/json body
+func NewAuthorizeClientRequest(server string, body AuthorizeClientJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAuthorizeClientRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAuthorizeClientRequestWithBody constructs an http.Request for the AuthorizeClient method, with any body, and a specified content type
+func NewAuthorizeClientRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/authorizations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewInviteFirewallRequest calls the generic InviteFirewall builder with application/json body
 func NewInviteFirewallRequest(server string, body InviteFirewallJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -27584,6 +28814,201 @@ func NewRevokeCertificateRequest(server string, name string) (*http.Request, err
 	return req, nil
 }
 
+// NewGetChangeRequestsRequest constructs an http.Request for the GetChangeRequests method
+func NewGetChangeRequestsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/change-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateChangeRequestRequest calls the generic CreateChangeRequest builder with application/json body
+func NewCreateChangeRequestRequest(server string, body CreateChangeRequestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateChangeRequestRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateChangeRequestRequestWithBody constructs an http.Request for the CreateChangeRequest method, with any body, and a specified content type
+func NewCreateChangeRequestRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/change-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetChangeRequestRequest constructs an http.Request for the GetChangeRequest method
+func NewGetChangeRequestRequest(server string, id int) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/change-requests/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewApplyChangeRequestRequest calls the generic ApplyChangeRequest builder with application/json body
+func NewApplyChangeRequestRequest(server string, id int, body ApplyChangeRequestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyChangeRequestRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewApplyChangeRequestRequestWithBody constructs an http.Request for the ApplyChangeRequest method, with any body, and a specified content type
+func NewApplyChangeRequestRequestWithBody(server string, id int, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/change-requests/" + pathParam0 + "/apply"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRejectChangeRequestRequest calls the generic RejectChangeRequest builder with application/json body
+func NewRejectChangeRequestRequest(server string, id int, body RejectChangeRequestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRejectChangeRequestRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewRejectChangeRequestRequestWithBody constructs an http.Request for the RejectChangeRequest method, with any body, and a specified content type
+func NewRejectChangeRequestRequestWithBody(server string, id int, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/change-requests/" + pathParam0 + "/reject"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetChangelogRequest constructs an http.Request for the GetChangelog method
 func NewGetChangelogRequest(server string) (*http.Request, error) {
 	var err error
@@ -27634,6 +29059,46 @@ func NewSetChangelogSeenRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewCommitChangeRequest calls the generic CommitChange builder with application/json body
+func NewCommitChangeRequest(server string, body CommitChangeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCommitChangeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCommitChangeRequestWithBody constructs an http.Request for the CommitChange method, with any body, and a specified content type
+func NewCommitChangeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/changes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -28601,7 +30066,7 @@ func NewInstallContainerAppRequestWithBody(server string, app string, contentTyp
 }
 
 // NewGetContainerRemovalRequest constructs an http.Request for the GetContainerRemoval method
-func NewGetContainerRemovalRequest(server string, name string) (*http.Request, error) {
+func NewGetContainerRemovalRequest(server string, name string, params *GetContainerRemovalParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -28624,6 +30089,33 @@ func NewGetContainerRemovalRequest(server string, name string) (*http.Request, e
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Installed != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "installed", *params.Installed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -30839,6 +32331,33 @@ func NewGetAntivirusStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetApiStatusRequest constructs an http.Request for the GetApiStatus method
+func NewGetApiStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/api"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAppCatalogStatusRequest constructs an http.Request for the GetAppCatalogStatus method
 func NewGetAppCatalogStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -31009,7 +32528,7 @@ func NewGetSshRecordingsRequest(server string) (*http.Request, error) {
 }
 
 // NewGetSshRecordingRequest constructs an http.Request for the GetSshRecording method
-func NewGetSshRecordingRequest(server string, id string) (*http.Request, error) {
+func NewGetSshRecordingRequest(server string, id string, params *GetSshRecordingParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -31034,10 +32553,84 @@ func NewGetSshRecordingRequest(server string, id string) (*http.Request, error) 
 		return nil, err
 	}
 
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Follow != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "follow", *params.Follow, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewDecideSshRequestRequest calls the generic DecideSshRequest builder with application/json body
+func NewDecideSshRequestRequest(server string, id string, body DecideSshRequestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideSshRequestRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewDecideSshRequestRequestWithBody constructs an http.Request for the DecideSshRequest method, with any body, and a specified content type
+func NewDecideSshRequestRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/bastion/requests/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -35148,6 +36741,114 @@ func NewDeleteTokenRequest(server string, name string, token string) (*http.Requ
 	return req, nil
 }
 
+// NewUpdateTokenRequest calls the generic UpdateToken builder with application/json body
+func NewUpdateTokenRequest(server string, name string, token string, body UpdateTokenJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateTokenRequestWithBody(server, name, token, "application/json", bodyReader)
+}
+
+// NewUpdateTokenRequestWithBody constructs an http.Request for the UpdateToken method, with any body, and a specified content type
+func NewUpdateTokenRequestWithBody(server string, name string, token string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "token", token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/users/" + pathParam0 + "/tokens/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRotateTokenRequest calls the generic RotateToken builder with application/json body
+func NewRotateTokenRequest(server string, name string, token string, body RotateTokenJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRotateTokenRequestWithBody(server, name, token, "application/json", bodyReader)
+}
+
+// NewRotateTokenRequestWithBody constructs an http.Request for the RotateToken method, with any body, and a specified content type
+func NewRotateTokenRequestWithBody(server string, name string, token string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "token", token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/users/" + pathParam0 + "/tokens/" + pathParam1 + "/rotate"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewResetTwoFactorRequest constructs an http.Request for the ResetTwoFactor method
 func NewResetTwoFactorRequest(server string, name string) (*http.Request, error) {
 	var err error
@@ -35846,6 +37547,36 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /authorities/{name}/{format} (the `DownloadAuthority` operationId).
 	DownloadAuthorityWithResponse(ctx context.Context, name string, format DownloadAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*DownloadAuthorityResponse, error)
 
+	// GetAuthorizationWithResponse Who asks for access with OAuth
+	//
+	// For the consent page of the web interface. Looks up the metadata of the client and checks the
+	// request. Only with a session.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /authorizations (the `GetAuthorization` operationId).
+	GetAuthorizationWithResponse(ctx context.Context, params *GetAuthorizationParams, reqEditors ...RequestEditorFn) (*GetAuthorizationResponse, error)
+
+	// AuthorizeClientWithBodyWithResponse Let a client in with OAuth
+	//
+	// Makes an API key without a secret of its own, for the MCP server only, and an authorization code
+	// for the client. Only with a session.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /authorizations (the `AuthorizeClient` operationId).
+	AuthorizeClientWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AuthorizeClientResponse, error)
+
+	// AuthorizeClientWithResponse Let a client in with OAuth
+	//
+	// Makes an API key without a secret of its own, for the MCP server only, and an authorization code
+	// for the client. Only with a session.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /authorizations (the `AuthorizeClient` operationId).
+	AuthorizeClientWithResponse(ctx context.Context, body AuthorizeClientJSONRequestBody, reqEditors ...RequestEditorFn) (*AuthorizeClientResponse, error)
+
 	// InviteFirewallWithBodyWithResponse Make a code with which a firewall joins this server
 	//
 	// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -35960,6 +37691,80 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /certificates/{name}/revoke (the `RevokeCertificate` operationId).
 	RevokeCertificateWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RevokeCertificateResponse, error)
 
+	// GetChangeRequestsWithResponse Changes that API keys and users asked for
+	//
+	// The newest first. An API key whose changes need approval sees only its own.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /change-requests (the `GetChangeRequests` operationId).
+	GetChangeRequestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetChangeRequestsResponse, error)
+
+	// CreateChangeRequestWithBodyWithResponse Ask for a change of the configuration
+	//
+	// Checks the commands against the running configuration and keeps them until a person applies or
+	// rejects them. Changes nothing by itself and does not touch the draft.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /change-requests (the `CreateChangeRequest` operationId).
+	CreateChangeRequestWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateChangeRequestResponse, error)
+
+	// CreateChangeRequestWithResponse Ask for a change of the configuration
+	//
+	// Checks the commands against the running configuration and keeps them until a person applies or
+	// rejects them. Changes nothing by itself and does not touch the draft.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /change-requests (the `CreateChangeRequest` operationId).
+	CreateChangeRequestWithResponse(ctx context.Context, body CreateChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateChangeRequestResponse, error)
+
+	// GetChangeRequestWithResponse One change request
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /change-requests/{id} (the `GetChangeRequest` operationId).
+	GetChangeRequestWithResponse(ctx context.Context, id int, reqEditors ...RequestEditorFn) (*GetChangeRequestResponse, error)
+
+	// ApplyChangeRequestWithBodyWithResponse Commit a change request
+	//
+	// Commits exactly the changes that it lists, without other edits in the draft. Refused when the
+	// running configuration changed so that the result would be different. Only with a session.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /change-requests/{id}/apply (the `ApplyChangeRequest` operationId).
+	ApplyChangeRequestWithBodyWithResponse(ctx context.Context, id int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyChangeRequestResponse, error)
+
+	// ApplyChangeRequestWithResponse Commit a change request
+	//
+	// Commits exactly the changes that it lists, without other edits in the draft. Refused when the
+	// running configuration changed so that the result would be different. Only with a session.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /change-requests/{id}/apply (the `ApplyChangeRequest` operationId).
+	ApplyChangeRequestWithResponse(ctx context.Context, id int, body ApplyChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyChangeRequestResponse, error)
+
+	// RejectChangeRequestWithBodyWithResponse Reject or withdraw a change request
+	//
+	// An API key whose changes need approval can only withdraw its own.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /change-requests/{id}/reject (the `RejectChangeRequest` operationId).
+	RejectChangeRequestWithBodyWithResponse(ctx context.Context, id int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RejectChangeRequestResponse, error)
+
+	// RejectChangeRequestWithResponse Reject or withdraw a change request
+	//
+	// An API key whose changes need approval can only withdraw its own.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /change-requests/{id}/reject (the `RejectChangeRequest` operationId).
+	RejectChangeRequestWithResponse(ctx context.Context, id int, body RejectChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*RejectChangeRequestResponse, error)
+
 	// GetChangelogWithResponse What is new in each version
 	//
 	// Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
@@ -35977,6 +37782,26 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /changelog/seen (the `SetChangelogSeen` operationId).
 	SetChangelogSeenWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SetChangelogSeenResponse, error)
+
+	// CommitChangeWithBodyWithResponse Commit commands at once
+	//
+	// Runs the commands on the running configuration and commits the result, without other edits in
+	// the draft. Meant for programs, which so cannot get in the way of people who edit the draft.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /changes (the `CommitChange` operationId).
+	CommitChangeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommitChangeResponse, error)
+
+	// CommitChangeWithResponse Commit commands at once
+	//
+	// Runs the commands on the running configuration and commits the result, without other edits in
+	// the draft. Meant for programs, which so cannot get in the way of people who edit the draft.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /changes (the `CommitChange` operationId).
+	CommitChangeWithResponse(ctx context.Context, body CommitChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*CommitChangeResponse, error)
 
 	// CreateClusterWithBodyWithResponse Make this firewall the first member of a cluster
 	//
@@ -36339,7 +38164,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
-	GetContainerRemovalWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetContainerRemovalResponse, error)
+	GetContainerRemovalWithResponse(ctx context.Context, name string, params *GetContainerRemovalParams, reqEditors ...RequestEditorFn) (*GetContainerRemovalResponse, error)
 
 	// UpdateContainerWithResponse Give a container in the draft the newer image that was found
 	//
@@ -36558,7 +38383,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Removes its containers or virtual machine, and the policies, services, addresses and objects that are
 	// only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
-	// deleteData is true.
+	// deleteData is true. Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -36586,7 +38411,10 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
 	GetKnownAddressesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKnownAddressesResponse, error)
 
-	// ApplyKubernetesFileWithBodyWithResponse Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFileWithBodyWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+	//
+	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+	// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 	//
 	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -36599,7 +38427,10 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
 	ApplyKubernetesFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyKubernetesFileResponse, error)
 
-	// ApplyKubernetesFileWithResponse Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFileWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+	//
+	// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+	// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 	//
 	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -36687,7 +38518,7 @@ type ClientWithResponsesInterface interface {
 	// GetApiDescriptionWithResponse This documentation as an OpenAPI file
 	//
 	// OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
-	// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+	// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API key may not do.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -36924,6 +38755,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/antivirus (the `GetAntivirusStatus` operationId).
 	GetAntivirusStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAntivirusStatusResponse, error)
 
+	// GetApiStatusWithResponse State of the API and the MCP server
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/api (the `GetApiStatus` operationId).
+	GetApiStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetApiStatusResponse, error)
+
 	// GetAppCatalogStatusWithResponse How new the app catalogue is
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -36978,7 +38816,25 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
-	GetSshRecordingWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetSshRecordingResponse, error)
+	GetSshRecordingWithResponse(ctx context.Context, id string, params *GetSshRecordingParams, reqEditors ...RequestEditorFn) (*GetSshRecordingResponse, error)
+
+	// DecideSshRequestWithBodyWithResponse Approve or deny an SSH session
+	//
+	// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+	DecideSshRequestWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideSshRequestResponse, error)
+
+	// DecideSshRequestWithResponse Approve or deny an SSH session
+	//
+	// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+	DecideSshRequestWithResponse(ctx context.Context, id string, body DecideSshRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideSshRequestResponse, error)
 
 	// EndSshSessionWithResponse End an SSH session
 	//
@@ -38036,6 +39892,44 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /users/{name}/tokens/{token} (the `DeleteToken` operationId).
 	DeleteTokenWithResponse(ctx context.Context, name string, token string, reqEditors ...RequestEditorFn) (*DeleteTokenResponse, error)
 
+	// UpdateTokenWithBodyWithResponse Change the limits of an API key
+	//
+	// Replaces all its settings except the secret. Works at once, without a commit. Not with an API key.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /users/{name}/tokens/{token} (the `UpdateToken` operationId).
+	UpdateTokenWithBodyWithResponse(ctx context.Context, name string, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateTokenResponse, error)
+
+	// UpdateTokenWithResponse Change the limits of an API key
+	//
+	// Replaces all its settings except the secret. Works at once, without a commit. Not with an API key.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /users/{name}/tokens/{token} (the `UpdateToken` operationId).
+	UpdateTokenWithResponse(ctx context.Context, name string, token string, body UpdateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTokenResponse, error)
+
+	// RotateTokenWithBodyWithResponse Give an API key a new secret
+	//
+	// The name and limits stay. The old secret goes on working for `graceHours`, so that programs can
+	// change over. Works at once, without a commit. Not with an API key.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /users/{name}/tokens/{token}/rotate (the `RotateToken` operationId).
+	RotateTokenWithBodyWithResponse(ctx context.Context, name string, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateTokenResponse, error)
+
+	// RotateTokenWithResponse Give an API key a new secret
+	//
+	// The name and limits stay. The old secret goes on working for `graceHours`, so that programs can
+	// change over. Works at once, without a commit. Not with an API key.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /users/{name}/tokens/{token}/rotate (the `RotateToken` operationId).
+	RotateTokenWithResponse(ctx context.Context, name string, token string, body RotateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateTokenResponse, error)
+
 	// ResetTwoFactorWithResponse Turn off the second factor of another user
 	//
 	// For administrators, when a user lost the device. Works at once, without a commit.
@@ -38814,6 +40708,102 @@ func (r DownloadAuthorityResponse) ContentType() string {
 	return ""
 }
 
+type GetAuthorizationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OauthClient
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAuthorizationResponse) GetJSON200() *OauthClient {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAuthorizationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAuthorizationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAuthorizationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAuthorizationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAuthorizationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AuthorizeClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuthorizationAnswer
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AuthorizeClientResponse) GetJSON200() *AuthorizationAnswer {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AuthorizeClientResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AuthorizeClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AuthorizeClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AuthorizeClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AuthorizeClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type InviteFirewallResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39280,6 +41270,246 @@ func (r RevokeCertificateResponse) ContentType() string {
 	return ""
 }
 
+type GetChangeRequestsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ChangeRequest
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetChangeRequestsResponse) GetJSON200() *[]ChangeRequest {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetChangeRequestsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetChangeRequestsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetChangeRequestsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetChangeRequestsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetChangeRequestsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateChangeRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChangeRequest
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateChangeRequestResponse) GetJSON200() *ChangeRequest {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateChangeRequestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateChangeRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateChangeRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateChangeRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateChangeRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetChangeRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChangeRequest
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetChangeRequestResponse) GetJSON200() *ChangeRequest {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetChangeRequestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetChangeRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetChangeRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetChangeRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetChangeRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApplyChangeRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Version
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApplyChangeRequestResponse) GetJSON200() *Version {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ApplyChangeRequestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyChangeRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyChangeRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyChangeRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyChangeRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RejectChangeRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChangeRequest
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RejectChangeRequestResponse) GetJSON200() *ChangeRequest {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RejectChangeRequestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RejectChangeRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RejectChangeRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RejectChangeRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RejectChangeRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetChangelogResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39363,6 +41593,54 @@ func (r SetChangelogSeenResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetChangelogSeenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CommitChangeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Version
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CommitChangeResponse) GetJSON200() *Version {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CommitChangeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CommitChangeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CommitChangeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CommitChangeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CommitChangeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -43110,6 +45388,54 @@ func (r GetAntivirusStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetApiStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ApiStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetApiStatusResponse) GetJSON200() *ApiStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetApiStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetApiStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetApiStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetApiStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetApiStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetAppCatalogStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -43426,6 +45752,47 @@ func (r GetSshRecordingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetSshRecordingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideSshRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DecideSshRequestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideSshRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideSshRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideSshRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideSshRequestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -48527,6 +50894,95 @@ func (r DeleteTokenResponse) ContentType() string {
 	return ""
 }
 
+type UpdateTokenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateTokenResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateTokenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateTokenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateTokenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RotateTokenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NewToken
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RotateTokenResponse) GetJSON200() *NewToken {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RotateTokenResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RotateTokenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RotateTokenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RotateTokenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RotateTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ResetTwoFactorResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -49358,6 +51814,54 @@ func (c *ClientWithResponses) DownloadAuthorityWithResponse(ctx context.Context,
 	return ParseDownloadAuthorityResponse(rsp)
 }
 
+// GetAuthorizationWithResponse Who asks for access with OAuth
+//
+// For the consent page of the web interface. Looks up the metadata of the client and checks the
+// request. Only with a session.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /authorizations (the `GetAuthorization` operationId).
+func (c *ClientWithResponses) GetAuthorizationWithResponse(ctx context.Context, params *GetAuthorizationParams, reqEditors ...RequestEditorFn) (*GetAuthorizationResponse, error) {
+	rsp, err := c.GetAuthorization(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAuthorizationResponse(rsp)
+}
+
+// AuthorizeClientWithBodyWithResponse Let a client in with OAuth
+//
+// Makes an API key without a secret of its own, for the MCP server only, and an authorization code
+// for the client. Only with a session.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /authorizations (the `AuthorizeClient` operationId).
+func (c *ClientWithResponses) AuthorizeClientWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AuthorizeClientResponse, error) {
+	rsp, err := c.AuthorizeClientWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAuthorizeClientResponse(rsp)
+}
+
+// AuthorizeClientWithResponse Let a client in with OAuth
+//
+// Makes an API key without a secret of its own, for the MCP server only, and an authorization code
+// for the client. Only with a session.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /authorizations (the `AuthorizeClient` operationId).
+func (c *ClientWithResponses) AuthorizeClientWithResponse(ctx context.Context, body AuthorizeClientJSONRequestBody, reqEditors ...RequestEditorFn) (*AuthorizeClientResponse, error) {
+	rsp, err := c.AuthorizeClient(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAuthorizeClientResponse(rsp)
+}
+
 // InviteFirewallWithBodyWithResponse Make a code with which a firewall joins this server
 //
 // The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -49550,6 +52054,128 @@ func (c *ClientWithResponses) RevokeCertificateWithResponse(ctx context.Context,
 	return ParseRevokeCertificateResponse(rsp)
 }
 
+// GetChangeRequestsWithResponse Changes that API keys and users asked for
+//
+// The newest first. An API key whose changes need approval sees only its own.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /change-requests (the `GetChangeRequests` operationId).
+func (c *ClientWithResponses) GetChangeRequestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetChangeRequestsResponse, error) {
+	rsp, err := c.GetChangeRequests(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetChangeRequestsResponse(rsp)
+}
+
+// CreateChangeRequestWithBodyWithResponse Ask for a change of the configuration
+//
+// Checks the commands against the running configuration and keeps them until a person applies or
+// rejects them. Changes nothing by itself and does not touch the draft.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /change-requests (the `CreateChangeRequest` operationId).
+func (c *ClientWithResponses) CreateChangeRequestWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateChangeRequestResponse, error) {
+	rsp, err := c.CreateChangeRequestWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateChangeRequestResponse(rsp)
+}
+
+// CreateChangeRequestWithResponse Ask for a change of the configuration
+//
+// Checks the commands against the running configuration and keeps them until a person applies or
+// rejects them. Changes nothing by itself and does not touch the draft.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /change-requests (the `CreateChangeRequest` operationId).
+func (c *ClientWithResponses) CreateChangeRequestWithResponse(ctx context.Context, body CreateChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateChangeRequestResponse, error) {
+	rsp, err := c.CreateChangeRequest(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateChangeRequestResponse(rsp)
+}
+
+// GetChangeRequestWithResponse One change request
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /change-requests/{id} (the `GetChangeRequest` operationId).
+func (c *ClientWithResponses) GetChangeRequestWithResponse(ctx context.Context, id int, reqEditors ...RequestEditorFn) (*GetChangeRequestResponse, error) {
+	rsp, err := c.GetChangeRequest(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetChangeRequestResponse(rsp)
+}
+
+// ApplyChangeRequestWithBodyWithResponse Commit a change request
+//
+// Commits exactly the changes that it lists, without other edits in the draft. Refused when the
+// running configuration changed so that the result would be different. Only with a session.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /change-requests/{id}/apply (the `ApplyChangeRequest` operationId).
+func (c *ClientWithResponses) ApplyChangeRequestWithBodyWithResponse(ctx context.Context, id int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyChangeRequestResponse, error) {
+	rsp, err := c.ApplyChangeRequestWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyChangeRequestResponse(rsp)
+}
+
+// ApplyChangeRequestWithResponse Commit a change request
+//
+// Commits exactly the changes that it lists, without other edits in the draft. Refused when the
+// running configuration changed so that the result would be different. Only with a session.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /change-requests/{id}/apply (the `ApplyChangeRequest` operationId).
+func (c *ClientWithResponses) ApplyChangeRequestWithResponse(ctx context.Context, id int, body ApplyChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyChangeRequestResponse, error) {
+	rsp, err := c.ApplyChangeRequest(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyChangeRequestResponse(rsp)
+}
+
+// RejectChangeRequestWithBodyWithResponse Reject or withdraw a change request
+//
+// An API key whose changes need approval can only withdraw its own.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /change-requests/{id}/reject (the `RejectChangeRequest` operationId).
+func (c *ClientWithResponses) RejectChangeRequestWithBodyWithResponse(ctx context.Context, id int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RejectChangeRequestResponse, error) {
+	rsp, err := c.RejectChangeRequestWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRejectChangeRequestResponse(rsp)
+}
+
+// RejectChangeRequestWithResponse Reject or withdraw a change request
+//
+// An API key whose changes need approval can only withdraw its own.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /change-requests/{id}/reject (the `RejectChangeRequest` operationId).
+func (c *ClientWithResponses) RejectChangeRequestWithResponse(ctx context.Context, id int, body RejectChangeRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*RejectChangeRequestResponse, error) {
+	rsp, err := c.RejectChangeRequest(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRejectChangeRequestResponse(rsp)
+}
+
 // GetChangelogWithResponse What is new in each version
 //
 // Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
@@ -49578,6 +52204,38 @@ func (c *ClientWithResponses) SetChangelogSeenWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseSetChangelogSeenResponse(rsp)
+}
+
+// CommitChangeWithBodyWithResponse Commit commands at once
+//
+// Runs the commands on the running configuration and commits the result, without other edits in
+// the draft. Meant for programs, which so cannot get in the way of people who edit the draft.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /changes (the `CommitChange` operationId).
+func (c *ClientWithResponses) CommitChangeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommitChangeResponse, error) {
+	rsp, err := c.CommitChangeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommitChangeResponse(rsp)
+}
+
+// CommitChangeWithResponse Commit commands at once
+//
+// Runs the commands on the running configuration and commits the result, without other edits in
+// the draft. Meant for programs, which so cannot get in the way of people who edit the draft.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /changes (the `CommitChange` operationId).
+func (c *ClientWithResponses) CommitChangeWithResponse(ctx context.Context, body CommitChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*CommitChangeResponse, error) {
+	rsp, err := c.CommitChange(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommitChangeResponse(rsp)
 }
 
 // CreateClusterWithBodyWithResponse Make this firewall the first member of a cluster
@@ -50181,8 +52839,8 @@ func (c *ClientWithResponses) InstallContainerAppWithResponse(ctx context.Contex
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
-func (c *ClientWithResponses) GetContainerRemovalWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetContainerRemovalResponse, error) {
-	rsp, err := c.GetContainerRemoval(ctx, name, reqEditors...)
+func (c *ClientWithResponses) GetContainerRemovalWithResponse(ctx context.Context, name string, params *GetContainerRemovalParams, reqEditors ...RequestEditorFn) (*GetContainerRemovalResponse, error) {
+	rsp, err := c.GetContainerRemoval(ctx, name, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -50562,7 +53220,7 @@ func (c *ClientWithResponses) GetEventSummaryWithResponse(ctx context.Context, p
 //
 // Removes its containers or virtual machine, and the policies, services, addresses and objects that are
 // only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
-// deleteData is true.
+// deleteData is true. Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -50614,7 +53272,10 @@ func (c *ClientWithResponses) GetKnownAddressesWithResponse(ctx context.Context,
 	return ParseGetKnownAddressesResponse(rsp)
 }
 
-// ApplyKubernetesFileWithBodyWithResponse Put what a Kubernetes file describes in the draft
+// ApplyKubernetesFileWithBodyWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+//
+// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 //
 // Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 // PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -50633,7 +53294,10 @@ func (c *ClientWithResponses) ApplyKubernetesFileWithBodyWithResponse(ctx contex
 	return ParseApplyKubernetesFileResponse(rsp)
 }
 
-// ApplyKubernetesFileWithResponse Put what a Kubernetes file describes in the draft
+// ApplyKubernetesFileWithResponse Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+//
+// The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+// makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
 //
 // Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
 // PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
@@ -50775,7 +53439,7 @@ func (c *ClientWithResponses) ReplaceObjectWithResponse(ctx context.Context, nam
 // GetApiDescriptionWithResponse This documentation as an OpenAPI file
 //
 // OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
-// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+// operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API key may not do.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -51192,6 +53856,19 @@ func (c *ClientWithResponses) GetAntivirusStatusWithResponse(ctx context.Context
 	return ParseGetAntivirusStatusResponse(rsp)
 }
 
+// GetApiStatusWithResponse State of the API and the MCP server
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/api (the `GetApiStatus` operationId).
+func (c *ClientWithResponses) GetApiStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetApiStatusResponse, error) {
+	rsp, err := c.GetApiStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetApiStatusResponse(rsp)
+}
+
 // GetAppCatalogStatusWithResponse How new the app catalogue is
 //
 // Returns a wrapper object for the known response body format(s).
@@ -51282,12 +53959,42 @@ func (c *ClientWithResponses) GetSshRecordingsWithResponse(ctx context.Context, 
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
-func (c *ClientWithResponses) GetSshRecordingWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetSshRecordingResponse, error) {
-	rsp, err := c.GetSshRecording(ctx, id, reqEditors...)
+func (c *ClientWithResponses) GetSshRecordingWithResponse(ctx context.Context, id string, params *GetSshRecordingParams, reqEditors ...RequestEditorFn) (*GetSshRecordingResponse, error) {
+	rsp, err := c.GetSshRecording(ctx, id, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseGetSshRecordingResponse(rsp)
+}
+
+// DecideSshRequestWithBodyWithResponse Approve or deny an SSH session
+//
+// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+func (c *ClientWithResponses) DecideSshRequestWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideSshRequestResponse, error) {
+	rsp, err := c.DecideSshRequestWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideSshRequestResponse(rsp)
+}
+
+// DecideSshRequestWithResponse Approve or deny an SSH session
+//
+// For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /status/bastion/requests/{id} (the `DecideSshRequest` operationId).
+func (c *ClientWithResponses) DecideSshRequestWithResponse(ctx context.Context, id string, body DecideSshRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideSshRequestResponse, error) {
+	rsp, err := c.DecideSshRequest(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideSshRequestResponse(rsp)
 }
 
 // EndSshSessionWithResponse End an SSH session
@@ -53120,6 +55827,68 @@ func (c *ClientWithResponses) DeleteTokenWithResponse(ctx context.Context, name 
 	return ParseDeleteTokenResponse(rsp)
 }
 
+// UpdateTokenWithBodyWithResponse Change the limits of an API key
+//
+// Replaces all its settings except the secret. Works at once, without a commit. Not with an API key.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /users/{name}/tokens/{token} (the `UpdateToken` operationId).
+func (c *ClientWithResponses) UpdateTokenWithBodyWithResponse(ctx context.Context, name string, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateTokenResponse, error) {
+	rsp, err := c.UpdateTokenWithBody(ctx, name, token, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateTokenResponse(rsp)
+}
+
+// UpdateTokenWithResponse Change the limits of an API key
+//
+// Replaces all its settings except the secret. Works at once, without a commit. Not with an API key.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /users/{name}/tokens/{token} (the `UpdateToken` operationId).
+func (c *ClientWithResponses) UpdateTokenWithResponse(ctx context.Context, name string, token string, body UpdateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTokenResponse, error) {
+	rsp, err := c.UpdateToken(ctx, name, token, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateTokenResponse(rsp)
+}
+
+// RotateTokenWithBodyWithResponse Give an API key a new secret
+//
+// The name and limits stay. The old secret goes on working for `graceHours`, so that programs can
+// change over. Works at once, without a commit. Not with an API key.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /users/{name}/tokens/{token}/rotate (the `RotateToken` operationId).
+func (c *ClientWithResponses) RotateTokenWithBodyWithResponse(ctx context.Context, name string, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateTokenResponse, error) {
+	rsp, err := c.RotateTokenWithBody(ctx, name, token, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateTokenResponse(rsp)
+}
+
+// RotateTokenWithResponse Give an API key a new secret
+//
+// The name and limits stay. The old secret goes on working for `graceHours`, so that programs can
+// change over. Works at once, without a commit. Not with an API key.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /users/{name}/tokens/{token}/rotate (the `RotateToken` operationId).
+func (c *ClientWithResponses) RotateTokenWithResponse(ctx context.Context, name string, token string, body RotateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateTokenResponse, error) {
+	rsp, err := c.RotateToken(ctx, name, token, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateTokenResponse(rsp)
+}
+
 // ResetTwoFactorWithResponse Turn off the second factor of another user
 //
 // For administrators, when a user lost the device. Works at once, without a commit.
@@ -53819,6 +56588,72 @@ func ParseDownloadAuthorityResponse(rsp *http.Response) (*DownloadAuthorityRespo
 	return response, nil
 }
 
+// ParseGetAuthorizationResponse parses an HTTP response from a GetAuthorizationWithResponse call
+func ParseGetAuthorizationResponse(rsp *http.Response) (*GetAuthorizationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAuthorizationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OauthClient
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAuthorizeClientResponse parses an HTTP response from a AuthorizeClientWithResponse call
+func ParseAuthorizeClientResponse(rsp *http.Response) (*AuthorizeClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AuthorizeClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuthorizationAnswer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseInviteFirewallResponse parses an HTTP response from a InviteFirewallWithResponse call
 func ParseInviteFirewallResponse(rsp *http.Response) (*InviteFirewallResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -54147,6 +56982,171 @@ func ParseRevokeCertificateResponse(rsp *http.Response) (*RevokeCertificateRespo
 	return response, nil
 }
 
+// ParseGetChangeRequestsResponse parses an HTTP response from a GetChangeRequestsWithResponse call
+func ParseGetChangeRequestsResponse(rsp *http.Response) (*GetChangeRequestsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetChangeRequestsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ChangeRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateChangeRequestResponse parses an HTTP response from a CreateChangeRequestWithResponse call
+func ParseCreateChangeRequestResponse(rsp *http.Response) (*CreateChangeRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateChangeRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChangeRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetChangeRequestResponse parses an HTTP response from a GetChangeRequestWithResponse call
+func ParseGetChangeRequestResponse(rsp *http.Response) (*GetChangeRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetChangeRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChangeRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApplyChangeRequestResponse parses an HTTP response from a ApplyChangeRequestWithResponse call
+func ParseApplyChangeRequestResponse(rsp *http.Response) (*ApplyChangeRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyChangeRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Version
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRejectChangeRequestResponse parses an HTTP response from a RejectChangeRequestWithResponse call
+func ParseRejectChangeRequestResponse(rsp *http.Response) (*RejectChangeRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RejectChangeRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChangeRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetChangelogResponse parses an HTTP response from a GetChangelogWithResponse call
 func ParseGetChangelogResponse(rsp *http.Response) (*GetChangelogResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -54196,6 +57196,39 @@ func ParseSetChangelogSeenResponse(rsp *http.Response) (*SetChangelogSeenRespons
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCommitChangeResponse parses an HTTP response from a CommitChangeWithResponse call
+func ParseCommitChangeResponse(rsp *http.Response) (*CommitChangeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CommitChangeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Version
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -56804,6 +59837,39 @@ func ParseGetAntivirusStatusResponse(rsp *http.Response) (*GetAntivirusStatusRes
 	return response, nil
 }
 
+// ParseGetApiStatusResponse parses an HTTP response from a GetApiStatusWithResponse call
+func ParseGetApiStatusResponse(rsp *http.Response) (*GetApiStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetApiStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ApiStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetAppCatalogStatusResponse parses an HTTP response from a GetAppCatalogStatusWithResponse call
 func ParseGetAppCatalogStatusResponse(rsp *http.Response) (*GetAppCatalogStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -57012,6 +60078,35 @@ func ParseGetSshRecordingResponse(rsp *http.Response) (*GetSshRecordingResponse,
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideSshRequestResponse parses an HTTP response from a DecideSshRequestWithResponse call
+func ParseDecideSshRequestResponse(rsp *http.Response) (*DecideSshRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideSshRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -60545,6 +63640,68 @@ func ParseDeleteTokenResponse(rsp *http.Response) (*DeleteTokenResponse, error) 
 	return response, nil
 }
 
+// ParseUpdateTokenResponse parses an HTTP response from a UpdateTokenWithResponse call
+func ParseUpdateTokenResponse(rsp *http.Response) (*UpdateTokenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateTokenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRotateTokenResponse parses an HTTP response from a RotateTokenWithResponse call
+func ParseRotateTokenResponse(rsp *http.Response) (*RotateTokenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RotateTokenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NewToken
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseResetTwoFactorResponse parses an HTTP response from a ResetTwoFactorWithResponse call
 func ParseResetTwoFactorResponse(rsp *http.Response) (*ResetTwoFactorResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -60992,6 +64149,12 @@ type ServerInterface interface {
 	// DownloadAuthority The certificate of an own authority, as a file for a device that has to trust it
 	// (GET /authorities/{name}/{format})
 	DownloadAuthority(w http.ResponseWriter, r *http.Request, name string, format DownloadAuthorityParamsFormat)
+	// GetAuthorization Who asks for access with OAuth
+	// (GET /authorizations)
+	GetAuthorization(w http.ResponseWriter, r *http.Request, params GetAuthorizationParams)
+	// AuthorizeClient Let a client in with OAuth
+	// (POST /authorizations)
+	AuthorizeClient(w http.ResponseWriter, r *http.Request)
 	// InviteFirewall Make a code with which a firewall joins this server
 	// (POST /central/invitations)
 	InviteFirewall(w http.ResponseWriter, r *http.Request)
@@ -61022,12 +64185,30 @@ type ServerInterface interface {
 	// RevokeCertificate Tell the ACME authority that a certificate must not be trusted any more
 	// (POST /certificates/{name}/revoke)
 	RevokeCertificate(w http.ResponseWriter, r *http.Request, name string)
+	// GetChangeRequests Changes that API keys and users asked for
+	// (GET /change-requests)
+	GetChangeRequests(w http.ResponseWriter, r *http.Request)
+	// CreateChangeRequest Ask for a change of the configuration
+	// (POST /change-requests)
+	CreateChangeRequest(w http.ResponseWriter, r *http.Request)
+	// GetChangeRequest One change request
+	// (GET /change-requests/{id})
+	GetChangeRequest(w http.ResponseWriter, r *http.Request, id int)
+	// ApplyChangeRequest Commit a change request
+	// (POST /change-requests/{id}/apply)
+	ApplyChangeRequest(w http.ResponseWriter, r *http.Request, id int)
+	// RejectChangeRequest Reject or withdraw a change request
+	// (POST /change-requests/{id}/reject)
+	RejectChangeRequest(w http.ResponseWriter, r *http.Request, id int)
 	// GetChangelog What is new in each version
 	// (GET /changelog)
 	GetChangelog(w http.ResponseWriter, r *http.Request)
 	// SetChangelogSeen Remember that you know what is new
 	// (PUT /changelog/seen)
 	SetChangelogSeen(w http.ResponseWriter, r *http.Request)
+	// CommitChange Commit commands at once
+	// (POST /changes)
+	CommitChange(w http.ResponseWriter, r *http.Request)
 	// CreateCluster Make this firewall the first member of a cluster
 	// (POST /cluster)
 	CreateCluster(w http.ResponseWriter, r *http.Request)
@@ -61108,7 +64289,7 @@ type ServerInterface interface {
 	InstallContainerApp(w http.ResponseWriter, r *http.Request, app string)
 	// GetContainerRemoval What goes when a container or virtual machine is deleted from the draft
 	// (GET /containers/{name}/removal)
-	GetContainerRemoval(w http.ResponseWriter, r *http.Request, name string)
+	GetContainerRemoval(w http.ResponseWriter, r *http.Request, name string, params GetContainerRemovalParams)
 	// UpdateContainer Give a container in the draft the newer image that was found
 	// (POST /containers/{name}/update)
 	UpdateContainer(w http.ResponseWriter, r *http.Request, name string)
@@ -61175,7 +64356,7 @@ type ServerInterface interface {
 	// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
 	// (GET /known-addresses)
 	GetKnownAddresses(w http.ResponseWriter, r *http.Request)
-	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(w http.ResponseWriter, r *http.Request)
 	// ReplaceKubernetesCluster Tell what runs in a Kubernetes cluster
@@ -61271,6 +64452,9 @@ type ServerInterface interface {
 	// GetAntivirusStatus What the malware scanner does now, and what it found
 	// (GET /status/antivirus)
 	GetAntivirusStatus(w http.ResponseWriter, r *http.Request)
+	// GetApiStatus State of the API and the MCP server
+	// (GET /status/api)
+	GetApiStatus(w http.ResponseWriter, r *http.Request)
 	// GetAppCatalogStatus How new the app catalogue is
 	// (GET /status/app-catalog)
 	GetAppCatalogStatus(w http.ResponseWriter, r *http.Request)
@@ -61291,7 +64475,10 @@ type ServerInterface interface {
 	GetSshRecordings(w http.ResponseWriter, r *http.Request)
 	// GetSshRecording Download an SSH recording
 	// (GET /status/bastion/recordings/{id})
-	GetSshRecording(w http.ResponseWriter, r *http.Request, id string)
+	GetSshRecording(w http.ResponseWriter, r *http.Request, id string, params GetSshRecordingParams)
+	// DecideSshRequest Approve or deny an SSH session
+	// (PUT /status/bastion/requests/{id})
+	DecideSshRequest(w http.ResponseWriter, r *http.Request, id string)
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(w http.ResponseWriter, r *http.Request, id string)
@@ -61622,6 +64809,12 @@ type ServerInterface interface {
 	// DeleteToken Withdraw an API token
 	// (DELETE /users/{name}/tokens/{token})
 	DeleteToken(w http.ResponseWriter, r *http.Request, name string, token string)
+	// UpdateToken Change the limits of an API key
+	// (PUT /users/{name}/tokens/{token})
+	UpdateToken(w http.ResponseWriter, r *http.Request, name string, token string)
+	// RotateToken Give an API key a new secret
+	// (POST /users/{name}/tokens/{token}/rotate)
+	RotateToken(w http.ResponseWriter, r *http.Request, name string, token string)
 	// ResetTwoFactor Turn off the second factor of another user
 	// (DELETE /users/{name}/two-factor)
 	ResetTwoFactor(w http.ResponseWriter, r *http.Request, name string)
@@ -62015,6 +65208,66 @@ func (siw *ServerInterfaceWrapper) DownloadAuthority(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetAuthorization operation middleware
+func (siw *ServerInterfaceWrapper) GetAuthorization(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAuthorizationParams
+
+	// ------------- Required query parameter "clientId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "clientId", r.URL.Query(), &params.ClientId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "clientId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clientId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "redirectUri" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "redirectUri", r.URL.Query(), &params.RedirectUri, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "redirectUri"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "redirectUri", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuthorization(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthorizeClient operation middleware
+func (siw *ServerInterfaceWrapper) AuthorizeClient(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthorizeClient(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // InviteFirewall operation middleware
 func (siw *ServerInterfaceWrapper) InviteFirewall(w http.ResponseWriter, r *http.Request) {
 
@@ -62191,6 +65444,112 @@ func (siw *ServerInterfaceWrapper) RevokeCertificate(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetChangeRequests operation middleware
+func (siw *ServerInterfaceWrapper) GetChangeRequests(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetChangeRequests(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateChangeRequest operation middleware
+func (siw *ServerInterfaceWrapper) CreateChangeRequest(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateChangeRequest(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetChangeRequest operation middleware
+func (siw *ServerInterfaceWrapper) GetChangeRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetChangeRequest(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyChangeRequest operation middleware
+func (siw *ServerInterfaceWrapper) ApplyChangeRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyChangeRequest(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectChangeRequest operation middleware
+func (siw *ServerInterfaceWrapper) RejectChangeRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectChangeRequest(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetChangelog operation middleware
 func (siw *ServerInterfaceWrapper) GetChangelog(w http.ResponseWriter, r *http.Request) {
 
@@ -62210,6 +65569,20 @@ func (siw *ServerInterfaceWrapper) SetChangelogSeen(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetChangelogSeen(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommitChange operation middleware
+func (siw *ServerInterfaceWrapper) CommitChange(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommitChange(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -62703,8 +66076,24 @@ func (siw *ServerInterfaceWrapper) GetContainerRemoval(w http.ResponseWriter, r 
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetContainerRemovalParams
+
+	// ------------- Optional query parameter "installed" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "installed", r.URL.Query(), &params.Installed, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "installed"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installed", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetContainerRemoval(w, r, name)
+		siw.Handler.GetContainerRemoval(w, r, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -64063,6 +67452,20 @@ func (siw *ServerInterfaceWrapper) GetAntivirusStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetApiStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetApiStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetApiStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAppCatalogStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetAppCatalogStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -64174,8 +67577,50 @@ func (siw *ServerInterfaceWrapper) GetSshRecording(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSshRecordingParams
+
+	// ------------- Optional query parameter "follow" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "follow", r.URL.Query(), &params.Follow, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "follow"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "follow", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetSshRecording(w, r, id)
+		siw.Handler.GetSshRecording(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideSshRequest operation middleware
+func (siw *ServerInterfaceWrapper) DecideSshRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideSshRequest(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -66592,6 +70037,76 @@ func (siw *ServerInterfaceWrapper) DeleteToken(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateToken operation middleware
+func (siw *ServerInterfaceWrapper) UpdateToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", r.PathValue("token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateToken(w, r, name, token)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateToken operation middleware
+func (siw *ServerInterfaceWrapper) RotateToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", r.PathValue("token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateToken(w, r, name, token)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ResetTwoFactor operation middleware
 func (siw *ServerInterfaceWrapper) ResetTwoFactor(w http.ResponseWriter, r *http.Request) {
 
@@ -67029,6 +70544,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/users/{name}/two-factor", wrapper.ResetTwoFactor)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/users/{name}/tokens", wrapper.CreateToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/users/{name}/tokens/{token}", wrapper.DeleteToken)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/users/{name}/tokens/{token}", wrapper.UpdateToken)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/users/{name}/tokens/{token}/rotate", wrapper.RotateToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/authorizations", wrapper.GetAuthorization)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/authorizations", wrapper.AuthorizeClient)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/change-requests", wrapper.GetChangeRequests)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/change-requests", wrapper.CreateChangeRequest)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/change-requests/{id}", wrapper.GetChangeRequest)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/change-requests/{id}/apply", wrapper.ApplyChangeRequest)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/change-requests/{id}/reject", wrapper.RejectChangeRequest)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/changes", wrapper.CommitChange)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/api", wrapper.GetApiStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/desk", wrapper.GetDesk)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/desk", wrapper.SetDesk)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/changelog", wrapper.GetChangelog)
@@ -67119,6 +70645,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/cluster/members/{name}/standby", wrapper.SetStandby)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion", wrapper.GetBastionStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/sessions/{id}", wrapper.EndSshSession)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/status/bastion/requests/{id}", wrapper.DecideSshRequest)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/host-keys/{name}", wrapper.ForgetSshHostKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings", wrapper.GetSshRecordings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings/{id}", wrapper.GetSshRecording)
@@ -67842,6 +71369,84 @@ func (response DownloadAuthoritydefaultJSONResponse) VisitDownloadAuthorityRespo
 	return err
 }
 
+type GetAuthorizationRequestObject struct {
+	Params GetAuthorizationParams
+}
+
+type GetAuthorizationResponseObject interface {
+	VisitGetAuthorizationResponse(w http.ResponseWriter) error
+}
+
+type GetAuthorization200JSONResponse OauthClient
+
+func (response GetAuthorization200JSONResponse) VisitGetAuthorizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthorizationdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAuthorizationdefaultJSONResponse) VisitGetAuthorizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthorizeClientRequestObject struct {
+	Body *AuthorizeClientJSONRequestBody
+}
+
+type AuthorizeClientResponseObject interface {
+	VisitAuthorizeClientResponse(w http.ResponseWriter) error
+}
+
+type AuthorizeClient200JSONResponse AuthorizationAnswer
+
+func (response AuthorizeClient200JSONResponse) VisitAuthorizeClientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthorizeClientdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AuthorizeClientdefaultJSONResponse) VisitAuthorizeClientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type InviteFirewallRequestObject struct {
 	Body *InviteFirewallJSONRequestBody
 }
@@ -68236,6 +71841,202 @@ func (response RevokeCertificatedefaultJSONResponse) VisitRevokeCertificateRespo
 	return err
 }
 
+type GetChangeRequestsRequestObject struct {
+}
+
+type GetChangeRequestsResponseObject interface {
+	VisitGetChangeRequestsResponse(w http.ResponseWriter) error
+}
+
+type GetChangeRequests200JSONResponse []ChangeRequest
+
+func (response GetChangeRequests200JSONResponse) VisitGetChangeRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangeRequestsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetChangeRequestsdefaultJSONResponse) VisitGetChangeRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateChangeRequestRequestObject struct {
+	Body *CreateChangeRequestJSONRequestBody
+}
+
+type CreateChangeRequestResponseObject interface {
+	VisitCreateChangeRequestResponse(w http.ResponseWriter) error
+}
+
+type CreateChangeRequest200JSONResponse ChangeRequest
+
+func (response CreateChangeRequest200JSONResponse) VisitCreateChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateChangeRequestdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateChangeRequestdefaultJSONResponse) VisitCreateChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangeRequestRequestObject struct {
+	Id int `json:"id"`
+}
+
+type GetChangeRequestResponseObject interface {
+	VisitGetChangeRequestResponse(w http.ResponseWriter) error
+}
+
+type GetChangeRequest200JSONResponse ChangeRequest
+
+func (response GetChangeRequest200JSONResponse) VisitGetChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangeRequestdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetChangeRequestdefaultJSONResponse) VisitGetChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyChangeRequestRequestObject struct {
+	Id   int `json:"id"`
+	Body *ApplyChangeRequestJSONRequestBody
+}
+
+type ApplyChangeRequestResponseObject interface {
+	VisitApplyChangeRequestResponse(w http.ResponseWriter) error
+}
+
+type ApplyChangeRequest200JSONResponse Version
+
+func (response ApplyChangeRequest200JSONResponse) VisitApplyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyChangeRequestdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ApplyChangeRequestdefaultJSONResponse) VisitApplyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectChangeRequestRequestObject struct {
+	Id   int `json:"id"`
+	Body *RejectChangeRequestJSONRequestBody
+}
+
+type RejectChangeRequestResponseObject interface {
+	VisitRejectChangeRequestResponse(w http.ResponseWriter) error
+}
+
+type RejectChangeRequest200JSONResponse ChangeRequest
+
+func (response RejectChangeRequest200JSONResponse) VisitRejectChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectChangeRequestdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RejectChangeRequestdefaultJSONResponse) VisitRejectChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetChangelogRequestObject struct {
 }
 
@@ -68295,6 +72096,45 @@ type SetChangelogSeendefaultJSONResponse struct {
 }
 
 func (response SetChangelogSeendefaultJSONResponse) VisitSetChangelogSeenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitChangeRequestObject struct {
+	Body *CommitChangeJSONRequestBody
+}
+
+type CommitChangeResponseObject interface {
+	VisitCommitChangeResponse(w http.ResponseWriter) error
+}
+
+type CommitChange200JSONResponse Version
+
+func (response CommitChange200JSONResponse) VisitCommitChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitChangedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CommitChangedefaultJSONResponse) VisitCommitChangeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -69285,7 +73125,8 @@ func (response InstallContainerAppdefaultJSONResponse) VisitInstallContainerAppR
 }
 
 type GetContainerRemovalRequestObject struct {
-	Name string `json:"name"`
+	Name   string `json:"name"`
+	Params GetContainerRemovalParams
 }
 
 type GetContainerRemovalResponseObject interface {
@@ -71412,6 +75253,44 @@ func (response GetAntivirusStatusdefaultJSONResponse) VisitGetAntivirusStatusRes
 	return err
 }
 
+type GetApiStatusRequestObject struct {
+}
+
+type GetApiStatusResponseObject interface {
+	VisitGetApiStatusResponse(w http.ResponseWriter) error
+}
+
+type GetApiStatus200JSONResponse ApiStatus
+
+func (response GetApiStatus200JSONResponse) VisitGetApiStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApiStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetApiStatusdefaultJSONResponse) VisitGetApiStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAppCatalogStatusRequestObject struct {
 }
 
@@ -71636,7 +75515,8 @@ func (response GetSshRecordingsdefaultJSONResponse) VisitGetSshRecordingsRespons
 }
 
 type GetSshRecordingRequestObject struct {
-	Id string `json:"id"`
+	Id     string `json:"id"`
+	Params GetSshRecordingParams
 }
 
 type GetSshRecordingResponseObject interface {
@@ -71669,6 +75549,40 @@ type GetSshRecordingdefaultJSONResponse struct {
 }
 
 func (response GetSshRecordingdefaultJSONResponse) VisitGetSshRecordingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideSshRequestRequestObject struct {
+	Id   string `json:"id"`
+	Body *DecideSshRequestJSONRequestBody
+}
+
+type DecideSshRequestResponseObject interface {
+	VisitDecideSshRequestResponse(w http.ResponseWriter) error
+}
+
+type DecideSshRequest204Response struct {
+}
+
+func (response DecideSshRequest204Response) VisitDecideSshRequestResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DecideSshRequestdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DecideSshRequestdefaultJSONResponse) VisitDecideSshRequestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -75776,6 +79690,82 @@ func (response DeleteTokendefaultJSONResponse) VisitDeleteTokenResponse(w http.R
 	return err
 }
 
+type UpdateTokenRequestObject struct {
+	Name  string `json:"name"`
+	Token string `json:"token"`
+	Body  *UpdateTokenJSONRequestBody
+}
+
+type UpdateTokenResponseObject interface {
+	VisitUpdateTokenResponse(w http.ResponseWriter) error
+}
+
+type UpdateToken204Response struct {
+}
+
+func (response UpdateToken204Response) VisitUpdateTokenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateTokendefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateTokendefaultJSONResponse) VisitUpdateTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateTokenRequestObject struct {
+	Name  string `json:"name"`
+	Token string `json:"token"`
+	Body  *RotateTokenJSONRequestBody
+}
+
+type RotateTokenResponseObject interface {
+	VisitRotateTokenResponse(w http.ResponseWriter) error
+}
+
+type RotateToken200JSONResponse NewToken
+
+func (response RotateToken200JSONResponse) VisitRotateTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateTokendefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RotateTokendefaultJSONResponse) VisitRotateTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ResetTwoFactorRequestObject struct {
 	Name string `json:"name"`
 }
@@ -76305,6 +80295,12 @@ type StrictServerInterface interface {
 	// DownloadAuthority The certificate of an own authority, as a file for a device that has to trust it
 	// (GET /authorities/{name}/{format})
 	DownloadAuthority(ctx context.Context, request DownloadAuthorityRequestObject) (DownloadAuthorityResponseObject, error)
+	// GetAuthorization Who asks for access with OAuth
+	// (GET /authorizations)
+	GetAuthorization(ctx context.Context, request GetAuthorizationRequestObject) (GetAuthorizationResponseObject, error)
+	// AuthorizeClient Let a client in with OAuth
+	// (POST /authorizations)
+	AuthorizeClient(ctx context.Context, request AuthorizeClientRequestObject) (AuthorizeClientResponseObject, error)
 	// InviteFirewall Make a code with which a firewall joins this server
 	// (POST /central/invitations)
 	InviteFirewall(ctx context.Context, request InviteFirewallRequestObject) (InviteFirewallResponseObject, error)
@@ -76335,12 +80331,30 @@ type StrictServerInterface interface {
 	// RevokeCertificate Tell the ACME authority that a certificate must not be trusted any more
 	// (POST /certificates/{name}/revoke)
 	RevokeCertificate(ctx context.Context, request RevokeCertificateRequestObject) (RevokeCertificateResponseObject, error)
+	// GetChangeRequests Changes that API keys and users asked for
+	// (GET /change-requests)
+	GetChangeRequests(ctx context.Context, request GetChangeRequestsRequestObject) (GetChangeRequestsResponseObject, error)
+	// CreateChangeRequest Ask for a change of the configuration
+	// (POST /change-requests)
+	CreateChangeRequest(ctx context.Context, request CreateChangeRequestRequestObject) (CreateChangeRequestResponseObject, error)
+	// GetChangeRequest One change request
+	// (GET /change-requests/{id})
+	GetChangeRequest(ctx context.Context, request GetChangeRequestRequestObject) (GetChangeRequestResponseObject, error)
+	// ApplyChangeRequest Commit a change request
+	// (POST /change-requests/{id}/apply)
+	ApplyChangeRequest(ctx context.Context, request ApplyChangeRequestRequestObject) (ApplyChangeRequestResponseObject, error)
+	// RejectChangeRequest Reject or withdraw a change request
+	// (POST /change-requests/{id}/reject)
+	RejectChangeRequest(ctx context.Context, request RejectChangeRequestRequestObject) (RejectChangeRequestResponseObject, error)
 	// GetChangelog What is new in each version
 	// (GET /changelog)
 	GetChangelog(ctx context.Context, request GetChangelogRequestObject) (GetChangelogResponseObject, error)
 	// SetChangelogSeen Remember that you know what is new
 	// (PUT /changelog/seen)
 	SetChangelogSeen(ctx context.Context, request SetChangelogSeenRequestObject) (SetChangelogSeenResponseObject, error)
+	// CommitChange Commit commands at once
+	// (POST /changes)
+	CommitChange(ctx context.Context, request CommitChangeRequestObject) (CommitChangeResponseObject, error)
 	// CreateCluster Make this firewall the first member of a cluster
 	// (POST /cluster)
 	CreateCluster(ctx context.Context, request CreateClusterRequestObject) (CreateClusterResponseObject, error)
@@ -76488,7 +80502,7 @@ type StrictServerInterface interface {
 	// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
 	// (GET /known-addresses)
 	GetKnownAddresses(ctx context.Context, request GetKnownAddressesRequestObject) (GetKnownAddressesResponseObject, error)
-	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	// ApplyKubernetesFile Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(ctx context.Context, request ApplyKubernetesFileRequestObject) (ApplyKubernetesFileResponseObject, error)
 	// ReplaceKubernetesCluster Tell what runs in a Kubernetes cluster
@@ -76584,6 +80598,9 @@ type StrictServerInterface interface {
 	// GetAntivirusStatus What the malware scanner does now, and what it found
 	// (GET /status/antivirus)
 	GetAntivirusStatus(ctx context.Context, request GetAntivirusStatusRequestObject) (GetAntivirusStatusResponseObject, error)
+	// GetApiStatus State of the API and the MCP server
+	// (GET /status/api)
+	GetApiStatus(ctx context.Context, request GetApiStatusRequestObject) (GetApiStatusResponseObject, error)
 	// GetAppCatalogStatus How new the app catalogue is
 	// (GET /status/app-catalog)
 	GetAppCatalogStatus(ctx context.Context, request GetAppCatalogStatusRequestObject) (GetAppCatalogStatusResponseObject, error)
@@ -76605,6 +80622,9 @@ type StrictServerInterface interface {
 	// GetSshRecording Download an SSH recording
 	// (GET /status/bastion/recordings/{id})
 	GetSshRecording(ctx context.Context, request GetSshRecordingRequestObject) (GetSshRecordingResponseObject, error)
+	// DecideSshRequest Approve or deny an SSH session
+	// (PUT /status/bastion/requests/{id})
+	DecideSshRequest(ctx context.Context, request DecideSshRequestRequestObject) (DecideSshRequestResponseObject, error)
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(ctx context.Context, request EndSshSessionRequestObject) (EndSshSessionResponseObject, error)
@@ -76935,6 +80955,12 @@ type StrictServerInterface interface {
 	// DeleteToken Withdraw an API token
 	// (DELETE /users/{name}/tokens/{token})
 	DeleteToken(ctx context.Context, request DeleteTokenRequestObject) (DeleteTokenResponseObject, error)
+	// UpdateToken Change the limits of an API key
+	// (PUT /users/{name}/tokens/{token})
+	UpdateToken(ctx context.Context, request UpdateTokenRequestObject) (UpdateTokenResponseObject, error)
+	// RotateToken Give an API key a new secret
+	// (POST /users/{name}/tokens/{token}/rotate)
+	RotateToken(ctx context.Context, request RotateTokenRequestObject) (RotateTokenResponseObject, error)
 	// ResetTwoFactor Turn off the second factor of another user
 	// (DELETE /users/{name}/two-factor)
 	ResetTwoFactor(ctx context.Context, request ResetTwoFactorRequestObject) (ResetTwoFactorResponseObject, error)
@@ -77374,6 +81400,63 @@ func (sh *strictHandler) DownloadAuthority(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// GetAuthorization operation middleware
+func (sh *strictHandler) GetAuthorization(w http.ResponseWriter, r *http.Request, params GetAuthorizationParams) {
+	var request GetAuthorizationRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAuthorization(ctx, request.(GetAuthorizationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAuthorization")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAuthorizationResponseObject); ok {
+		if err := validResponse.VisitGetAuthorizationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthorizeClient operation middleware
+func (sh *strictHandler) AuthorizeClient(w http.ResponseWriter, r *http.Request) {
+	var request AuthorizeClientRequestObject
+
+	var body AuthorizeClientJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthorizeClient(ctx, request.(AuthorizeClientRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthorizeClient")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthorizeClientResponseObject); ok {
+		if err := validResponse.VisitAuthorizeClientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // InviteFirewall operation middleware
 func (sh *strictHandler) InviteFirewall(w http.ResponseWriter, r *http.Request) {
 	var request InviteFirewallRequestObject
@@ -77641,6 +81724,153 @@ func (sh *strictHandler) RevokeCertificate(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// GetChangeRequests operation middleware
+func (sh *strictHandler) GetChangeRequests(w http.ResponseWriter, r *http.Request) {
+	var request GetChangeRequestsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetChangeRequests(ctx, request.(GetChangeRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetChangeRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetChangeRequestsResponseObject); ok {
+		if err := validResponse.VisitGetChangeRequestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateChangeRequest operation middleware
+func (sh *strictHandler) CreateChangeRequest(w http.ResponseWriter, r *http.Request) {
+	var request CreateChangeRequestRequestObject
+
+	var body CreateChangeRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateChangeRequest(ctx, request.(CreateChangeRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateChangeRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateChangeRequestResponseObject); ok {
+		if err := validResponse.VisitCreateChangeRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetChangeRequest operation middleware
+func (sh *strictHandler) GetChangeRequest(w http.ResponseWriter, r *http.Request, id int) {
+	var request GetChangeRequestRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetChangeRequest(ctx, request.(GetChangeRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetChangeRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetChangeRequestResponseObject); ok {
+		if err := validResponse.VisitGetChangeRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApplyChangeRequest operation middleware
+func (sh *strictHandler) ApplyChangeRequest(w http.ResponseWriter, r *http.Request, id int) {
+	var request ApplyChangeRequestRequestObject
+
+	request.Id = id
+
+	var body ApplyChangeRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApplyChangeRequest(ctx, request.(ApplyChangeRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApplyChangeRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApplyChangeRequestResponseObject); ok {
+		if err := validResponse.VisitApplyChangeRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectChangeRequest operation middleware
+func (sh *strictHandler) RejectChangeRequest(w http.ResponseWriter, r *http.Request, id int) {
+	var request RejectChangeRequestRequestObject
+
+	request.Id = id
+
+	var body RejectChangeRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RejectChangeRequest(ctx, request.(RejectChangeRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectChangeRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectChangeRequestResponseObject); ok {
+		if err := validResponse.VisitRejectChangeRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetChangelog operation middleware
 func (sh *strictHandler) GetChangelog(w http.ResponseWriter, r *http.Request) {
 	var request GetChangelogRequestObject
@@ -77682,6 +81912,37 @@ func (sh *strictHandler) SetChangelogSeen(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetChangelogSeenResponseObject); ok {
 		if err := validResponse.VisitSetChangelogSeenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CommitChange operation middleware
+func (sh *strictHandler) CommitChange(w http.ResponseWriter, r *http.Request) {
+	var request CommitChangeRequestObject
+
+	var body CommitChangeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CommitChange(ctx, request.(CommitChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CommitChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CommitChangeResponseObject); ok {
+		if err := validResponse.VisitCommitChangeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -78424,10 +82685,11 @@ func (sh *strictHandler) InstallContainerApp(w http.ResponseWriter, r *http.Requ
 }
 
 // GetContainerRemoval operation middleware
-func (sh *strictHandler) GetContainerRemoval(w http.ResponseWriter, r *http.Request, name string) {
+func (sh *strictHandler) GetContainerRemoval(w http.ResponseWriter, r *http.Request, name string, params GetContainerRemovalParams) {
 	var request GetContainerRemovalRequestObject
 
 	request.Name = name
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetContainerRemoval(ctx, request.(GetContainerRemovalRequestObject))
@@ -79906,6 +84168,30 @@ func (sh *strictHandler) GetAntivirusStatus(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetApiStatus operation middleware
+func (sh *strictHandler) GetApiStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetApiStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetApiStatus(ctx, request.(GetApiStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetApiStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetApiStatusResponseObject); ok {
+		if err := validResponse.VisitGetApiStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAppCatalogStatus operation middleware
 func (sh *strictHandler) GetAppCatalogStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetAppCatalogStatusRequestObject
@@ -80053,10 +84339,11 @@ func (sh *strictHandler) GetSshRecordings(w http.ResponseWriter, r *http.Request
 }
 
 // GetSshRecording operation middleware
-func (sh *strictHandler) GetSshRecording(w http.ResponseWriter, r *http.Request, id string) {
+func (sh *strictHandler) GetSshRecording(w http.ResponseWriter, r *http.Request, id string, params GetSshRecordingParams) {
 	var request GetSshRecordingRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetSshRecording(ctx, request.(GetSshRecordingRequestObject))
@@ -80071,6 +84358,39 @@ func (sh *strictHandler) GetSshRecording(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSshRecordingResponseObject); ok {
 		if err := validResponse.VisitGetSshRecordingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideSshRequest operation middleware
+func (sh *strictHandler) DecideSshRequest(w http.ResponseWriter, r *http.Request, id string) {
+	var request DecideSshRequestRequestObject
+
+	request.Id = id
+
+	var body DecideSshRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideSshRequest(ctx, request.(DecideSshRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideSshRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideSshRequestResponseObject); ok {
+		if err := validResponse.VisitDecideSshRequestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -82908,6 +87228,74 @@ func (sh *strictHandler) DeleteToken(w http.ResponseWriter, r *http.Request, nam
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteTokenResponseObject); ok {
 		if err := validResponse.VisitDeleteTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateToken operation middleware
+func (sh *strictHandler) UpdateToken(w http.ResponseWriter, r *http.Request, name string, token string) {
+	var request UpdateTokenRequestObject
+
+	request.Name = name
+	request.Token = token
+
+	var body UpdateTokenJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateToken(ctx, request.(UpdateTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateTokenResponseObject); ok {
+		if err := validResponse.VisitUpdateTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RotateToken operation middleware
+func (sh *strictHandler) RotateToken(w http.ResponseWriter, r *http.Request, name string, token string) {
+	var request RotateTokenRequestObject
+
+	request.Name = name
+	request.Token = token
+
+	var body RotateTokenJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RotateToken(ctx, request.(RotateTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RotateToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RotateTokenResponseObject); ok {
+		if err := validResponse.VisitRotateTokenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

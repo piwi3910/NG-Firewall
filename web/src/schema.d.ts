@@ -14,7 +14,7 @@ export interface paths {
         /**
          * This documentation as an OpenAPI file
          * @description OpenAPI 3.1, to generate a client or to open in a tool such as Postman. `x-roles` lists the roles that may use an
-         *     operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API token may not do.
+         *     operation. An operation without it is for everyone who signed in. `x-session-only` marks what an API key may not do.
          */
         get: operations["getApiDescription"];
         put?: never;
@@ -239,13 +239,185 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Change the limits of an API key
+         * @description Replaces all its settings except the secret. Works at once, without a commit. Not with an API key.
+         */
+        put: operations["updateToken"];
         post?: never;
         /**
          * Withdraw an API token
          * @description Works at once, without a commit.
          */
         delete: operations["deleteToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{name}/tokens/{token}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give an API key a new secret
+         * @description The name and limits stay. The old secret goes on working for `graceHours`, so that programs can
+         *     change over. Works at once, without a commit. Not with an API key.
+         */
+        post: operations["rotateToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/authorizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who asks for access with OAuth
+         * @description For the consent page of the web interface. Looks up the metadata of the client and checks the
+         *     request. Only with a session.
+         */
+        get: operations["getAuthorization"];
+        put?: never;
+        /**
+         * Let a client in with OAuth
+         * @description Makes an API key without a secret of its own, for the MCP server only, and an authorization code
+         *     for the client. Only with a session.
+         */
+        post: operations["authorizeClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Changes that API keys and users asked for
+         * @description The newest first. An API key whose changes need approval sees only its own.
+         */
+        get: operations["getChangeRequests"];
+        put?: never;
+        /**
+         * Ask for a change of the configuration
+         * @description Checks the commands against the running configuration and keeps them until a person applies or
+         *     rejects them. Changes nothing by itself and does not touch the draft.
+         */
+        post: operations["createChangeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One change request */
+        get: operations["getChangeRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit a change request
+         * @description Commits exactly the changes that it lists, without other edits in the draft. Refused when the
+         *     running configuration changed so that the result would be different. Only with a session.
+         */
+        post: operations["applyChangeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject or withdraw a change request
+         * @description An API key whose changes need approval can only withdraw its own.
+         */
+        post: operations["rejectChangeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit commands at once
+         * @description Runs the commands on the running configuration and commits the result, without other edits in
+         *     the draft. Meant for programs, which so cannot get in the way of people who edit the draft.
+         */
+        post: operations["commitChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/api": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of the API and the MCP server */
+        get: operations["getApiStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1814,6 +1986,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/bastion/requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Approve or deny an SSH session
+         * @description For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+         */
+        put: operations["decideSshRequest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/bastion/host-keys/{name}": {
         parameters: {
             query?: never;
@@ -3243,8 +3435,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Put what a Kubernetes file describes in the draft
-         * @description Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+         * Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+         * @description The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+         *     makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
+         *
+         *     Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
          *     PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
          *     type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
          *     The same file again changes what it made before. Nothing is changed when the file asks for
@@ -3271,7 +3466,7 @@ export interface paths {
          * Take an app out of the draft
          * @description Removes its containers or virtual machine, and the policies, services, addresses and objects that are
          *     only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
-         *     deleteData is true.
+         *     deleteData is true. Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
          */
         delete: operations["removeInstalledApp"];
         options?: never;
@@ -4251,9 +4446,43 @@ export interface components {
             /** @description Each works once instead of a code. They are not shown again */
             codes: string[];
         };
+        TokenSettings: {
+            /** @description What the key is for */
+            description?: string;
+            role?: components["schemas"]["Role"];
+            /** @description Changes wait as change requests until a person applies them */
+            approval?: boolean;
+            /** @description Parts of the configuration that it may change. Empty means all */
+            sections?: string[];
+            /** @description Addresses, networks or address objects that it may be used from. Empty means everywhere */
+            sources?: string[];
+            /** @description Most requests in a minute. Empty means no limit */
+            requestsPerMinute?: number;
+            /**
+             * Format: date-time
+             * @description Last moment it works. Empty means until it is withdrawn
+             */
+            expires?: string;
+            /** @description Refuse it without deleting it */
+            disabled?: boolean;
+        };
+        TokenRotation: {
+            /** @description How long the old secret still works. Empty means not at all */
+            graceHours?: number;
+        };
         TokenRequest: {
             name: string;
+            /** @description What the key is for */
+            description?: string;
             role?: components["schemas"]["Role"];
+            /** @description Changes wait as change requests until a person applies them */
+            approval?: boolean;
+            /** @description Parts of the configuration that it may change. Empty means all */
+            sections?: string[];
+            /** @description Addresses, networks or address objects that it may be used from. Empty means everywhere */
+            sources?: string[];
+            /** @description Most requests in a minute. Empty means no limit */
+            requestsPerMinute?: number;
             /** @description How long it works. Empty means until it is withdrawn */
             days?: number;
         };
@@ -4268,11 +4497,140 @@ export interface components {
             role?: components["schemas"]["Role"];
             /** Format: date-time */
             expires?: string;
+            /** Format: date-time */
+            lastUsed?: string;
+            /** @description Where it was last used from */
+            lastAddress?: string;
+            /**
+             * Format: int64
+             * @description Requests since it was made
+             */
+            requests?: number;
+            disabled?: boolean;
+            /** @description What the key is for */
+            description?: string;
+            /** @description Changes wait as change requests until a person applies them */
+            approval?: boolean;
+            /** @description Parts of the configuration that it may change. Empty means all */
+            sections?: string[];
+            /** @description Addresses, networks or address objects that it may be used from. Empty means everywhere */
+            sources?: string[];
+            /** @description Most requests in a minute. Empty means no limit */
+            requestsPerMinute?: number;
+            /** @description The program that signed in with OAuth. It has no secret of its own and works only for the MCP server */
+            client?: string;
             /**
              * Format: date-time
-             * @description Since the last restart
+             * @description Until when the secret from before the last rotation works
              */
-            lastUsed?: string;
+            previousUntil?: string;
+        };
+        OauthClient: {
+            /** @description What the client calls itself. Anyone can claim any name */
+            name: string;
+            /** @description The website that vouches for the client. Missing for a client that registered itself */
+            host?: string;
+            /** @description Where the browser goes with the code */
+            redirectHost: string;
+            /** @description The code goes to a program on the device of the user */
+            local: boolean;
+            /** @description The metadata come from the website in host */
+            verified: boolean;
+        };
+        AuthorizationRequest: {
+            clientId: string;
+            redirectUri: string;
+            state?: string;
+            /** @description PKCE with S256 */
+            codeChallenge: string;
+            /** @description Address of the MCP server as the client has it. Empty means the one next to this web interface */
+            resource?: string;
+            /** @description Name for the key */
+            name: string;
+            /** @description What the key is for */
+            description?: string;
+            role?: components["schemas"]["Role"];
+            /** @description Changes wait as change requests until a person applies them */
+            approval?: boolean;
+            /** @description Parts of the configuration that it may change. Empty means all */
+            sections?: string[];
+            /** @description Addresses, networks or address objects that it may be used from. Empty means everywhere */
+            sources?: string[];
+            /** @description Most requests in a minute. Empty means no limit */
+            requestsPerMinute?: number;
+            /** @description How long the client may come back. Empty means until the key is withdrawn */
+            days?: number;
+        };
+        AuthorizationAnswer: {
+            /** @description Address of the client with the authorization code */
+            redirect: string;
+        };
+        /** @enum {string} */
+        ChangeRequestState: "open" | "applied" | "rejected" | "withdrawn";
+        ChangeRequestInput: {
+            /** @description What it does, in a few words */
+            title: string;
+            /** @description Why */
+            reason?: string;
+            /** @description Commands of the command line in order, each starting with set, delete or move, such as set policy web from inside to outside service https action allow */
+            commands: string[];
+        };
+        ChangeRequestRejection: {
+            /** @description For whoever asked */
+            reason?: string;
+        };
+        ChangeRequest: {
+            id: number;
+            state: components["schemas"]["ChangeRequestState"];
+            title: string;
+            reason?: string;
+            /** @description Who asked */
+            user: string;
+            /** @description Name of the API key */
+            token?: string;
+            /** Format: date-time */
+            created: string;
+            commands: string[];
+            /** @description What applying it does. The firewall worked this out itself */
+            changes: components["schemas"]["Change"][];
+            /** @description What to look at before applying it. The firewall worked this out itself */
+            warnings: string[];
+            /** @description What makes it need a second look. Access means that it changes who gets in, and data that it changes where data of this firewall goes */
+            touches?: ("access" | "data")[];
+            /** @description The running configuration changed since */
+            outdated?: boolean;
+            decidedBy?: string;
+            /** Format: date-time */
+            decided?: string;
+            /** @description Why it was rejected */
+            answer?: string;
+            /** @description Version that has this change */
+            version?: number;
+        };
+        DirectChange: {
+            /** @description Commands of the command line in order, each starting with set, delete or move */
+            commands: string[];
+            /** @description For the history */
+            comment?: string;
+            /** @description Go back by itself unless the commit is confirmed in this time. Empty means 5, and 0 means at once and for good */
+            confirmMinutes?: number;
+        };
+        ApiStatus: {
+            /** @description Port of the web interface and the API */
+            port: number;
+            /** @description Zones with access api and not https, which reach the API with API keys but not the web interface */
+            zones?: string[];
+            /** @description The MCP server answers */
+            mcp: boolean;
+            mcpPath?: string;
+            /** @description Parts of the configuration that an API key can be limited to */
+            sections: components["schemas"]["ApiSection"][];
+        };
+        ApiSection: {
+            name: string;
+            /** @description Its word on the command line */
+            word: string;
+            about?: string;
         };
         UserStatus: {
             name: string;
@@ -5209,6 +5567,31 @@ export interface components {
             sessions: components["schemas"]["SshSession"][];
             /** @description Keys of servers that were seen at the first connection */
             hostKeys: components["schemas"]["SshHostKey"][];
+            /** @description Public key of the certificate authority of the bastion, for TrustedUserCAKeys on servers that accept its certificates */
+            authority?: string;
+            /** @description Users who wait for approval, the oldest first */
+            requests?: components["schemas"]["SshRequest"][];
+        };
+        SshRequest: {
+            id: string;
+            user: string;
+            /** @description Where the user is */
+            address: string;
+            server: string;
+            /** @enum {string} */
+            kind: "shell" | "command" | "files" | "tunnel";
+            command?: string;
+            /** Format: date-time */
+            asked: string;
+        };
+        SshDecision: {
+            /** @description False denies the request */
+            approve: boolean;
+            /**
+             * @description How long the user may use the server without asking again. Sessions end with that time. Empty
+             *     approves this one session, for as long as it takes
+             */
+            minutes?: number;
         };
         SshSession: {
             id: string;
@@ -5222,6 +5605,13 @@ export interface components {
             /** Format: date-time */
             started: string;
             recorded: boolean;
+            /** @description In a browser on the SSL VPN portal */
+            portal?: boolean;
+            /**
+             * Format: date-time
+             * @description When the approved time ends, if an administrator limited it
+             */
+            until?: string;
         };
         SshHostKey: {
             server: string;
@@ -6595,23 +6985,49 @@ export interface components {
             from: string[];
         };
         KubernetesFile: {
-            /** @description The file, in YAML. It can have several parts with --- between them */
-            text: string;
+            /** @description The file for Docker Compose or Kubernetes, in YAML. One for Kubernetes can have several parts with --- between them */
+            text?: string;
+            /** @description Docker Compose and Helm - what to call it here. The names of its containers begin with it, and the same name again changes what was made before. Empty means the name in the file or that of the chart */
+            name?: string;
+            /** @description Docker Compose - the variables of the file, one NAME=value on each line, as in .env. Helm - the values that differ from those of the chart, in YAML */
+            values?: string;
+            /** @description Docker Compose - the files that the file names */
+            files?: components["schemas"]["NamedFile"][];
+            /** @description Helm - the chart: oci://ghcr.io/owner/chart, the address of a .tgz file, or its name in repository */
+            chart?: string;
+            /** @description Helm - address of the repository, such as https://grafana.github.io/helm-charts */
+            repository?: string;
+            /** @description Helm - version of the chart. Empty means the newest */
+            version?: string;
+            /**
+             * Format: byte
+             * @description Helm - the chart itself as a .tgz file
+             */
+            archive?: string;
             /** @description Bridge for its containers. Empty means the network for apps */
             interface?: string;
-            /** @description Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress */
+            /** @description Offer its services at the addresses that the firewall has. Otherwise each gets an address of its own */
+            firewallAddress?: boolean;
+            /** @description Zones whose devices may use what it offers, which is each port under ports of Docker Compose, each Service of the type LoadBalancer or NodePort and each Ingress */
             from?: string[];
             /** @description Certificate for every Ingress. Empty means the one with its name, if there is one */
             certificate?: string;
             /** @description Take what the file made out of the draft instead. The data of its containers stays */
             remove?: boolean;
         };
+        NamedFile: {
+            /** @description As the file names it, such as ./nginx.conf */
+            name: string;
+            text: string;
+        };
         KubernetesResult: {
             draft: components["schemas"]["Draft"];
+            /** @description What it is called here, to change or remove it later */
+            name?: string;
             containers: string[];
             /** @description Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp) */
             offered: string[];
-            /** @description What is different from other Kubernetes systems, and what to do next */
+            /** @description What is different from Docker or other Kubernetes systems, and what to do next */
             notes: string[];
         };
         InstalledApp: {
@@ -7547,6 +7963,7 @@ export interface components {
             devices: components["schemas"]["Device"][];
             deviceDetection?: components["schemas"]["DeviceDetection"];
             signIn: components["schemas"]["SignIn"];
+            api?: components["schemas"]["ApiAccess"];
             assistant?: components["schemas"]["Assistant"];
             telemetry?: components["schemas"]["Telemetry"];
             reporting?: components["schemas"]["Reporting"];
@@ -8279,6 +8696,16 @@ export interface components {
             record?: boolean;
             /** @description Also offer this server on the SSL VPN portal, as a terminal in the browser. This works without the bastion */
             portal?: boolean;
+            /**
+             * @description Sign in to the server with an SSH certificate that is made for each connection, ends after a few
+             *     minutes and names the user. The server has to trust the certificate authority of the bastion
+             *     (TrustedUserCAKeys). Instead of a password or the key of the bastion
+             */
+            certificate?: boolean;
+            /** @description An administrator has to approve each session before it starts */
+            approval?: boolean;
+            /** @description Time ranges in which users may use this server, one of them. Open sessions end with it. Empty means always */
+            during?: string[];
             /** @description Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there */
             tunnel?: boolean;
         };
@@ -8288,14 +8715,33 @@ export interface components {
             name: string;
             /** @description Refuse this token without deleting it */
             disabled?: boolean;
+            /** @description What it is for */
+            description?: string;
             /**
              * Format: password
              * @description Hash of the token
              */
             hash?: string;
             role?: components["schemas"]["Role"];
+            /** @description Changes wait as change requests until a person applies them */
+            approval?: boolean;
+            /** @description Parts of the configuration that it may change, such as policies and addresses. Empty means all that its role allows */
+            sections?: string[];
+            /** @description Addresses or networks that it may be used from. Empty means everywhere */
+            sources?: string[];
+            /** @description Most requests in a minute. Empty means no limit */
+            requestsPerMinute?: number;
             /** @description Last moment it works, such as 2027-12-31T00:00:00Z */
             expires?: string;
+            /** @description Program that signed in with OAuth instead of using a secret. Made by the firewall */
+            client?: string;
+            /**
+             * Format: password
+             * @description Hash of the secret from before the last rotation
+             */
+            previousHash?: string;
+            /** @description Last moment that secret works */
+            previousUntil?: string;
         };
         Group: {
             uuid?: components["schemas"]["Uuid"];
@@ -8341,6 +8787,11 @@ export interface components {
             report?: boolean;
             /** @description Forget devices that were away this long. Empty means 30 */
             forgetDays?: number;
+        };
+        /** @description How programs and AI agents reach the API. */
+        ApiAccess: {
+            /** @description Answer AI agents with the Model Context Protocol (MCP) at /mcp */
+            mcp?: boolean;
         };
         /** @description How users sign in */
         SignIn: {
@@ -8885,7 +9336,7 @@ export interface components {
             /** @description Ports in this zone */
             interfaces: string[];
             /** @description Services of the firewall itself that this zone may use */
-            access?: ("https" | "ssh" | "ping" | "dns" | "ntp" | "central")[];
+            access?: ("https" | "ssh" | "ping" | "dns" | "ntp" | "central" | "api")[];
         };
         /**
          * @description A named set of IPv4 and IPv6 addresses. Policies, NAT and routes refer to it by name, so
@@ -11280,13 +11731,15 @@ export interface components {
          *     intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
          *     the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
          *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
-         *     a server behind the SSH bastion with another key, backup is a copy of the configuration that
+         *     a server behind the SSH bastion with another key, ssh-request is a user who waits for approval of an SSH session, backup is a copy of the configuration that
          *     could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
          *     that failed or works again, or a restore that ended, device is one that was never seen before, if device
-         *     detection reports them, line is an internet line that does not work or is slower than promised
+         *     detection reports them, line is an internet line that does not work or is slower than promised,
+         *     api-key is an API key that ends soon or may have been copied, change-request is a change of the
+         *     configuration that waits for approval
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "workload-backup" | "device" | "line";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "ssh-request" | "backup" | "workload-backup" | "device" | "line" | "api-key" | "change-request";
         AlertTarget: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -12467,12 +12920,26 @@ export interface components {
             environment?: components["schemas"]["ContainerSetting"][];
             /** @description Directory in the container that is kept on the firewall, such as /data */
             volumes?: string[];
+            /** @description Program to start, with its first arguments, in place of the one that the image names */
+            command?: string[];
             /** @description Arguments for the program in the image */
             arguments?: string[];
             /** @description Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database */
             waitFor?: string;
+            /** @description Names that only the programs in this pod know, such as db for the database in another container */
+            hosts?: components["schemas"]["ContainerHost"][];
             /** @description More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last */
             companions?: components["schemas"]["ContainerCompanion"][];
+            /** @description Directory to start the program in, such as /app. Empty means what the image says */
+            workingDirectory?: string;
+            /** @description Number of the group that runs the program. Empty means what the image says */
+            group?: number;
+            /** @description The program can only write to its directories, not to the rest of its container */
+            readOnly?: boolean;
+            /** @description Files that the program reads, such as its configuration */
+            files?: components["schemas"]["ContainerFile"][];
+            /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
+            sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
         };
@@ -12480,6 +12947,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Small letters, digits and dashes, such as db */
             name: string;
+            /** @description It prepares something and ends. What comes after it in the list, and the main container, start only then */
+            once?: boolean;
             /**
              * @description Image to run, such as docker.io/library/mongo:8.0.40
              * @default
@@ -12491,10 +12960,57 @@ export interface components {
             environment?: components["schemas"]["ContainerSetting"][];
             /** @description Directory in the container that is kept on the firewall, such as /data/db */
             volumes?: string[];
+            /** @description Program to start, with its first arguments, in place of the one that the image names */
+            command?: string[];
             /** @description Arguments for the program in the image */
             arguments?: string[];
+            /** @description Directory to start the program in, such as /app. Empty means what the image says */
+            workingDirectory?: string;
+            /** @description Number of the group that runs the program. Empty means what the image says */
+            group?: number;
+            /** @description The program can only write to its directories, not to the rest of its container */
+            readOnly?: boolean;
+            /** @description Files that the program reads, such as its configuration */
+            files?: components["schemas"]["ContainerFile"][];
+            /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
+            sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
+        };
+        ContainerFile: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Where the program finds it, such as /etc/nginx/nginx.conf */
+            path: string;
+            /**
+             * Format: password
+             * @description What is in it. It can have passwords, so it is hidden like one
+             * @default
+             */
+            text: string;
+        };
+        ContainerShare: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Where the program finds it, such as /data */
+            path: string;
+            /**
+             * @description Small letters, digits and dashes, such as data. Containers of the pod that use the same name have the same files there
+             * @default
+             */
+            name: string;
+            /** @description Use only this directory in it, such as uploads */
+            directory?: string;
+            /** @description This program may not change the files */
+            readOnly?: boolean;
+        };
+        ContainerHost: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Such as db */
+            name: string;
+            /**
+             * @description IPv4 address, or the name of one in IPAM
+             * @default
+             */
+            address: string;
         };
         ContainerSetting: {
             uuid?: components["schemas"]["Uuid"];
@@ -13365,6 +13881,34 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    updateToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the user */
+                name: string;
+                /** @description Name of the API key */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenSettings"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     deleteToken: {
         parameters: {
             query?: never;
@@ -13385,6 +13929,259 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rotateToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the user */
+                name: string;
+                /** @description Name of the API key */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRotation"];
+            };
+        };
+        responses: {
+            /** @description The new secret, which is shown only in this answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewToken"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAuthorization: {
+        parameters: {
+            query: {
+                /** @description client_id of the request */
+                clientId: string;
+                /** @description redirect_uri of the request */
+                redirectUri: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The client */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OauthClient"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    authorizeClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Where to send the browser */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizationAnswer"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getChangeRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Change requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequest"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createChangeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The change request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequest"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getChangeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Number of the change request */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequest"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyChangeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Number of the change request */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description The new running version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rejectChangeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Number of the change request */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRequestRejection"];
+            };
+        };
+        responses: {
+            /** @description The change request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequest"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    commitChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectChange"];
+            };
+        };
+        responses: {
+            /** @description The new running version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getApiStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiStatus"];
+                };
             };
             default: components["responses"]["Error"];
         };
@@ -15474,6 +16271,32 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    decideSshRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The `id` of a request in `/status/bastion` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SshDecision"];
+            };
+        };
+        responses: {
+            /** @description Decided */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     forgetSshHostKey: {
         parameters: {
             query?: never;
@@ -15519,10 +16342,13 @@ export interface operations {
     };
     getSshRecording: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Go on with what appears on the screen until the session ends */
+                follow?: boolean;
+            };
             header?: never;
             path: {
-                /** @description The `id` of a recording in `/status/bastion/recordings` */
+                /** @description The `id` of a recording in `/status/bastion/recordings`. A recorded session that is open has the same `id` as in `/status/bastion` */
                 id: string;
             };
             cookie?: never;
@@ -17396,7 +18222,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Name of its main container */
+                /** @description Name of its main container. For a file or chart its name, or the namespace in it */
                 name: string;
             };
             cookie?: never;
@@ -17417,7 +18243,10 @@ export interface operations {
     };
     getContainerRemoval: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Tell what DELETE /installed-apps/{name} takes away. The name can then also be that of an imported file or chart */
+                installed?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Name of the container or virtual machine */

@@ -77,7 +77,6 @@ spec:
       containers:
         - name: operator
           image: kvguard-operator
-          imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

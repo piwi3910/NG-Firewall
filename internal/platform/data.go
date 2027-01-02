@@ -59,6 +59,11 @@ func directoriesOf(name string, configs []model.Config) (used map[string]bool, k
 			for _, y := range model.Companions(*x) {
 				used[companionDir(y.Name)] = true
 			}
+			for _, y := range programs(*x) {
+				for _, d := range model.List(y.SharedDirectories) {
+					used[sharedDir(d.Name)] = true
+				}
+			}
 		}
 		if v != nil {
 			used[diskPrefix+model.MainDisk] = true

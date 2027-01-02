@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,20 +28,35 @@ func (c *CLI) showBastion(ctx context.Context) error {
 	}
 	if !s.Enabled {
 		fmt.Fprintln(c.Out, "The SSH bastion is off. Turn it on with: set bastion enabled from <zone>")
-		return nil
-	}
-	if !s.Running {
+		if s.PublicKey == nil {
+			return nil
+		}
+		fmt.Fprintln(c.Out, "Its servers on the SSL VPN portal work without it.")
+	} else if !s.Running {
 		fmt.Fprintln(c.Out, "FAULT: the SSH bastion does not answer")
 	}
-	fmt.Fprintf(c.Out, "Fingerprint for users: %s\nKey for authorized_keys on servers:\n  %s\n\n", or(s.Fingerprint, "-"), or(s.PublicKey, "-"))
+	fmt.Fprintf(c.Out, "Fingerprint for users: %s\nKey for authorized_keys on servers:\n  %s\nAuthority for TrustedUserCAKeys on servers:\n  %s\n\n", or(s.Fingerprint, "-"), or(s.PublicKey, "-"), or(s.Authority, "-"))
+	if s.Requests != nil && len(*s.Requests) > 0 {
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "WAITS FOR APPROVAL\tUSER\tFROM\tSERVER\tKIND\tASKED\tCOMMAND")
+			for _, x := range *s.Requests {
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", x.Id, x.User, x.Address, x.Server, x.Kind, stamp(x.Asked), or(x.Command, ""))
+			}
+		})
+		fmt.Fprintln(c.Out)
+	}
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "SESSION\tUSER\tFROM\tSERVER\tKIND\tSTARTED\tRECORDED")
+		fmt.Fprintln(w, "SESSION\tUSER\tFROM\tSERVER\tKIND\tSTARTED\tRECORDED\tWITH")
 		for _, x := range s.Sessions {
 			recorded := "no"
 			if x.Recorded {
 				recorded = "yes"
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", x.Id, x.User, x.Address, x.Server, x.Kind, stamp(x.Started), recorded)
+			with := "SSH"
+			if x.Portal != nil && *x.Portal {
+				with = "portal"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", x.Id, x.User, x.Address, x.Server, x.Kind, stamp(x.Started), recorded, with)
 		}
 	})
 	if len(s.HostKeys) > 0 {
@@ -77,7 +93,7 @@ func (c *CLI) saveRecording(ctx context.Context, ws []string) error {
 	if len(ws) != 2 {
 		return errors.New("use: save-recording <recording> <file>")
 	}
-	r, err := c.Client.GetSshRecording(ctx, ws[0])
+	r, err := c.Client.GetSshRecording(ctx, ws[0], nil)
 	if err != nil || r.StatusCode != 200 {
 		return read(r, err, nil)
 	}
@@ -92,6 +108,40 @@ func (c *CLI) saveRecording(ctx context.Context, ws []string) error {
 	}
 	fmt.Fprintf(c.Out, "Saved. Play it with: asciinema play %s\n", conf.Quote(filepath.Clean(ws[1])))
 	return nil
+}
+
+// decideSSH approves or denies an SSH session that waits.
+func (c *CLI) decideSSH(ctx context.Context, ws []string) error {
+	const use = "use: ssh-request approve <request> [minutes], or ssh-request deny <request>"
+	what, err := conf.Pick(arg(ws, 0), []string{"approve", "deny"})
+	if err != nil || len(ws) < 2 || len(ws) > 3 || len(ws) == 3 && what == "deny" {
+		return errors.New(use)
+	}
+	d := api.SshDecision{Approve: what == "approve"}
+	if len(ws) == 3 {
+		n, err := strconv.Atoi(ws[2])
+		if err != nil {
+			return errors.New(use)
+		}
+		d.Minutes = &n
+	}
+	r, err := c.Client.DecideSshRequest(ctx, ws[1], d)
+	return read(r, err, nil)
+}
+
+var sshRequests = bastionOptions(func(s api.BastionStatus) []Option {
+	var out []Option
+	if s.Requests != nil {
+		for _, x := range *s.Requests {
+			out = append(out, Option{x.Id, x.User + " on " + x.Server})
+		}
+	}
+	return out
+})
+
+var requestCommands = []command{
+	{word: "approve", help: "Let the session start. Add minutes to let the user come back for so long", args: sshRequests},
+	{word: "deny", help: "Refuse the session", args: sshRequests},
 }
 
 func (c *CLI) clear(ctx context.Context, ws []string) error {
