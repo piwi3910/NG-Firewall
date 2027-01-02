@@ -24,7 +24,7 @@ const settings: Field[] = [
   { key: "recordingDays", label: "Recording retention (days)", help: texts.recordingDays, type: "number", placeholder: "90" },
 ];
 
-const serverFields: Field[] = [
+export const serverFields: Field[] = [
   nameField,
   { ...descriptionField, help: texts.name },
   { key: "address", label: "Address", net: {}, options: fixedObjects, help: texts.address },

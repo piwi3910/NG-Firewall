@@ -197,6 +197,13 @@ const special = {
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: file });
   },
+  /** Which servers of the SSH bastion that portal has. */
+  async _sessions(file) {
+    await open("ssl-vpn");
+    const list = page.locator("section", { has: page.getByRole("heading", { name: "SSH sessions" }) });
+    await list.getByRole("switch", { name: "web is published on the portal" }).waitFor();
+    await list.screenshot({ path: file });
+  },
   /** An SSH program that wants to sign in there. */
   async _code(file) {
     await page.route("https://vpn.example.com/**", (route) => {

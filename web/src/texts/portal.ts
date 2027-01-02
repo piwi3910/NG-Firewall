@@ -32,7 +32,7 @@ export const texts = {
       "- RDP: the screen of a Windows computer, or of Linux with xrdp, shown in the browser\n" +
       "- VNC: the screen of a computer, shown in the browser\n" +
       "\n" +
-      "Terminals and files come from the SSH bastion: edit a server there and publish it on the portal.",
+      "Terminals and files are in the list SSH sessions on the same page.",
   },
   address: { doc: "ssl-vpn", text: "Hostname or IP address of the internal server. The firewall connects to it. Addresses of the firewall itself are refused, also when the name resolves to one later." },
   port2: { doc: "ssl-vpn", text: "TCP port of the server. The default is 80 for HTTP, 443 for HTTPS, 3389 for RDP and 5900 for VNC." },
@@ -54,5 +54,7 @@ export const texts = {
       "\n" +
       "With NLA, a computer proves that it knows the account before it gets anything to use. Without it, another computer that takes over the address could collect passwords.",
   },
+  ssh: { doc: "ssl-vpn#ssh-sessions", text: "The servers of the SSH bastion. Switch on **Published** for those that the portal offers as a terminal in the browser. Only the users of a server see it. Recording, approval and time ranges of the server apply here too. The SSH bastion itself can stay off." },
+  sites: { doc: "ssl-vpn#what-can-be-on-it", text: "Websites that a policy publishes with pre-authentication. Switch on **Published** to also show them on the portal, to the users of the policy. Visitors then sign in there." },
   disabled: { doc: "turning-off", text: "Removes the app from the portal without deleting its settings. Open sessions end." },
 } satisfies Record<string, Topic>;

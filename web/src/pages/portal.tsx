@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { client, take, useAction, useDraft } from "../api";
+import { client, type Config, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { Feature, turn } from "../feature";
 import type { Field } from "../form";
 import { certificates, fixedObjects, people } from "../objects";
 import { live as onFirewall } from "../scope";
-import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { Button, Cell, Notice, PageHead, Panel, Switch, Table, Tag, when } from "../ui";
+import { serverFields } from "./bastion";
 import { descriptionField, nameColumn, nameField, names } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/portal";
@@ -97,12 +98,65 @@ function Live() {
   );
 }
 
+/** Offers a server of the SSH bastion on the portal, or its files. */
+function Offered({ server, of, label }: { server: Record<string, unknown>; of: "portal" | "portalFiles"; label: string }) {
+  const edit = useEdit();
+  const { operate } = useRights();
+  const on = Boolean(server[of]);
+  const turnTo = () =>
+    edit.mutate((c) => {
+      const s = c.sshServers?.find((x) => x.name === server.name);
+      if (!s) return;
+      if (on) delete s[of];
+      else s[of] = true;
+      // Files are next to the terminal, so they do not stay without it.
+      if (!s.portal) delete s.portalFiles;
+    });
+  return (
+    <>
+      <Switch on={on} label={`${String(server.name)} ${label}`} disabled={!operate || edit.isPending || (of === "portalFiles" && !server.portal)} onClick={turnTo} />
+      {edit.error && <p className="mt-1 text-xs text-bad">{edit.error.message}</p>}
+    </>
+  );
+}
+
+/** Websites that policies publish and that ask for a sign-in, which can be on the portal too. */
+function Sites({ config }: { config: Config }) {
+  const edit = useEdit();
+  const { operate } = useRights();
+  const sites = config.policies.filter((p) => p.signIn?.enabled);
+  if (!sites.length) return null;
+  const turnTo = (name: string, on: boolean) =>
+    edit.mutate((c) => {
+      const s = c.policies.find((p) => p.name === name)?.signIn;
+      if (s) s.portal = on || undefined;
+    });
+  return (
+    <Panel title="Published websites with pre-authentication" about={texts.sites} className="mt-4">
+      {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
+      <Table head={["Published", "Policy", "Users"]} empty="">
+        {sites.map((p) => (
+          <tr key={p.name}>
+            <Cell className="w-0">
+              <Switch on={!!p.signIn?.portal} label={`${p.name} is published on the portal`} disabled={!operate || edit.isPending} onClick={() => turnTo(p.name, !p.signIn?.portal)} />
+            </Cell>
+            <Cell>
+              <Link className="text-link" to={`/policies?open=${encodeURIComponent(`policies:${p.name}`)}`}>{p.name}</Link>
+            </Cell>
+            <Cell>
+              <Words of={p.users} any="everyone who can sign in" />
+            </Cell>
+          </tr>
+        ))}
+      </Table>
+    </Panel>
+  );
+}
+
 export function SslVpn() {
   const draft = useDraft();
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
-  const servers = (config.sshServers ?? []).filter((s) => s.portal);
-  const sites = config.policies.filter((p) => p.signIn?.portal);
   return (
     <>
       <PageHead title="SSL VPN" about={texts.sslVpn} />
@@ -137,28 +191,27 @@ export function SslVpn() {
         ]}
         fields={appFields}
       />
-      <div className="mt-4">
-        <Panel title="Also published">
-          <dl className="grid gap-4 p-4 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-soft">
-                SSH terminals from the <Link className="text-link" to="/bastion">SSH bastion</Link>
-              </dt>
-              <dd className="mt-1">
-                <Words of={servers.map((s) => s.name)} any="none" />
-              </dd>
-            </div>
-            <div>
-              <dt className="text-soft">
-                Websites of <Link className="text-link" to="/policies">policies</Link> with pre-authentication
-              </dt>
-              <dd className="mt-1">
-                <Words of={sites.map((s) => s.name)} any="none" />
-              </dd>
-            </div>
-          </dl>
-        </Panel>
-      </div>
+      <CollectionPage
+        part
+        name="sshServers"
+        minor
+        noun="SSH server"
+        title="SSH sessions"
+        about={texts.ssh}
+        empty="No SSH servers yet."
+        fresh={() => ({ name: "", address: "", portal: true })}
+        columns={[
+          { head: "Published", cell: (i) => <Offered server={i} of="portal" label="is published on the portal" /> },
+          nameColumn,
+          { head: "Address", cell: (i) => <span className="font-mono">{`${i.address}${i.port ? ` port ${i.port}` : ""}`}</span> },
+          { head: "Users", cell: (i) => <Words of={i.users} any="nobody" /> },
+          { head: "File transfer", cell: (i) => <Offered server={i} of="portalFiles" label="allows file transfer on the portal" /> },
+          { head: "", cell: (i) => <div className="flex flex-wrap gap-1">{i.disabled ? <Tag>disabled</Tag> : null}{i.record ? <Tag>recorded</Tag> : null}{i.approval ? <Tag>approval</Tag> : null}</div> },
+        ]}
+        // The first column would have a switch for the whole server, next to the one for the portal.
+        fields={serverFields.filter((f) => f.key !== "disabled")}
+      />
+      <Sites config={config} />
     </>
   );
 }

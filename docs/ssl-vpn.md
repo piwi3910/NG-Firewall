@@ -41,13 +41,23 @@ of the firewall. The portal is off until you turn it on, and uses no memory whil
 | --- | --- | --- |
 | A website inside | **Add app** on the page SSL VPN | In a new tab, under a name of its own such as `nas.vpn.example.com` |
 | The screen of a computer | **Add app**, with **Remote desktop (RDP)** for Windows, or **Remote desktop (VNC)** | In the browser |
-| A terminal on a server | A server of the [SSH bastion](ssh-bastion.md), with **Publish on the SSL VPN portal** | In the browser. The bastion itself can stay off |
-| The files of a server | The same server, with **Allow file transfer on the SSL VPN portal** | In the browser, next to the terminal |
-| A website that you already publish | A policy with [Pre-authentication](visitor-sign-in.md), with **Publish on the SSL VPN portal** | In a new tab |
+| A terminal on a server | The switch **Published** under [SSH sessions](#ssh-sessions) | In the browser |
+| The files of a server | The switch **File transfer** there | In the browser, next to the terminal |
+| A website that you already publish | A policy with [Pre-authentication](visitor-sign-in.md). Its switch **Published** is on the page SSL VPN | In a new tab |
+
+An app without users is shown to nobody.
+
+## SSH sessions
+
+The portal offers the servers of the [SSH bastion](ssh-bastion.md) that you choose, each only to its own users. Both pages show the same
+servers. The bastion itself can stay off.
 
 === "Web interface"
 
-    **Remote access › SSH bastion**: edit the server.
+    **Remote access › SSL VPN**: under **SSH sessions**, switch on **Published** for a server. **Add SSH server** makes a new one that
+    is published at once.
+
+    ![Which SSH sessions the portal has](images/gui/ssl-vpn/_sessions.png)
 
     ![A server on the portal](images/gui/ssl-vpn/bastion+web.png)
 
@@ -55,12 +65,13 @@ of the firewall. The portal is off until you turn it on, and uses no memory whil
 
     ```
     fw# set ssh-server web address 192.168.1.30 login root user staff portal portal-files record
+    fw# set ssh-server erp address 192.168.1.41 login root user ann
     ```
+
+    Here the portal offers `web`, and `erp` only works with an SSH program.
 
 Recordings, [approval](ssh-bastion.md#approve-each-session), [time ranges](ssh-bastion.md#only-at-certain-times) and
 [certificates](ssh-bastion.md#ssh-certificates) of a server count on the portal too.
-
-An app without users is shown to nobody.
 
 ## Remote desktop
 
@@ -99,8 +110,7 @@ the rights of the account on the server.
 
 === "Web interface"
 
-    **Remote access › SSH bastion**: edit the server, and choose **Publish on the SSL VPN portal** and
-    **Allow file transfer on the SSL VPN portal**.
+    **Remote access › SSL VPN**: under **SSH sessions**, switch on **Published** and **File transfer** for the server.
 
 === "Command line"
 
