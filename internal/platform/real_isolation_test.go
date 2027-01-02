@@ -147,6 +147,8 @@ func TestRealIsolation(t *testing.T) {
 	for _, d := range []struct{ name, script string }{
 		{"disk", "while true; do dd if=/dev/urandom bs=1M count=400 of=/data/$(date +%s%N); done"},
 		{"small files", "i=0; while true; do i=$((i+1)); mkdir /data/$i; for j in 1 2 3 4 5 6 7 8 9; do head -c 2000 /dev/urandom >/data/$i/$j; done; done"},
+		// Btrfs made the whole disk read-only when many small files came just after a full disk was emptied.
+		{"emptied disk", "while true; do for i in 1 2 3 4 5 6; do dd if=/dev/zero bs=1M count=500 of=/data/$i; done; rm /data/*; for w in $(seq 8); do (for i in $(seq 1500); do mkdir -p /data/d/$w/$((i/100)); head -c 2000 /dev/urandom >/data/d/$w/$((i/100))/$i; done) & done; wait; done"},
 		{"own layer", "while true; do dd if=/dev/urandom bs=1M count=400 of=/$(date +%s%N); done"},
 		{"files of Kubernetes", "while true; do dd if=/dev/urandom bs=1M count=100 >>/dev/termination-log; dd if=/dev/urandom bs=1M count=100 >>/etc/hosts; done"},
 		{"messages", "while true; do cat /dev/zero | tr '\\0' 'a' | fold -w 4000; done"},
@@ -155,7 +157,7 @@ func TestRealIsolation(t *testing.T) {
 		system := free("/")
 		// With little room, Kubernetes has none left before the limit of one container.
 		filler := filepath.Join(render.VolumesDir, "filler")
-		if d.name == "disk" || d.name == "own layer" {
+		if d.name == "disk" || d.name == "emptied disk" || d.name == "own layer" {
 			if out := sh(fmt.Sprintf("fallocate -l %d %s 2>&1", free(logs)-4<<30, filler)); out != "" {
 				t.Error(out)
 			}
