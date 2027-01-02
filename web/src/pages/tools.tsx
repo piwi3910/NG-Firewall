@@ -6,7 +6,7 @@ import { base, client, take, useAction, useDraft, useRights } from "../api";
 import { choices, type Field, Input, type Item } from "../form";
 import { ColumnFilter, FilterBar, type FilterField, type Filters } from "../filters";
 import { asks, logPage, toggle, word } from "../search";
-import { Button, bytes, Cell, Dialog, Notice, PageHead, Panel, rate, SortHead, Table, Tag } from "../ui";
+import { Button, bytes, Cell, Dialog, Notice, PageHead, Panel, rate, SortHead, Switch, Table, Tag } from "../ui";
 import { appChoices, useApps } from "./apps";
 import { names, priorities } from "./collections";
 
@@ -14,9 +14,6 @@ const where = (address: string, port?: number) => (port === undefined ? address 
 const numbers = "whitespace-nowrap tabular-nums";
 /** Keeps IPv4 on one line, and breaks a long IPv6 address instead of making the table wider than the screen. */
 const addresses = "font-mono text-xs wrap-anywhere";
-
-/** Whether the firewall talks to itself, as its own services do. */
-const itself = (c: { source: string; destination: string }) => c.source === c.destination || (/^(127\.|::1$)/.test(c.source) && /^(127\.|::1$)/.test(c.destination));
 
 /** Ends every connection, after a question. */
 function EndAll() {
@@ -61,12 +58,14 @@ export function LiveTraffic() {
   // Links name an address, a port and so on by themselves.
   const search = [params.get("search"), ...["address", "port", "protocol", "tag"].map((k) => params.get(k) && word(k, params.get(k)!))].filter(Boolean).join(" ");
   const sort = params.get("sort") ?? "-traffic";
-  const set = (change: Record<string, string>) => setParams({ ...(search && { search }), ...(params.get("sort") && { sort }), ...change }, { replace: true });
+  // The services of the firewall talk to each other a lot, which would hide the devices.
+  const own = params.has("own");
+  const set = (change: Record<string, string>) => setParams({ ...(search && { search }), ...(params.get("sort") && { sort }), ...(own && { own: "yes" }), ...change }, { replace: true });
   const filter = (v: string) => set({ search: v });
   const { operate } = useRights();
   const [live, setLive] = useState(true);
   const [limit, setLimit] = useState(200);
-  const query = { search: search || undefined, sort, limit };
+  const query = { search: search || undefined, sort, limit, own };
   const devices = useQuery({ queryKey: ["traffic"], queryFn: () => take(client.GET("/status/traffic")), refetchInterval: live ? 2000 : false });
   const list = useQuery({
     queryKey: ["connections", query],
@@ -90,7 +89,7 @@ export function LiveTraffic() {
     onChange: filter,
     about: "connections",
     load: async (field, rest) => {
-      const l = await take(client.GET("/status/connections", { params: { query: { search: rest || undefined, limit: 1, values: 200 } } }));
+      const l = await take(client.GET("/status/connections", { params: { query: { search: rest || undefined, limit: 1, values: 200, own } } }));
       const of = (k: string) => l.top?.find((t) => t.field === k)?.values ?? [];
       if (field !== "address") return of(field);
       const sums = new Map<string, number>();
@@ -106,6 +105,10 @@ export function LiveTraffic() {
   return (
     <>
       <PageHead title="Live traffic" about={`Who uses the line now, and what is connected.${withDevices ? " Choose a device to see its connections." : ""}`}>
+        <span className="mr-2 flex items-center gap-2 text-sm text-soft">
+          Inside the firewall{list.data?.own !== undefined && ` (${list.data.own.toLocaleString()})`}
+          <Switch on={own} label="Show connections of the firewall with itself" onClick={() => setParams({ ...(search && { search }), ...(params.get("sort") && { sort }), ...(!own && { own: "yes" }) }, { replace: true })} />
+        </span>
         <Button onClick={() => setLive(!live)}>
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
         </Button>
@@ -148,7 +151,7 @@ export function LiveTraffic() {
             <Table filtered head={[head("Device", "device"), head("From", "source"), head("To", "destination"), head("Port", "port"), head("Sent", "sent", true, false), head("Received", "received", true, false), head("State", "state"), ...(tags ? [head("Tag", "tag")] : []), ...(bandwidths ? [head("Bandwidth", "bandwidth")] : []), ""]} empty={list.isPending ? "Loading…" : "No connections match."}>
               {rows.map((c, i) => (
                 <tr key={i}>
-                  <Cell className="max-w-40 truncate">{c.deviceName ?? (itself(c) && <span className="text-soft">This firewall</span>)}</Cell>
+                  <Cell className="max-w-40 truncate">{c.deviceName ?? (c.own && <span className="text-soft">This firewall</span>)}</Cell>
                   <Cell className={addresses}>
                     <p className="min-w-38">{where(c.source, c.sourcePort)}</p>
                     {c.translatedSource && <p className="text-soft">as {c.translatedSource}</p>}

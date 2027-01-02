@@ -35,7 +35,8 @@ in a zone but have no link.
     **Traffic and logs › Live traffic** lists the devices that use the line now, and every open connection. Choose a
     device to see only its connections. **Pause** holds the picture still, and **Log** at the end of a row shows what the
     log says about it. **End all connections** makes everything pass the policies again, such as after a commit that
-    forbids something. Calls and downloads stop then. **This firewall** marks connections between its own services. The
+    forbids something. Calls and downloads stop then. Connections between the firewall's
+    own services are left out. Turn on **Inside the firewall** to see them too. The
     columns for the tag and the bandwidth are there when a connection has one.
 
     ![Live traffic](images/gui/monitoring/live.png)
