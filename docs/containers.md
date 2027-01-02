@@ -207,7 +207,7 @@ The firewall runs the chart like `helm template`, and then treats the result as 
 
 ## App catalogue
 
-Ready-made apps need no image name or settings to look up: UniFi Network, Omada
+Ready-made apps need no image name or settings to look up: Omada
 Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpeed. UniFi OS Server and
 systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-machines.md#ready-made-systems). Each entry says whether it is a container
 or a virtual machine, which versions there are, and where its website, documentation and source code are.
@@ -219,14 +219,14 @@ or a virtual machine, which versions there are, and where its website, documenta
 
     ![The app catalogue](images/gui/containers/catalog.png)
 
-    ![Install UniFi Network](images/gui/containers/catalog!install-unifi-network.png)
+    ![Install Omada Controller](images/gui/containers/catalog!install-omada-controller.png)
 
 === "Command line"
 
     ```
     fw> show app-catalog
-    fw> show app-catalog unifi
-    fw# app install unifi firewall-address from inside accept-terms
+    fw> show app-catalog omada
+    fw# app install omada firewall-address from inside accept-terms
     fw# app install ntfy from inside
     fw# app install grafana publish charts.example.com certificate home publish-to inside set PASSWORD=...
     fw# commit
@@ -239,7 +239,9 @@ or a virtual machine, which versions there are, and where its website, documenta
 - The network for apps and the address of each app are noted in [IPAM](address-plan.md). If the plan has a
   subnet with nothing but subnets in it, the network for apps is a free part of it. Otherwise it is a free
   `192.168.x.0/24`. On a central server they are not noted, because its plan is for all firewalls.
-- UniFi and its MongoDB are one pod. Both images get updates: UniFi comes from
+- **UniFi Network (legacy)** stays at version 10.6. Install [UniFi OS Server](virtual-machines.md#ready-made-systems)
+  instead, also for UniFi Network 11 or newer. An installed one keeps working.
+- UniFi Network and its MongoDB are one pod. Both images get updates: UniFi comes from
   [LinuxServer.io](https://docs.linuxserver.io/images/docker-unifi-network-application/). Apps installed before
   pods existed keep their two containers, and `app update` and `app remove` work for them as before.
 - The firewall names the exact image, and downloads it from Docker Hub at the commit. It is

@@ -78,9 +78,10 @@ func TestEveryAppIsComplete(t *testing.T) {
 			if y.Version == "" || y.Cpus == 0 || y.MemoryMb == 0 || y.DiskGb == 0 || !slices.Contains([]string{"needed", "optional", "none"}, y.Login) {
 				t.Errorf("%s misses something of its machine", a.Name)
 			}
-			if a.Web == "" && out.Web == "" {
-				continue
-			}
+		}
+		// Such as a broker, which only programs use.
+		if a.Web == "" && out.Web == "" {
+			continue
 		}
 		if strings.ContainsAny(out.Web, "{}") || !strings.HasPrefix(out.Web, "http") {
 			t.Errorf("%s opens at %q", a.Name, out.Web)

@@ -8,11 +8,13 @@ fallocate -l "${SIZE:-16G}" "$file" # all of it now, so that only what is next t
 mkfs.btrfs -q -K "$file"
 disk=$(losetup -f --show "$file")
 top=$(mktemp -d)
-mount "$disk" "$top"
+# The first mount decides for all. Otherwise deleting makes holes in the file, and filling
+# them again looks like an app that writes next to this disk.
+mount -o nodiscard "$disk" "$top"
 while read -r volume dir options; do
 	btrfs -q subvolume create "$top/$volume"
 	mkdir -p "$dir"
-	mount -o "subvol=$volume,nodiscard,$options" "$disk" "$dir"
+	mount -o "subvol=$volume,$options" "$disk" "$dir"
 done <<'LIST'
 @volumes /var/lib/kvguard-volumes nosuid,nodev
 @platform-a /var/lib/kvguard-platform nodev
