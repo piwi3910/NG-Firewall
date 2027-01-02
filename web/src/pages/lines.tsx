@@ -141,7 +141,7 @@ const limits = (
     noun="connection"
     keyField="interface"
     title="Short delays on a full line"
-    about="The firewall holds the line just below its real speed, so calls and games stay smooth while somebody downloads. Priorities in policies need this."
+    about="Holds the line just below its real speed, so calls stay smooth during downloads. Priorities in policies need this."
     empty="No connection is held below its speed."
     fresh={() => ({ interface: "" })}
     columns={[
@@ -179,7 +179,7 @@ export function InternetLines() {
       noun="line"
       keyField="interface"
       title="Speedtest"
-      about="Speed, delay and outages of your internet lines, with their history. Shows whether you get what the provider promised."
+      about="Speed, delay and outages of your internet lines."
       empty="No line is measured yet. Add your internet connection."
       fresh={() => ({ interface: "", test: "daily" })}
       columns={[

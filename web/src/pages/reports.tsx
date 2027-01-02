@@ -129,7 +129,7 @@ export function Reports() {
   if (!onFirewall)
     return (
       <>
-        <PageHead title="Reports" about="Websites, apps and devices on your network. Each firewall keeps its own records." />
+        <PageHead title="Reports" />
         {toggleReports}
         <ReportSettings />
       </>

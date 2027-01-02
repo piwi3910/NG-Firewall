@@ -148,7 +148,7 @@ export function Backups() {
       name="backups"
       noun="place"
       title="Backups"
-      about="Stores a copy of the configuration of this firewall somewhere else after every commit. The data of containers and virtual machines has a backup of its own, on the page VM and pod backup. Loading a copy on the History page brings it back, also on another machine."
+      about="Copies the configuration elsewhere after every commit. Restore one on the History page."
       empty="No places yet. The configuration is only on this firewall."
       fresh={() => ({ name: "", type: "sftp", encrypt: "secrets" })}
       columns={[

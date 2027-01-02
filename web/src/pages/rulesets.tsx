@@ -36,7 +36,7 @@ export const TimeRanges = () => (
     name="timeRanges"
     noun="time range"
     title="Time ranges"
-    about="Time windows, such as school days, every third Friday night, or chosen dates. Policies, updates, schedules, speed tests, reports and notifications can use them."
+    about="For policies, updates, schedules, speed tests, reports and notifications."
     empty="No time ranges yet."
     fresh={() => ({ name: "", periods: [{ name: "times", days: [], start: "", end: "" }] })}
     columns={[
@@ -155,7 +155,7 @@ export function RuleSets() {
       name="ruleSets"
       noun="rule set"
       title="Rule sets"
-      about="Groups of policies that you write once and apply between as many zones as you like. The place that applies a set runs its policies and then goes on below. A change here counts in all those places."
+      about="Policies that you write once and apply between several zones."
       empty="No rule sets yet. Add one, such as for DNS and time that every network needs, and apply it in a policy."
       fresh={() => ({ name: "", policies: [] })}
       columns={[

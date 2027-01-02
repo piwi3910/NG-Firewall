@@ -478,7 +478,7 @@ function Capabilities() {
   const { all } = useHardware();
   return (
     <Part title="What this machine can do">
-      <p className="px-4 py-3 text-sm text-soft">The firewall looks at the start and again all the time, so a part that you connect counts at once. Pages leave out settings for hardware that is not here.</p>
+      <p className="px-4 py-3 text-sm text-soft">Pages leave out settings for hardware that is not here.</p>
       <Table head={["Capability", "Available", "Found"]} empty="Loading…">
         {all.map((c) => (
           <tr key={c.name}>
@@ -508,7 +508,7 @@ export function HardwarePage() {
   const error = live.error ?? past.error;
   return (
     <>
-      <PageHead title="Hardware" about="The machine itself: processor, memory, temperatures, fans, drives and network cards. Alerts of the kind hardware tell you when something needs attention." />
+      <PageHead title="Hardware" />
       <div className="mb-3 flex flex-wrap justify-between gap-3">
         <Choice label="Part of the machine" value={view} options={[...parts]} onChange={(v) => setParams(v === "summary" ? {} : { part: v }, { replace: true })} />
         {view !== "capabilities" && (

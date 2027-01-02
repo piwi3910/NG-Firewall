@@ -51,11 +51,11 @@ export function Antivirus() {
   const count = (n?: number) => (s?.active ? (n ?? 0).toLocaleString() : "—");
   return (
     <>
-      <PageHead title="Malware scanning" about="Also called antivirus or gateway antivirus. ClamAV looks for viruses and other malware in what devices download, before it reaches them." />
+      <PageHead title="Malware scanning" about="Antivirus for downloads, with ClamAV." />
       <Feature title="Scan downloads" part="antivirus" value={mode} modes={modes} modules={["platform", "antivirus"]} onChange={choose}>
         {mode === "off" ? (
           <p className="text-sm text-soft">
-            On, it needs 1 to 2 GB of memory, and Kubernetes about 550 MB for all modules together. After the commit it first downloads its signatures, which are some hundred MB. Files pass meanwhile.
+            Needs 1 to 2 GB of memory, and Kubernetes about 550 MB for all modules together. Files pass while it downloads its signatures.
           </p>
         ) : used.length === 0 ? (
           <Notice tone="warn">Nothing is scanned yet. Choose the policies below.</Notice>
@@ -75,7 +75,6 @@ export function Antivirus() {
       {mode !== "off" && (
         <PolicyModes
           title="Traffic to scan"
-          about="Each policy has its own choice. It is the same setting as in the policy itself."
           value={(p) => p.antivirus ?? "none"}
           modes={[
             { value: "none", label: "Do not scan" },

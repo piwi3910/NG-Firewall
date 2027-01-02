@@ -40,7 +40,7 @@ export function AiRules() {
     <CollectionPage
       name="aiGateway.rules"
       title="AI routing rules"
-      about="Send questions to another model by who asks, when, how long they are and what they are about. The first rule that fits decides. Without one, the model that the program asked for answers."
+      about="The first match decides. Without a match, the model that the program asked for answers."
       noun="rule"
       empty="No rules, so the model that a program asks for always answers."
       ordered
@@ -127,7 +127,7 @@ export function AiClasses() {
     <CollectionPage
       name="aiGateway.promptClasses"
       title="Prompt classes"
-      about="Kinds of questions that routing rules can tell apart, such as programming and everyday questions. You give examples, and the gateway compares each question with them. This happens on the firewall."
+      about="Kinds of questions for routing rules, learned from your examples."
       noun="prompt class"
       empty="No prompt classes, so rules can't look at what a question is about."
       fresh={() => ({ name: "", examples: [] })}
@@ -195,7 +195,7 @@ export function AiTools() {
       <CollectionPage
         name="aiGateway.toolServers"
         title="AI tool servers"
-        about="Servers with tools for AI programs, such as your files, tickets or home automation (MCP). Programs reach all of them at one address, and the keys stay on the firewall."
+        about="MCP servers, all reached at one address. The keys stay on the firewall."
         noun="tool server"
         empty="No tool servers. Add one that you run, or one of a service."
         fresh={() => ({ name: "", address: "" })}

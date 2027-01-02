@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { client, type Config, type Event, take, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
-import { Button, Cell, Choice, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { Button, Cell, Choice, Notice, Panel, Table, Tag, when } from "../ui";
 import { Making } from "../making";
 import { descriptionField, nameColumn, nameField, offField } from "./collections";
 import { Section } from "./system";
@@ -72,11 +72,10 @@ export const reads = (c: Config, p: Policy) => {
 
 const Profiles = () => (
   <CollectionPage
-    part
     name="webFirewall.profiles"
     noun="profile"
-    title="Profiles"
-    about="How strict to look, and what to leave alone. Policies choose one, and several can share it."
+    title="WAF profiles"
+    about="Web application firewall for your websites. A policy turns it on."
     empty="No profiles. Policies look for attacks in the usual way, without exceptions."
     fresh={() => ({ name: "" })}
     columns={[
@@ -111,16 +110,15 @@ export function WebFirewall() {
   const names = (service?: string) => (profileOf(config, service)?.exceptions ?? []).map((x) => x.name);
   return (
     <>
-      <PageHead title="WAF profiles" about="For the WAF, the web application firewall, which looks for attacks such as SQL injection in requests to your websites. A policy turns it on and can choose a profile." />
-      <div className="mb-4 space-y-2 empty:hidden">
+      <Profiles />
+      <div className="mt-4 space-y-2 empty:hidden">
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
         {events.error && <Notice tone="bad">{events.error.message}</Notice>}
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       </div>
-      <Profiles />
       <Panel
         title="Look for attacks"
-        about="Start with Detect only: it writes attacks to the log and stops nothing. If no normal requests show up below after some days, change to Detect and block. It works after the commit and needs no module."
+        about="Start with Detect only. If no normal requests show up below after some days, change to Detect and block."
         className="my-4"
       >
         {services.length === 0 ? (
@@ -236,7 +234,7 @@ export function WebFirewall() {
             ))}
           </Table>
         </Panel>
-        <p className="mt-3 text-xs text-soft">Values are never kept, because they can be passwords. The same finding from the same address is written down once in ten seconds.</p>
+        <p className="mt-3 text-xs text-soft">Values are never kept, because they can be passwords.</p>
       </div>}
       {open && (
         <Editor

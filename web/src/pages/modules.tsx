@@ -22,7 +22,7 @@ export function Modules() {
   const live = useQuery({ queryKey: ["modules"], queryFn: () => take(client.GET("/status/modules")), refetchInterval: 5000, enabled: onFirewall });
   return (
     <>
-      <PageHead title="Modules" about="Optional features. A module starts when the configuration needs it, and uses no memory or processor time while it is off. Its own page turns it on." />
+      <PageHead title="Modules" about="Each is turned on by its own page, and uses nothing while it is off." />
       {live.error && <Notice tone="bad">{live.error.message}</Notice>}
       <Panel>
         <Table head={["Module", "State", "Version", "Memory", "Processor"]} empty="Loading…">
@@ -67,7 +67,7 @@ export function Containers() {
       name="containers"
       noun="container"
       title="Containers"
-      about="Your own programs, such as one that is not in the app catalogue. Each is a device with its own address, and the zone of its bridge decides what it may do."
+      about="Your own programs. Each is a device with its own address, in the zone of its bridge."
       empty="No containers yet. Kubernetes stays off until a container or module needs it."
       fresh={() => ({ name: "", image: "", interface: "", address: "auto" })}
       convert={addressAsIp}

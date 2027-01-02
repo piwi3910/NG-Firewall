@@ -58,7 +58,7 @@ export function Drives() {
   };
   return (
     <>
-      <PageHead title="Drives" about="Keep everything on two or more drives, so that the firewall survives when one of them fails." />
+      <PageHead title="Drives" about="Mirrors the firewall, so that it survives a failed drive." />
       <div className="space-y-4">
         {live.error && s?.job?.step !== "restarting" && <Notice tone="bad">{live.error.message}</Notice>}
         {failed && <Notice tone="bad">{failed.message}</Notice>}

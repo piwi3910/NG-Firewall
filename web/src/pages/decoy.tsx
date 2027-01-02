@@ -45,7 +45,7 @@ export function Decoy() {
   const reacts = config.quarantine?.enabled && config.quarantine.reasons?.includes("decoy");
   return (
     <>
-      <PageHead title="Decoy" about="Also called a honeypot: an address nobody uses, where the firewall pretends to be a computer. Whoever connects to it looks for something to attack." />
+      <PageHead title="Decoy" about="A honeypot: whoever connects to an unused address is looking for something to attack." />
       <Feature
         title="Catch who looks around"
         part="decoy"

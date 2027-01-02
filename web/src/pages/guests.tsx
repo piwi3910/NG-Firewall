@@ -239,7 +239,7 @@ export function Guests() {
   const { config } = draft.data;
   return (
     <>
-      <PageHead title="Guest Wi-Fi" about="A captive portal: guests see a page of this firewall first. They accept your terms, enter a voucher or sign in, and only then get further." />
+      <PageHead title="Guest Wi-Fi" about="A captive portal: guests accept terms, enter a voucher or sign in first." />
       <div className="space-y-4">
         <Feature
           title="Sign-in page for guests"

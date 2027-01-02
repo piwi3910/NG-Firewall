@@ -125,7 +125,7 @@ export function RadiusPage() {
   const { config } = draft.data;
   return (
     <>
-      <PageHead title="Wi-Fi accounts" about="WPA Enterprise and 802.1X: access points and switches ask this firewall who may join. Each person has a name and password of their own, which you can end without changing anything for the others." />
+      <PageHead title="Wi-Fi accounts" about="WPA Enterprise and 802.1X: each person has an own name and password." />
       <div className="mb-4">
         <Feature
           title="RADIUS server"
@@ -147,7 +147,7 @@ export function RadiusPage() {
         minor
         noun="account"
         title="Accounts"
-        about="Who may join. One account can be used on several devices."
+        about="One account can be used on several devices."
         empty="No accounts yet."
         fresh={() => ({ name: "", password: password() })}
         columns={[
@@ -165,7 +165,6 @@ export function RadiusPage() {
           minor
           noun="access point or switch"
           title="Access points and switches"
-          about="Only these may ask the RADIUS server."
           empty="No access points or switches yet."
           fresh={() => ({ name: "", address: "", secret: password() })}
           columns={[

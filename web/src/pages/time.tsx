@@ -258,7 +258,7 @@ export function Time() {
   const { config } = data;
   return (
     <>
-      <PageHead title="Time" about="Keeps the clock of the firewall right, from time servers (NTP), a PTP server or a receiver of its own, and gives the time to your network." />
+      <PageHead title="Time" />
       {own && <Live />}
       <div className="mb-4 space-y-4">
         <Section part={{ key: "ntp", title: "Where the time comes from", fields: servers }} config={config} />
@@ -271,7 +271,7 @@ export function Time() {
         part
         noun="time source"
         title="Other time sources"
-        about="A PTP server on the network, a GPS receiver or another clock on this machine, and time servers that need encryption or a key. They count next to the servers above."
+        about="Count next to the servers above."
         empty="No other time sources."
         fresh={() => ({ name: "", type: own && can("gps") ? "gps" : "server" })}
         columns={[
@@ -290,7 +290,7 @@ export function Time() {
         keyField="interface"
         noun="PTP server"
         title="Give precise time (PTP)"
-        about="For devices that need the time more exact than NTP gives it, such as sound and video over the network, measuring equipment and machines. Everybody in the network of the interface can get it."
+        about="For devices that need the time more exactly than NTP gives it."
         empty="The firewall gives no time with PTP."
         fresh={() => ({ interface: "" })}
         columns={[
@@ -324,7 +324,7 @@ export function Time() {
         keyField="id"
         noun="key"
         title="Keys"
-        about="Secrets that this firewall shares with a time server, or with devices that check its answers. Both sides use the same number, method and secret."
+        about="Both sides use the same number, method and secret."
         empty="No keys. Most time servers need none."
         fresh={() => ({ id: "", type: "sha256" })}
         columns={[

@@ -26,7 +26,7 @@ export const Vrfs = () => (
     name="vrfs"
     noun="VRF"
     title="VRFs"
-    about="Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses. Interfaces in no VRF share the main table."
+    about="Separate routing tables, which may use the same addresses. Other interfaces share the main table."
     empty="No VRFs. All interfaces share the main routing table."
     fresh={() => ({ name: "", interfaces: [] })}
     columns={[
@@ -336,7 +336,7 @@ export function Protocols() {
   if (asked) return dialog && createPortal(dialog, document.body);
   return (
     <>
-      <PageHead title="Routing protocols" about="BGP, OSPF and others: exchange routes with other routers. Each routing table has its own settings.">
+      <PageHead title="Routing protocols" about="Each routing table has its own settings.">
         <Button onClick={() => setOpen({ title: "General settings", fields: general.filter((f) => onFirewall || f.key !== "routerId"), item: routing })}>
           <Pencil size={16} /> General settings
         </Button>

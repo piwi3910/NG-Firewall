@@ -93,10 +93,11 @@ export function PageHead({ title, about, children }: { title: string; about?: st
   );
 }
 
-export function Panel({ title, about, actions, children, className = "", part }: { title?: ReactNode; /** What it is for, next to the title. */ about?: ReactNode; /** Buttons at the right of the title, where they need no line of their own. */ actions?: ReactNode; children?: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
+export function Panel({ title, hush, about, actions, children, className = "", part }: { title?: ReactNode; /** The title says nothing new to the eye, so only screen readers get it. */ hush?: boolean; /** What it is for, next to the title. */ about?: ReactNode; /** Buttons at the right of the title, where they need no line of their own. */ actions?: ReactNode; children?: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
   return (
     <section data-part={part} className={`az-card overflow-hidden ${className}`}>
-      {title && (
+      {title && hush && <h2 className="sr-only">{title}</h2>}
+      {title && !hush && (
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-line px-4 py-1.5 not-last:border-b">
           <div className="flex min-w-0 flex-1 basis-36 flex-wrap items-baseline gap-x-3">
             <h2 className="font-semibold">{title}</h2>

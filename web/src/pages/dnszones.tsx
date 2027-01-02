@@ -49,7 +49,7 @@ type Column = { head: string; cell: (h: Hosted, s: Settings, config: Config) => 
 function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, toForm, fromForm, actions }: {
   kind: string;
   title: string;
-  about: string;
+  about?: string;
   noun: string;
   /** Without it, a kind that few people need is only its heading until there is one. */
   empty?: string;
@@ -486,7 +486,7 @@ export function DnsZones() {
   const odoh = hostedOf(config).find((h) => h.name === "odoh");
   return (
     <>
-      <PageHead title="DNS zones" about="Whole domains that this firewall answers for, for your network or for the internet. For a few names inside, Own names on the page DNS servers are easier.">
+      <PageHead title="DNS zones" about="Whole domains that this firewall answers for. For a few names, use Own names on the page DNS servers.">
         <FilterState />
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
@@ -496,7 +496,6 @@ export function DnsZones() {
         <Hosts
           kind="zone"
           title="Zones"
-          about="Everybody who may ask this firewall gets answers from them, unless a zone says otherwise."
           noun="zone"
           empty="No zones."
           fields={zoneFields}
@@ -529,7 +528,7 @@ export function DnsZones() {
           <Hosts
             kind="view"
             title="Other answers for some networks"
-            about="A view of a zone with records of its own, such as inside addresses for your own network. It is also called split DNS."
+            about="Split DNS: a zone with other records for some networks."
             noun="view"
             fresh={{ zone: names.length === 1 ? names[0]!.value : "", active: true }}
             fields={(_, adding) => [
@@ -568,7 +567,7 @@ export function DnsZones() {
         <Hosts
           kind="rpz"
           title="Block lists that come as a zone"
-          about="Response policy zones (RPZ), as security companies offer them. They can also give other answers than a block. They count in their order."
+          about="Response policy zones (RPZ). The first match counts."
           noun="block list"
           fresh={{ source_type: "transfer", policy_override: "given", min_refresh_seconds: 60, tsig_algorithm: "hmac-sha256" }}
           toForm={(h) => ({ file: h.file, secret: h.secret })}
@@ -614,7 +613,7 @@ export function DnsZones() {
         <Hosts
           kind="key"
           title="Keys"
-          about="Secrets (TSIG) that this and another DNS server share, so that both know who copies or changes a zone."
+          about="TSIG secrets shared with other DNS servers, for copies and changes."
           noun="key"
           fresh={() => ({ algorithm: "hmac-sha256", secret: secret() })}
           toForm={(h) => ({ secret: h.secret })}
@@ -632,7 +631,7 @@ export function DnsZones() {
         <Hosts
           kind="catalog"
           title="Catalogs"
-          about="A list of zones for other DNS servers, which then add and remove zones by themselves."
+          about="Lists of zones that other DNS servers then add and remove by themselves."
           noun="catalog"
           fresh={{ role: "producer" }}
           fromForm={({ name: _, ...rest }) => ({ settings: { primaries: undefined, transfer_allow_cidrs: undefined, transfer_tsig_key: undefined, notify: undefined, ...rest } })}
@@ -653,7 +652,7 @@ export function DnsZones() {
         <Hosts
           kind="trust-anchor"
           title="Trusted DNSSEC keys"
-          about="Only for domains whose signatures the internet does not know, such as one of your own. Without entries, the keys of the internet count. With entries, add those of the internet too."
+          about="For domains that the internet cannot verify. With entries here, add the keys of the internet too."
           noun="trusted key"
           fields={[
             { key: "zone", label: "Domain", placeholder: "corp.example" },
@@ -673,7 +672,7 @@ export function DnsZones() {
         <Hosts
           kind="no-validation"
           title="Domains without checks for a while"
-          about="When the signatures of a domain are broken, its names do not work. Here you can trust it anyway, for 30 days at most."
+          about="Trusts a domain with broken signatures, for 30 days at most."
           noun="domain"
           fresh={() => ({ expires_at: `${new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 19)}Z` })}
           fields={[

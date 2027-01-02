@@ -207,7 +207,7 @@ export function System() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="System" about="Name, time zone and other settings of the firewall itself. Time servers are on the page Time, and its DNS servers on the page DNS servers." />
+      <PageHead title="System" />
       <div className="space-y-4">
         {sections.map((s) => (
           <Section key={s.key} part={s} config={data.config} />

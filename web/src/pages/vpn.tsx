@@ -41,13 +41,13 @@ const pages: Record<Side, { to: string; title: string; about: string; none: stri
   servers: {
     to: "/vpn",
     title: "VPN servers",
-    about: "Phones, laptops and other firewalls connect to this firewall, with WireGuard, OpenVPN or IPsec. A tunnel belongs to a zone, and only policies let its traffic through.",
+    about: "Phones, laptops and other firewalls connect to this one.",
     none: "No VPN servers yet.",
   },
   clients: {
     to: "/vpn-clients",
     title: "VPN clients",
-    about: "This firewall connects to another firewall or to a VPN provider, with WireGuard, OpenVPN or IPsec. A tunnel belongs to a zone, and only policies let its traffic through.",
+    about: "This firewall connects to another one or to a VPN provider.",
     none: "This firewall does not connect to a VPN yet.",
   },
 };

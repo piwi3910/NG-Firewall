@@ -295,7 +295,7 @@ export function Switches() {
         name="controllers"
         noun="controller"
         title="Network integrations"
-        about="Links switches and access points of other makers, such as UniFi and MikroTik, so that the firewall knows where devices are and creates VLANs there. The ports and Wi-Fi of this firewall itself are under Interfaces."
+        about="Switches and access points of other makers, such as UniFi and MikroTik."
         empty="No controller yet. Add UniFi Network, TP-Link Omada, or a device with RouterOS, OpenWrt, SONiC or SNMP, or a service such as Meraki."
         fresh={() => ({ name: "", type: "unifi", address: "" })}
         adder={(x) => <Add {...x} />}

@@ -47,7 +47,7 @@ export function AssistantSettings() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="Assistant" about="A language model that you can ask about what is on your screen, on every page. It gets your questions and the parts of the configuration, status and logs that it asks for." />
+      <PageHead title="Assistant" about="Gets your questions, and the configuration, status and logs that it asks for." />
       <Feature
         title="Assistant"
         part="assistant"

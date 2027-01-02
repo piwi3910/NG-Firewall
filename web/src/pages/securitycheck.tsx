@@ -179,14 +179,14 @@ function Live() {
 export function SecurityCheck() {
   return (
     <>
-      <PageHead title="Security check" about="Also called a best practice assessment or policy optimizer: looks for settings that let attackers in, and for policies that are not used or allow too much. It changes nothing by itself, and nothing leaves the firewall." />
+      <PageHead title="Security check" about="Looks for risky settings and unused policies. It changes nothing by itself." />
       {scope.kind !== "shared" && <Live />}
       <CollectionPage
         part
         name="securityCheck.accepted"
         keyField="finding"
         title="Accepted"
-        about="Findings that are as you want them. They do not lower the score."
+        about="These do not lower the score."
         noun="accepted finding"
         columns={[
           { head: "Finding", cell: (i) => <span className="font-mono">{String(i.finding)}</span> },
