@@ -247,6 +247,9 @@ type containerState struct {
 		Running *struct {
 			Since time.Time `json:"startedAt"`
 		} `json:"running"`
+		Terminated *struct {
+			ExitCode int `json:"exitCode"`
+		} `json:"terminated"`
 	} `json:"state"`
 	Last struct {
 		Terminated *struct {

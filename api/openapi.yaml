@@ -3170,8 +3170,11 @@ paths:
     post:
       operationId: applyKubernetesFile
       tags: [Apps and modules]
-      summary: Put what a Kubernetes file describes in the draft
+      summary: Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
       description: |
+        The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+        makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
+
         Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
         PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
         type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
@@ -3197,8 +3200,9 @@ paths:
       description: |
         Removes its containers or virtual machine, and the policies, services, addresses and objects that are
         only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
+        Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string }, description: Name of its main container }
+        - { name: name, in: path, required: true, schema: { type: string }, description: 'Name of its main container. For a file or chart its name, or the namespace in it' }
       responses:
         '200':
           description: The draft without the app
@@ -6325,24 +6329,45 @@ components:
           items: { type: string }
     KubernetesFile:
       type: object
-      required: [text]
       properties:
-        text: { type: string, maxLength: 1000000, description: 'The file, in YAML. It can have several parts with --- between them' }
+        text: { type: string, maxLength: 1000000, description: 'The file for Docker Compose or Kubernetes, in YAML. One for Kubernetes can have several parts with --- between them' }
+        name:
+          type: string
+          pattern: '^[a-z]([a-z0-9-]{0,18}[a-z0-9])?$'
+          description: 'Docker Compose and Helm - what to call it here. The names of its containers begin with it, and the same name again changes what was made before. Empty means the name in the file or that of the chart'
+        values: { type: string, maxLength: 1000000, description: 'Docker Compose - the variables of the file, one NAME=value on each line, as in .env. Helm - the values that differ from those of the chart, in YAML' }
+        files:
+          type: array
+          maxItems: 200
+          description: Docker Compose - the files that the file names
+          items: { $ref: '#/components/schemas/NamedFile' }
+        chart: { type: string, maxLength: 1000, description: 'Helm - the chart: oci://ghcr.io/owner/chart, the address of a .tgz file, or its name in repository' }
+        repository: { type: string, maxLength: 1000, description: 'Helm - address of the repository, such as https://grafana.github.io/helm-charts' }
+        version: { type: string, maxLength: 100, description: Helm - version of the chart. Empty means the newest }
+        archive: { type: string, format: byte, maxLength: 8000000, description: Helm - the chart itself as a .tgz file, in place of chart }
         interface: { type: string, description: Bridge for its containers. Empty means the network for apps }
+        firewallAddress: { type: boolean, description: 'Offer its services at the addresses that the firewall has. Otherwise each gets an address of its own' }
         from:
           type: array
-          description: 'Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress'
+          description: 'Zones whose devices may use what it offers, which is each port under ports of Docker Compose, each Service of the type LoadBalancer or NodePort and each Ingress'
           items: { type: string }
         certificate: { type: string, description: 'Certificate for every Ingress. Empty means the one with its name, if there is one' }
         remove: { type: boolean, description: Take what the file made out of the draft instead. The data of its containers stays }
+    NamedFile:
+      type: object
+      required: [name, text]
+      properties:
+        name: { type: string, maxLength: 1000, description: 'As the file names it, such as ./nginx.conf' }
+        text: { type: string, maxLength: 1000000 }
     KubernetesResult:
       type: object
       required: [draft, containers, offered, notes]
       properties:
         draft: { $ref: '#/components/schemas/Draft' }
+        name: { type: string, description: 'What it is called here, to change or remove it later' }
         containers: { type: array, items: { type: string } }
         offered: { type: array, items: { type: string }, description: 'Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp)' }
-        notes: { type: array, items: { type: string }, description: 'What is different from other Kubernetes systems, and what to do next' }
+        notes: { type: array, items: { type: string }, description: 'What is different from Docker or other Kubernetes systems, and what to do next' }
     InstalledApp:
       type: object
       required: [draft, name, address, notes]
@@ -12213,18 +12238,43 @@ components:
           x-cli-name: volume
           description: 'Directory in the container that is kept on the firewall, such as /data'
           items: { type: string }
+        command:
+          type: array
+          description: 'Program to start, with its first arguments, in place of the one that the image names'
+          items: { type: string }
         arguments:
           type: array
           x-cli-name: argument
           description: Arguments for the program in the image
           items: { type: string }
         waitFor: { type: string, x-cli-name: wait-for, description: 'Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database' }
+        hosts:
+          type: array
+          x-cli-name: host
+          x-cli-key: name
+          description: 'Names that only the programs in this pod know, such as db for the database in another container'
+          items: { $ref: '#/components/schemas/ContainerHost' }
         companions:
           type: array
           x-cli-name: companion
           x-cli-key: name
           description: 'More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last'
           items: { $ref: '#/components/schemas/ContainerCompanion' }
+        workingDirectory: { type: string, x-cli-name: working-directory, description: 'Directory to start the program in, such as /app. Empty means what the image says' }
+        group: { type: integer, minimum: 0, maximum: 65535, description: Number of the group that runs the program. Empty means what the image says }
+        readOnly: { type: boolean, x-cli-name: read-only, description: 'The program can only write to its directories, not to the rest of its container' }
+        files:
+          type: array
+          x-cli-name: file
+          x-cli-key: path
+          description: 'Files that the program reads, such as its configuration'
+          items: { $ref: '#/components/schemas/ContainerFile' }
+        sharedDirectories:
+          type: array
+          x-cli-name: shared-directory
+          x-cli-key: path
+          description: 'Directories that are kept on the firewall, and that several containers of the same pod can use'
+          items: { $ref: '#/components/schemas/ContainerShare' }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
     ContainerCompanion:
       type: object
@@ -12232,6 +12282,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Small letters, digits and dashes, such as db', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
+        once: { type: boolean, description: 'It prepares something and ends. What comes after it in the list, and the main container, start only then' }
         image: { type: string, default: '', description: 'Image to run, such as docker.io/library/mongo:8.0.40' }
         user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says' }
         environment:
@@ -12244,12 +12295,54 @@ components:
           x-cli-name: volume
           description: 'Directory in the container that is kept on the firewall, such as /data/db'
           items: { type: string }
+        command:
+          type: array
+          description: 'Program to start, with its first arguments, in place of the one that the image names'
+          items: { type: string }
         arguments:
           type: array
           x-cli-name: argument
           description: Arguments for the program in the image
           items: { type: string }
+        workingDirectory: { type: string, x-cli-name: working-directory, description: 'Directory to start the program in, such as /app. Empty means what the image says' }
+        group: { type: integer, minimum: 0, maximum: 65535, description: Number of the group that runs the program. Empty means what the image says }
+        readOnly: { type: boolean, x-cli-name: read-only, description: 'The program can only write to its directories, not to the rest of its container' }
+        files:
+          type: array
+          x-cli-name: file
+          x-cli-key: path
+          description: 'Files that the program reads, such as its configuration'
+          items: { $ref: '#/components/schemas/ContainerFile' }
+        sharedDirectories:
+          type: array
+          x-cli-name: shared-directory
+          x-cli-key: path
+          description: 'Directories that are kept on the firewall, and that several containers of the same pod can use'
+          items: { $ref: '#/components/schemas/ContainerShare' }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+    ContainerFile:
+      type: object
+      required: [path, text]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        path: { type: string, description: 'Where the program finds it, such as /etc/nginx/nginx.conf' }
+        text: { type: string, format: password, default: '', description: 'What is in it. It can have passwords, so it is hidden like one' }
+    ContainerShare:
+      type: object
+      required: [path, name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        path: { type: string, description: 'Where the program finds it, such as /data' }
+        name: { type: string, default: '', description: 'Small letters, digits and dashes, such as data. Containers of the pod that use the same name have the same files there', pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$' }
+        directory: { type: string, description: 'Use only this directory in it, such as uploads' }
+        readOnly: { type: boolean, x-cli-name: read-only, description: This program may not change the files }
+    ContainerHost:
+      type: object
+      required: [name, address]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Such as db' }
+        address: { type: string, x-ref: [addresses], x-object: address, default: '', description: 'IPv4 address, or the name of one in IPAM' }
     ContainerSetting:
       type: object
       required: [name, value]
