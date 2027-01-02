@@ -95,8 +95,8 @@ const opened = (p: Item): Item => {
 };
 const poolKeys = ["sendTo.mode", "sendTo.certificate", "sendTo.hostNames", "sendTo.path", "sendTo.redirectHttp"];
 const poolField: Field = { key: "sendTo.pool", label: "Load balancer", type: "choice", options: pools };
-const certificateField: Field = { key: "sendTo.certificate", label: "Certificate", type: "choice", none: "Automatic, by host name", options: certificates, with: (i) => ({ domains: list(i["sendTo.hostNames"]) }) };
-const hostNamesField: Field = { key: "sendTo.hostNames", label: "Host names, or any", type: "list", placeholder: "www.example.com" };
+const certificateField: Field = { key: "sendTo.certificate", label: "Certificate", type: "choice", none: "Automatic (SNI)", options: certificates, with: (i) => ({ domains: list(i["sendTo.hostNames"]) }) };
+const hostNamesField: Field = { key: "sendTo.hostNames", label: "Hostnames", type: "list", placeholder: "www.example.com" };
 /** Without a reverse proxy of its own, the policy has the settings of the website. */
 const alone = (i: Item) => !i["sendTo.reverseProxy"];
 const poolLinks = (i: Item): Link[] => [
@@ -181,21 +181,21 @@ const parts: Part[] = [
     start: { "sendTo.mode": "https", "sendTo.redirectHttp": true },
     fields: [
       { key: "sendTo.reverseProxy", label: "Reverse proxy", type: "choice", none: "Only for this policy", options: reverseProxies },
-      { ...poolField, label: "Servers (load balancer)", show: alone },
+      { ...poolField, label: "Backend (load balancer)", show: alone },
       {
         key: "sendTo.mode",
-        label: "Visitors use",
+        label: "Frontend protocol",
         type: "choice",
         options: () => [
           { value: "https", label: "HTTPS" },
-          { value: "http", label: "HTTP, without encryption" },
+          { value: "http", label: "HTTP" },
         ],
         show: alone,
       },
       { ...certificateField, show: (i) => alone(i) && i["sendTo.mode"] === "https" },
       { ...hostNamesField, show: alone },
-      { key: "sendTo.path", label: "Only below this path", placeholder: "Every path", show: alone },
-      { key: "sendTo.redirectHttp", label: "Send visitors of port 80 to HTTPS", type: "check", show: (i) => alone(i) && i["sendTo.mode"] === "https" },
+      { key: "sendTo.path", label: "Path prefix", placeholder: "Every path", show: alone },
+      { key: "sendTo.redirectHttp", label: "Redirect HTTP to HTTPS", type: "check", show: (i) => alone(i) && i["sendTo.mode"] === "https" },
     ],
     links: poolLinks,
   },

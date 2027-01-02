@@ -115,7 +115,7 @@ certificate by the host name that the browser asks for (SNI).
 
 === "Web interface"
 
-    Leave **Certificate** at **Automatic, by host name**, or choose one. The tab **TLS** has the rest.
+    Leave **Certificate** at **Automatic (SNI)**, or choose one. The tab **TLS** has the rest.
 
     ![TLS settings with client certificates](images/gui/published-services/reverse-proxy=admin--tab-tls.png)
 

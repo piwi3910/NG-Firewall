@@ -49,20 +49,20 @@ const routeFields: Field[] = [
     ],
   },
   { key: "path", label: "Path", placeholder: "Every path" },
-  { key: "hostNames", label: "Host names", type: "list", placeholder: "All of the reverse proxy" },
+  { key: "hostNames", label: "Hostnames", type: "list", placeholder: "All of the reverse proxy" },
   { key: "methods", label: "Methods", type: "list", placeholder: "All", options: () => ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map((value) => ({ value })) },
   { key: "sources", label: "Source addresses", type: "list", only: true, any: "Any", options: addresses },
   {
     key: "action",
     label: "Action",
     type: "choice",
-    none: "Proxy to servers",
+    none: "Proxy",
     options: () => [
       { value: "redirect", label: "Redirect" },
-      { value: "respond", label: "Respond here" },
+      { value: "respond", label: "Fixed response" },
     ],
   },
-  { key: "pool", label: "Servers (load balancer)", type: "choice", none: "Those of the reverse proxy", options: pools, show: proxies },
+  { key: "pool", label: "Backend (load balancer)", type: "choice", none: "Default backend", options: pools, show: proxies },
   { key: "rewrite", label: "Path rewrite", placeholder: "Unchanged", show: (i) => proxies(i) && Boolean(i.path), help: "/ leaves the path above out" },
   { key: "location", label: "Redirect to", placeholder: "https://www.example.com{uri}", show: redirects, help: "{host}, {path}, {query} and {uri} come from the request" },
   { key: "status", label: "Status code", type: "choice", number: true, none: "302 Found", options: () => [["301", "Moved Permanently"], ["303", "See Other"], ["307", "Temporary Redirect"], ["308", "Permanent Redirect"]].map(([value, label]) => ({ value: value!, label: `${value} ${label}` })), show: redirects },
@@ -72,9 +72,9 @@ const routeFields: Field[] = [
   { key: "headers", label: "Header match", type: "items", fields: matchFields, more: true },
   { key: "query", label: "Query parameter match", type: "items", fields: matchFields, more: true },
   { key: "percent", label: "Traffic weight (%)", type: "number", placeholder: "100", more: true, help: "For a canary release" },
-  { key: "hostHeader", label: "Upstream Host header", placeholder: "As in the reverse proxy", more: true, show: proxies },
+  { key: "hostHeader", label: "Backend Host header", placeholder: "As in the reverse proxy", more: true, show: proxies },
   ...limitFields({ more: true }),
-  { key: "disabled", label: "Off", type: "check", more: true },
+  { key: "disabled", label: "Disabled", type: "check", more: true },
 ];
 
 const conditions = (r: Item) =>
@@ -88,7 +88,7 @@ const conditions = (r: Item) =>
     r.percent ? `${String(r.percent)}%` : "",
   ].filter(Boolean);
 const target = (r: Item) =>
-  redirects(r) ? `${String(r.status ?? 302)} to ${String(r.location ?? "")}` : responds(r) ? `Respond ${String(r.status ?? 200)}` : `${String(r.pool || "Same servers")}${r.rewrite ? `, as ${String(r.rewrite)}` : ""}`;
+  redirects(r) ? `${String(r.status ?? 302)} to ${String(r.location ?? "")}` : responds(r) ? `Respond ${String(r.status ?? 200)}` : `${String(r.pool || "Default backend")}${r.rewrite ? `, as ${String(r.rewrite)}` : ""}`;
 
 /** The routes of a reverse proxy, in their order. */
 function Routes({ value, onChange, config }: { value: Item[]; onChange: (v: Item[]) => void; config: Config }) {
@@ -96,14 +96,14 @@ function Routes({ value, onChange, config }: { value: Item[]; onChange: (v: Item
   const swap = (i: number, j: number) => onChange(value.map((r, k) => (k === i ? value[j]! : k === j ? value[i]! : r)));
   return (
     <div className="space-y-3">
-      <Table head={["Order", "Name", "Match", "Action", ""]} empty="No routes. All requests go to the load balancer of the reverse proxy.">
+      <Table head={["Order", "Name", "Match", "Action", ""]} empty="No routes. All requests go to the default backend.">
         {value.map((r, i) => (
           <tr key={String(r.name)} className={r.disabled ? "opacity-55" : ""}>
             <Cell className="w-0 whitespace-nowrap">
               <IconButton label={`Move ${String(r.name)} up`} disabled={i === 0} onClick={() => swap(i, i - 1)}><ArrowUp size={16} /></IconButton>
               <IconButton label={`Move ${String(r.name)} down`} disabled={i === value.length - 1} onClick={() => swap(i, i + 1)}><ArrowDown size={16} /></IconButton>
             </Cell>
-            <Cell>{String(r.name)} {r.disabled ? <Tag>off</Tag> : null}</Cell>
+            <Cell>{String(r.name)} {r.disabled ? <Tag>Disabled</Tag> : null}</Cell>
             <Cell>{conditions(r).length ? conditions(r).map((c) => <p key={c} className="font-mono text-xs break-all">{c}</p>) : "All requests"}</Cell>
             <Cell><span className="break-all">{target(r)}</span></Cell>
             <Cell className="w-0 whitespace-nowrap">
@@ -136,19 +136,19 @@ function Routes({ value, onChange, config }: { value: Item[]; onChange: (v: Item
 const certified = (i: Item) => ({ domains: [...new Set(list(i.hostNames))] });
 
 export const websiteFields: Field[] = [
-  { key: "pool", label: "Servers (load balancer)", type: "choice", options: pools },
+  { key: "pool", label: "Backend (load balancer)", type: "choice", options: pools },
   {
     key: "mode",
-    label: "Protocol",
+    label: "Frontend protocol",
     type: "choice",
     options: () => [
-      { value: "https", label: "HTTPS, decrypted here (TLS offload)" },
+      { value: "https", label: "HTTPS (TLS offload)" },
       { value: "http", label: "HTTP" },
-      { value: "tls-passthrough", label: "TLS passthrough, by SNI" },
+      { value: "tls-passthrough", label: "TLS passthrough (SNI routing)" },
     ],
   },
-  { key: "hostNames", label: "Host names", type: "list", placeholder: "Any, or www.example.com" },
-  { key: "certificate", label: "Certificate", type: "choice", none: "Automatic, by host name", options: certificates, show: https, with: certified },
+  { key: "hostNames", label: "Hostnames", type: "list", placeholder: "Any, or www.example.com" },
+  { key: "certificate", label: "Certificate", type: "choice", none: "Automatic (SNI)", options: certificates, show: https, with: certified },
   { key: "path", label: "Path prefix", placeholder: "Every path", show: reads },
   { key: "redirectHttp", label: "Redirect HTTP to HTTPS", type: "check", show: https },
   { key: "http3", label: "HTTP/3 (QUIC)", type: "check", show: https },
@@ -163,7 +163,7 @@ export const websiteFields: Field[] = [
     tab: "TLS",
     label: "Client certificates (mTLS)",
     type: "choice",
-    none: "Not requested",
+    none: "Disabled",
     options: () => [
       { value: "required", label: "Required" },
       { value: "optional", label: "Optional" },
@@ -172,7 +172,7 @@ export const websiteFields: Field[] = [
   },
   { key: "tls.clientAuthorities", tab: "TLS", label: "Client CA", type: "list", only: true, any: "Choose an own authority", options: ownAuthorities, show: (i) => https(i) && Boolean(i["tls.clientCertificates"]), help: "Certificates > More authorities makes one for each device" },
   { key: "tls.clientAuthorityCertificates", tab: "TLS", label: "Client CA certificates (PEM)", type: "file", placeholder: "-----BEGIN CERTIFICATE-----", show: (i) => https(i) && Boolean(i["tls.clientCertificates"]) },
-  { key: "hostHeader", tab: "Headers", label: "Upstream Host header", placeholder: "As the client sent it", show: reads },
+  { key: "hostHeader", tab: "Headers", label: "Backend Host header", placeholder: "As the client sent it", show: reads },
   { key: "securityHeaders", tab: "Headers", label: "Add security headers", type: "check", show: reads, help: "X-Content-Type-Options, X-Frame-Options and Referrer-Policy, where the server sends none" },
   { key: "requestHeaders", tab: "Headers", label: "Request headers", type: "items", fields: headerFields, show: reads, help: "Values can have {client}, {host}, {path}, {uri}, {scheme} and {certificate}" },
   { key: "responseHeaders", tab: "Headers", label: "Response headers", type: "items", fields: headerFields, show: reads },
@@ -180,9 +180,9 @@ export const websiteFields: Field[] = [
   {
     key: "visitorAddress.from",
     tab: "Access",
-    label: "Real IP from",
+    label: "Real IP source",
     type: "choice",
-    none: "The connection",
+    none: "Connection",
     options: () => [
       { value: "x-forwarded-for", label: "X-Forwarded-For" },
       { value: "x-real-ip", label: "X-Real-IP" },
