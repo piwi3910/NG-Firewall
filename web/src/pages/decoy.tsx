@@ -43,7 +43,7 @@ export function Decoy() {
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
   const d = config.decoy;
-  const reacts = config.quarantine?.enabled && config.quarantine.reasons?.includes("decoy");
+  const reacts = config.quarantine?.enabled && config.quarantine.rules?.some((r) => !r.disabled && r.action !== "alert" && r.triggers.includes("decoy"));
   return (
     <>
       <PageHead title="Honeypot" about={texts.honeypot} />
@@ -59,7 +59,7 @@ export function Decoy() {
       >
         {d?.enabled && !d.addresses?.length && <Notice tone="info">Add an address under Settings.</Notice>}
         <p className="text-sm text-soft">
-          {reacts ? "A device that connects also goes into quarantine. " : "A device that connects is not cut off. To change that, add decoy to what puts a device in quarantine. "}
+          {reacts ? "A device that connects also goes into quarantine. " : "No quarantine rule acts on it. To change that, add a rule with the trigger decoy. "}
           <Link to="/quarantine" className="text-link">
             Open quarantine
           </Link>

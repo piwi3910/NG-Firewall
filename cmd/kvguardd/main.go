@@ -471,11 +471,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Controllers.Active = clu.Leads
 	s.Controllers.Quarantined = func() (out []string) {
 		c, _ := s.Controllers.Running()
-		if q, _ := model.Quarantine(c); !model.Bool(q.AtSwitch) {
-			return nil
-		}
+		q, _ := model.Quarantine(c)
 		for _, d := range isolated.Status().Devices {
-			if a := model.Str(d.Mac); a != "" {
+			at := d.Action == api.QuarantineActionDisconnect || d.Action == api.QuarantineActionIsolate && model.Bool(q.AtSwitch)
+			if a := model.Str(d.Mac); a != "" && at {
 				out = append(out, a)
 			}
 		}

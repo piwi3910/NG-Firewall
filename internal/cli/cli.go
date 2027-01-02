@@ -636,7 +636,7 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 	case "security-check":
 		return c.showSecurityCheck(ctx, ws[1:])
 	case "quarantine":
-		return c.showQuarantine(ctx)
+		return c.showQuarantine(ctx, ws[1:])
 	case "blocked":
 		return c.showBlocked(ctx)
 	case "threats":

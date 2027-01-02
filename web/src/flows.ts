@@ -99,7 +99,7 @@ function tunnels(c: Config, live: Live, side: "servers" | "clients", sideOf: Sid
 const count = (name: string, n: number, to?: string): Part => ({ name, to, value: n || undefined, off: n === 0 });
 const few = (names: string[], any: string) => (names.length === 0 ? any : names.length > 2 ? `${names.length} zones` : names.join(", "));
 
-const reasons = { attack: ["Intrusion prevention", "/ips"], threat: ["Threat blocking", "/threats"], decoy: ["Honeypot", "/decoy"], dns: ["DNS filtering", "/dns-filtering"], behaviour: ["Behaviour analytics", "/behaviour"], flood: ["DoS protection", "/policies"] } as const;
+const reasons = { attack: ["IPS", "/ips"], malware: ["Malware", "/antivirus"], threat: ["Threat feeds", "/threats"], decoy: ["Honeypot", "/decoy"], dns: ["DNS", "/dns-filtering"], behaviour: ["Behaviour", "/behaviour"], flood: ["DoS", "/policies"] } as const;
 
 /**
  * How the features work together, each for the pages it is about. A diagram says with technical terms what comes
@@ -324,15 +324,17 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
     needs: ["quarantine"],
     draw(c, live) {
       const q = c.quarantine;
-      const asked: string[] = q?.reasons?.length ? q.reasons : ["attack"];
+      const rules = on(q?.rules);
+      const asked = rules.flatMap((r): string[] => r.triggers);
+      const cuts = q?.enabled && !q.monitor;
       const counts = (k: keyof typeof reasons) => Boolean(q?.enabled) && (k === "behaviour" ? ["country", "volume", "scan"].some((r) => asked.includes(r)) : asked.includes(k));
       const now = live.quarantine?.devices.length;
       return [
         { icon: Radar, name: "Triggers", parts: (Object.keys(reasons) as (keyof typeof reasons)[]).map((k) => ({ name: reasons[k][0], to: reasons[k][1], off: !counts(k) })) },
         then("Detected"),
-        { icon: OctagonX, name: "Quarantine", to: "/quarantine", ...(q?.enabled && now ? { value: `${now} isolated`, tone: "warn" } : service(q?.enabled, undefined)), parts: [{ name: "Duration", value: `${q?.minutes || 60} min` }] },
-        then("Isolate"),
-        { icon: Ban, name: "Enforcement", parts: [{ name: "Firewall", off: !q?.enabled }, { name: "Switches and access points", to: "/switches", off: !(q?.enabled && q.atSwitch) }] },
+        { icon: OctagonX, name: "Quarantine rules", to: "/quarantine", ...(q?.enabled && now ? { value: `${now} in quarantine`, tone: "warn" } : service(q?.enabled, undefined)), parts: [count("Rules", rules.length), count("Overrides", on(q?.overrides).length)] },
+        then(q?.monitor ? "Monitor only" : "Action"),
+        { icon: Ban, name: "Enforcement", parts: [{ name: "Alert", to: "/notifications", off: !q?.enabled }, { name: "Firewall", off: !cuts }, { name: "Switches and access points", to: "/switches", off: !(cuts && (q.atSwitch || rules.some((r) => r.action === "disconnect"))) }] },
       ];
     },
   },

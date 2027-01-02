@@ -4,6 +4,7 @@ package conf
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -74,16 +75,19 @@ func Settable(n *schema.Node) []*schema.Node {
 
 // instead says what took the place of parts that earlier versions had.
 var instead = map[string]string{
-	"source-nat":        "Use: set policy NAME sender, or set standard NAME to ZONE sender use outgoing",
-	"destination-nat":   "Use: set policy NAME send-to address ADDRESS",
-	"route-policy":      "Use: set policy NAME way-out",
-	"published-service": "Use: set server-pool NAME server, and set policy NAME send-to pool NAME",
+	"source-nat":        "is part of the policies now. Use: set policy NAME sender, or set standard NAME to ZONE sender use outgoing",
+	"destination-nat":   "is part of the policies now. Use: set policy NAME send-to address ADDRESS",
+	"route-policy":      "is part of the policies now. Use: set policy NAME way-out",
+	"published-service": "is part of the policies now. Use: set server-pool NAME server, and set policy NAME send-to pool NAME",
+	"reason":            "is part of the quarantine rules now. Use: set quarantine rule NAME trigger",
+	"severity":          "is part of the quarantine rules now. Use: set quarantine rule NAME severity",
+	"exception":         "is a quarantine override now. Use: set quarantine override NAME device",
 }
 
 // Child finds the setting of n that word names.
 func Child(n *schema.Node, word string) (*schema.Node, error) {
 	if c := n.Child(word); c != nil && c.Legacy {
-		return nil, fmt.Errorf("%s is part of the policies now. %s", word, instead[word])
+		return nil, fmt.Errorf("%s %s", word, instead[word])
 	}
 	name, err := Pick(word, names(Settable(n)))
 	if err != nil {
@@ -288,30 +292,50 @@ func Delete(t Tree, words []string) error {
 	}
 }
 
+var errMove = errors.New("use: move policy <name> before|after <name>, or the words that lead to another list, such as quarantine rule")
+
 // Move puts an entry of an ordered list before or after another, such as
 // "policy web before default".
 func Move(t Tree, words []string) error {
-	if len(words) != 4 {
-		return fmt.Errorf("use: move policy <name> before|after <name>")
+	if len(words) < 4 {
+		return errMove
 	}
 	c, err := Child(schema.Root, words[0])
 	if err != nil {
 		return err
 	}
-	if !c.Ordered {
+	// The list can be inside something else, such as the rules of quarantine.
+	for words = words[1:]; len(words) != 3; {
+		var in Tree
+		switch {
+		case c.Kind == schema.Object:
+			in, _ = t[c.JSON].(Tree)
+		case c.Kind == schema.Collection:
+			in, _ = Entry(c, t, words[0])
+			words = words[1:]
+		}
+		if in == nil || len(words) < 4 {
+			return errMove
+		}
+		if c, err = Child(c, words[0]); err != nil {
+			return err
+		}
+		t, words = in, words[1:]
+	}
+	if c.Kind != schema.Collection || !c.Ordered {
 		return fmt.Errorf("the order of %s entries has no effect", c.Name)
 	}
-	where, err := Pick(words[2], []string{"before", "after"})
+	where, err := Pick(words[1], []string{"before", "after"})
 	if err != nil {
 		return err
 	}
-	m, i := Entry(c, t, words[1])
-	if _, j := Entry(c, t, words[3]); m == nil || j < 0 || i == j {
+	m, i := Entry(c, t, words[0])
+	if _, j := Entry(c, t, words[2]); m == nil || j < 0 || i == j {
 		return fmt.Errorf("name two different %s entries", c.Name)
 	}
 	list := slices.Delete(t[c.JSON].([]any), i, i+1)
 	t[c.JSON] = list
-	_, j := Entry(c, t, words[3])
+	_, j := Entry(c, t, words[2])
 	if where == "after" {
 		j++
 	}

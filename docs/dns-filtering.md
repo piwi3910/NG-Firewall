@@ -87,7 +87,7 @@ A list only knows what somebody saw before. So the firewall also looks at how de
   minutes that do not exist.
 
 You get an alert, unless you turn this off. The firewall can also stop the domain of a tunnel for everybody. To cut the
-device off as well, add the reason `dns` to [quarantine](quarantine.md):
+device off as well, add a [quarantine rule](quarantine.md#rules) with the trigger `dns`:
 
 === "Web interface"
 
@@ -112,8 +112,9 @@ device off as well, add the reason `dns` to [quarantine](quarantine.md):
 - A tunnel that sends very little, less than about six names a minute, is not found. Neither are random domains made of real words.
 - Domains of well-known makers whose programs ask for many names, such as virus scanners, are left out. Somebody who controls names
   there could use them.
-- If another DNS server inside asks for your devices, the firewall sees only that server. Add it to
-  the exceptions of quarantine, or it would be the one that is cut off.
+- If another DNS server inside asks for your devices, the firewall sees only that server. Add a
+  [quarantine override](quarantine.md#overrides) for it, or it would be the one that is cut off. One that the firewall itself asks is
+  [protected](quarantine.md#protected-infrastructure) already.
 
 ### New domains
 

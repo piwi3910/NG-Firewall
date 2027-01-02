@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
@@ -64,6 +65,8 @@ func apply(c model.Config, commands []string) (model.Config, error) {
 	if err != nil {
 		return c, err
 	}
+	// Who asked for this is not known here, so nobody's device is spared.
+	model.StartQuarantine(c, &next, "", "", time.Time{})
 	model.Modernize(&next)
 	return next, nil
 }

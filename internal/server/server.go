@@ -445,6 +445,7 @@ func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api
 	if err := s.assign(ctx, &r.Body.Config); err != nil {
 		return nil, err
 	}
+	s.startQuarantine(ctx, &r.Body.Config)
 	d, err := s.engine.SetDraft(r.Body.Revision, r.Body.Config, s.guards(ctx)...)
 	return api.PutDraft200JSONResponse(d), err
 }

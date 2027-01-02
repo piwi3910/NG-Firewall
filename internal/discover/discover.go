@@ -94,6 +94,9 @@ type Manager struct {
 	Neighbours func(context.Context) ([]Neighbour, error)
 	Inside     func(model.Config) []diag.Inside
 	Names      func() map[string]string // by hardware address
+	// Joined hears of each device that was never here before, also when nobody
+	// wants an alert about that. It can be missing.
+	Joined func(a netip.Addr, text string)
 
 	path  string
 	dir   string // of the lists of makers
@@ -481,7 +484,7 @@ func (m *Manager) report(on, listenOnly bool) {
 			continue
 		}
 		r.reported = true
-		if !on || r.First.Sub(m.since) < learning {
+		if r.First.Sub(m.since) < learning {
 			continue
 		}
 		name := cmp.Or(r.Hostname, r.Name, r.MAC)
@@ -490,7 +493,13 @@ func (m *Manager) report(on, listenOnly bool) {
 			about = r.Maker + ", " + r.MAC
 		}
 		a, _ := r.reach()
-		texts = append(texts, [2]string{name, fmt.Sprintf("A new device joined the network: %s (%s) at %s on %s", name, about, a, r.Interface)})
+		text := fmt.Sprintf("A new device joined the network: %s (%s) at %s on %s", name, about, a, r.Interface)
+		if m.Joined != nil && a.IsValid() {
+			m.Joined(a, text)
+		}
+		if on {
+			texts = append(texts, [2]string{name, text})
+		}
 	}
 	m.mu.Unlock()
 	for _, t := range texts {

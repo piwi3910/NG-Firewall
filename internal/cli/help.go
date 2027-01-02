@@ -136,7 +136,10 @@ var operational = []command{
 		}},
 		leaf("web-categories", "Categories of websites that web filters can block"),
 		leaf("blocked", "Senders on the internet that are blocked for a while"),
-		leaf("quarantine", "Devices that are cut off, and why"),
+		{word: "quarantine", help: "Devices in quarantine and waiting for approval, and the rules", next: []command{
+			{word: "history", help: "Earlier quarantines, of all devices or one", args: quarantined},
+			leaf("preview", "Which devices the rules in the draft would have caught in the last 7 days"),
+		}},
 		{word: "behaviour", help: "Devices that behave in another way than usual", next: []command{
 			leaf("devices", "What is usual for each device"),
 		}},
@@ -341,16 +344,19 @@ var operational = []command{
 		{word: "normal", help: "Something unusual counts as usual from now on", args: unusual},
 		{word: "relearn", help: "Forget what is usual for a device, and learn it anew", args: habitual},
 	}},
-	{word: "quarantine", help: "Cut a device off, or let it back", next: []command{
-		{word: "add", help: "Cut a device off now", args: quarantineArgs},
-		{word: "release", help: "Let a device back", args: quarantined},
+	{word: "quarantine", help: "Put a device in quarantine, or release it", next: []command{
+		{word: "add", help: "Put a device in quarantine now", args: quarantineArgs},
+		{word: "change", help: "Extend the quarantine of a device, or change its action", args: quarantineChanges},
+		{word: "release", help: "End the quarantine of a device", args: quarantined},
+		{word: "approve", help: "Do what a rule that needs approval asks for", args: waiting},
+		{word: "decline", help: "Turn down what a rule asks for, for 24 hours", args: waiting},
 	}},
 	{word: "load-balancer", help: "Take a server out of a load balancer, or put it back", next: []command{
 		{word: "on", help: "The server gets traffic again", args: balancedServers},
 		{word: "drain", help: "The server keeps its visitors and gets no new ones", args: balancedServers},
 		{word: "off", help: "The server gets nothing any more", args: balancedServers},
 	}},
-	{word: "block", help: "Block a sender on the internet for a while, at once", args: quarantineArgs},
+	{word: "block", help: "Block a sender on the internet for a while, at once", args: blockArgs},
 	{word: "unblock", help: "Let a blocked sender back", args: blockedSenders},
 	{word: "central", help: "Manage firewalls from one place", next: []command{
 		{word: "invite", help: "On the server: make a code with which a firewall joins", args: func(*CLI, []string) []Option {
@@ -714,27 +720,49 @@ func (c *CLI) pathOptions(ws []string) []Option {
 	return childOptions(n)
 }
 
+// ordered lists the settings in n where the order of entries counts, or that
+// have such a list inside.
+func ordered(n *schema.Node) []*schema.Node {
+	return slices.DeleteFunc(n.Shown(), func(x *schema.Node) bool { return !x.Ordered && len(ordered(x)) == 0 })
+}
+
 func (c *CLI) moveOptions(ws []string) []Option {
-	if len(ws) == 0 {
-		var out []Option
-		for _, x := range schema.Root.Shown() {
-			if x.Ordered {
+	n, at := schema.Root, c.tree()
+	for {
+		if len(ws) == 0 {
+			var out []Option
+			for _, x := range ordered(n) {
 				out = append(out, Option{x.Name, x.Description})
 			}
+			return out
 		}
-		return out
+		x, err := conf.Child(n, ws[0])
+		if err != nil {
+			return nil
+		}
+		ws = ws[1:]
+		var in conf.Tree
+		switch x.Kind {
+		case schema.Object:
+			in, _ = at[x.JSON].(conf.Tree)
+		case schema.Collection:
+			if len(ws) == 0 {
+				return c.entryNames(x, at)
+			}
+			if x.Ordered && len(ws) == 1 {
+				return []Option{{"before", ""}, {"after", ""}}
+			}
+			if x.Ordered && len(ws) == 2 && (ws[1] == "before" || ws[1] == "after") {
+				return c.entryNames(x, at)
+			}
+			in, _ = conf.Entry(x, at, ws[0])
+			ws = ws[1:]
+		}
+		if in == nil {
+			return nil
+		}
+		n, at = x, in
 	}
-	x, err := conf.Child(schema.Root, ws[0])
-	if err != nil {
-		return nil
-	}
-	switch len(ws) {
-	case 1, 3:
-		return c.entryNames(x, c.tree())
-	case 2:
-		return []Option{{"before", ""}, {"after", ""}}
-	}
-	return nil
 }
 
 // complete extends the word at the end of line. It returns the new line and

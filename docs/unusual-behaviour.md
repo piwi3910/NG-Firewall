@@ -65,15 +65,15 @@ clearest sign, a new country the weakest:
 
 === "Web interface"
 
-    **Protection › Quarantine**, part **Settings**: add **scan** under **Triggers**. Keep **attack** if you
-    want both.
+    **Protection › Quarantine**, part **Rules**: press **Add rule**, choose **scan** under **Triggers** and **Isolate** as **Action**.
 
-    ![Quarantine after a scan](images/gui/unusual-behaviour/quarantine~settings.png)
+    ![Quarantine after a scan](images/gui/unusual-behaviour/quarantine+scans.png)
 
 === "Command line"
 
     ```
-    fw# set quarantine enabled zone inside reason attack reason scan
+    fw# set quarantine enabled
+    fw# set quarantine rule scans trigger scan action isolate
     fw# commit
     ```
 

@@ -75,7 +75,7 @@ func (s *Server) AcceptBehaviour(ctx context.Context, r api.AcceptBehaviourReque
 	from(ctx).detail = f.Text
 	if s.Quarantine != nil {
 		if why, in := s.Quarantine.Holds(f.Device); in && why == f.Check {
-			return api.AcceptBehaviour204Response{}, quarantineError(s.Quarantine.Release(ctx, f.Device))
+			return api.AcceptBehaviour204Response{}, quarantineError(s.Quarantine.Release(ctx, f.Device, from(ctx).Name))
 		}
 	}
 	return api.AcceptBehaviour204Response{}, nil

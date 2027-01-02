@@ -15,7 +15,7 @@ import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag }
 import { live } from "./scope";
 import { offRow, setOff, Turn } from "./turn";
 
-type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config] | "webFirewall.profiles" | "securityCheck.accepted" | "aiGateway.providers" | "aiGateway.models" | "aiGateway.profiles" | "aiGateway.rules" | "aiGateway.promptClasses" | "aiGateway.toolServers" | "dnsFilter.lists" | "dnsFilter.groups" | "dnsFilter.rewrites" | "dnsFilter.upstreams" | "dnsFilter.forwardZones" | "watchdog.rules" | "workloadBackup.destinations" | "workloadBackup.schedules";
+type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config] | "webFirewall.profiles" | "securityCheck.accepted" | "aiGateway.providers" | "aiGateway.models" | "aiGateway.profiles" | "aiGateway.rules" | "aiGateway.promptClasses" | "aiGateway.toolServers" | "dnsFilter.lists" | "dnsFilter.groups" | "dnsFilter.rewrites" | "dnsFilter.upstreams" | "dnsFilter.forwardZones" | "watchdog.rules" | "quarantine.rules" | "quarantine.overrides" | "workloadBackup.destinations" | "workloadBackup.schedules";
 
 /** The list with this name, which can be a part of something else. With make it is there to change. */
 export function listOf(config: Config, name: string, make = false): Item[] {

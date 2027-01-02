@@ -84,8 +84,10 @@ type Question struct {
 	Waiting             bool   // the sender did not sign in as a guest
 	// Isolated has the end that is in quarantine, if one is.
 	Isolated netip.Addr
-	Held     []Held // senders that policies block
-	Blocked  bool   // everything from the sender is dropped for a while
+	// Restricted means that it may still use the internet.
+	Restricted bool
+	Held       []Held // senders that policies block
+	Blocked    bool   // everything from the sender is dropped for a while
 }
 
 // services of the firewall itself, as in the access setting of a zone.
@@ -334,7 +336,16 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 		if q.Isolated != q.Source {
 			other = q.Source
 		}
+		uplink := func(iface string) bool {
+			return slices.ContainsFunc(c.Zones, func(z api.Zone) bool {
+				return slices.Contains(model.UplinkZones(c), z.Name) && slices.Contains(z.Interfaces, iface)
+			})
+		}
 		switch {
+		case q.Restricted && hop.Local && q.Isolated == q.Source && (port == 53 || port == 123 && q.Protocol == "udp"):
+			step("%s is restricted to the internet, but may still use DNS and NTP of the firewall", q.Isolated)
+		case q.Restricted && !hop.Local && (uplink(hop.Interface) || uplink(in)):
+			step("%s is restricted to the internet, which this is", q.Isolated)
 		case hop.Local && slices.Contains(render.QuarantineOpen, port) && q.Protocol == "tcp":
 			step("%s is in quarantine, but may still manage the firewall if the zone may", q.Isolated)
 		case !hop.Local && len(model.List(q2.Allow)) > 0 && within(q2.Allow, other):

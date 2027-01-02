@@ -216,6 +216,8 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
     return i.object ? join([i.type === "remove-address" ? "remove" : "add", i.address && place(some(i.address), c), i.type === "remove-address" ? "from" : "to", i.object]) : "";
   },
   schedules: (i) => (list(i.actions).length ? join([few(i.actions), i.everyMinutes ? `every-${some(i.everyMinutes)}-min` : few(i.during) || daysIn(i.days), clock(i.time)]) : ""),
+  "quarantine.rules": (i) => (list(i.triggers).length ? join([few(i.triggers), i.action]) : ""),
+  "quarantine.overrides": (i, c) => (list(i.devices).length ? join([i.action, place(list(i.devices)[0]!, c), list(i.devices).length > 1 && "and-more"]) : ""),
   "watchdog.rules": (i, c) => {
     const looks = i.check === "module" ? i.module : i.check === "monitor" ? i.monitor : i.check === "container" ? i.container : server(i.target, c);
     if (!looks) return "";

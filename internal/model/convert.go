@@ -21,6 +21,7 @@ func Modernize(c *Config) {
 	Normalize(c)
 	convertAssistant(c)
 	convert(c)
+	convertQuarantine(c)
 	for _, s := range SharedConfigs(*c) {
 		if s.Config != nil {
 			Modernize(s.Config)
