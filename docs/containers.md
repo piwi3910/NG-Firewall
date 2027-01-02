@@ -36,7 +36,7 @@ Some programs need a second one, such as a database. Put it in the same pod as a
 
 === "Web interface"
 
-    **Apps and modules › Containers**: open the container, and add the other one under **Runs together with**.
+    **Apps and modules › Containers**: open the container, and add the other one under **Sidecar containers**.
 
     ![A container with its database](images/gui/containers/containers+wiki.png)
 
@@ -55,41 +55,104 @@ Some programs need a second one, such as a database. Put it in the same pod as a
 - Each companion has settings, directories, a memory limit and updates of its own. Its data is kept apart
   from that of the main container, and follows when you rename either.
 - A change of one part restarts the whole pod.
+- **Once.** A companion with `once` is an init container: it prepares something and ends, and only then the next ones start.
+- **Shared volumes.** `shared-directory /data name data` keeps a directory for the whole pod. Companions that use the same
+  name have the same files, all of it or only a `directory` in it, and `read-only` if you like.
 
-## Kubernetes files
+### Files, commands and names
 
-Many programs come with a file for Kubernetes. The firewall makes its own settings of it: containers, server
-pools, policies and DNS names, which you see in the draft and can change like all others.
+| Setting | What it does |
+| --- | --- |
+| `file /etc/app.conf text "..."` | A file that the program reads, up to 1 MB. It is hidden like a password, and a change restarts the pod |
+| `command`, `argument`, `working-directory` | Another program than the image names, its arguments, and where it starts |
+| `user`, `group` | Number of the user and group that run it |
+| `read-only` | The program can only write to its volumes |
+| `host db address 192.168.50.11` | A name that only this pod resolves |
+
+In the web interface, they are under **More settings** of a container.
+
+## Import Docker Compose, Kubernetes and Helm
+
+<!-- pictures: set interface apps type bridge mode static address 192.168.50.1/24; set container blog image docker.io/library/wordpress:6 interface apps address 192.168.50.20 description "From a Helm chart, pod blog/blog, wordpress 24.1.0"; set container blog-mariadb image docker.io/library/mariadb:11 interface apps address 192.168.50.21 description "From a Helm chart, pod blog/blog-mariadb, wordpress 24.1.0" -->
+
+Many programs come with a file for Docker Compose, a manifest for Kubernetes or a Helm chart. The firewall makes its own
+settings of each: containers, server pools, policies and names, which you see in the draft and can change like all others.
 
 === "Web interface"
 
-    **Apps and modules › Containers**: choose **Import Kubernetes file**, paste the file, and say who may use what it offers.
+    1. **Apps and modules › Containers**: choose **Import project**, and then Docker Compose, Kubernetes manifest or Helm chart.
+    2. Paste or choose the file, or name the chart. Select the **Allowed source zones**, which may use what it publishes.
+    3. **Add to draft**, and commit.
 
-    ![A Kubernetes file](images/gui/containers/containers!import-kubernetes-file.png)
+    ![Import a project](images/gui/containers/containers!import-project.png)
 
 === "Command line"
 
-    On your own computer, with `kvguard -connect`:
+    `app apply` reads files on your own computer, with `kvguard -connect`. `app chart` works everywhere:
 
     ```
+    fw# app apply immich/docker-compose.yml from inside firewall-address
     fw# app apply wiki.yaml from inside certificate home
+    fw# app chart oci://registry-1.docker.io/bitnamicharts/wordpress name blog from inside
+    fw# app chart grafana repository https://grafana.github.io/helm-charts version 10.1.0 values grafana.yaml
     fw# commit
+    fw# app remove blog
     ```
+
+- **Where it is published.** With **Port mapping on the firewall address**, or `firewall-address`, devices use the address of
+  the firewall and the port in the file. Without it, each service gets an address of its own. When a port is taken already,
+  nothing changes and the firewall says by what.
+- **The same again** updates what was made before: a newer image, another port. What you added to its policies stays, such as a
+  sign-in. For Docker Compose and Helm, the name says what belongs together, so containers that are no longer there go too.
+- **To remove it**, choose the bin in **Imported projects**, or `app remove` with its name. The web interface lists what goes
+  and asks whether its volumes go too, like for [one container](virtual-machines.md#delete-one). On the command line, say `app remove blog delete-data`.
+
+    ![Remove a project](images/gui/containers/containers!remove-blog.png)
+
+- Nothing is changed when something is not possible here, and the firewall lists all of it.
+- Images have to come from a registry that needs no password.
+
+### Docker Compose
+
+| In the file | On the firewall |
+| --- | --- |
+| `services` | A pod for each. Those that share a volume or a network, or wait until another has ended, are one pod |
+| Names of services, `container_name`, aliases | Names that only the pods of the project know |
+| `ports` | Published to the allowed source zones |
+| `volumes` | Volumes on the firewall, empty at first. What is in your directories is not copied, except small text files |
+| `configs`, `secrets`, `env_file`, files in `volumes` | Files and environment variables. The command line finds them beside the file, and the web interface asks for them under **Referenced files** |
+| `${NAME}` | Comes from `.env` |
+| `deploy.resources.limits.memory`, `mem_limit` | Memory limit |
+
+- Not possible: `build`, `privileged`, `devices`, the network of the host, the Docker socket, `include` and directories of the
+  firewall itself.
+- `healthcheck` and the order of `depends_on` have no effect. A program that ends because its database is not ready starts again.
+
+### Helm charts
+
+The firewall runs the chart like `helm template`, and then treats the result as a Kubernetes manifest. The chart can be an
+`oci://` address, a name in a repository, or a `.tgz` file. `values` is what you would put in `values.yaml`.
+
+- Nothing is installed in Kubernetes, so `helm list` does not know it, and `lookup` finds nothing.
+- Passwords that a chart makes up stay the same when you import it again.
+- A chart that needs a job, such as a hook before the installation, is refused. Its tests are left out.
+- Charts that install an operator, or whose programs talk to Kubernetes, are not possible.
+
+### Kubernetes manifests
 
 | In the file | On the firewall |
 | --- | --- |
 | Deployment, StatefulSet, DaemonSet, Pod | A container with its companions. Its address comes from [IPAM](address-plan.md). It runs once, whatever `replicas` says |
+| `initContainers` | Companions that run `once`, or that keep running with `restartPolicy: Always` |
 | Service | A DNS name, so programs find each other. That includes names such as `db.default.svc.cluster.local` |
-| Service of the type `LoadBalancer` | The load balancer of the firewall answers at an address from the plan, or at `loadBalancerIP` in any of your networks |
+| Service of the type `LoadBalancer` or `NodePort` | The load balancer of the firewall answers at an address from the plan, or at `loadBalancerIP` in any of your networks |
 | Ingress | The [reverse proxy](published-services.md) answers for its host names and paths |
-| ConfigMap, Secret | Environment variables |
+| ConfigMap, Secret | Environment variables and files |
 | PersistentVolumeClaim, `emptyDir` | A directory that is kept on the firewall. The size is not limited |
 
 - **From the internet**, both answer at the internet address of the firewall, if you choose that zone.
-- **The same file again** changes what it made before: a newer image, another port. What you added to its
-  policies stays, such as a sign-in. Services and ingresses that the file no longer has go, if they lead to its
-  containers. A container that it no longer has stays until you delete it. A file for another namespace can't
-  change them. `app apply wiki.yaml remove` takes all of it away, but not the data.
+- **The same file again** keeps containers that it no longer has until you delete them, like `kubectl apply`. A file for
+  another namespace can't change them. `app apply wiki.yaml remove` takes away what is in the file.
 - **An Ingress with `tls`** needs a certificate on the firewall first. The one with the name of its host or its
   `secretName` is used, or the one you choose.
 - **Ports.** A service with another port than its program has that port only at the load balancer and the reverse proxy.
@@ -97,11 +160,8 @@ pools, policies and DNS names, which you see in the draft and can change like al
 - **Checks.** A `readinessProbe` that asks for a page decides which servers the reverse proxy uses. Other probes have
   no effect, and the firewall says so.
 - UDP goes to one program directly, without the load balancer.
-- Nothing is changed when the file asks for something that is not possible here, and the firewall lists all of it: jobs, `command`,
-  setup containers that run once, files from a ConfigMap or Secret, something from a Secret in `args`,
-  `readOnlyRootFilesystem`, volumes that are `readOnly`, the `pathType` `Exact`, directories and the network of the
-  firewall itself, more rights, data that two containers share, and everything that talks to Kubernetes itself, such as
-  operators. Helm charts work after `helm template`, if what comes out is in the table.
+- Not possible: jobs, something from a Secret in `args` or `command`, the `pathType` `Exact`, directories and the network of the
+  firewall itself, more rights, a claim that two pods share, and everything that talks to Kubernetes itself.
 
 ## App catalogue
 
@@ -149,8 +209,8 @@ or a virtual machine, which versions there are, and where its website, documenta
 - Deleting an app or a container, on any page or with `app remove` or `delete container`, also deletes the policies,
   addresses, objects and services that are only there for it. The web interface lists them first. What also serves something else stays.
   The network `apps` goes with the last app or machine in it.
-- `app remove` keeps the data. `show container-data` lists it, and `clear container-data`
-  deletes it.
+- Its volumes go too if you want, see [Delete one](virtual-machines.md#delete-one). On the command line, say
+  `app remove ntfy delete-data`. The images that nothing else uses are deleted in any case.
 - An app has no more rights than your own containers: no USB, no Bluetooth, no Wi-Fi.
 - UniFi and Omada need a processor with AVX, or ARMv8.2 such as in a Raspberry Pi 5.
 

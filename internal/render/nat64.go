@@ -220,19 +220,28 @@ func dhcp6(c model.Config, i string, dns []string) string {
 		// With names, so devices that also use DHCP are found by IPv6 as well.
 		fmt.Fprintf(&b, "dhcp-range=set:%s,::,constructor:%s,ra-stateless,ra-names\n", tag, i)
 	}
-	v4, v6 := model.ByFamily(model.List(d.DnsServers))
+	n := model.NetworkOfDhcp(c, d)
+	v4, v6 := n.Hands(model.List(d.DnsServers))
 	switch {
 	case len(v6) > 0:
-		fmt.Fprintf(&b, "dhcp-option=tag:%s,option6:dns-server,[%s]\n", tag, strings.Join(v6, "],["))
+		fmt.Fprintf(&b, "dhcp-option=tag:%s,option6:dns-server,%s\n", tag, strings.Join(v6, ","))
 	case len(v4) > 0 || !slices.Contains(dns, i):
 		// Devices prefer a DNS server with an IPv6 address, so it must not
 		// lead them around the servers chosen for IPv4.
 		fmt.Fprintf(&b, "dhcp-option=tag:%s,option6:dns-server\n", tag)
 	}
-	if slices.Contains(AccessPorts(c, api.ZoneAccessNtp), i) {
+	if l := model.List(d.NtpServers); len(l) > 0 {
+		if _, v6 := n.Hands(l); len(v6) > 0 {
+			fmt.Fprintf(&b, "dhcp-option=tag:%[1]s,option6:sntp-server,%[2]s\ndhcp-option=tag:%[1]s,option6:ntp-server,%[2]s\n", tag, strings.Join(v6, ","))
+		}
+	} else if slices.Contains(AccessPorts(c, api.ZoneAccessNtp), i) && !model.HasDhcpOption6(d.Options, 31) {
 		// The address stands for that of the interface.
 		fmt.Fprintf(&b, "dhcp-option=tag:%s,option6:sntp-server,[::]\n", tag)
 	}
+	if s := model.Str(d.Domain); s != "" && !model.HasDhcpOption6(d.Options, 24) {
+		fmt.Fprintf(&b, "dhcp-option=tag:%s,option6:domain-search,%s\n", tag, strings.TrimSuffix(s, "."))
+	}
+	b.WriteString(optionLines(n, tag, d.Options, true))
 	return b.String()
 }
 

@@ -66,18 +66,65 @@ func Delete(c *model.Config, name string) error {
 	return nil
 }
 
+// With lists the containers that go together with the container or virtual machine called
+// name, which comes first. An app can have more than one.
+func With(c model.Config, name string) []string {
+	out := []string{name}
+	if _, ps, err := parts(c, name); err == nil {
+		for p := range ps {
+			if p != name {
+				out = append(out, p)
+			}
+		}
+	}
+	slices.Sort(out[1:])
+	return out
+}
+
+// Removes lists the containers and virtual machines that Remove takes away for name,
+// which can also be what a file or chart was imported as.
+func Removes(c model.Config, name string) []string {
+	if _, _, err := parts(c, name); err == nil {
+		return With(c, name)
+	}
+	return project(c, name)
+}
+
+// project lists the containers that a file or chart made under name.
+func project(c model.Config, name string) []string {
+	var out []string
+	for _, x := range model.Containers(c) {
+		if _, kind, space, _ := objectOf(ownerOf(x.Description)); kind == "pod" && space == name {
+			out = append(out, x.Name)
+		}
+	}
+	return out
+}
+
 // Goes tells what Delete takes away besides name itself, and what still names an object
-// of it afterwards.
-func Goes(c model.Config, name string) ([]api.Change, []api.Reference, error) {
-	next := model.Clone(c)
-	if err := Delete(&next, name); err != nil {
+// of it afterwards. With installed it is about Remove, which knows imported projects, and
+// one of those can have the name of its main container.
+func Goes(c model.Config, name string, installed bool) ([]api.Change, []api.Reference, error) {
+	next, names, one := model.Clone(c), []string{name}, name
+	remove := Delete
+	if installed {
+		remove = Remove
+		if _, _, err := parts(c, name); err != nil {
+			names, one = project(c, name), "" // all its containers are worth telling
+		}
+	}
+	if err := remove(&next, name); err != nil {
 		return nil, nil, err
 	}
 	changes := slices.DeleteFunc(model.Diff(c, next), func(x api.Change) bool {
-		return len(x.Path) > 1 && x.Path[1] == name && (x.Path[0] == "containers" || x.Path[0] == "virtualMachines")
+		return len(x.Path) > 1 && x.Path[1] == one && (x.Path[0] == "containers" || x.Path[0] == "virtualMachines")
 	})
 	uses := []api.Reference{}
-	for _, n := range objects(c, name) {
+	var own []string
+	for _, n := range names {
+		own = append(own, objects(c, n)...)
+	}
+	for _, n := range own {
 		for _, l := range []string{"addresses", "allocations"} {
 			if slices.ContainsFunc(next.Addresses, func(x api.Address) bool { return x.Name == n }) != (l == "addresses") {
 				continue
@@ -121,15 +168,9 @@ func sentTo(p api.Policy, names []string) bool {
 // clean takes out of c what only served the container or virtual machine called name,
 // which is in before and no longer in c.
 func clean(c *model.Config, before model.Config, name string) {
-	gone := []string{name}
-	if _, ps, err := parts(before, name); err == nil {
-		c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(model.Containers(*c)), func(x api.Container) bool { _, ok := ps[x.Name]; return ok }))
-		for p := range ps {
-			if p != name {
-				gone = append(gone, p)
-			}
-		}
-		slices.Sort(gone[1:])
+	gone := With(before, name)
+	if len(gone) > 1 {
+		c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(model.Containers(*c)), func(x api.Container) bool { return slices.Contains(gone, x.Name) }))
 	}
 	if len(model.Containers(*c)) == 0 {
 		c.Containers = nil
@@ -163,6 +204,17 @@ func clean(c *model.Config, before model.Config, name string) {
 	} else {
 		c.Dns.Hosts = &hosts
 	}
+	l := slices.Clone(model.Containers(*c))
+	for i, x := range l {
+		if left := slices.DeleteFunc(slices.Clone(model.List(x.Hosts)), func(h api.ContainerHost) bool { return slices.Contains(own, h.Address) }); len(left) == 0 {
+			l[i].Hosts = nil
+		} else {
+			l[i].Hosts = &left
+		}
+	}
+	if len(l) > 0 {
+		c.Containers = &l
+	}
 	try := func(change func(*model.Config)) { attempt(c, change) }
 	if fronted {
 		try(func(n *model.Config) { takeAddress(n, name+frontSuffix) })
@@ -183,10 +235,15 @@ func clean(c *model.Config, before model.Config, name string) {
 			n.Services = slices.DeleteFunc(slices.Clone(n.Services), func(x api.Service) bool { return x.Name == name+protocol })
 		})
 	}
+	dropEmpty(c)
+}
+
+// dropEmpty takes away the networks that the firewall made for apps and that have none left.
+func dropEmpty(c *model.Config) {
 	for _, i := range c.Interfaces {
 		if i.Type == api.InterfaceTypeBridge && model.Str(i.Description) == appsDescription && len(model.List(i.Members)) == 0 &&
 			!slices.ContainsFunc(places(*c), func(x place) bool { return x.iface == i.Name }) {
-			try(func(n *model.Config) { dropNetwork(n, i.Name) })
+			attempt(c, func(n *model.Config) { dropNetwork(n, i.Name) })
 		}
 	}
 }

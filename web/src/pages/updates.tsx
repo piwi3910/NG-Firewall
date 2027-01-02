@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Megaphone, RefreshCw, Upload } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
-import { ApiError, base, client, take, useAction, useDraft, useRights } from "../api";
+import { send, client, take, useAction, useDraft, useRights } from "../api";
 import type { components } from "../schema";
 import { ChangelogDialog } from "../changelog";
 import { choices, type Item } from "../form";
@@ -47,28 +47,6 @@ const steps = {
   checking: "The new version runs. Checking that everything still works",
   restarting: "Restarting",
 };
-
-/** Sends a large file and tells how far it is, which fetch cannot do. */
-function send(file: Blob, progress: (percent: number) => void) {
-  return new Promise<void>((resolve, reject) => {
-    const x = new XMLHttpRequest();
-    x.open("PUT", `${base}/updates/file`);
-    x.setRequestHeader("Content-Type", "application/octet-stream");
-    x.upload.onprogress = (e) => progress(Math.round((e.loaded / e.total) * 100));
-    x.onerror = () => reject(new ApiError("The upload was interrupted. Check your connection and choose the file again.", 0));
-    x.onload = () => {
-      if (x.status === 200) return resolve();
-      let message = `The firewall answered ${x.status}`;
-      try {
-        message = JSON.parse(x.responseText).message ?? message;
-      } catch {
-        // Not from the firewall itself.
-      }
-      reject(new ApiError(message, x.status));
-    };
-    x.send(file);
-  });
-}
 
 function Offer({ file, from, busy, children }: { file: File; from: string; busy: boolean; children: ReactNode }) {
   return (
@@ -158,7 +136,7 @@ export function Updates() {
   const start = useAction((system: string) => take(client.POST("/updates/start", { body: { system } })));
   const [reading, setReading] = useState(false);
   const [percent, setPercent] = useState(0);
-  const upload = useAction((f: Blob) => send(f, setPercent));
+  const upload = useAction((f: Blob) => send("/updates/file", f, setPercent));
   const [chosen, setChosen] = useState<System | null>(null);
   const input = useRef<HTMLInputElement>(null);
 

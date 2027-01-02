@@ -26,7 +26,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { uneven } from "./even.mjs";
-import { cast, inDoc, more, status } from "./example-status.mjs";
+import { cast, inDoc, more, removal, status } from "./example-status.mjs";
 
 // make docs installs it there. CHROME names a browser other than the one of the system.
 const { chromium } = createRequire(resolve("build/playwright/x.js"))("playwright-core");
@@ -111,7 +111,11 @@ async function start() {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.5, reducedMotion: "reduce", colorScheme: "light", timezoneId: "UTC", locale: "en-GB" });
   page = await context.newPage();
   page.setDefaultTimeout(8000);
-  await page.goto(`${home}/`);
+  // Chrome loads its list of authorities after it started, and drops what it was connecting to then.
+  await page.goto(`${home}/`).catch((e) => {
+    if (!e.message.includes("ERR_CERT_VERIFIER_CHANGED")) throw e;
+    return page.goto(`${home}/`);
+  });
   await page.getByLabel("Setup code", { exact: true }).waitFor();
 }
 
@@ -129,6 +133,7 @@ async function signIn() {
     const path = url.pathname.replace("/api/v1", "");
     if (route.request().method() !== "GET") return route.continue();
     if (path === "/config/draft" && calm) return route.fulfill({ json: { ...(await api("GET", path)), changes: [] } });
+    if (path.endsWith("/removal")) return route.fulfill({ json: { ...(await api("GET", path + url.search)), ...removal(path.split("/")[2]) } });
     const example = inDoc[doc]?.[path] ?? status[path] ?? (doc === "dashboards" ? more[path] : undefined);
     if (example) return route.fulfill({ json: typeof example === "function" ? example(url.searchParams) : example });
     return route.continue();
@@ -288,6 +293,20 @@ const special = {
     await page.waitForTimeout(150);
     await dialog().screenshot({ path: file });
   },
+  /** Tabs of the dialog of a load balancer. */
+  _health: (file) => balancer("Health checks", file),
+  _tls: (file) => balancer("TLS and protocol", file),
+  _timeouts: (file) => balancer("Timeouts and retries", file),
+  /** The dashboard that the page of its status makes. */
+  async _balancer(file) {
+    await open("load-balancers");
+    await page.getByRole("button", { name: "Add as a dashboard" }).click();
+    await page.getByRole("heading", { name: "Backend server status" }).waitFor();
+    await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: file, clip: await page.locator("main").boundingBox() });
+  },
   /** The list of cards, as it looks on a screen. */
   async "_add-cards"(file) {
     await open("overview");
@@ -303,7 +322,12 @@ const special = {
     await page.getByLabel("Search the API").fill("config/running");
     await page.getByRole("button", { name: /config.running/ }).click();
     await page.getByRole("button", { name: "Send", exact: true }).click();
-    await page.getByRole("region", { name: "Answer" }).getByText("200").waitFor();
+    await page.getByRole("region", { name: "Answer" }).getByText(/^200( OK)?$/).waitFor(); // the answer itself can have 200 in a UUID
+    await whole(file);
+  },
+  /** The page 802.1X accounts while remote RADIUS servers are the default. */
+  async _remote(file) {
+    await open("radius");
     await whole(file);
   },
   /** The list of firewalls above the menu. */
@@ -429,6 +453,13 @@ const special = {
   },
 };
 
+async function balancer(tab, file) {
+  await open("server-pools");
+  await page.getByRole("button", { name: "Edit shop" }).click();
+  await dialog().getByRole("button", { name: tab }).click();
+  await shoot(dialog(), file);
+}
+
 async function certificate(way, file) {
   await open("certificates");
   await page.getByRole("button", { name: "Add certificate", exact: true }).click();
@@ -445,7 +476,7 @@ for (const part of ["processor", "sensors", "drives", "ports", "capabilities"])
 async function picture(name, file) {
   const what = name.split("/")[1];
   if (special[what]) return special[what](file);
-  const [, menu, sign, rest] = /^([a-z-]+(?:\.[a-z]+)?)(?:([+=~!])(.*?)(?:--.*)?)?$/.exec(what);
+  const [, menu, sign, rest] = /^([a-z-]+(?:\.[a-z-]+)?)(?:([+=~!])(.*?)(?:--.*)?)?$/.exec(what);
   await open(menu);
   if (!sign) return whole(file, menu === "overview");
   if (sign === "~") {

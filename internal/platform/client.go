@@ -215,10 +215,11 @@ func (c *client) remove(ctx context.Context, kind, namespace, name string) error
 // pod is the part of a pod's state that is shown.
 type pod struct {
 	Metadata struct {
-		Name     string            `json:"name"`
-		Labels   map[string]string `json:"labels"`
-		Notes    map[string]string `json:"annotations"`
-		Deleting *time.Time        `json:"deletionTimestamp"`
+		Name      string            `json:"name"`
+		Namespace string            `json:"namespace"`
+		Labels    map[string]string `json:"labels"`
+		Notes     map[string]string `json:"annotations"`
+		Deleting  *time.Time        `json:"deletionTimestamp"`
 	} `json:"metadata"`
 	Status struct {
 		Phase      string `json:"phase"`
@@ -247,6 +248,9 @@ type containerState struct {
 		Running *struct {
 			Since time.Time `json:"startedAt"`
 		} `json:"running"`
+		Terminated *struct {
+			ExitCode int `json:"exitCode"`
+		} `json:"terminated"`
 	} `json:"state"`
 	Last struct {
 		Terminated *struct {

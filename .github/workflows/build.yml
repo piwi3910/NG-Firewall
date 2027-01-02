@@ -115,6 +115,7 @@ jobs:
           gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
           packaging/build-mlkem.sh build/kvguard-mlkem.so
           CGO_ENABLED=0 go build -C dnsproof -o ../build/kvguard-dnsproof .
+          CGO_ENABLED=0 go build -C helm -o ../build/kvguard-helm .
           CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
           CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
           CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared

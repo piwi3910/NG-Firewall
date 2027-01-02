@@ -162,6 +162,11 @@ function Review({ onClose }: { onClose: () => void }) {
         <Before changes={seen.changes} problems={seen.problems} missing={seen.missing} />
         {seen.changes.length > 0 && <LessSafe />}
         <Changes list={seen.changes} none="The draft has no changes." />
+        {seen.deleteData && (
+          <Notice tone="warn">
+            Volumes and disks deleted permanently {terms.timed ? "once you confirm" : "with this commit"}: <strong>{seen.deleteData.join(", ")}</strong>
+          </Notice>
+        )}
         <Terms value={terms} onChange={setTerms} placeholder="What is this change for?" />
         <div className="flex justify-between gap-2 border-t border-line pt-4">
           <Button look="danger" disabled={discard.isPending || seen.changes.length === 0} onClick={() => discard.mutate(undefined, { onSuccess: onClose })}>
@@ -280,6 +285,7 @@ export function CommitBar() {
         <div role="status" className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
           <p>
             <strong className="text-warn">Confirm the commit</strong> The previous version returns in <Countdown until={until} />.
+            {draft.data?.deleteData && <> Confirming permanently deletes the data of {draft.data.deleteData.join(", ")}.</>}
             {(confirm.error ?? back.error) && <span className="ml-2 text-bad">{(confirm.error ?? back.error)?.message}</span>}
           </p>
           <div className={operate ? "flex gap-2" : "hidden"}>

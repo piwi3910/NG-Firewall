@@ -224,6 +224,9 @@ func (b Bundle) touchesAccess() bool {
 				return true
 			}
 		}
+		if r, ok := t["radius"].(conf.Tree); ok && slices.ContainsFunc(model.RadiusAccess, func(name string) bool { return r[name] != nil }) {
+			return true
+		}
 	}
 	return false
 }

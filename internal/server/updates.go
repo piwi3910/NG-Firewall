@@ -27,11 +27,11 @@ func (p patient) Read(b []byte) (int, error) {
 	return p.ReadCloser.Read(b)
 }
 
-// withUploads lets administrators send an update, which is far larger than
+// withUploads lets administrators send an update or a file for the TFTP server, which are far larger than
 // other requests. Everything else goes to rest.
 func withUploads(large, rest http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPut || !strings.HasSuffix(r.URL.Path, "/updates/file") || from(r.Context()).Rights&model.Manage == 0 {
+		if r.Method != http.MethodPut || !strings.HasSuffix(r.URL.Path, "/updates/file") && !strings.HasSuffix(r.URL.Path, "/boot-files") || from(r.Context()).Rights&model.Manage == 0 {
 			rest.ServeHTTP(w, r)
 			return
 		}

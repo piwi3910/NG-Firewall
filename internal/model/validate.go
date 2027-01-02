@@ -141,6 +141,7 @@ var features = []func(v *checker){
 	(*checker).bastion,
 	(*checker).portal,
 	(*checker).radius,
+	(*checker).radiusServers,
 	(*checker).aiGateway,
 	(*checker).bonds,
 	(*checker).prefixes,
@@ -306,8 +307,8 @@ func (v *checker) names(c Config) {
 }
 
 // withoutFiles is c as a map, without the values that are whole files with line
-// breaks: certificates, the keys that some DNS providers give out, zone files, and what a
-// virtual machine does at its first start.
+// breaks: certificates, the keys that some DNS providers give out, zone files, what a
+// virtual machine does at its first start, and the scripts and files of containers.
 func withoutFiles(c Config) map[string]any {
 	c.Certificates = Ptr(slices.Clone(List(c.Certificates)))
 	for i := range *c.Certificates {
@@ -324,6 +325,17 @@ func withoutFiles(c Config) map[string]any {
 	c.VirtualMachines = Ptr(slices.Clone(List(c.VirtualMachines)))
 	for i := range *c.VirtualMachines {
 		(*c.VirtualMachines)[i].Setup = nil // checked in firstStart
+	}
+	c.Containers = Ptr(slices.Clone(List(c.Containers)))
+	for i := range *c.Containers {
+		// These reach Kubernetes as they are, checked in program.
+		x := &(*c.Containers)[i]
+		x.Command, x.Arguments, x.Environment, x.Files = nil, nil, namesOnly(x.Environment), pathsOnly(x.Files)
+		x.Companions = Ptr(slices.Clone(List(x.Companions)))
+		for j := range *x.Companions {
+			y := &(*x.Companions)[j]
+			y.Command, y.Arguments, y.Environment, y.Files = nil, nil, namesOnly(y.Environment), pathsOnly(y.Files)
+		}
 	}
 	if c.DnsFilter != nil && c.DnsFilter.Hosted != nil {
 		f := *c.DnsFilter
@@ -875,7 +887,7 @@ func (v *checker) dhcp(ifaces map[string]api.Interface) {
 			v.add(p("leaseMinutes"), "The lease must be between 2 minutes and a year")
 		}
 		for _, s := range List(d.DnsServers) {
-			if _, ok := oneAddress(s); !ok {
+			if _, ok := oneAddress(s); !ok && s != ThisFirewall {
 				v.add(p("dnsServers"), "%q is not an IP address", s)
 			}
 		}

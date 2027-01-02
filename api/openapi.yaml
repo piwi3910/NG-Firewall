@@ -54,7 +54,7 @@ tags:
   - name: Devices
     description: Devices on the inside networks, the network map, guests, Wi-Fi accounts, switches and access points.
   - name: Reverse proxy and certificates
-    description: Published services, their visitors, certificates and authorities.
+    description: Published services, their visitors, load balancers, certificates and authorities.
   - name: Remote access
     description: VPN, the SSL VPN portal and the SSH bastion.
   - name: Apps and modules
@@ -1201,6 +1201,56 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Lease' }
         default: { $ref: '#/components/responses/Error' }
+  /dhcp-options:
+    get:
+      operationId: getDhcpOptions
+      tags: ["DHCP, DNS and IPAM"]
+      summary: DHCP options that every firewall knows by name
+      responses:
+        '200':
+          description: Options
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/KnownDhcpOption' }
+        default: { $ref: '#/components/responses/Error' }
+  /boot-files:
+    get:
+      operationId: getBootFiles
+      tags: ["DHCP, DNS and IPAM"]
+      summary: Files that the TFTP server of the firewall has
+      responses:
+        '200':
+          description: Files
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BootFiles' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: uploadBootFile
+      tags: ["DHCP, DNS and IPAM"]
+      summary: Upload a file for the TFTP server
+      description: Works at once, without a commit. A file with the same name is replaced. Everybody in a network that the TFTP server serves can read it
+      parameters:
+        - { name: name, in: query, required: true, schema: { type: string }, description: 'Name that devices ask for, such as ipxe.efi or pxelinux.cfg/default' }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '204': { description: Stored }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteBootFile
+      tags: ["DHCP, DNS and IPAM"]
+      summary: Delete a file of the TFTP server
+      parameters:
+        - { name: name, in: query, required: true, schema: { type: string }, description: Name of the file }
+      responses:
+        '204': { description: Deleted }
+        default: { $ref: '#/components/responses/Error' }
   /status/published:
     get:
       operationId: getPublishedStatus
@@ -1214,6 +1264,35 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/PublishedStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/load-balancers:
+    get:
+      operationId: getLoadBalancers
+      tags: [Reverse proxy and certificates]
+      summary: Health and traffic of the load balancer, with its frontends, backends and servers
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoadBalancerStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /load-balancers/{name}/servers/{entry}:
+    put:
+      operationId: turnServer
+      tags: [Reverse proxy and certificates]
+      summary: Take a server of a load balancer out, or put it back, at once
+      description: This commits only this change, as a version of its own. Other changes in the draft stay there
+      parameters:
+        - { name: name, in: path, required: true, description: Name of the load balancer, schema: { type: string } }
+        - { name: entry, in: path, required: true, description: Name of the server in the load balancer, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServerTurn' }
+      responses:
+        '204': { description: Done }
         default: { $ref: '#/components/responses/Error' }
   /certificates:
     get:
@@ -2083,6 +2162,26 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RadiusStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /radius/servers/{name}/test:
+    post:
+      operationId: testRadiusServer
+      tags: [Devices]
+      summary: Ask a remote RADIUS server whether it accepts a user
+      description: Uses the draft, so it works before a commit
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of the remote RADIUS server }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RadiusTestRequest' }
+      responses:
+        '200':
+          description: How it went, also when the server did not answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RadiusTest' }
         default: { $ref: '#/components/responses/Error' }
   /vpn/ca:
     get:
@@ -3083,8 +3182,10 @@ paths:
     get:
       operationId: getContainerData
       tags: [Apps and modules]
-      summary: Data that containers keep on this firewall
-      description: The data of a container stays when the container is deleted.
+      summary: Data that containers and virtual machines keep on this firewall
+      description: |
+        Volumes of containers and disks of virtual machines. An entry with inUse false is orphaned: nothing in the
+        running configuration, in the draft or in the version that an unconfirmed commit returns to has it.
       responses:
         '200':
           description: Answer
@@ -3098,10 +3199,12 @@ paths:
     delete:
       operationId: deleteContainerData
       tags: [Apps and modules]
-      summary: Delete the data of a container that is gone
-      description: This cannot be undone. The container must be missing in the running configuration and in the draft.
+      summary: Delete orphaned data of a container or virtual machine
+      description: |
+        This cannot be undone. Refused for what is in use, and while a commit that waits for confirmation can bring it back.
       parameters:
         - { name: name, in: path, required: true, schema: { type: string }, description: 'The `name` in `/status/container-data`' }
+        - { name: part, in: query, schema: { type: string }, description: 'The `part` in `/status/container-data`, if it has one' }
       responses:
         '204': { description: Deleted }
         default: { $ref: '#/components/responses/Error' }
@@ -3170,8 +3273,11 @@ paths:
     post:
       operationId: applyKubernetesFile
       tags: [Apps and modules]
-      summary: Put what a Kubernetes file describes in the draft
+      summary: Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
       description: |
+        The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+        makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
+
         Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
         PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
         type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
@@ -3196,9 +3302,11 @@ paths:
       summary: Take an app out of the draft
       description: |
         Removes its containers or virtual machine, and the policies, services, addresses and objects that are
-        only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
+        only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
+        deleteData is true. Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string }, description: Name of its main container }
+        - { name: name, in: path, required: true, schema: { type: string }, description: 'Name of its main container. For a file or chart its name, or the namespace in it' }
+        - { name: deleteData, in: query, schema: { type: boolean }, description: Also delete its volumes and disks for good once the commit is confirmed }
       responses:
         '200':
           description: The draft without the app
@@ -3216,6 +3324,7 @@ paths:
         it, whether installing an app made them or a person.
       parameters:
         - { name: name, in: path, required: true, schema: { type: string }, description: Name of the container or virtual machine }
+        - { name: installed, in: query, schema: { type: boolean }, description: 'Tell what DELETE /installed-apps/{name} takes away. The name can then also be that of an imported file or chart' }
       responses:
         '200':
           description: Answer
@@ -4648,12 +4757,24 @@ components:
           type: object
           description: 'For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells'
           additionalProperties: { type: string }
+        deleteData:
+          type: array
+          description: |
+            Deleted containers and virtual machines whose data goes for good, once the commit is confirmed. They have
+            the names of the running configuration. The data of others stays as orphaned data
+          items: { type: string }
     DraftUpdate:
       type: object
       required: [revision, config]
       properties:
         revision: { type: integer }
         config: { $ref: '#/components/schemas/Config' }
+        deleteData:
+          type: array
+          description: |
+            Containers and virtual machines that this draft deletes and whose data goes for good, as soon as the commit
+            can no longer be rolled back by itself. Replaces the earlier list. Without it, that list stays as it is
+          items: { type: string }
     RenameRequest:
       type: object
       required: [revision, collection, from, to]
@@ -4674,8 +4795,10 @@ components:
         shared: { type: string, description: Do it in this configuration for several firewalls }
     Removal:
       type: object
-      required: [changes, uses]
+      required: [changes, uses, data, backups]
       properties:
+        data: { type: array, items: { $ref: '#/components/schemas/ContainerData' }, description: Data that it keeps on this firewall. Empty for one that was never committed }
+        backups: { type: integer, description: Backups at the destinations that have it. They stay }
         changes: { type: array, items: { $ref: '#/components/schemas/Change' }, description: What goes or changes with it }
         uses: { type: array, items: { $ref: '#/components/schemas/Reference' }, description: Settings that still name its address afterwards }
     Reference:
@@ -5142,8 +5265,12 @@ components:
       type: object
       required: [enabled, running, connected, recent]
       properties:
-        enabled: { type: boolean }
+        enabled: { type: boolean, description: The built-in server should run }
         running: { type: boolean, description: The service answers }
+        remote:
+          type: array
+          description: Remote servers that features use unless they choose their own, in order. Missing when that is the built-in one
+          items: { type: string }
         server: { type: string, description: Name in the certificate. Devices ask for it }
         connected:
           type: array
@@ -5680,7 +5807,7 @@ components:
         during: { type: array, x-ref: [timeRanges], description: 'Time ranges that say when to send the report: each time one of them begins. It is then about the last day, week or month, as every says', items: { type: string } }
     Measurements:
       type: object
-      required: [from, stepSeconds, interfaces, machine, log]
+      required: [from, stepSeconds, interfaces, machine, log, published]
       properties:
         from: { type: string, format: date-time, description: Time of the first value }
         stepSeconds: { type: integer, description: Time from one value to the next }
@@ -5689,6 +5816,19 @@ components:
           items: { $ref: '#/components/schemas/InterfaceMeasurements' }
         machine: { $ref: '#/components/schemas/MachineMeasurements' }
         log: { $ref: '#/components/schemas/LogMeasurements' }
+        published:
+          type: array
+          items: { $ref: '#/components/schemas/PublishedMeasurements' }
+    PublishedMeasurements:
+      type: object
+      required: [name, requests, errors, response, up]
+      description: A policy that uses a load balancer
+      properties:
+        name: { type: string }
+        requests: { $ref: '#/components/schemas/Values', description: Requests or connections per second }
+        errors: { $ref: '#/components/schemas/Values', description: 'Failed connections, and answers with 5xx, per second' }
+        response: { $ref: '#/components/schemas/Values', description: Milliseconds until a server answers }
+        up: { $ref: '#/components/schemas/Values', description: Percent of the servers that work }
     Values:
       type: array
       description: One for each step. It is -1 where nothing was measured
@@ -6220,11 +6360,16 @@ components:
         restarts: { type: integer }
     ContainerData:
       type: object
-      required: [name, bytes, inUse]
+      required: [name, bytes, usedBytes, inUse, machine]
       properties:
-        name: { type: string, description: Name of the container }
-        bytes: { type: integer, format: int64 }
-        inUse: { type: boolean, description: The container is in the running configuration or in the draft }
+        name: { type: string, description: Name of the container or virtual machine }
+        part:
+          type: string
+          description: 'One orphaned directory of something that still exists, such as `disk:data` of a disk that was taken out of a virtual machine, or `companion:db`'
+        bytes: { type: integer, format: int64, description: Size of its files. A disk counts with its whole provisioned size }
+        usedBytes: { type: integer, format: int64, description: Space that it takes on the drive of the firewall }
+        machine: { type: boolean, description: It has disks of a virtual machine }
+        inUse: { type: boolean, description: 'The running configuration, the draft or the version that an unconfirmed commit returns to has it' }
     ContainerApp:
       type: object
       required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings, versions, machine, hasWeb]
@@ -6325,24 +6470,45 @@ components:
           items: { type: string }
     KubernetesFile:
       type: object
-      required: [text]
       properties:
-        text: { type: string, maxLength: 1000000, description: 'The file, in YAML. It can have several parts with --- between them' }
+        text: { type: string, maxLength: 1000000, description: 'The file for Docker Compose or Kubernetes, in YAML. One for Kubernetes can have several parts with --- between them' }
+        name:
+          type: string
+          pattern: '^[a-z]([a-z0-9-]{0,18}[a-z0-9])?$'
+          description: 'Docker Compose and Helm - what to call it here. The names of its containers begin with it, and the same name again changes what was made before. Empty means the name in the file or that of the chart'
+        values: { type: string, maxLength: 1000000, description: 'Docker Compose - the variables of the file, one NAME=value on each line, as in .env. Helm - the values that differ from those of the chart, in YAML' }
+        files:
+          type: array
+          maxItems: 200
+          description: Docker Compose - the files that the file names
+          items: { $ref: '#/components/schemas/NamedFile' }
+        chart: { type: string, maxLength: 1000, description: 'Helm - the chart: oci://ghcr.io/owner/chart, the address of a .tgz file, or its name in repository' }
+        repository: { type: string, maxLength: 1000, description: 'Helm - address of the repository, such as https://grafana.github.io/helm-charts' }
+        version: { type: string, maxLength: 100, description: Helm - version of the chart. Empty means the newest }
+        archive: { type: string, format: byte, maxLength: 8000000, description: Helm - the chart itself as a .tgz file, in place of chart }
         interface: { type: string, description: Bridge for its containers. Empty means the network for apps }
+        firewallAddress: { type: boolean, description: 'Offer its services at the addresses that the firewall has. Otherwise each gets an address of its own' }
         from:
           type: array
-          description: 'Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress'
+          description: 'Zones whose devices may use what it offers, which is each port under ports of Docker Compose, each Service of the type LoadBalancer or NodePort and each Ingress'
           items: { type: string }
         certificate: { type: string, description: 'Certificate for every Ingress. Empty means the one with its name, if there is one' }
         remove: { type: boolean, description: Take what the file made out of the draft instead. The data of its containers stays }
+    NamedFile:
+      type: object
+      required: [name, text]
+      properties:
+        name: { type: string, maxLength: 1000, description: 'As the file names it, such as ./nginx.conf' }
+        text: { type: string, maxLength: 1000000 }
     KubernetesResult:
       type: object
       required: [draft, containers, offered, notes]
       properties:
         draft: { $ref: '#/components/schemas/Draft' }
+        name: { type: string, description: 'What it is called here, to change or remove it later' }
         containers: { type: array, items: { type: string } }
         offered: { type: array, items: { type: string }, description: 'Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp)' }
-        notes: { type: array, items: { type: string }, description: 'What is different from other Kubernetes systems, and what to do next' }
+        notes: { type: array, items: { type: string }, description: 'What is different from Docker or other Kubernetes systems, and what to do next' }
     InstalledApp:
       type: object
       required: [draft, name, address, notes]
@@ -6680,24 +6846,105 @@ components:
       required: [name, up, connections, totalConnections, bytesIn, bytesOut, servers]
       properties:
         name: { type: string }
+        pool: { type: string, description: Load balancer that it uses }
+        mode: { type: string }
         up: { type: boolean, description: At least one server can answer }
         connections: { type: integer, format: int64, description: Now. Requests for https and http services }
         totalConnections: { type: integer, format: int64, description: Since the last change of a published service or certificate. Requests for https and http services }
         bytesIn: { type: integer, format: int64 }
         bytesOut: { type: integer, format: int64 }
+        perSecond: { type: integer, format: int64, description: New connections or requests in the last second }
+        queued: { type: integer, format: int64, description: Visitors that wait for a free server }
+        errors: { type: integer, format: int64, description: Connections to servers that failed and answers that broke off }
+        retries: { type: integer, format: int64, description: 'How often a connection was tried again, or went to another server' }
+        answers: { $ref: '#/components/schemas/HttpAnswers' }
+        times: { $ref: '#/components/schemas/ProxyTimes' }
+        changedSeconds: { type: integer, format: int64, description: Time since it went up or down }
+        downSeconds: { type: integer, format: int64, description: How long no server worked }
         servers:
           type: array
           items: { $ref: '#/components/schemas/PublishedServerStatus' }
+    HttpAnswers:
+      type: object
+      description: Answers by the first digit of their status
+      required: [ok, redirect, clientError, serverError]
+      properties:
+        ok: { type: integer, format: int64, description: 1xx and 2xx }
+        redirect: { type: integer, format: int64, description: 3xx }
+        clientError: { type: integer, format: int64, description: 4xx }
+        serverError: { type: integer, format: int64, description: 5xx }
+    ProxyTimes:
+      type: object
+      description: Averages over the last 1024 requests or connections, in milliseconds
+      required: [queue, connect, response, total]
+      properties:
+        queue: { type: integer, format: int64 }
+        connect: { type: integer, format: int64 }
+        response: { type: integer, format: int64, description: Until the server begins to answer. 0 for tcp }
+        total: { type: integer, format: int64 }
     PublishedServerStatus:
       type: object
       required: [name, address, state, connections, totalConnections]
       properties:
         name: { type: string }
+        entry: { type: string, description: Name in the load balancer. An address object adds several servers for one entry }
         address: { type: string }
-        state: { type: string, enum: [up, down, unchecked, disabled] }
+        state: { type: string, enum: [up, down, unchecked, draining, disabled] }
         check: { type: string, description: Result of the last health check }
+        checkMilliseconds: { type: integer, format: int64, description: Duration of the last health check }
+        backup: { type: boolean, description: Only works when the others are down }
+        weight: { type: integer, format: int64 }
         connections: { type: integer, format: int64 }
+        maxConnections: { type: integer, format: int64 }
+        queued: { type: integer, format: int64 }
+        perSecond: { type: integer, format: int64 }
         totalConnections: { type: integer, format: int64 }
+        bytesIn: { type: integer, format: int64 }
+        bytesOut: { type: integer, format: int64 }
+        errors: { type: integer, format: int64 }
+        answers: { $ref: '#/components/schemas/HttpAnswers' }
+        times: { $ref: '#/components/schemas/ProxyTimes' }
+        failures: { type: integer, format: int64, description: How often it went down }
+        changedSeconds: { type: integer, format: int64, description: Time since it went up or down }
+        downSeconds: { type: integer, format: int64 }
+    LoadBalancerStatus:
+      type: object
+      required: [running, frontends, backends]
+      properties:
+        running: { type: boolean, description: It only runs while a policy uses it }
+        uptimeSeconds: { type: integer, format: int64, description: Since the last change of a published service or certificate }
+        connections: { type: integer, format: int64, description: Of visitors and to servers }
+        maxConnections: { type: integer, format: int64 }
+        frontends: { type: array, items: { $ref: '#/components/schemas/FrontendStatus' } }
+        backends: { type: array, items: { $ref: '#/components/schemas/PublishedStatus' } }
+    FrontendStatus:
+      type: object
+      description: A port of the firewall where visitors from one zone come in
+      required: [zone, port, mode, services, up, connections, perSecond, totalConnections, bytesIn, bytesOut, denied, errors]
+      properties:
+        zone: { type: string }
+        address: { type: string, description: Empty means any address of the firewall }
+        port: { type: integer }
+        mode: { type: string }
+        services: { type: array, description: Policies that offer something here, items: { type: string } }
+        up: { type: boolean }
+        connections: { type: integer, format: int64, description: Open now }
+        mostConnections: { type: integer, format: int64, description: The most that were open at the same time }
+        maxConnections: { type: integer, format: int64 }
+        perSecond: { type: integer, format: int64, description: New connections in the last second }
+        requestsPerSecond: { type: integer, format: int64 }
+        totalConnections: { type: integer, format: int64 }
+        totalRequests: { type: integer, format: int64 }
+        bytesIn: { type: integer, format: int64 }
+        bytesOut: { type: integer, format: int64 }
+        denied: { type: integer, format: int64, description: Requests and connections that were refused }
+        errors: { type: integer, format: int64, description: Requests that made no sense or broke off }
+        answers: { $ref: '#/components/schemas/HttpAnswers' }
+    ServerTurn:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: ['on', drain, 'off'], description: 'on gives it traffic, drain only lets visitors finish that it has, off ends everything' }
 
     VpnStatus:
       type: object
@@ -7183,7 +7430,7 @@ components:
           x-cli-name: shaping
           x-cli-key: interface
           x-ref: [interfaces]
-          description: Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full
+          description: 'Bufferbloat control (SQM) per WAN interface. Shapes it with CAKE slightly below the speed of the line, so that latency stays low while the line is full. Limits for some of the traffic are bandwidths, which policies use'
           items: { $ref: '#/components/schemas/Shaping' }
         bandwidths:
           type: array
@@ -7350,6 +7597,12 @@ components:
           x-cli-key: name
           description: Access points and switches that ask the RADIUS server who may join
           items: { $ref: '#/components/schemas/RadiusClient' }
+        radiusServers:
+          type: array
+          x-cli-name: radius-server
+          x-cli-key: name
+          description: RADIUS servers elsewhere that can check who signs in or joins a Wi-Fi network, instead of the built-in one
+          items: { $ref: '#/components/schemas/RadiusServer' }
         networkAccounts:
           type: array
           x-cli-name: network-account
@@ -8088,13 +8341,59 @@ components:
         A server that access points and switches ask who may join the network. People join with
         their own name and password instead of one that everybody knows, and get their own VLAN
       properties:
-        enabled: { type: boolean, description: Run the RADIUS server }
+        enabled: { type: boolean, description: 'Run the built-in RADIUS server. Empty means only while a Wi-Fi network of this firewall needs it' }
+        use:
+          type: string
+          enum: [built-in, remote]
+          default: built-in
+          description: 'The RADIUS server that the features of this firewall use, unless they choose their own. Built-in is the one of this firewall with its network accounts. Remote means the ones listed in servers'
+        servers:
+          type: array
+          x-cli-name: server
+          x-cli-ordered: true
+          x-ref: [radiusServers]
+          description: 'The remote servers to use, in this order. The next one is asked when one does not answer'
+          items: { type: string }
         from:
           type: array
           x-ref: [zones]
           description: Zones with the access points and switches. No policy is needed
           items: { type: string }
         certificate: { type: string, x-ref: [certificates], description: 'Certificate that devices see before they send a password. Empty means one that the firewall makes' }
+    RadiusServer:
+      type: object
+      required: [name, address]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: 'Do not ask this server, without deleting it' }
+        address: { type: string, default: '', description: 'Host name or IP address of the server. Not an address object, because this server decides who signs in. Wi-Fi networks need an IP address' }
+        transport: { type: string, enum: [udp, tls], description: 'Empty means udp. Udp is plain RADIUS, which hides only the password and with an old method. Tls is RadSec, which encrypts everything. Wi-Fi networks need udp' }
+        port: { type: integer, minimum: 1, maximum: 65535, description: Port for authentication. Empty means 1812 for udp and 2083 for tls }
+        secret: { type: string, format: password, description: 'Secret shared with the server, of 1 to 128 characters without spaces. With tls, empty means radsec, which is the usual one' }
+        certificate: { type: string, description: 'TLS - certificate in PEM format of the authority that signed the one of the server. Empty means the public authorities' }
+        clientCertificate: { type: string, x-ref: [certificates], x-cli-name: client-certificate, description: TLS - certificate that this firewall shows to the server. Most RadSec servers ask for one }
+        timeoutSeconds: { type: integer, minimum: 1, maximum: 10, x-cli-name: timeout-seconds, description: How long to wait for an answer at sign-in before the next server is asked. Empty means 5 }
+        accounting: { type: boolean, description: Report to this server who joins and leaves the Wi-Fi networks that use it }
+        accountingPort: { type: integer, minimum: 1, maximum: 65535, x-cli-name: accounting-port, description: Port for accounting. Empty means 1813 }
+    RadiusTestRequest:
+      type: object
+      properties:
+        username: { type: string, maxLength: 253, description: User to sign in as. Empty means a made-up one that the server must refuse }
+        password: { type: string, format: password, description: Password of that user. It is not saved }
+    RadiusTest:
+      type: object
+      required: [answered, accepted, message]
+      properties:
+        answered: { type: boolean, description: The server gave a valid answer. So its address and the secret are right }
+        accepted: { type: boolean, description: The server accepted the user }
+        message: { type: string, description: 'What happened, in words' }
+        milliseconds: { type: integer, description: Time until the answer }
+        groups:
+          type: array
+          description: Groups of the user that the server told in Filter-Id and Class
+          items: { type: string }
     RadiusClient:
       type: object
       required: [name, address]
@@ -8282,12 +8581,19 @@ components:
         entityId: { type: string, x-cli-name: entity-id, description: SAML - entity ID of the service. Not needed with a metadata address }
         ssoUrl: { type: string, x-cli-name: sso-url, description: SAML - sign-in address of the service. Not needed with a metadata address }
         certificate: { type: string, description: SAML - certificate of the service on one line. Not needed with a metadata address. LDAP - certificate of the authority that signed the one of the server, if it is your own }
-        server: { type: string, description: 'LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812' }
+        server: { type: string, description: 'LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812. Empty means the servers in radius-server' }
         baseDn: { type: string, x-cli-name: base-dn, description: 'LDAP - where to look for users and groups, such as dc=example,dc=com' }
         bindUser: { type: string, x-cli-name: bind-user, description: LDAP - account that may look for users. Empty means without an account }
         bindPassword: { type: string, format: password, x-cli-name: bind-password, description: LDAP - password of that account }
         userAttribute: { type: string, x-cli-name: user-attribute, description: LDAP - attribute with the user name. Empty means sAMAccountName for Active Directory and uid for others }
         secret: { type: string, format: password, description: RADIUS - secret shared with the server }
+        radiusServers:
+          type: array
+          x-cli-name: radius-server
+          x-cli-ordered: true
+          x-ref: [radiusServers]
+          description: 'RADIUS - servers from the list of RADIUS servers to ask, in this order, when server is empty. Empty means the remote ones that the firewall uses by default'
+          items: { type: string }
         groupsClaim: { type: string, x-cli-name: groups-claim, description: Claim or attribute that lists the groups of a user. Empty means groups }
         trustEmail: { type: boolean, x-cli-name: trust-email, description: OpenID Connect - accept addresses the service does not mark as verified. Only for a service whose users cannot choose their address }
         domains:
@@ -9272,11 +9578,63 @@ components:
           description: Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
         balance:
           type: string
-          enum: [round-robin, least-connections, source]
-          description: How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
-        sticky: { type: boolean, description: 'Keep a visitor on one server with a cookie, for https and http' }
-        healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections' }
+          enum: [round-robin, least-connections, source, random, first, path, parameter, header]
+          description: |
+            How to choose a server. source keeps a visitor on one server by address. random takes the less
+            busy of two random servers. first fills one server up to its max-connections before the next.
+            path, parameter and header send requests with the same one to the same server, such as for a
+            cache, for https and http. Empty means round-robin
+        balanceBy: { type: string, x-cli-name: balance-by, description: 'Name of the parameter in the address, or of the header, for balance parameter and header' }
+        sticky: { type: boolean, description: 'Keep a visitor on one server with a cookie, for https and http. The same as persistence cookie' }
+        persistence:
+          type: string
+          enum: [cookie, source, header, application-cookie]
+          description: |
+            Keep a visitor on the server that answered first. cookie adds one of the firewall. source
+            remembers the address, also for tcp. header and application-cookie remember the value of
+            persistence-name. Empty means that each request or connection can go to another server
+        persistenceName: { type: string, x-cli-name: persistence-name, description: 'Name of the header or cookie to remember. For persistence cookie, the name of the cookie that the firewall adds' }
+        persistenceMinutes: { type: integer, minimum: 1, maximum: 43200, x-cli-name: persistence-minutes, description: 'How long a visitor who does nothing is remembered. Empty means 30, and for persistence cookie until the browser closes' }
+        healthType:
+          type: string
+          x-cli-name: health-type
+          enum: [tcp, http, tls, smtp, mysql, postgresql, redis, ldap, none]
+          description: |
+            How to check the servers. tcp only connects, http asks for health-path, tls also begins the
+            encryption, and the others greet such a server. none always sends traffic. Empty means http with
+            a health-path and tcp without
+        healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health. Empty only checks if the server accepts connections' }
         healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
+        healthMethod: { type: string, x-cli-name: health-method, enum: [GET, HEAD, OPTIONS], description: Method of the http check. Empty means GET }
+        healthHost: { type: string, x-cli-name: health-host, description: Host name that the http check asks for. Empty means the first name of the website }
+        healthStatus: { type: string, x-cli-name: health-status, description: 'Answers that are good for the http check, such as 200 or 200-299,401. Empty means 200-399' }
+        healthText: { type: string, x-cli-name: health-text, maxLength: 200, description: Text that the answer to the http check must contain }
+        healthPort: { type: integer, minimum: 1, maximum: 65535, x-cli-name: health-port, description: Port for the checks. Empty means the one of the server }
+        healthTimeout: { type: integer, minimum: 1, maximum: 300, x-cli-name: health-timeout, description: Seconds to wait for the answer to a check. Empty means 5 }
+        healthFall: { type: integer, minimum: 1, maximum: 100, x-cli-name: health-fall, description: Failed checks in a row until a server is down. Empty means 3 }
+        healthRise: { type: integer, minimum: 1, maximum: 100, x-cli-name: health-rise, description: Good checks in a row until a server is up again. Empty means 2 }
+        healthUser: { type: string, x-cli-name: health-user, description: 'User without a password that the mysql or postgresql check signs in with. Empty for mysql only reads its greeting' }
+        passiveChecks: { type: boolean, x-cli-name: passive-checks, description: 'Also take a server out after 10 errors in a row with the traffic of visitors, without waiting for a check' }
+        agentPort: { type: integer, minimum: 1, maximum: 65535, x-cli-name: agent-port, description: 'Port where a program on the server answers how busy it is, such as 50%, drain or maint. This is the agent check of HAProxy' }
+        closeWhenDown: { type: boolean, x-cli-name: close-when-down, description: 'End the connections of a server that goes down, so that clients connect again to another one' }
+        allBackups: { type: boolean, x-cli-name: all-backups, description: 'Share the work among all backup servers when the others are down. Otherwise only the first one works' }
+        slowStart: { type: integer, minimum: 1, maximum: 3600, x-cli-name: slow-start, description: Seconds in which a server that is back gets its full share little by little }
+        connectTimeout: { type: integer, minimum: 1, maximum: 300, x-cli-name: connect-timeout, description: Seconds to wait until a server accepts a connection. Empty means 5 }
+        responseTimeout: { type: integer, minimum: 1, maximum: 86400, x-cli-name: response-timeout, description: 'Seconds to wait for the answer to a request, for https and http. Empty means 60' }
+        idleTimeout: { type: integer, minimum: 1, maximum: 604800, x-cli-name: idle-timeout, description: 'Seconds until a quiet connection ends, for WebSockets, tls and tcp. Empty means 3600' }
+        queueTimeout: { type: integer, minimum: 1, maximum: 3600, x-cli-name: queue-timeout, description: Seconds that a visitor waits for a free server when all have their max-connections. Empty means 10 }
+        retries: { type: integer, minimum: 0, maximum: 100, description: How often to try again when a server does not accept a connection. The last time is with another server. Empty means 3 }
+        retryRequests: { type: boolean, x-cli-name: retry-requests, description: 'Also try again when a server gives no answer, or 502, 503 or 504. Only for GET, HEAD and OPTIONS, which change nothing on the server' }
+        serverName: { type: string, x-cli-name: server-name, description: 'Name to ask the servers for with encryption (SNI), which their certificate must have with server-tls verify. Empty means the name that the visitor asks for' }
+        serverAuthority: { type: string, x-cli-name: server-authority, description: 'Certificate of the authority that signed those of the servers, as PEM text, for server-tls verify. Empty means the authorities that Debian trusts' }
+        clientCertificate: { type: string, x-cli-name: client-certificate, x-ref: [certificates], description: 'Certificate that the firewall shows to the servers (mutual TLS)' }
+        http2: { type: boolean, description: 'Speak HTTP/2 with the servers, such as for gRPC, for https and http' }
+        proxyProtocol:
+          type: string
+          x-cli-name: proxy-protocol
+          enum: [v1, v2]
+          description: Tell the servers the address of the visitor with the PROXY protocol, also for tcp. The servers must expect it
+        errorPage: { type: string, x-cli-name: error-page, maxLength: 16000, description: 'Page that visitors see while no server works, as HTML, for https and http' }
     KubernetesBackend:
       type: object
       properties:
@@ -10398,6 +10756,35 @@ components:
           type: array
           description: What could not be checked, such as a firewall that is not connected
           items: { type: string }
+    KnownDhcpOption:
+      type: object
+      required: [name, title, category, kind]
+      properties:
+        name: { type: string, description: The name that the configuration uses }
+        title: { type: string }
+        category: { type: string, enum: [network, time, boot, voice, wireless, services] }
+        kind: { type: string, description: 'What the value is: addresses, host, text, domains, hex, vendor, flag, uint8, uint16, uint32, int32, routes, timezone, posix-timezone or unifi' }
+        code: { type: integer, description: Number in DHCPv4 }
+        codeIpv6: { type: integer, description: Number in DHCPv6 }
+        example: { type: string }
+    BootFiles:
+      type: object
+      required: [files, interfaces]
+      properties:
+        files:
+          type: array
+          items: { $ref: '#/components/schemas/BootFile' }
+        interfaces:
+          type: array
+          description: Interfaces where the TFTP server answers in the running configuration
+          items: { type: string }
+    BootFile:
+      type: object
+      required: [name, size, changed]
+      properties:
+        name: { type: string }
+        size: { type: integer, format: int64, description: In bytes }
+        changed: { type: string, format: date-time }
     DhcpServer:
       type: object
       required: [interface, start, end]
@@ -10418,8 +10805,25 @@ components:
           x-cli-name: dns-server
           x-ref: [addresses]
           x-object: address
-          description: IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall
+          x-cli-values: [firewall]
+          description: IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall, which firewall also stands for, next to others
           items: { type: string }
+        gateway:
+          type: string
+          x-ref: [addresses]
+          x-object: address
+          x-cli-values: [firewall, none]
+          description: 'IPv4 address of the default gateway to hand out. Empty or firewall means this firewall. With none, devices get no default gateway'
+        ntpServers:
+          type: array
+          x-cli-name: ntp-server
+          x-ref: [addresses]
+          x-object: address
+          x-cli-values: [firewall]
+          description: 'IPv4 and IPv6 addresses of NTP servers to hand out, or firewall for this one. Empty means this firewall, if the zone has ntp access'
+          items: { type: string }
+        domain: { type: string, description: 'Domain name that devices add to short names, such as example.com. Empty means the domain of the DNS settings' }
+        boot: { $ref: '#/components/schemas/DhcpBoot' }
         reservations:
           type: array
           x-cli-name: reservation
@@ -10432,14 +10836,46 @@ components:
           x-cli-key: code
           description: Further DHCP options to hand out
           items: { $ref: '#/components/schemas/DhcpOption' }
+    DhcpBoot:
+      type: object
+      description: 'Network boot (PXE and UEFI HTTP boot). Each device gets the file for its firmware'
+      properties:
+        server:
+          type: string
+          x-ref: [addresses]
+          x-object: address
+          x-cli-values: [firewall]
+          description: 'IPv4 address of the TFTP server (next-server). Empty or firewall means the one of this firewall, which serves its boot files'
+        bios: { type: string, description: 'File for devices with a BIOS, such as undionly.kpxe' }
+        uefi: { type: string, description: 'File for x86-64 devices with UEFI, such as ipxe.efi' }
+        uefiArm64: { type: string, x-cli-name: uefi-arm64, description: 'File for ARM64 devices with UEFI, such as ipxe-arm64.efi' }
+        httpUrl: { type: string, x-cli-name: http-url, description: 'URL of the file for x86-64 devices with UEFI HTTP boot, such as http://192.168.1.10/ipxe.efi' }
+        httpUrlArm64: { type: string, x-cli-name: http-url-arm64, description: 'URL of the file for ARM64 devices with UEFI HTTP boot' }
+        ipxe: { type: string, description: 'Script for devices that run iPXE already, as a file or a URL, such as http://192.168.1.10/menu.ipxe. Without it they would load iPXE again and again' }
     DhcpOption:
       type: object
       required: [code, value]
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
-        code: { type: string, description: 'Option number, such as 66 for a TFTP server or 42 for time servers' }
+        code:
+          type: string
+          x-cli-values: [router, dns-servers, domain-name, domain-search, static-routes, interface-mtu, broadcast-address, default-ttl, ip-forwarding, arp-timeout, tcp-keepalive, ipv6-only, host-name, ntp-servers, time-servers, timezone, posix-timezone, time-offset, tftp-server, tftp-servers, boot-file, boot-file-url, root-path, vendor-class, pxelinux-config, pxelinux-prefix, sip-servers, provisioning-url, provisioning-url-159, phone-vlan, avaya-phones, unifi-controller, capwap-controllers, vendor-specific, wins-servers, netbios-node-type, log-servers, print-servers, smtp-servers, proxy-auto-config, captive-portal, nis-domain, nis-servers]
+          description: 'Name of a known option, such as tftp-server, or its number, such as 66. For a DHCPv6 option, v6- and its number. Known ones with a DHCPv6 counterpart are sent there too'
         disabled: { type: boolean, description: 'Do not send this option, without deleting it' }
-        value: { type: string, default: '', description: 'Text, a number, addresses separated by commas, or bytes such as 01:04:00' }
+        type:
+          type: string
+          enum: [auto, text, hex, addresses, uint8, uint16, uint32, int32, boolean]
+          default: auto
+          description: 'How to encode the value. Auto takes what the known option needs, and otherwise goes by what the value looks like'
+        value: { type: string, default: '', description: 'Text, a number, on or off, addresses separated by commas, or bytes such as 01:04:00. With neither a value nor an address, the option is not sent, even if the firewall would do so by itself' }
+        addresses:
+          type: array
+          x-cli-name: address
+          x-ref: [addresses]
+          x-object: address
+          x-cli-values: [firewall]
+          description: Addresses for an option that takes them. Firewall stands for the address of this one in the network
+          items: { type: string }
         always: { type: boolean, description: Send it also to devices that do not ask for it }
     DhcpRelay:
       type: object
@@ -10464,6 +10900,12 @@ components:
         disabled: { type: boolean, description: 'Skip this reservation without deleting it' }
         mac: { type: string, default: '', description: Hardware address of the device }
         address: { type: string, x-ref: [addresses], x-object: address, default: '', description: IPv4 address to give it }
+        options:
+          type: array
+          x-cli-name: option
+          x-cli-key: code
+          description: 'DHCP options for this device only, which win over those of the network, such as another router or dns-servers'
+          items: { $ref: '#/components/schemas/DhcpOption' }
         hostPart: { type: string, x-cli-name: host-part, description: 'End of the IPv6 address to give it, such as ::10. Needs ipv6 assigned or both' }
     Dns:
       type: object
@@ -10709,9 +11151,9 @@ components:
       required: [interface, downloadMbit, uploadMbit]
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
-        interface: { type: string, x-ref: [interfaces], description: Interface of the internet connection }
-        downloadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: download-mbit, description: 'Speed to receive with, in Mbit/s. Use 90 to 95 percent of what the line reaches' }
-        uploadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: upload-mbit, description: 'Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches' }
+        interface: { type: string, x-ref: [interfaces], description: 'WAN interface to shape. With PPPoE, the PPPoE interface and not its port' }
+        downloadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: download-mbit, description: 'Shaped receive rate in Mbit/s. Use 90 to 95 percent of what test speed measures without it' }
+        uploadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: upload-mbit, description: 'Shaped send rate in Mbit/s. Use 90 to 95 percent of what test speed measures without it' }
         overhead: { type: integer, minimum: -64, maximum: 256, description: Bytes the line adds to each packet. The default of 44 is safe for all common lines }
         disabled: { type: boolean, description: Turn off without deleting }
     Bandwidth:
@@ -10829,7 +11271,15 @@ components:
         security:
           type: string
           enum: [wpa2-wpa3, wpa3, wpa2, accounts, open]
-          description: 'How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own from the list of network accounts, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password'
+          description: 'How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own, which a RADIUS server checks, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password'
+        radius: { type: string, enum: [built-in, remote], description: 'RADIUS server that checks the accounts, with the security accounts. Empty means the one that the firewall uses by default' }
+        radiusServers:
+          type: array
+          x-cli-name: radius-server
+          x-cli-ordered: true
+          x-ref: [radiusServers]
+          description: 'Remote servers for this network, in this order. Empty means the ones that the firewall uses by default'
+          items: { type: string }
         country: { $ref: '#/components/schemas/Country' }
         band: { type: string, enum: ['2.4', '5', '6'], description: 'Frequency band in GHz of an access point. Empty means 5. A client finds the network on any band' }
         channel: { type: integer, minimum: 1, maximum: 233, description: 'Channel of an access point. Empty means 6, 36 or 37, depending on the band' }
@@ -11060,7 +11510,7 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, watchdog, schedule, power, time, mobile, threat, malware, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, ssh-request, backup, workload-backup, device, line, api-key, change-request]
+      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, watchdog, schedule, power, time, mobile, threat, malware, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, ssh-request, backup, workload-backup, device, line, api-key, change-request, load-balancer]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
@@ -11083,7 +11533,8 @@ components:
         that failed or works again, or a restore that ended, device is one that was never seen before, if device
         detection reports them, line is an internet line that does not work or is slower than promised,
         api-key is an API key that ends soon or may have been copied, change-request is a change of the
-        configuration that waits for approval
+        configuration that waits for approval,
+        load-balancer is a server of a load balancer that goes down or comes back, or the last one that works
     AlertTarget:
       type: object
       required: [name, type]
@@ -11423,7 +11874,7 @@ components:
         megabytes: { type: integer, description: Traffic that the test caused }
         server: { type: string }
         scheduled: { type: boolean, description: Nobody asked for it }
-        shaped: { type: boolean, description: 'Traffic shaping was on, so the result is not higher than its limits' }
+        shaped: { type: boolean, description: 'Bufferbloat control (SQM) was on, so the result is not higher than its rates' }
         busy: { type: boolean, description: Others used much of the line at the same time }
         error: { type: string, description: Why it was not completed }
     SpeedTestProgress:
@@ -12261,18 +12712,43 @@ components:
           x-cli-name: volume
           description: 'Directory in the container that is kept on the firewall, such as /data'
           items: { type: string }
+        command:
+          type: array
+          description: 'Program to start, with its first arguments, in place of the one that the image names'
+          items: { type: string }
         arguments:
           type: array
           x-cli-name: argument
           description: Arguments for the program in the image
           items: { type: string }
         waitFor: { type: string, x-cli-name: wait-for, description: 'Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database' }
+        hosts:
+          type: array
+          x-cli-name: host
+          x-cli-key: name
+          description: 'Names that only the programs in this pod know, such as db for the database in another container'
+          items: { $ref: '#/components/schemas/ContainerHost' }
         companions:
           type: array
           x-cli-name: companion
           x-cli-key: name
           description: 'More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last'
           items: { $ref: '#/components/schemas/ContainerCompanion' }
+        workingDirectory: { type: string, x-cli-name: working-directory, description: 'Directory to start the program in, such as /app. Empty means what the image says' }
+        group: { type: integer, minimum: 0, maximum: 65535, description: Number of the group that runs the program. Empty means what the image says }
+        readOnly: { type: boolean, x-cli-name: read-only, description: 'The program can only write to its directories, not to the rest of its container' }
+        files:
+          type: array
+          x-cli-name: file
+          x-cli-key: path
+          description: 'Files that the program reads, such as its configuration'
+          items: { $ref: '#/components/schemas/ContainerFile' }
+        sharedDirectories:
+          type: array
+          x-cli-name: shared-directory
+          x-cli-key: path
+          description: 'Directories that are kept on the firewall, and that several containers of the same pod can use'
+          items: { $ref: '#/components/schemas/ContainerShare' }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
     ContainerCompanion:
       type: object
@@ -12280,6 +12756,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Small letters, digits and dashes, such as db', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
+        once: { type: boolean, description: 'It prepares something and ends. What comes after it in the list, and the main container, start only then' }
         image: { type: string, default: '', description: 'Image to run, such as docker.io/library/mongo:8.0.40' }
         user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says' }
         environment:
@@ -12292,12 +12769,54 @@ components:
           x-cli-name: volume
           description: 'Directory in the container that is kept on the firewall, such as /data/db'
           items: { type: string }
+        command:
+          type: array
+          description: 'Program to start, with its first arguments, in place of the one that the image names'
+          items: { type: string }
         arguments:
           type: array
           x-cli-name: argument
           description: Arguments for the program in the image
           items: { type: string }
+        workingDirectory: { type: string, x-cli-name: working-directory, description: 'Directory to start the program in, such as /app. Empty means what the image says' }
+        group: { type: integer, minimum: 0, maximum: 65535, description: Number of the group that runs the program. Empty means what the image says }
+        readOnly: { type: boolean, x-cli-name: read-only, description: 'The program can only write to its directories, not to the rest of its container' }
+        files:
+          type: array
+          x-cli-name: file
+          x-cli-key: path
+          description: 'Files that the program reads, such as its configuration'
+          items: { $ref: '#/components/schemas/ContainerFile' }
+        sharedDirectories:
+          type: array
+          x-cli-name: shared-directory
+          x-cli-key: path
+          description: 'Directories that are kept on the firewall, and that several containers of the same pod can use'
+          items: { $ref: '#/components/schemas/ContainerShare' }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+    ContainerFile:
+      type: object
+      required: [path, text]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        path: { type: string, description: 'Where the program finds it, such as /etc/nginx/nginx.conf' }
+        text: { type: string, format: password, default: '', description: 'What is in it. It can have passwords, so it is hidden like one' }
+    ContainerShare:
+      type: object
+      required: [path, name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        path: { type: string, description: 'Where the program finds it, such as /data' }
+        name: { type: string, default: '', description: 'Small letters, digits and dashes, such as data. Containers of the pod that use the same name have the same files there', pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$' }
+        directory: { type: string, description: 'Use only this directory in it, such as uploads' }
+        readOnly: { type: boolean, x-cli-name: read-only, description: This program may not change the files }
+    ContainerHost:
+      type: object
+      required: [name, address]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Such as db' }
+        address: { type: string, x-ref: [addresses], x-object: address, default: '', description: 'IPv4 address, or the name of one in IPAM' }
     ContainerSetting:
       type: object
       required: [name, value]
@@ -12517,6 +13036,7 @@ components:
         sticky: { type: boolean, description: 'Keep a visitor on one server with a cookie, for https and http' }
         healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections' }
         healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
+        pool: { $ref: '#/components/schemas/ServerPool' }
         log: { type: boolean, description: Write a log entry for each request or connection }
         protection: { $ref: '#/components/schemas/WebFirewallProtection' }
         signIn: { $ref: '#/components/schemas/VisitorSignIn' }
@@ -12613,6 +13133,9 @@ components:
         port: { type: integer, minimum: 1, maximum: 65535, default: 80, description: Port of the server }
         weight: { type: integer, minimum: 1, maximum: 256, description: Share of the work compared with the others. Empty means 1 }
         backup: { type: boolean, description: Only use it when all others are down }
+        maxConnections: { type: integer, minimum: 1, maximum: 100000, x-cli-name: max-connections, description: 'Connections, or requests for https and http, that it gets at the same time. More wait for a free server' }
+        instances: { type: integer, minimum: 1, maximum: 64, description: 'How many servers the host name can stand for. Each address that DNS has for the name is a server then. Empty means one' }
+        draining: { type: boolean, description: 'Send it no new visitors. Those it has can finish, and stay with persistence cookie' }
         disabled: { type: boolean, description: Send it no traffic }
     Telemetry:
       type: object

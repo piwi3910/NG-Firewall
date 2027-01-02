@@ -80,6 +80,11 @@ type Manager struct {
 	held       map[string]bool
 	steps      int // that Run took
 	backups    *Backups
+	cleaning   cleaning
+	deleting   sync.WaitGroup
+
+	// Gone hears the hardware addresses of virtual machines that were deleted for good.
+	Gone func(addresses []string)
 
 	// Only Run uses these.
 	client  *client
@@ -212,6 +217,7 @@ func (m *Manager) Run(ctx context.Context) {
 	if !m.enabled {
 		return
 	}
+	go emptyTrash(render.VolumesDir)
 	t := time.NewTicker(tick)
 	defer t.Stop()
 	for {
@@ -243,6 +249,7 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 		m.machines, m.reach = map[string]api.VirtualMachineStatus{}, nil
 		m.mu.Unlock()
 		m.report(map[string]api.ModuleStatus{}, map[string]api.ContainerStatus{})
+		m.cleanStopped(ctx, c)
 		return
 	}
 	m.reconnect(ctx, c)
@@ -256,6 +263,9 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 	}
 	m.measure(ctx)
 	m.judge(ctx, c, pods, err)
+	if err == nil {
+		m.clean(ctx, c, pods)
+	}
 }
 
 // reconnect puts the cables of containers back after their bridge was made
@@ -334,9 +344,13 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 		return nil, err
 	}
 	if m.applied != string(b) || time.Since(m.when) > repeat {
+		if err := makeFiles(containerFiles, render.VolumesDir, c); err != nil {
+			return nil, err
+		}
 		if err := m.apply(ctx, want); err != nil {
 			return nil, err
 		}
+		dropFiles(containerFiles, c)
 		m.applied, m.when = string(b), time.Now()
 	}
 	pods := map[string][]pod{}
@@ -402,27 +416,27 @@ func (m *Manager) apply(ctx context.Context, want []object) error {
 }
 
 // image loads the image of a module from its package.
+// output is what a command prints, with what it complains about in the error.
+func output(cmd *exec.Cmd) ([]byte, error) {
+	var bad bytes.Buffer
+	cmd.Stderr = &bad
+	out, err := cmd.Output()
+	if err != nil {
+		err = fmt.Errorf("%w: %s", err, strings.TrimSpace(bad.String()))
+	}
+	return out, err
+}
+
 func (m *Manager) image(ctx context.Context, mod module) error {
 	if m.images[mod.Image] && time.Since(m.when) < repeat {
 		return nil
 	}
-	ctr := func(args ...string) ([]byte, error) {
-		args = append([]string{"-a", "/run/k3s/containerd/containerd.sock", "-n", "k8s.io", "images"}, args...)
-		var bad bytes.Buffer
-		cmd := exec.CommandContext(ctx, render.PlatformBin+"/ctr", args...)
-		cmd.Stderr = &bad
-		out, err := cmd.Output()
-		if err != nil {
-			err = fmt.Errorf("%w: %s", err, strings.TrimSpace(bad.String()))
-		}
-		return out, err
-	}
-	have, err := ctr("ls", "-q")
+	have, err := ctr(ctx, "ls", "-q")
 	if err != nil {
 		return errStarting
 	}
 	if !slices.Contains(strings.Fields(string(have)), mod.Image) {
-		if _, err := ctr("import", filepath.Join(modulesDir, filepath.Base(mod.Archive))); err != nil {
+		if _, err := ctr(ctx, "import", filepath.Join(modulesDir, filepath.Base(mod.Archive))); err != nil {
 			return fmt.Errorf("the image %s cannot be loaded: %w", mod.Image, err)
 		}
 	}
@@ -542,6 +556,8 @@ func companions(x api.Container, p pod) *[]api.CompanionStatus {
 				s.State, s.Message = api.ModuleStateFault, &t
 			} else if c.State.Running != nil {
 				s.State = api.ModuleStateRunning
+			} else if t := c.State.Terminated; model.Bool(y.Once) && t != nil && t.ExitCode == 0 {
+				s.State, s.Message = api.ModuleStateOff, model.Ptr("It did its work")
 			}
 		}
 		out = append(out, s)

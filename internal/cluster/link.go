@@ -464,7 +464,7 @@ func (m *Manager) talk(ctx context.Context) {
 		if comment == "" {
 			comment = "Change by " + v.User
 		}
-		if err := m.ask(ctx, other, "PUT", "/configuration", configuration{mine, self, comment, cfg}, nil); err != nil {
+		if err := m.ask(ctx, other, "PUT", "/configuration", configuration{mine, self, comment, cfg, m.erased()}, nil); err != nil {
 			slog.Warn("the other member did not take the configuration", "error", err)
 		}
 	}
@@ -649,7 +649,7 @@ func (m *Manager) admit(ctx context.Context, in joinRequest, key string) (config
 	}
 	self, _ := member(model.Cluster(cfg), id.Fingerprint)
 	events.Publish("cluster-joined", i.name, "The firewall "+i.name+" joined the cluster")
-	return configuration{s, self, "", cfg}, nil
+	return configuration{s, self, "", cfg, nil}, nil
 }
 
 // Join makes this firewall the second member of a cluster.

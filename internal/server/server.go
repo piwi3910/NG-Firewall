@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -56,6 +57,7 @@ import (
 	portal "github.com/azrtydxb/Kuvryn-Guard/internal/portal/broker"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/quarantine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/radius"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/review"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/sdwan"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/telemetry"
@@ -78,6 +80,10 @@ const (
 
 // Server implements the API.
 type Server struct {
+	// BootFiles is the directory of the TFTP server.
+	BootFiles string
+	uploads   sync.Mutex // one file at a time
+
 	engine  *engine.Engine
 	certs   *certs.Manager
 	auth    *auth.Auth
@@ -88,6 +94,8 @@ type Server struct {
 	Dir string
 	// inUse asks the networks which addresses devices have.
 	inUse *inuse.Asker
+	// volumes has the data of containers and virtual machines.
+	volumes string
 	// requests are the changes that wait for approval.
 	requests *changes.Book
 	apiOnly  apiOnly
@@ -138,6 +146,8 @@ type Server struct {
 	Lines *linetest.Manager
 	// Catalog keeps the app catalogue up to date.
 	Catalog *catalog.Source
+	// Helm is the program that reads Helm charts.
+	Helm string
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Workloads backs up containers and virtual machines.
@@ -203,7 +213,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 	}
 	s := &Server{
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
-		inUse: inuse.New(), requests: changes.Open(filepath.Join(filepath.Dir(usersPath), "change-requests.json")),
+		inUse: inuse.New(), volumes: render.VolumesDir, requests: changes.Open(filepath.Join(filepath.Dir(usersPath), "change-requests.json")),
 		desks: newDesks(filepath.Dir(usersPath)),
 		web:   web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {}, Hardware: hw.New(false),
 	}
@@ -443,7 +453,17 @@ func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api
 	if err := s.assign(ctx, &r.Body.Config); err != nil {
 		return nil, err
 	}
-	d, err := s.engine.SetDraft(r.Body.Revision, r.Body.Config, s.guards(ctx)...)
+	erase := r.Body.DeleteData
+	if erase != nil {
+		// An app can have more than one container.
+		before := s.engine.DraftConfig()
+		all := []string{}
+		for _, n := range *erase {
+			all = append(all, catalog.With(before, n)...)
+		}
+		erase = &all
+	}
+	d, err := s.engine.SetDraftAndData(r.Body.Revision, r.Body.Config, erase, s.guards(ctx)...)
 	return api.PutDraft200JSONResponse(d), err
 }
 
