@@ -8,6 +8,7 @@ import { Tag, when } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 import { dynamicObjects, fixedObjects, learnsIpv6, ports } from "../objects";
 import { live as onFirewall } from "../scope";
+import { texts } from "../texts/monitoring";
 
 const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
 const actions = making((c) => (c.actions ?? []).map((a) => ({ value: a.name })), "actions");
@@ -28,7 +29,7 @@ export function Monitors() {
       name="monitors"
       noun="monitor"
       title="Monitors"
-      about="Regular tests that can switch routes to their backup gateway and run actions."
+      about={texts.monitors}
       empty="No monitors yet."
       fresh={() => ({ name: "", type: "ping", target: "" })}
       columns={[
@@ -61,14 +62,14 @@ export function Monitors() {
       fields={[
         nameField,
         descriptionField,
-        { key: "type", label: "Test", type: "choice", options: () => tests },
-        { key: "target", label: "Target", net: {}, options: fixedObjects, show: is("ping", "tcp", "http", "dns"), help: "Host name or address. For a web address, start with https://" },
-        { key: "port", label: "Port", type: "number", show: is("tcp") },
-        { key: "interface", label: "Source interface", type: "choice", none: "Routing table", options: names("interfaces"), show: is("ping", "tcp", "http"), help: "Choose the interface of the gateway when a route depends on this monitor" },
-        { key: "intervalSeconds", label: "Interval (seconds)", type: "number", placeholder: "10" },
-        { key: "failures", label: "Failure and recovery threshold", type: "number", placeholder: "3" },
-        { key: "onDown", label: "Actions on failure", type: "list", only: true, options: actions },
-        { key: "onUp", label: "Actions on recovery", type: "list", only: true, options: actions },
+        { key: "type", label: "Test", help: texts.type, type: "choice", options: () => tests },
+        { key: "target", label: "Target", net: {}, options: fixedObjects, show: is("ping", "tcp", "http", "dns"), help: texts.target },
+        { key: "port", label: "Port", help: texts.port, type: "number", show: is("tcp") },
+        { key: "interface", label: "Source interface", type: "choice", none: "Routing table", options: names("interfaces"), show: is("ping", "tcp", "http"), help: texts.interface },
+        { key: "intervalSeconds", label: "Interval (seconds)", help: texts.intervalSeconds, type: "number", placeholder: "10" },
+        { key: "failures", label: "Failure and recovery threshold", help: texts.failures, type: "number", placeholder: "3" },
+        { key: "onDown", label: "Actions on failure", help: texts.onDown, type: "list", only: true, options: actions },
+        { key: "onUp", label: "Actions on recovery", help: texts.onUp, type: "list", only: true, options: actions },
         disabledField,
       ]}
     />
@@ -123,7 +124,7 @@ export const Actions = () => (
     name="actions"
     noun="action"
     title="Actions"
-    about="Used by monitors, schedules and the watchdog."
+    about={texts.actions}
     empty="No actions yet."
     fresh={() => ({ name: "", type: "alert" })}
     columns={[
@@ -134,27 +135,27 @@ export const Actions = () => (
     fields={[
       nameField,
       descriptionField,
-      { key: "type", label: "Type", type: "choice", options: () => kinds },
-      { key: "url", label: "URL", type: "password", show: is("webhook"), help: "Gets a JSON message. Kept secret, because such addresses often hold a key" },
-      { key: "text", label: "Message", show: is("alert", "webhook") },
-      { key: "interface", label: "Interface", type: "choice", show: is("reconnect"), options: making((c) => ports(c, c.interfaces.filter((i) => i.type === "pppoe" || i.mode === "dhcp" || learnsIpv6(i))), { kind: "interfaces", with: { type: "pppoe" } }) },
-      { key: "object", label: "Object", type: "choice", show: is("add-address", "remove-address"), options: dynamicObjects },
-      { key: "address", label: "Address", show: is("add-address", "remove-address"), help: "Host, network or range" },
+      { key: "type", label: "Type", help: texts.type2, type: "choice", options: () => kinds },
+      { key: "url", label: "URL", type: "password", show: is("webhook"), help: texts.url },
+      { key: "text", label: "Message", help: texts.text, show: is("alert", "webhook") },
+      { key: "interface", label: "Interface", help: texts.interface2, type: "choice", show: is("reconnect"), options: making((c) => ports(c, c.interfaces.filter((i) => i.type === "pppoe" || i.mode === "dhcp" || learnsIpv6(i))), { kind: "interfaces", with: { type: "pppoe" } }) },
+      { key: "object", label: "Object", help: texts.object, type: "choice", show: is("add-address", "remove-address"), options: dynamicObjects },
+      { key: "address", label: "Address", show: is("add-address", "remove-address"), help: texts.address },
       {
         key: "kind",
-        label: "Item type",
+        label: "Item type", help: texts.kind,
         type: "choice",
         show: is("turn-on", "turn-off"),
         // Only what this firewall has, or there is nothing to pick below.
         options: (c, i) => Object.entries(switched).filter(([value]) => value === i.kind || inList(c, { kind: value }).length > 0).map(([value, s]) => ({ value, label: s.label })),
         then: () => ({ item: "" }),
       },
-      { key: "item", label: "Item", type: "choice", show: (i) => is("turn-on", "turn-off")(i) && !!i.kind, options: inList, help: "This changes the configuration, as a version of its own in the history. A draft with other changes stays as it is" },
+      { key: "item", label: "Item", type: "choice", show: (i) => is("turn-on", "turn-off")(i) && !!i.kind, options: inList, help: texts.item },
     ]}
   />
 );
 
-const timeField: Field = { key: "time", label: "Time", placeholder: "04:30", help: "Local time of the firewall. Leave empty to repeat, or to run when a time range begins", show: (i) => !i.everyMinutes };
+const timeField: Field = { key: "time", label: "Time", placeholder: "04:30", help: texts.time, show: (i) => !i.everyMinutes };
 
 export const Schedules = () => (
   <CollectionPage
@@ -173,10 +174,10 @@ export const Schedules = () => (
       nameField,
       descriptionField,
       timeField,
-      { key: "everyMinutes", label: "Repeat interval (minutes)", type: "number", show: (i) => !i.time },
-      { key: "days", label: "Days", type: "list", only: true, options: choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), help: "Empty means every day" },
-      { key: "during", label: "Schedule", type: "list", only: true, options: timeRanges, any: "Always", help: "Such as every third Friday. Without a time or minutes, it runs once when the range begins" },
-      { key: "actions", label: "Actions", type: "list", only: true, options: actions },
+      { key: "everyMinutes", label: "Repeat interval (minutes)", help: texts.everyMinutes, type: "number", show: (i) => !i.time },
+      { key: "days", label: "Days", type: "list", only: true, options: choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), help: texts.days },
+      { key: "during", label: "Schedule", type: "list", only: true, options: timeRanges, any: "Always", help: texts.during },
+      { key: "actions", label: "Actions", help: texts.actions2, type: "list", only: true, options: actions },
       disabledField,
     ]}
   />

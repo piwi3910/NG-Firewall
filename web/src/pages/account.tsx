@@ -7,9 +7,10 @@ import { type Field, Input, type Item } from "../form";
 import { Lines } from "../lines";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, when } from "../ui";
 import { roles } from "./access";
+import { texts } from "../texts/account";
 
 const none = {} as Config;
-const codeField: Field = { key: "code", label: "One-time code (TOTP)", placeholder: "123456" };
+const codeField: Field = { key: "code", label: "One-time code (TOTP)", help: texts.code, placeholder: "123456" };
 
 function Password() {
   const [item, setItem] = useState<Item>({});
@@ -19,7 +20,7 @@ function Password() {
   const differ = item.new !== item.again;
   const fields: Field[] = [
     { key: "current", label: "Current password", type: "password" },
-    { key: "new", label: "New password", type: "password", help: "At least 10 characters" },
+    { key: "new", label: "New password", type: "password", help: texts.new },
     { key: "again", label: "Confirm new password", type: "password" },
   ];
   return (
@@ -139,9 +140,9 @@ function Tokens({ user }: { user: string }) {
   );
   const drop = useAction((token: string) => take(home.DELETE("/users/{name}/tokens/{token}", { params: { path: { name: user, token } } })));
   const fields: Field[] = [
-    { key: "name", label: "Name", placeholder: "backup-script" },
-    { key: "role", label: "Maximum role", type: "choice", none: "Same as your role", options: () => roles },
-    { key: "days", label: "Lifetime (days)", type: "number", placeholder: "Until you delete it" },
+    { key: "name", label: "Name", help: texts.name, placeholder: "backup-script" },
+    { key: "role", label: "Maximum role", help: texts.role, type: "choice", none: "Same as your role", options: () => roles },
+    { key: "days", label: "Lifetime (days)", help: texts.days, type: "number", placeholder: "Until you delete it" },
   ];
   return (
     <Panel title="API tokens">
@@ -193,7 +194,7 @@ export function Account() {
   const session = useSession().data;
   const me = useMe(session?.username ?? "");
   if (!session) return null;
-  if (!session.account) return <PageHead title={session.username} about="You signed in through an outside service. Your password and second factor are managed there." />;
+  if (!session.account) return <PageHead title={session.username} about={texts.sessionUsername} />;
   return (
     <>
       <PageHead title="Your account" about={session.username} />

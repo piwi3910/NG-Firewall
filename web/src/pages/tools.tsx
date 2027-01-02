@@ -10,6 +10,7 @@ import { asks, logPage, toggle, word } from "../search";
 import { Button, bytes, Cell, Dialog, Notice, PageHead, Panel, rate, SortHead, Switch, Table, Tag } from "../ui";
 import { appChoices, useApps } from "./apps";
 import { names, priorities } from "./collections";
+import { texts } from "../texts/tools";
 
 const where = (address: string, port?: number) => (port === undefined ? address : address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`);
 const numbers = "whitespace-nowrap tabular-nums";
@@ -24,9 +25,8 @@ function EndAll() {
     <>
       <Button onClick={() => setAsking(true)}>Clear all sessions</Button>
       {asking && (
-        <Dialog title="Clear all sessions?" onClose={() => setAsking(false)}>
+        <Dialog title="Clear all sessions?" about={{ doc: "monitoring#live-traffic", text: "Deletes the session table (connection tracking). Policies are evaluated for new connections, and those that were already allowed continue until they close. After clearing, all connections are evaluated again." }} onClose={() => setAsking(false)}>
           <p>Calls, downloads and games in progress stop. Most programs connect again by themselves.</p>
-          <p className="mt-2 text-sm text-soft">A commit decides about new connections. Those already allowed go on until they close. End them all to make them pass the policies again.</p>
           {clear.error && <Notice tone="bad">{clear.error.message}</Notice>}
           <div className="mt-4 flex justify-end gap-2">
             <Button onClick={() => setAsking(false)}>Cancel</Button>
@@ -220,13 +220,13 @@ function WhichPolicy() {
   });
   const apps = appChoices(useApps().data, draft.data?.config).filter((a) => a.group !== "Whole categories");
   const fields: Field[] = [
-    { key: "source", label: "Source address", net: {}, placeholder: "192.168.1.10" },
-    { key: "destination", label: "Destination address", net: {}, placeholder: "203.0.113.80" },
-    { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp", "icmp") },
-    { key: "port", label: "Destination port", type: "number", show: (i) => i.protocol !== "icmp" },
-    { key: "app", label: "App", type: "choice", none: "Unknown", options: () => apps, help: "Leaves out policies that name apps while not known" },
-    { key: "dscp", label: "DSCP", type: "choice", none: "Unknown", options: priorities, help: "Only for policies and tagging rules that ask for one" },
-    { key: "draft", label: "Use the candidate configuration (draft)", type: "check" },
+    { key: "source", label: "Source address", help: texts.source, net: {}, placeholder: "192.168.1.10" },
+    { key: "destination", label: "Destination address", help: texts.destination, net: {}, placeholder: "203.0.113.80" },
+    { key: "protocol", label: "Protocol", help: texts.protocol, type: "choice", options: choices("tcp", "udp", "icmp") },
+    { key: "port", label: "Destination port", help: texts.port, type: "number", show: (i) => i.protocol !== "icmp" },
+    { key: "app", label: "App", type: "choice", none: "Unknown", options: () => apps, help: texts.app },
+    { key: "dscp", label: "DSCP", type: "choice", none: "Unknown", options: priorities, help: texts.dscp },
+    { key: "draft", label: "Use the candidate configuration (draft)", help: texts.draft, type: "check" },
   ];
   if (!draft.data) return null;
   const { config } = draft.data;
@@ -234,7 +234,7 @@ function WhichPolicy() {
   return (
     <Panel
       title="Policy lookup"
-      about="Shows what the firewall would do with a connection. Nothing is sent."
+      about={texts.policyLookup}
       actions={
         <Button look="main" type="submit" form={form} disabled={test.isPending || !item.source || !item.destination}>
           Check
@@ -330,28 +330,28 @@ function Capture() {
     },
   });
   const fields: Field[] = [
-    { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
+    { key: "interface", label: "Interface", help: texts.interface, type: "choice", options: names("interfaces") },
     {
       key: "format",
-      label: "Result",
+      label: "Result", help: texts.format,
       type: "choice",
       options: () => [
         { value: "text", label: "Packet summary" },
         { value: "pcap", label: "PCAP file" },
       ],
     },
-    { key: "address", label: "Host or network filter", net: {}, placeholder: "Any" },
-    { key: "protocol", label: "Protocol filter", type: "choice", none: "Any", options: choices("tcp", "udp", "icmp", "arp") },
-    { key: "port", label: "Port filter", type: "number", placeholder: "Any" },
-    { key: "seconds", label: "Duration limit (seconds)", type: "number" },
-    { key: "packets", label: "Packet limit", type: "number" },
+    { key: "address", label: "Host or network filter", help: texts.address, net: {}, placeholder: "Any" },
+    { key: "protocol", label: "Protocol filter", help: texts.protocol2, type: "choice", none: "Any", options: choices("tcp", "udp", "icmp", "arp") },
+    { key: "port", label: "Port filter", help: texts.port2, type: "number", placeholder: "Any" },
+    { key: "seconds", label: "Duration limit (seconds)", help: texts.seconds, type: "number" },
+    { key: "packets", label: "Packet limit", help: texts.packets, type: "number" },
   ];
   if (!draft.data) return null;
   const { config } = draft.data;
   return (
     <Panel
       title="Packet capture"
-      about="Recording on a VLAN, bridge or PPPoE interface turns the fast path off meanwhile, so a busy line can be slower."
+      about={texts.packetCapture}
       actions={
         <>
           {!run.isIdle && !run.error && <span className="text-sm text-soft">{size ? `${bytes(size)} received` : run.isPending ? "Waiting for packets…" : "No packets"}</span>}

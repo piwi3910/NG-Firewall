@@ -9,6 +9,8 @@ import { bare, type Entry, readRecord, same, wholeName, writeRecord } from "../r
 import type { components } from "../schema";
 import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { FilterNotice, FilterState, useFilter } from "./dnsfilter";
+import { type About, Help } from "../help";
+import { texts } from "../texts/dnszones";
 
 // The configuration has all of this as one list. The name of an item says what it is, and its
 // settings are JSON with the names of Nexora's API. Settings without an input here stay as they are.
@@ -49,7 +51,7 @@ type Column = { head: string; cell: (h: Hosted, s: Settings, config: Config) => 
 function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, toForm, fromForm, actions }: {
   kind: string;
   title: string;
-  about?: string;
+  about?: About;
   noun: string;
   /** Without it, a kind that few people need is only its heading until there is one. */
   empty?: string;
@@ -225,7 +227,6 @@ function Records({ of, onClose }: { of: Hosted; onClose: () => void }) {
             </Button>
           </form>
         )}
-        <p className="text-xs text-soft">A name without a dot at its end is in {zone}. Seconds say how long others may remember the answer.</p>
         {lines.length > 15 && <input aria-label="Search records" type="search" className="field max-w-sm py-1.5!" placeholder="Search the records" value={search} onChange={(e) => setSearch(e.target.value)} />}
         <div className="overflow-hidden rounded-lg border border-line">
           <Table filtered head={["Name", "Type", "Data", "TTL", ""]} empty={search ? "Nothing matches." : "No records yet."}>
@@ -312,7 +313,7 @@ function Signatures({ name, onClose }: { name: string; onClose: () => void }) {
           <>
             <div>
               <h3 className="mb-1 font-medium">DS records for the registrar</h3>
-              <p className="mb-3 text-soft">Others can only check the signatures when the domain above has this DS record. Enter it where you registered the domain.</p>
+              <p className="mb-3 text-soft">Publish this DS record in the parent zone, at the registrar of the domain. Validation works only then.</p>
               <ul className="space-y-2">
                 {(z.ds ?? []).map((d) => (
                   <li key={d} className="flex items-start gap-2 rounded-md border border-line bg-raised p-3 font-mono text-xs break-all">
@@ -363,21 +364,21 @@ function Signatures({ name, onClose }: { name: string; onClose: () => void }) {
 
 const keyNames = (c: Config) => named(c, "key").map((h) => ({ value: nameIn(h) }));
 const others: Field[] = [
-  { key: "address", label: "Address and port", placeholder: "192.0.2.53:53" },
-  { key: "tsig_key", label: "Key", type: "choice", none: "None", options: keyNames },
+  { key: "address", label: "Address and port", help: texts.address, placeholder: "192.0.2.53:53" },
+  { key: "tsig_key", label: "Key", help: texts.tsigKey, type: "choice", none: "None", options: keyNames },
 ];
 const is = (key: string, value: string) => (i: Item) => i[key] === value;
 const verify = { type: "choice" as const, none: "Ignore (skip validation)", options: () => [{ value: "if_present", label: "Verify if present" }, { value: "required", label: "Require" }] };
 
 const transfers: Field[] = [
-  { key: "transfer_allow_cidrs", label: "Allow zone transfer (AXFR/IXFR)", net: { take: "network" }, type: "list", placeholder: "192.0.2.53/32", more: true },
-  { key: "transfer_tsig_key", label: "TSIG key", type: "choice", none: "None", options: keyNames, more: true },
+  { key: "transfer_allow_cidrs", label: "Allow zone transfer (AXFR/IXFR)", help: texts.transferAllowCidrs, net: { take: "network" }, type: "list", placeholder: "192.0.2.53/32", more: true },
+  { key: "transfer_tsig_key", label: "TSIG key", help: texts.transferTsigKey, type: "choice", none: "None", options: keyNames, more: true },
 ];
 const zoneFields = (_: Config, adding: boolean): Field[] => [
-  { key: "name", label: "Domain", placeholder: "house.example", help: adding ? undefined : "Its views get the new name too. Names in its records stay" },
+  { key: "name", label: "Domain", placeholder: "house.example", help: texts.name },
   {
     key: "kind",
-    label: "Zone type",
+    label: "Zone type", help: texts.kind,
     type: "choice",
     options: () => [
       { value: "primary", label: "Primary" },
@@ -386,26 +387,26 @@ const zoneFields = (_: Config, adding: boolean): Field[] => [
   },
   ...(adding
     ? [
-        { key: "server", label: "Primary name server (MNAME)", placeholder: "ns", help: "Every zone needs one. Empty means ns in this domain", show: is("kind", "primary") },
-        { key: "serverAddress", label: "Address (glue)", placeholder: "192.168.1.1", help: "The address of this firewall for those who ask", show: is("kind", "primary") },
+        { key: "server", label: "Primary name server (MNAME)", placeholder: "ns", help: texts.server, show: is("kind", "primary") },
+        { key: "serverAddress", label: "Address (glue)", placeholder: "192.168.1.1", help: texts.serverAddress, show: is("kind", "primary") },
       ]
     : []),
-  { key: "primaries", label: "Primary servers", type: "items", fields: others, fresh: { address: "" }, show: is("kind", "secondary") },
-  { key: "signed", label: "DNSSEC signing", type: "check", help: "Others can then check that an answer is not forged. Your registrar needs a record for it", show: is("kind", "primary") },
-  { key: "allow_query_cidrs", label: "Query ACL", net: { take: "network" }, type: "list", placeholder: "Everybody who may ask" },
-  { key: "soa.rname", label: "Responsible mailbox (RNAME)", placeholder: "hostmaster@house.example", more: true, show: is("kind", "primary") },
-  ...(adding ? [] : [{ key: "soa.mname", label: "Primary name server (MNAME)", more: true, show: is("kind", "primary") }]),
-  { key: "default_ttl", label: "Default TTL (seconds)", type: "number", placeholder: "3600", more: true, show: is("kind", "primary") },
-  { key: "dnssec.algorithm", label: "DNSSEC algorithm", type: "choice", number: true, none: "ECDSAP256SHA256", options: () => [{ value: "8", label: "RSASHA256" }], more: true, show: (i) => Boolean(i.signed) },
-  { key: "dnssec.nsec_mode", label: "Denial of existence", type: "choice", none: "NSEC3", options: () => [{ value: "nsec", label: "NSEC" }], more: true, show: (i) => Boolean(i.signed) },
-  { key: "dnssec.zsk_lifetime_days", label: "ZSK lifetime (days)", type: "number", placeholder: "90", more: true, show: (i) => Boolean(i.signed) },
+  { key: "primaries", label: "Primary servers", help: texts.primaries, type: "items", fields: others, fresh: { address: "" }, show: is("kind", "secondary") },
+  { key: "signed", label: "DNSSEC signing", type: "check", help: texts.signed, show: is("kind", "primary") },
+  { key: "allow_query_cidrs", label: "Query ACL", help: texts.allowQueryCidrs, net: { take: "network" }, type: "list", placeholder: "Everybody who may ask" },
+  { key: "soa.rname", label: "Responsible mailbox (RNAME)", help: texts.soaRname, placeholder: "hostmaster@house.example", more: true, show: is("kind", "primary") },
+  ...(adding ? [] : [{ key: "soa.mname", label: "Primary name server (MNAME)", help: texts.soaMname, more: true, show: is("kind", "primary") }]),
+  { key: "default_ttl", label: "Default TTL (seconds)", help: texts.defaultTtl, type: "number", placeholder: "3600", more: true, show: is("kind", "primary") },
+  { key: "dnssec.algorithm", label: "DNSSEC algorithm", help: texts.dnssecAlgorithm, type: "choice", number: true, none: "ECDSAP256SHA256", options: () => [{ value: "8", label: "RSASHA256" }], more: true, show: (i) => Boolean(i.signed) },
+  { key: "dnssec.nsec_mode", label: "Denial of existence", help: texts.dnssecNsecMode, type: "choice", none: "NSEC3", options: () => [{ value: "nsec", label: "NSEC" }], more: true, show: (i) => Boolean(i.signed) },
+  { key: "dnssec.zsk_lifetime_days", label: "ZSK lifetime (days)", help: texts.dnssecZskLifetimeDays, type: "number", placeholder: "90", more: true, show: (i) => Boolean(i.signed) },
   ...transfers,
-  { key: "notify", label: "NOTIFY targets", type: "items", fields: others, fresh: { address: "" }, more: true },
-  { key: "catalog_zone", label: "Catalog zone", type: "choice", none: "None", options: (c) => named(c, "catalog").filter((h) => settingsOf(h).role === "producer").map((h) => ({ value: nameIn(h) })), more: true },
-  { key: "update_allow_cidrs", label: "Allow dynamic updates (RFC 2136)", net: { take: "network" }, type: "list", placeholder: "192.168.1.20/32", help: "Their changes stay in the filter only", more: true, show: is("kind", "primary") },
-  { key: "update_tsig_keys", label: "TSIG keys", type: "list", only: true, any: "None", options: keyNames, more: true, show: is("kind", "primary") },
-  { key: "zonemd_generate", label: "ZONEMD", type: "check", more: true, show: is("kind", "primary") },
-  { key: "zonemd_verify", label: "ZONEMD verification", ...verify, more: true, show: is("kind", "secondary") },
+  { key: "notify", label: "NOTIFY targets", help: texts.notify, type: "items", fields: others, fresh: { address: "" }, more: true },
+  { key: "catalog_zone", label: "Catalog zone", help: texts.catalogZone, type: "choice", none: "None", options: (c) => named(c, "catalog").filter((h) => settingsOf(h).role === "producer").map((h) => ({ value: nameIn(h) })), more: true },
+  { key: "update_allow_cidrs", label: "Allow dynamic updates (RFC 2136)", net: { take: "network" }, type: "list", placeholder: "192.168.1.20/32", help: texts.updateAllowCidrs, more: true, show: is("kind", "primary") },
+  { key: "update_tsig_keys", label: "TSIG keys", help: texts.updateTsigKeys, type: "list", only: true, any: "None", options: keyNames, more: true, show: is("kind", "primary") },
+  { key: "zonemd_generate", label: "ZONEMD", help: texts.zonemdGenerate, type: "check", more: true, show: is("kind", "primary") },
+  { key: "zonemd_verify", label: "ZONEMD verification", help: texts.zonemdVerify, ...verify, more: true, show: is("kind", "secondary") },
 ];
 
 const mailOf = (r: unknown) => {
@@ -486,7 +487,7 @@ export function DnsZones() {
   const odoh = hostedOf(config).find((h) => h.name === "odoh");
   return (
     <>
-      <PageHead title="DNS zones" about="Whole domains that this firewall answers for. For a few names, use Own names on the page DNS servers.">
+      <PageHead title="DNS zones" about={texts.dnsZones}>
         <FilterState />
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
@@ -528,15 +529,15 @@ export function DnsZones() {
           <Hosts
             kind="view"
             title="Views (split-horizon DNS)"
-            about="Split DNS: a zone with other records for some networks."
+            about={texts.viewsSplitHorizonDns}
             noun="view"
             fresh={{ zone: names.length === 1 ? names[0]!.value : "", active: true }}
             fields={(_, adding) => [
-              ...(adding ? [{ key: "zone", label: "Zone", type: "choice" as const, options: () => names }] : []),
-              { key: "view", label: "Name", placeholder: "inside", help: "Small letters, digits and dashes" },
-              { key: "cidrs", label: "Match clients", net: { take: "network" }, type: "list", placeholder: "192.168.0.0/16" },
-              { key: "active", label: "Enabled", type: "check" },
-              { key: "bound_tsig_keys", label: "Match TSIG keys", type: "list", only: true, any: "None", options: keyNames, more: true },
+              ...(adding ? [{ key: "zone", label: "Zone", help: texts.zone, type: "choice" as const, options: () => names }] : []),
+              { key: "view", label: "Name", placeholder: "inside", help: texts.view },
+              { key: "cidrs", label: "Match clients", help: texts.cidrs, net: { take: "network" }, type: "list", placeholder: "192.168.0.0/16" },
+              { key: "active", label: "Enabled", help: texts.active, type: "check" },
+              { key: "bound_tsig_keys", label: "Match TSIG keys", help: texts.boundTsigKeys, type: "list", only: true, any: "None", options: keyNames, more: true },
             ]}
             toForm={(h) => ({ view: h.name.split("/")[2], zone: h.name.split("/")[1] })}
             fromForm={(item, old) => {
@@ -567,7 +568,7 @@ export function DnsZones() {
         <Hosts
           kind="rpz"
           title="Response policy zones (RPZ)"
-          about="Response policy zones (RPZ). The first match counts."
+          about={texts.responsePolicyZonesRpz}
           noun="response policy zone"
           fresh={{ source_type: "transfer", policy_override: "given", min_refresh_seconds: 60, tsig_algorithm: "hmac-sha256" }}
           toForm={(h) => ({ file: h.file, secret: h.secret })}
@@ -577,15 +578,15 @@ export function DnsZones() {
             secret: key && rest.tsig_key_name ? String(key) : undefined,
           })}
           fields={[
-            { key: "name", label: "Zone name", placeholder: "rpz.provider.example" },
-            { key: "source_type", label: "Source", type: "choice", options: () => [{ value: "transfer", label: "Zone transfer" }, { value: "file", label: "Zone file" }] },
-            { key: "primary", label: "Primary server", placeholder: "192.0.2.53:53", show: is("source_type", "transfer") },
-            { key: "tsig_key_name", label: "TSIG key name", show: is("source_type", "transfer") },
-            { key: "secret", label: "TSIG secret", help: "It is not shown again after saving", show: (i) => i.source_type === "transfer" && given(i.tsig_key_name) },
-            { key: "tsig_algorithm", ...algorithm, label: "TSIG algorithm", show: (i) => i.source_type === "transfer" && given(i.tsig_key_name) },
+            { key: "name", label: "Zone name", help: texts.name2, placeholder: "rpz.provider.example" },
+            { key: "source_type", label: "Source", help: texts.sourceType, type: "choice", options: () => [{ value: "transfer", label: "Zone transfer" }, { value: "file", label: "Zone file" }] },
+            { key: "primary", label: "Primary server", help: texts.primary, placeholder: "192.0.2.53:53", show: is("source_type", "transfer") },
+            { key: "tsig_key_name", label: "TSIG key name", help: texts.tsigKeyName, show: is("source_type", "transfer") },
+            { key: "secret", label: "TSIG secret", help: texts.secret, show: (i) => i.source_type === "transfer" && given(i.tsig_key_name) },
+            { key: "tsig_algorithm", ...algorithm, label: "TSIG algorithm", help: texts.tsigAlgorithm, show: (i) => i.source_type === "transfer" && given(i.tsig_key_name) },
             {
               key: "policy_override",
-              label: "Policy action",
+              label: "Policy action", help: texts.policyOverride,
               type: "choice",
               options: () => [
                 { value: "given", label: "As given by the zone (GIVEN)" },
@@ -597,9 +598,9 @@ export function DnsZones() {
                 { value: "disabled", label: "DISABLED (log only)" },
               ],
             },
-            { key: "file", label: "Zone file", type: "file", show: is("source_type", "file"), placeholder: "bad.example CNAME ." },
-            { key: "min_refresh_seconds", label: "Minimum refresh (seconds)", type: "number", more: true, show: is("source_type", "transfer") },
-            { key: "zonemd_verify", label: "ZONEMD verification", ...verify, more: true, show: is("source_type", "transfer") },
+            { key: "file", label: "Zone file", help: texts.file, type: "file", show: is("source_type", "file"), placeholder: "bad.example CNAME ." },
+            { key: "min_refresh_seconds", label: "Minimum refresh (seconds)", help: texts.minRefreshSeconds, type: "number", more: true, show: is("source_type", "transfer") },
+            { key: "zonemd_verify", label: "ZONEMD verification", help: texts.zonemdVerify2, ...verify, more: true, show: is("source_type", "transfer") },
           ]}
           columns={[
             { head: "Name", cell: (h) => <span className="font-medium">{nameIn(h)}</span> },
@@ -613,15 +614,15 @@ export function DnsZones() {
         <Hosts
           kind="key"
           title="TSIG keys"
-          about="TSIG secrets shared with other DNS servers, for copies and changes."
+          about={texts.tsigKeys}
           noun="TSIG key"
           fresh={() => ({ algorithm: "hmac-sha256", secret: secret() })}
           toForm={(h) => ({ secret: h.secret })}
           fromForm={({ secret: key, name: _, ...rest }) => ({ settings: rest, ...(key ? { secret: String(key) } : {}) })}
           fields={[
-            { key: "name", label: "Name", placeholder: "transfer", help: "The same at both servers" },
+            { key: "name", label: "Name", placeholder: "transfer", help: texts.name3 },
             { key: "algorithm", ...algorithm },
-            { key: "secret", label: "Secret", help: "The same at both servers. Copy it now, because it is not shown again after saving" },
+            { key: "secret", label: "Secret", help: texts.secret2 },
           ]}
           columns={[
             { head: "Name", cell: (h) => <span className="font-medium">{nameIn(h)}</span> },
@@ -631,16 +632,16 @@ export function DnsZones() {
         <Hosts
           kind="catalog"
           title="Catalog zones"
-          about="Lists of zones that other DNS servers then add and remove by themselves."
+          about={texts.catalogZones}
           noun="catalog zone"
           fresh={{ role: "producer" }}
           fromForm={({ name: _, ...rest }) => ({ settings: { primaries: undefined, transfer_allow_cidrs: undefined, transfer_tsig_key: undefined, notify: undefined, ...rest } })}
           fields={[
-            { key: "name", label: "Name", placeholder: "catalog.house.example" },
-            { key: "role", label: "Role", type: "choice", options: () => [{ value: "producer", label: "Producer" }, { value: "consumer", label: "Consumer" }] },
-            { key: "primaries", label: "Primary servers", type: "items", fields: others, fresh: { address: "" }, show: is("role", "consumer") },
+            { key: "name", label: "Name", help: texts.name4, placeholder: "catalog.house.example" },
+            { key: "role", label: "Role", help: texts.role, type: "choice", options: () => [{ value: "producer", label: "Producer" }, { value: "consumer", label: "Consumer" }] },
+            { key: "primaries", label: "Primary servers", help: texts.primaries2, type: "items", fields: others, fresh: { address: "" }, show: is("role", "consumer") },
             ...transfers.map((f) => ({ ...f, more: false, show: is("role", "producer") })),
-            { key: "notify", label: "NOTIFY targets", type: "items", fields: others, fresh: { address: "" }, show: is("role", "producer") },
+            { key: "notify", label: "NOTIFY targets", help: texts.notify2, type: "items", fields: others, fresh: { address: "" }, show: is("role", "producer") },
           ]}
           columns={[
             { head: "Name", cell: (h) => <span className="font-medium">{nameIn(h)}</span> },
@@ -652,11 +653,11 @@ export function DnsZones() {
         <Hosts
           kind="trust-anchor"
           title="Trust anchors"
-          about="For domains that the internet cannot verify. With entries here, add the keys of the internet too."
+          about={texts.trustAnchors}
           noun="trust anchor"
           fields={[
-            { key: "zone", label: "Domain", placeholder: "corp.example" },
-            { key: "ds", label: "DS record", placeholder: "12345 13 2 49FD46E6C4B45C55D4AC…", help: "Number, two kinds and a hash, with spaces between" },
+            { key: "zone", label: "Domain", help: texts.zone2, placeholder: "corp.example" },
+            { key: "ds", label: "DS record", placeholder: "12345 13 2 49FD46E6C4B45C55D4AC…", help: texts.ds },
           ]}
           toForm={(h) => ({ zone: h.name.split("/")[1] })}
           fromForm={({ zone, ds }) => {
@@ -672,12 +673,12 @@ export function DnsZones() {
         <Hosts
           kind="no-validation"
           title="Negative trust anchors"
-          about="Trusts a domain with broken signatures, for 30 days at most."
+          about={texts.negativeTrustAnchors}
           noun="negative trust anchor"
           fresh={() => ({ expires_at: `${new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 19)}Z` })}
           fields={[
-            { key: "name", label: "Domain", placeholder: "broken.example" },
-            { key: "expires_at", label: "Expires", type: "time" },
+            { key: "name", label: "Domain", help: texts.name5, placeholder: "broken.example" },
+            { key: "expires_at", label: "Expires", help: texts.expiresAt, type: "time" },
             { key: "reason", label: "Reason" },
           ]}
           fromForm={({ name: _, ...rest }) => ({ settings: { reason: undefined, ...rest } })}
@@ -696,11 +697,11 @@ export function DnsZones() {
 }
 
 const odohFields: Field[] = [
-  { key: "target_enabled", label: "Act as ODoH target", type: "check", help: "Another server passes them on, and this firewall does not see who asks" },
-  { key: "proxy_enabled", label: "Act as ODoH proxy", type: "check" },
-  { key: "proxy_targets", label: "ODoH targets", type: "items", fields: [{ key: "host", label: "Name", placeholder: "odoh.example.com" }, { key: "ca_pem", label: "CA certificate (PEM)" }], fresh: { host: "", ca_pem: "" }, show: (i) => Boolean(i.proxy_enabled) },
-  { key: "proxy_timeout_ms", label: "Timeout (ms)", type: "number", placeholder: "2000", show: (i) => Boolean(i.proxy_enabled) },
-  { key: "key_rotation_hours", label: "Key rotation (hours)", type: "number", placeholder: "24", show: (i) => Boolean(i.target_enabled) },
+  { key: "target_enabled", label: "Act as ODoH target", type: "check", help: texts.targetEnabled },
+  { key: "proxy_enabled", label: "Act as ODoH proxy", help: texts.proxyEnabled, type: "check" },
+  { key: "proxy_targets", label: "ODoH targets", help: texts.proxyTargets, type: "items", fields: [{ key: "host", label: "Name", help: texts.host, placeholder: "odoh.example.com" }, { key: "ca_pem", label: "CA certificate (PEM)", help: texts.caPem }], fresh: { host: "", ca_pem: "" }, show: (i) => Boolean(i.proxy_enabled) },
+  { key: "proxy_timeout_ms", label: "Timeout (ms)", help: texts.proxyTimeoutMs, type: "number", placeholder: "2000", show: (i) => Boolean(i.proxy_enabled) },
+  { key: "key_rotation_hours", label: "Key rotation (hours)", help: texts.keyRotationHours, type: "number", placeholder: "24", show: (i) => Boolean(i.target_enabled) },
 ];
 
 /** There is only one of these, so it has no list. */
@@ -715,9 +716,8 @@ function Odoh({ config, now }: { config: Config; now?: Hosted }) {
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
         <div className="min-w-0 flex-1 basis-72">
           <h2 className="flex items-center gap-2 font-semibold">
-            Oblivious DNS over HTTPS (ODoH) {words.length ? <Tag tone="good">{words.join(", ")}</Tag> : <Tag>off</Tag>}
+            Oblivious DNS over HTTPS (ODoH) <Help title="Oblivious DNS over HTTPS (ODoH)" about={{ doc: "dns-filtering#zones-of-your-own", text: "ODoH (RFC 9230) separates who asks from what is asked: a proxy sees the address of the client but not the query, and a target sees the query but not the client. This firewall can be either. Few clients support it." }} /> {words.length ? <Tag tone="good">{words.join(", ")}</Tag> : <Tag>off</Tag>}
           </h2>
-          <p className="max-w-3xl text-sm text-soft">Oblivious DNS over HTTPS: one server knows who asks, and another one what. Few devices can do it.</p>
         </div>
         <Button disabled={!operate} onClick={() => setOpen(true)}>
           <Pencil size={15} /> Change

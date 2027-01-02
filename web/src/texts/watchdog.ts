@@ -1,0 +1,30 @@
+import type { Topic } from "../help";
+
+/** Help behind the question marks of pages/watchdog.tsx. */
+export const texts = {
+  watchdog: { doc: "watchdog", text: "Monitors interfaces, containers, modules and hosts, and repairs them: restarts an interface, a container, a module or the firewall, or runs actions." },
+  rules: { doc: "watchdog#rules", text: "Each rule has a check and a repair. Attempts are limited and the wait between them doubles, so nothing restarts in an endless loop." },
+  check: { doc: "watchdog#rules", text: "Type of check: ping, TCP connection, HTTP request, state of a monitor, a container or a module." },
+  target: { doc: "watchdog#rules", text: "Hostname or IP address, such as `9.9.9.9`. For an HTTP check a URL that starts with `https://` or `http://`." },
+  monitor: { doc: "monitoring#monitors", text: "Monitor whose state the rule follows." },
+  container: { doc: "watchdog#a-container-that-hangs", text: "Container to check." },
+  module: { doc: "watchdog#rules", text: "Module to check, such as intrusion prevention or DNS filtering." },
+  port: { doc: "watchdog#rules", text: "TCP port that has to accept connections. For a container, leave it empty to check only that it is running." },
+  path: { doc: "watchdog#a-container-that-hangs", text: "HTTP path to request, such as `/health`, over HTTP or HTTPS. It also detects an application that hangs but still accepts connections." },
+  failures: { doc: "watchdog#rules", text: "Number of failed checks in a row that triggers the repair. The default is 3." },
+  intervalSeconds: { doc: "watchdog#rules", text: "Interval between checks in seconds. The default is 10." },
+  action: { doc: "watchdog#rules", text: "Repair when the check fails: restart an interface, a container, a module or the firewall, or run actions." },
+  restartInterface: { doc: "watchdog#rules", text: "Interface that is taken down and up again. PPPoE and cellular connections dial again. VLANs on it are interrupted as well." },
+  restartContainer: { doc: "watchdog#a-container-that-hangs", text: "Container to restart. By default the one that is checked." },
+  restartModule: { doc: "watchdog#rules", text: "Module to restart. By default the one that is checked." },
+  run: { doc: "watchdog#turn-on-a-backup", text: "Actions to run, such as switching a backup connection on or calling a webhook." },
+  afterwards: { doc: "watchdog#turn-on-a-backup", text: "Actions to run once the check succeeds again, such as switching the backup connection off." },
+  attempts: { doc: "watchdog#it-does-not-go-on-forever", text: "Maximum number of repairs in a row. The default is 3." },
+  waitSeconds: { doc: "watchdog#it-does-not-go-on-forever", text: "Seconds after a repair before the check counts again. The default is 60. It doubles with each attempt." },
+  atLast: { doc: "watchdog#it-does-not-go-on-forever", text: "What happens after the last attempt: stop and notify, which is the default, or restart the firewall." },
+  during: { doc: "time-ranges", text: "Repairs only within these time ranges, such as a maintenance window. Checks continue at other times, and a pending repair waits." },
+  interface: { doc: "watchdog#rules", text: "Interface through which the check is sent, for example to test a certain WAN link. By default it follows the routing table." },
+  restartOnHang: { doc: "watchdog#when-the-firewall-hangs", text: "Uses the hardware watchdog of the machine, or a software one if there is none. It resets the machine when the kernel, the disk or the services of the firewall stop responding." },
+  hangSeconds: { doc: "watchdog#when-the-firewall-hangs", text: "Timeout in seconds after which the machine is reset, 30 to 600. The default is 60." },
+  restartsPerDay: { doc: "watchdog#it-does-not-go-on-forever", text: "Maximum number of restarts of the firewall by all rules together within 24 hours. The default is 2." },
+} satisfies Record<string, Topic>;

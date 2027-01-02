@@ -10,9 +10,10 @@ import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, when } from "../ui";
 import { names } from "./collections";
 import { Section } from "./system";
+import { texts } from "../texts/blocked";
 
 const settings: Field[] = [
-  { key: "zones", label: "External zones", type: "list", only: true, options: names("zones"), help: "Senders in other zones are never blocked here" },
+  { key: "zones", label: "External zones", type: "list", only: true, options: names("zones"), help: texts.zones },
   {
     key: "reasons",
     label: "Triggers",
@@ -22,16 +23,16 @@ const settings: Field[] = [
       { value: "sign-in", label: "sign-in: repeated failed admin logins (brute force)" },
       { value: "attack", label: "attack: IPS event of severity major or critical" },
     ],
-    help: "Empty means sign-in",
+    help: texts.reasons,
   },
-  { key: "minutes", label: "Block duration (minutes)", type: "number", placeholder: "60" },
-  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: names("addresses"), help: "Address objects, such as your office" },
+  { key: "minutes", label: "Block duration (minutes)", help: texts.minutes, type: "number", placeholder: "60" },
+  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: names("addresses"), help: texts.exceptions },
 ];
 
 const fields: Field[] = [
-  { key: "address", label: "Source address", placeholder: "203.0.113.5" },
-  { key: "minutes", label: "Minutes", type: "number", help: "Empty means the time in the settings" },
-  { key: "text", label: "Reason" },
+  { key: "address", label: "Source address", help: texts.address, placeholder: "203.0.113.5" },
+  { key: "minutes", label: "Minutes", type: "number", help: texts.minutes2 },
+  { key: "text", label: "Reason", help: texts.text },
 ];
 
 function Add({ config, onClose }: { config: Config; onClose: () => void }) {
@@ -47,7 +48,6 @@ function Add({ config, onClose }: { config: Config; onClose: () => void }) {
         }}
       >
         {add.error && <Notice tone="bad">{add.error.message}</Notice>}
-        <p className="text-sm text-soft">This works at once, without a commit. For good, use a policy that denies it.</p>
         {fields.map((f) => (
           <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem({ ...item, [f.key]: v })} />
         ))}
@@ -114,14 +114,14 @@ export function Blocked() {
   const { config } = draft.data;
   return (
     <>
-      <PageHead title="Automatic blocklist" about="Blocks who keeps guessing passwords or attacking, like fail2ban." />
+      <PageHead title="Automatic blocklist" about={texts.automaticBlocklist} />
       <Feature
         title="Block attacking sources"
         part="blockAttackers"
         value={config.blockAttackers?.enabled ? "on" : "off"}
         modes={[
-          { value: "off", label: "Off", about: "After repeated failed sign-ins, a sender only has to wait some minutes before it can try again." },
-          { value: "on", label: "On", about: "Nothing gets through from the sender, whatever policies say, until its time is over." },
+          { value: "off", label: "Off", about: texts.off },
+          { value: "on", label: "On", about: texts.on },
         ]}
         onChange={(c, v) => {
           turn(c, "blockAttackers", v === "on");

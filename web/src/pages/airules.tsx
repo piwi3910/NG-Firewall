@@ -10,6 +10,7 @@ import { Button, CopyButton, Notice, Panel, Tag } from "../ui";
 import { described, GatewayNotice, models, type Target, Targets, targetsIn, useGateway, useTargetFields } from "./ai";
 import { descriptionField, nameField } from "./collections";
 import { mono } from "./live";
+import { texts } from "../texts/airules";
 
 const profiles = making((c) => (c.aiGateway?.profiles ?? []).map((x) => ({ value: x.name })), "aiGateway.profiles");
 const classes = making((c) => (c.aiGateway?.promptClasses ?? []).map((x) => ({ value: x.name })), "aiGateway.promptClasses");
@@ -40,7 +41,7 @@ export function AiRules() {
     <CollectionPage
       name="aiGateway.rules"
       title="Model routing rules"
-      about="The first match decides. Without a match, the model that the program asked for answers."
+      about={texts.modelRoutingRules}
       noun="rule"
       empty="No rules, so the model that a program asks for always answers."
       ordered
@@ -57,18 +58,18 @@ export function AiRules() {
       fields={[
         { ...nameField, placeholder: "code-to-opus" },
         descriptionField,
-        { key: "models", label: "Requested model", type: "list", only: true, any: "Any model", options: models },
-        { key: "profiles", label: "Source", type: "list", only: true, any: "Any", options: profiles },
-        { key: "promptClasses", label: "Prompt class", type: "list", only: true, any: "Any", options: classes, help: "Prompt classes. The newest question counts" },
-        { key: "during", label: "Schedule", type: "list", only: true, any: "Always", options: timeRanges },
-        { key: "action", label: "Action", type: "choice", none: "Rewrite to model", options: () => [{ value: "refuse", label: "Reject the request" }] },
-        { key: "message", label: "Error message", placeholder: "A rule of the AI gateway does not allow this", show: refuses },
+        { key: "models", label: "Requested model", help: texts.models, type: "list", only: true, any: "Any model", options: models },
+        { key: "profiles", label: "Source", help: texts.profiles, type: "list", only: true, any: "Any", options: profiles },
+        { key: "promptClasses", label: "Prompt class", type: "list", only: true, any: "Any", options: classes, help: texts.promptClasses },
+        { key: "during", label: "Schedule", help: texts.during, type: "list", only: true, any: "Always", options: timeRanges },
+        { key: "action", label: "Action", help: texts.action, type: "choice", none: "Rewrite to model", options: () => [{ value: "refuse", label: "Reject the request" }] },
+        { key: "message", label: "Error message", help: texts.message, placeholder: "A rule of the AI gateway does not allow this", show: refuses },
         ...answer,
-        { key: "minTokens", label: "Minimum prompt tokens", type: "number", placeholder: "Any length", more: true, help: "With everything said before. A page of text has about 500" },
-        { key: "maxTokens", label: "Maximum prompt tokens", type: "number", placeholder: "Any length", more: true },
-        { key: "budgetUsed", label: "Budget used above (%)", type: "number", placeholder: "Always", more: true, help: "Of the profile of who asks. So a cheaper model can answer the rest of the month" },
-        { key: "busyAt", label: "Maximum concurrent requests", type: "number", placeholder: "Always", more: true, show: (i) => !refuses(i), help: "The next rule, or the model, takes the rest. So a service can help a server of your own" },
-        { key: "disabled", label: "Disabled", type: "check", more: true },
+        { key: "minTokens", label: "Minimum prompt tokens", type: "number", placeholder: "Any length", more: true, help: texts.minTokens },
+        { key: "maxTokens", label: "Maximum prompt tokens", help: texts.maxTokens, type: "number", placeholder: "Any length", more: true },
+        { key: "budgetUsed", label: "Budget used above (%)", type: "number", placeholder: "Always", more: true, help: texts.budgetUsed },
+        { key: "busyAt", label: "Maximum concurrent requests", type: "number", placeholder: "Always", more: true, show: (i) => !refuses(i), help: texts.busyAt },
+        { key: "disabled", label: "Disabled", help: texts.disabled, type: "check", more: true },
       ]}
     >
       <div className="mt-4 space-y-2 empty:hidden">
@@ -127,7 +128,7 @@ export function AiClasses() {
     <CollectionPage
       name="aiGateway.promptClasses"
       title="Prompt classes"
-      about="Kinds of questions for routing rules, learned from your examples."
+      about={texts.promptClasses2}
       noun="prompt class"
       empty="No prompt classes, so rules can't look at what a question is about."
       fresh={() => ({ name: "", examples: [] })}
@@ -141,8 +142,8 @@ export function AiClasses() {
       fields={[
         { ...nameField, placeholder: "code" },
         descriptionField,
-        { key: "examples", label: "Example prompts, one per line", type: "paragraphs", placeholder: "Fix the bug in this function", help: "Write them as people would ask. About ten different ones work well" },
-        { key: "certainty", label: "Similarity threshold (%)", type: "number", placeholder: "10", more: true, help: "Higher means that fewer questions count, with fewer mistakes" },
+        { key: "examples", label: "Example prompts, one per line", type: "paragraphs", placeholder: "Fix the bug in this function", help: texts.examples },
+        { key: "certainty", label: "Similarity threshold (%)", type: "number", placeholder: "10", more: true, help: texts.certainty },
       ]}
     >
       <div className="mt-4 space-y-2 empty:hidden">
@@ -195,7 +196,7 @@ export function AiTools() {
       <CollectionPage
         name="aiGateway.toolServers"
         title="MCP servers"
-        about="MCP servers, all reached at one address. The keys stay on the firewall."
+        about={texts.mcpServers}
         noun="MCP server"
         empty="No tool servers. Add one that you run, or one of a service."
         fresh={() => ({ name: "", address: "" })}
@@ -206,12 +207,12 @@ export function AiTools() {
           { head: "Access profiles", cell: (i, c) => <Words of={(c.aiGateway?.profiles ?? []).filter((p) => !p.disabled && p.tools?.includes(String(i.name))).map((p) => p.name)} any="none" /> },
         ]}
         fields={[
-          { ...nameField, placeholder: "tickets", help: "Its tools start with this name" },
+          { ...nameField, placeholder: "tickets", help: texts.name },
           descriptionField,
-          { key: "address", label: "Address", placeholder: "http://192.168.1.20:8000/mcp" },
-          { key: "key", label: "Key", help: "If the server wants one. It is not shown again after saving" },
-          { key: "header", label: "Authentication header", placeholder: "Authorization", more: true },
-          { key: "disabled", label: "Disabled", type: "check", more: true },
+          { key: "address", label: "Address", help: texts.address, placeholder: "http://192.168.1.20:8000/mcp" },
+          { key: "key", label: "Key", help: texts.key },
+          { key: "header", label: "Authentication header", help: texts.header, placeholder: "Authorization", more: true },
+          { key: "disabled", label: "Disabled", help: texts.disabled2, type: "check", more: true },
         ]}
       >
         <div className="mt-4 space-y-2 empty:hidden">
