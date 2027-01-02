@@ -4614,10 +4614,10 @@ def wifi_cards(channels=1):
         if ok:
             running.append(spawn(["hostapd", "/run/kvguard-wifi/wifi0.conf"] if role == "ap" else ["wpa_supplicant", "-D", "nl80211", "-i", "wifi0", "-c", "/run/kvguard-wifi/wifi0.conf"], "fw", "wifi-fw"))
         return r.stderr
-    def join(ns, network, address=None):
+    def join(ns, network, address=None, seconds=60):
         open(f"{tmp}/{ns}.conf", "w").write(f"ctrl_interface={tmp}/{ns}\nsae_pwe=2\nnetwork={{\n{network}\n}}\n")
         running.append(spawn(["wpa_supplicant", "-D", "nl80211", "-i", "radio", "-c", f"{tmp}/{ns}.conf"], ns, f"wifi-{ns}"))
-        wait(lambda: "Connected to" in sh("iw dev radio link", ns, check=False).stdout and "authorized:\tyes" in sh("iw dev radio station dump", ns).stdout, f"{ns} to join", 60)  # slow without KVM
+        wait(lambda: "Connected to" in sh("iw dev radio link", ns, check=False).stdout and "authorized:\tyes" in sh("iw dev radio station dump", ns).stdout, f"{ns} to join", seconds)  # slow without KVM
         if address:
             sh(f"ip addr replace {address} dev radio", ns)
     def sending():
@@ -4728,7 +4728,7 @@ def t_wifi():
         commit(remote)
         p = remote_radius()
         drive("ap"); sending()
-        join("air1", f'ssid={ssid.encode().hex()}\nkey_mgmt=WPA-EAP\neap=PEAP\nidentity="bob"\npassword="password of bob"\nphase2="auth=MSCHAPV2"\nca_cert="{tmp}/remote-radius/cert.pem"\ndomain_match="radius.example.com"', "192.168.77.2/24")
+        join("air1", f'ssid={ssid.encode().hex()}\nkey_mgmt=WPA-EAP\neap=PEAP\nidentity="bob"\npassword="password of bob"\nphase2="auth=MSCHAPV2"\nca_cert="{tmp}/remote-radius/cert.pem"\ndomain_match="radius.example.com"', "192.168.77.2/24", 180)  # hostapd takes 45 seconds to leave the first server
         assert pings("air1", "192.168.77.1"), "through the remote RADIUS server"
         p.terminate(); p.wait()
         stop()

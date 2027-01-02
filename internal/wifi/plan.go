@@ -296,8 +296,9 @@ func (n Network) hostapd(w func(string, ...any), band string) {
 			keys, protect = "WPA-EAP-SHA256", 2
 		}
 		if len(n.Servers) > 0 {
-			// It stays with a server that answers, and looks every ten minutes whether the first one is back.
-			w("ieee8021x=1\nnas_identifier=%s\nradius_retry_primary_interval=600", n.Identifier)
+			// hostapd moves on after about 45 seconds of silence. It has no way to look whether the
+			// first server is back (radius_retry_primary_interval just moves to it), so it stays with one that answers.
+			w("ieee8021x=1\nnas_identifier=%s", n.Identifier)
 			for _, s := range n.Servers {
 				w("auth_server_addr=%s\nauth_server_port=%d\nauth_server_shared_secret=%s", s.Address, s.Port, s.Secret)
 				if s.Accounting != 0 {

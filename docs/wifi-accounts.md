@@ -95,7 +95,9 @@ ones, such as FreeRADIUS, Microsoft NPS or Cisco ISE. That choice counts for:
 
 - **Failover.** The next server is asked when one does not answer. A refusal is final. At
   sign-in the firewall waits `timeout-seconds`, 5 unless you change it, and for a minute
-  asks a server that was silent last.
+  asks a server that was silent last. A Wi-Fi network moves on after about 45 seconds of
+  silence, and nobody new can join until then. It stays with the server that answers until
+  that one falls silent or the Wi-Fi settings change.
 - **Exceptions.** `set interface wlan0 wifi radius built-in` keeps one Wi-Fi network on the built-in
   server, which then runs by itself. `set interface wlan0 wifi radius remote` and
   `set interface wlan0 wifi radius-server backup` choose servers for one network.
