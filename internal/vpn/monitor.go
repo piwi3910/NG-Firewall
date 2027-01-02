@@ -32,6 +32,9 @@ type Monitor struct {
 	Tell func(name, text string)
 	here map[string]bool // whether a peer is connected, only used by Users
 
+	// Openvpn adds the state of an OpenVPN tunnel.
+	Openvpn func(c model.Config, i api.Interface, st *api.VpnStatus)
+
 	// Vici is the control socket of strongSwan.
 	Vici string
 	// Tailscale is the control socket of tailscaled.
@@ -124,6 +127,10 @@ func (m *Monitor) Status(ctx context.Context, c model.Config) []api.VpnStatus {
 				st.Error = model.Ptr(ipsecErr.Error())
 			}
 			st.Peers = ipsecPeers(c, i, sas)
+		case api.InterfaceTypeOpenvpn:
+			if m.Openvpn != nil {
+				m.Openvpn(c, i, &st)
+			}
 		case api.InterfaceTypeCloudflared:
 			cloudflaredStatus(ctx, i, &st)
 		case api.InterfaceTypeTailscale:
@@ -137,11 +144,11 @@ func (m *Monitor) Status(ctx context.Context, c model.Config) []api.VpnStatus {
 }
 
 // Users tells which user is behind which address inside the tunnels, for
-// policies about users. Both protocols refuse packets with another source.
+// policies about users. All of them refuse packets with another source.
 func (m *Monitor) Users(ctx context.Context, c model.Config) []identity.Entry {
 	var out []identity.Entry
 	if !slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool {
-		return i.Type == api.InterfaceTypeWireguard || i.Type == api.InterfaceTypeIpsec
+		return i.Type == api.InterfaceTypeWireguard || i.Type == api.InterfaceTypeIpsec || model.OpenvpnServes(i)
 	}) {
 		return nil
 	}

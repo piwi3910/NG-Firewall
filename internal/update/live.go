@@ -609,7 +609,7 @@ func usr(path string) string {
 // cut a line, tunnels or the containers of the user, for a setting that can
 // wait for the next start. None of them runs a program of ours.
 func (s service) stays() bool {
-	return s.kind == "oneshot" || s.name == unit || s.name == "kvguard-trial.service" || s.name == "kvguard-ipsec.service" || strings.HasPrefix(s.name, "kvguard-pppoe@") || strings.HasPrefix(s.name, "kvguard-wifi-")
+	return s.kind == "oneshot" || s.name == unit || s.name == "kvguard-trial.service" || s.name == "kvguard-ipsec.service" || strings.HasPrefix(s.name, "kvguard-pppoe@") || strings.HasPrefix(s.name, "kvguard-openvpn@") || strings.HasPrefix(s.name, "kvguard-wifi-")
 }
 
 // needsRestart says which services still run what was before, in order.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -19,7 +20,7 @@ func vpnClientArgs(c *CLI, ws []string) []Option {
 		list, _ := c.tree()["interfaces"].([]any)
 		for _, e := range list {
 			m := e.(conf.Tree)
-			if t := m["type"]; t == "wireguard" || t == "ipsec" {
+			if t := m["type"]; t == "wireguard" || t == "ipsec" || t == "openvpn" {
 				out = append(out, Option{fmt.Sprint(m["name"]), fmt.Sprint(t)})
 			}
 		}
@@ -55,6 +56,53 @@ func (c *CLI) vpnClient(ctx context.Context, ws []string) error {
 	return c.load(ctx)
 }
 
+func vpnImportArgs(c *CLI, ws []string) []Option {
+	switch len(ws) {
+	case 0:
+		return []Option{{"<name>", "Name for the interface, such as ovpn1"}}
+	case 1:
+		return []Option{{"<file>", "The .ovpn file"}}
+	case 2:
+		return []Option{{"zone", "Zone for a new interface"}}
+	case 3:
+		return c.names("zones")
+	}
+	return nil
+}
+
+// vpnImport reads the file that a VPN provider or another firewall made.
+func (c *CLI) vpnImport(ctx context.Context, ws []string) error {
+	if len(ws) != 2 && (len(ws) != 4 || ws[2] != "zone") {
+		return errors.New("use: vpn-import <interface> <file> [zone <zone>]")
+	}
+	f, err := c.openFile(ws[1], os.O_RDONLY)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, 256<<10))
+	if err != nil {
+		return err
+	}
+	req := api.VpnFile{File: string(b)}
+	if len(ws) == 4 {
+		req.Zone = &ws[3]
+	}
+	var v api.VpnFileResult
+	r, err := c.Client.ImportVpnFile(ctx, ws[0], req)
+	if err := read(r, err, &v); err != nil {
+		return err
+	}
+	for _, n := range v.Notes {
+		fmt.Fprintln(c.Out, n)
+	}
+	if v.NeedsPassword {
+		fmt.Fprintf(c.Out, "The server asks for a user name and password. Set them with:\n  set interface %s openvpn username <name> password <password>\n", v.Interface)
+	}
+	fmt.Fprintln(c.Out, "Type commit to connect")
+	return c.load(ctx)
+}
+
 func (c *CLI) showVPN(ctx context.Context) error {
 	var s []api.VpnStatus
 	r, err := c.Client.GetVpnStatus(ctx)
@@ -74,6 +122,9 @@ func (c *CLI) showVPN(ctx context.Context) error {
 		}
 		if t.Addresses != nil {
 			fmt.Fprintf(c.Out, "Addresses: %s\n", strings.Join(*t.Addresses, ", "))
+		}
+		if t.Offered != nil {
+			fmt.Fprintf(c.Out, "Offered by the server: %s\n", strings.Join(*t.Offered, ", "))
 		}
 		c.table(func(w io.Writer) {
 			fmt.Fprintln(w, "PEER\tSTATE\tPOST-QUANTUM\tFROM\tADDRESSES\tSINCE\tRECEIVED\tSENT")

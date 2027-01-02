@@ -2437,6 +2437,263 @@ for p in ports:
     assert reaches("lan", "203.0.113.1", 80), "all is as before"
 
 
+def serve_openvpn(name, control="control"):
+    """Runs OpenVPN as its unit does, with the file of now."""
+    unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/kvguard-openvpn@.service")).read()
+    run = f"{tmp}/root/run/kvguard-openvpn-{name}"
+    os.makedirs(run, exist_ok=True)
+    conf = f"{tmp}/openvpn-{name}.conf"
+    open(conf, "w").write(generated(f"openvpn-{name}.conf"))
+    command = next(l for l in unit.splitlines() if l.startswith("ExecStart=")).split("=", 1)[1]
+    command = command.replace("${CREDENTIALS_DIRECTORY}/conf", conf).replace("${RUNTIME_DIRECTORY}/control", f"{run}/{control}")
+    return spawn(command.split(), "fw", f"openvpn-{name}")
+
+
+class OpenvpnPerson:
+    """An OpenVPN program elsewhere, which somebody types into."""
+
+    def __init__(self, profile, *answers):
+        """The answers are for each question in turn. A function gets the challenge."""
+        self.said, self.answers = [], list(answers)
+        n = len([f for f in os.listdir(tmp) if f.startswith("person")])
+        conf, path = f"{tmp}/person{n}.ovpn", f"{tmp}/person{n}.sock"
+        open(conf, "w").write(profile)
+        self.log = f"{tmp}/person{n}.log"
+        self.p = spawn(["openvpn", "--config", conf, "--dev", "person0", "--dev-type", "tun", "--connect-retry", "1", "2", "--management", path, "unix", "--management-query-passwords", "--management-hold"], "road", f"person{n}")
+        wait(lambda: os.path.exists(path), "the OpenVPN of a person")
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.connect(path)
+        threading.Thread(target=self.listen, daemon=True).start()
+        self.send("state on")
+
+    def send(self, line):
+        self.sock.sendall(line.encode() + b"\n")
+
+    def listen(self):
+        challenge = ""
+        try:
+            for l in self.sock.makefile():
+                self.said.append(l.strip())
+                if l.startswith(">HOLD:"):
+                    self.send("hold release")
+                if "Verification Failed" in l and "CRV1:" in l:
+                    challenge = l.split("CRV1:")[1].split("'")[0]
+                elif l.startswith(">PASSWORD:Need 'Auth'") and self.answers:
+                    a = self.answers.pop(0)
+                    name, password = a(challenge) if callable(a) else a
+                    self.send(f'username "Auth" "{name}"'); self.send(f'password "Auth" "{password}"')
+        except OSError:
+            pass
+
+    def connected(self):
+        states = [l for l in self.said if l.startswith(">STATE:")]
+        return bool(states) and ",CONNECTED,SUCCESS," in states[-1]
+
+    def up(self):
+        try:
+            wait(self.connected, "the OpenVPN connection", 30)
+        except RuntimeError:
+            raise RuntimeError("no OpenVPN connection:\n" + open(self.log).read()[-3000:] + "\n".join(self.said[-20:]))
+        return self
+
+    def refused(self, words="AUTH_FAILED"):
+        try:
+            wait(lambda: words in open(self.log).read(), f"the answer {words}", 30)
+        except RuntimeError as e:
+            raise RuntimeError(f"{e}:\n" + open(self.log).read()[-3000:] + "\n".join(self.said[-20:]))
+        assert not self.connected()
+        self.end()
+
+    def end(self):
+        self.p.terminate(); self.p.wait()
+        self.sock.close()
+
+
+def t_openvpn():
+    "OpenVPN asks for the password and the second factor, and lets in only who may"
+    setup_road()
+    seed = "JBSWY3DPEHPK3PXP"
+    def code():
+        h = hmac.new(base64.b32decode(seed), struct.pack(">Q", int(time.time()) // 30), "sha1").digest()
+        return f"{(struct.unpack('>I', h[h[-1] & 15:][:4])[0] & 0x7fffffff) % 10**6:06d}"
+    def second(challenge):
+        _, ident, who, _ = challenge.split(":", 3)
+        return base64.b64decode(who).decode(), f"CRV1::{ident}::{code()}"
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    def f(c):
+        add_tunnel(c, {"name": "ovpn", "type": "openvpn", "mode": "static", "addresses": ["10.10.0.1/24", "fd00:10::1/64"],
+                       "openvpn": {"publicAddress": "203.0.113.2", "clientNetworks": ["192.168.0.0/16", "2001:db8:2::/64"]}})
+        c["users"] += [{"name": "olga"}, {"name": "piet"}]
+        c["policies"] += [{"name": "ovpn-web", "from": "vpn", "to": "inside", "services": ["http"], "action": "allow"},
+                          {"name": "ovpn-olga", "from": "vpn", "to": "guest", "users": ["olga"], "services": ["http"], "action": "allow"},
+                          {"name": "to-box", "from": "inside", "to": "vpn", "action": "allow"}]
+    running, person = [], None
+    client = lambda name, **kw: commit(lambda c: named(named(c["interfaces"], "ovpn")["openvpn"]["clients"], name).update(kw))
+    try:
+        commit(f)
+        for u in ("olga", "piet"):
+            api("POST", f"/users/{u}/password", {"password": f"a long password {u}"})
+        olga = api("POST", "/vpn/ovpn/clients", {"name": "olga-laptop", "user": "olga"})
+        box = api("POST", "/vpn/ovpn/clients", {"name": "box"})
+        assert olga["address"] == "10.10.0.2, fd00:10::2", olga
+        commit(lambda c: named(named(c["interfaces"], "ovpn")["openvpn"]["clients"], "box").update(networks=["10.60.0.0/24"]))
+        running.append(serve_openvpn("ovpn", "later"))
+        wait(lambda: sh("ip link show ovpn", "fw", check=False).returncode == 0, "the interface")
+        # What networkd does.
+        for x in "addr replace 10.10.0.1/24 dev ovpn", "addr replace fd00:10::1/64 dev ovpn nodad", "link set ovpn up", "route replace 10.60.0.0/24 dev ovpn":
+            sh("ip " + x, "fw")
+
+        # Somebody who connects before kvguardd listens does not wait a minute for the answer.
+        login = ("olga", "a long password olga")
+        person = OpenvpnPerson(olga["config"], login, login)
+        wait(lambda: "VERIFY OK: depth=0" in open(f"{tmp}/openvpn-ovpn.log").read(), "the first question", 30)
+        time.sleep(1)
+        assert not person.connected()
+        control = f"{tmp}/root/run/kvguard-openvpn-ovpn/"
+        os.rename(control + "later", control + "control")
+        wait(person.connected, "the answer after the start", 20)
+        person.end()
+
+        OpenvpnPerson(olga["config"], ("olga", "wrong")).refused()
+        OpenvpnPerson(olga["config"], ("piet", "a long password piet")).refused()
+        person = OpenvpnPerson(olga["config"], ("olga", "a long password olga")).up()
+        assert seen_as("road", "192.168.1.10", 80) == "10.10.0.2"
+        assert seen_as("road", "2001:db8:2::10", 80) == "fd00:10::2", "IPv6 inside"
+        assert seen_as("road", "192.168.20.10", 80) == "10.10.0.2", "a policy for the user"
+        assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
+        assert not reaches("road", "192.168.1.1", 443), "the firewall itself"
+        p = wait(lambda: (lambda p: p["connected"] and p["rxBytes"] and p)(vpn_peer("ovpn", "olga-laptop")), "the state", 10)
+        assert p["endpoint"].startswith("198.51.100.66:") and p["user"] == "olga", p
+        assert "a long password" not in open(f"{tmp}/state/openvpn.json").read()
+        # The second device of another person does not disturb the first.
+        since = p["since"]
+        piet = api("POST", "/vpn/ovpn/clients", {"name": "piet-laptop", "user": "piet"}); commit(lambda c: None)
+        # A short break of the connection asks for nothing again.
+        person.said.append(">STATE:0,RECONNECTING"); person.send("signal SIGUSR1")
+        person.up()
+        assert len(person.answers) == 0 and reaches("road", "192.168.1.10")
+        # Turned off means out, soon.
+        client("olga-laptop", disabled=True)
+        wait(lambda: not reaches("road", "192.168.1.10", timeout=1), "the end for a disabled device", 15)
+        person.end()
+        OpenvpnPerson(olga["config"], ("olga", "a long password olga")).refused()
+        client("olga-laptop", disabled=False)
+
+        # With a second factor.
+        def two(c): named(c["users"], "olga")["twoFactor"] = seed
+        commit(two)
+        OpenvpnPerson(olga["config"], ("olga", "a long password olga"), lambda c: (second(c)[0], second(c)[1][:-6] + "000000")).refused("CRV1")
+        person = OpenvpnPerson(olga["config"], ("olga", "a long password olga"), second).up()
+        assert reaches("road", "192.168.1.10")
+        commit(lambda c: named(c["users"], "olga").update(disabled=True))
+        wait(lambda: not reaches("road", "192.168.1.10", timeout=1), "the end for a disabled user", 15)
+        person.end()
+
+        # A device of nobody has only its file, and a network behind it.
+        person = OpenvpnPerson(box["config"]).up()
+        assert seen_as("lan", "10.60.0.1", 80) == "192.168.1.10", "the network behind a client"
+        # Renewed keys need no person either.
+        person.said.append(">STATE:0,RECONNECTING"); person.send("signal SIGUSR1")
+        person.up()
+        # Added again means that the old file is worth nothing.
+        def drop(c):
+            o = named(c["interfaces"], "ovpn")["openvpn"]; o["clients"] = [x for x in o["clients"] if x["name"] != "box"]
+        edit(drop)
+        again = api("POST", "/vpn/ovpn/clients", {"name": "box"}); commit(lambda c: None)
+        wait(lambda: not reaches("road", "192.168.1.10", timeout=1), "the end for the old file", 15)
+        person.end()
+        OpenvpnPerson(box["config"]).refused()
+        person = OpenvpnPerson(again["config"]).up(); person.end()
+        seen = [e["text"] for e in api("GET", "/events?kind=service&part=vpn&limit=200") if "ovpn" in (e.get("text") or "")]
+        assert any("olga-laptop is connected to ovpn from 198.51.100.66" in t for t in seen), seen[:20]
+    finally:
+        for p in running + ([person.p] if person else []):
+            p.terminate(); p.wait()
+        if edit(lambda c: (c.clear(), c.update(keep)))["changes"]:
+            commit(lambda c: None)
+
+
+def t_openvpn_client():
+    "the firewall connects to an OpenVPN server with its file, and a policy sends traffic there"
+    setup_road()
+    d = f"{tmp}/provider"
+    os.makedirs(d)
+    sh(f"""cd {d}
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout ca.key -out ca.crt -subj /CN=provider-ca -days 30
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout s.key -out s.csr -subj /CN=server.example
+printf 'keyUsage=digitalSignature,keyAgreement\nextendedKeyUsage=serverAuth\n' >ext
+openssl x509 -req -in s.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out s.crt -days 30 -extfile ext
+openvpn --genkey secret ta.key
+printf '#!/bin/sh\n[ "$(head -1 $1)" = me ] && [ "$(sed -n 2p $1)" = "pass word #1" ]\n' >check; chmod +x check""")
+    read = lambda n: open(f"{d}/{n}").read()
+    open(f"{d}/server.conf", "w").write(f"""dev prov0
+dev-type tun
+server 10.70.0.0 255.255.255.0
+topology subnet
+port 1194
+proto udp
+dh none
+ca {d}/ca.crt
+cert {d}/s.crt
+key {d}/s.key
+tls-auth {d}/ta.key 0
+verify-client-cert none
+username-as-common-name
+script-security 2
+auth-user-pass-verify {d}/check via-file
+keepalive 2 8
+push "redirect-gateway def1"
+push "route 10.60.0.0 255.255.255.0"
+push "dhcp-option DNS 10.70.0.1"
+""")
+    bad = f"{d}/was-run"
+    profile = f"""client
+dev tun
+proto udp
+remote 198.51.100.66 1194
+auth-user-pass
+remote-cert-tls server
+key-direction 1
+script-security 2
+up "/bin/touch {bad}"
+plugin {d}/evil.so
+<ca>
+{read("ca.crt")}</ca>
+<tls-auth>
+{read("ta.key")}</tls-auth>
+"""
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    running = []
+    try:
+        running.append(spawn(["openvpn", "--config", f"{d}/server.conf"], "road", "provider"))
+        got = api("POST", "/vpn/provider/file", {"file": profile, "zone": "vpn"})
+        assert got["needsPassword"] and any("plugin, script-security, up" in n for n in got["notes"]), got
+        def f(c):
+            named(c["interfaces"], "provider")["openvpn"].update(username="me", password="wrong", remoteNetworks=["10.60.0.0/24"])
+            c["policies"].append({"name": "to-provider", "from": "inside", "to": "vpn", "action": "allow", "sender": {"use": "outgoing"}})
+        commit(f)
+        running.append(serve_openvpn("provider"))
+        state = lambda: next(s for s in api("GET", "/status/vpn") if s["interface"] == "provider")
+        wait(lambda: "refused the user name" in (state().get("error") or ""), "the refusal of the password", 30)
+        commit(lambda c: named(c["interfaces"], "provider")["openvpn"].update(password="pass word #1"))
+        running.pop().terminate()
+        running.append(serve_openvpn("provider"))
+        st = wait(lambda: (lambda s: s["peers"][0]["connected"] and s.get("addresses") and s)(state()), "the connection", 30)
+        assert st["addresses"] == ["10.70.0.2"] and st["offered"] == ["0.0.0.0/0", "10.60.0.0/24"], st
+        sh("ip link set provider up", "fw"); sh("ip route replace 10.60.0.0/24 dev provider", "fw")  # what networkd does
+        wait(lambda: "10.70.0.2/32" in sh("ip addr show provider", "fw").stdout, "the address")
+        assert "provider" not in sh("ip route show default", "fw").stdout, "the server took the internet traffic"
+        assert seen_as("lan", "10.60.0.1", 80) == "10.70.0.2", "through the tunnel"
+        sh("ip route replace 192.168.1.0/24 dev prov0", "road")
+        assert not sh("nc -z -w 2 192.168.1.10 80", "road", check=False).returncode == 0, "the provider reaches in"
+        assert not os.path.exists(bad), "a program named in the file ran"
+    finally:
+        for p in running:
+            p.terminate(); p.wait()
+        if edit(lambda c: (c.clear(), c.update(keep)))["changes"]:
+            commit(lambda c: None)
+
+
 def t_ipsec():
     "an IPsec site and an IPsec user reach what a policy allows and nothing else"
     setup_road()

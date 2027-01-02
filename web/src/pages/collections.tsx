@@ -108,7 +108,7 @@ export function Interfaces() {
   const typeNames: Record<string, string> = {
     ethernet: "Port", wifi: "Wi-Fi", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", mobile: "Mobile (4G or 5G)", bond: "Joined ports",
     gre: "GRE tunnel", ipip: "IPIP tunnel", sit: "IPv6 over IPv4 (6in4)", "6rd": "IPv6 over IPv4 (6rd)", "map-e": "IPv4 over IPv6 (MAP-E)", "map-t": "IPv4 over IPv6 (MAP-T)", dslite: "IPv4 over IPv6 (DS-Lite)", vxlan: "VXLAN tunnel", geneve: "Geneve tunnel", l2tp: "L2TP tunnel",
-    wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel",
+    wireguard: "WireGuard", ipsec: "IPsec", openvpn: "OpenVPN", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel",
   };
   const tunnels = ["gre", "ipip", "sit", "vxlan", "geneve", "l2tp"];
   const carried = ["6rd", "dslite", "map-e", "map-t"];
@@ -120,7 +120,7 @@ export function Interfaces() {
     const s = live.data?.find((x) => x.name === i.name);
     return s?.kind && { kind: s.kind, up: s.up };
   };
-  const onVpnPage = is("wireguard", "ipsec");
+  const onVpnPage = is("wireguard", "ipsec", "openvpn");
   const joins = is("tailscale", "cloudflared");
   const inZone = is(...tunnels, "tailscale", "cloudflared");
   return (
@@ -622,7 +622,7 @@ export const NetworkTranslation = () => (
 );
 
 /** Interfaces that a static route can lead into without a gateway. */
-export const routeTunnels = (c: Config) => ports(c, c.interfaces.filter((i) => ["wireguard", "ipsec", "gre", "ipip", "sit"].includes(i.type ?? "")));
+export const routeTunnels = (c: Config) => ports(c, c.interfaces.filter((i) => ["wireguard", "ipsec", "openvpn", "gre", "ipip", "sit"].includes(i.type ?? "")));
 
 export const Routes = () => (
   <CollectionPage

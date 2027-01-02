@@ -741,7 +741,7 @@ function Sites() {
     right.push({ key: `site ${s.name}`, icon: Waypoints, label: s.name, about: `site, ${up} of ${tunnels.length} ways up`, up: tunnels.length ? up > 0 : undefined, to: openAt("/sdwan", "sdwan.sites", s.name) });
   }
   for (const t of vpn) {
-    const kind = { wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare" }[t.type] ?? t.type;
+    const kind = { wireguard: "WireGuard", ipsec: "IPsec", openvpn: "OpenVPN", tailscale: "Tailscale", cloudflared: "Cloudflare" }[t.type] ?? t.type;
     const on = t.peers.filter((p) => p.connected).length;
     right.push({ key: `vpn ${t.interface}`, icon: t.type === "cloudflared" ? Cloud : t.peers.some((p) => p.user) ? Smartphone : Cable, label: t.interface, about: `${kind}, ${on} of ${t.peers.length} connected`, up: t.error ? false : t.peers.length ? on > 0 : undefined, to: pageOfTunnel(c, t.interface) });
   }
@@ -784,7 +784,7 @@ function Sites() {
           </svg>
           {left.map((n, i) => node(n, i, left.length, -1))}
           <div className="absolute grid w-[104px] -translate-1/2 justify-items-center text-center" style={{ left: "50%", top: tall / 2 + 8 }}>
-            <img src="/logo.webp" alt="" className="size-20 max-w-none" />
+            <img src="/logo.webp" alt="" className="size-12 max-w-none" />
             <span className="mt-0.5 max-w-full truncate text-xs font-semibold text-ink">{name}</span>
           </div>
           {right.map((n, i) => node(n, i, right.length, 1))}

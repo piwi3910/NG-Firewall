@@ -28,6 +28,8 @@ func (s *System) RestartInterface(ctx context.Context, i api.Interface, dial fun
 		return dial(ctx, i.Name)
 	case api.InterfaceTypeTailscale:
 		return restart(render.TailscaleUnit)
+	case api.InterfaceTypeOpenvpn:
+		return restart(render.OpenvpnUnit(i.Name))
 	case api.InterfaceTypeCloudflared:
 		return restart(render.CloudflaredUnit)
 	case api.InterfaceTypeIpsec:

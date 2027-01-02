@@ -908,6 +908,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.freeAddress(ctx, rest)
 	case "vpn-client":
 		return c.vpnClient(ctx, rest)
+	case "vpn-import":
+		return c.vpnImport(ctx, rest)
 	case "app":
 		return c.app(ctx, rest)
 	case "rollback":

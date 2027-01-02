@@ -19,6 +19,12 @@ func (s *Server) AddVpnClient(_ context.Context, r api.AddVpnClientRequestObject
 	return api.AddVpnClient200JSONResponse(c), err
 }
 
+func (s *Server) ImportVpnFile(ctx context.Context, r api.ImportVpnFileRequestObject) (api.ImportVpnFileResponseObject, error) {
+	out, err := s.engine.ImportVPN(r.Interface, *r.Body)
+	from(ctx).detail = r.Interface
+	return api.ImportVpnFile200JSONResponse(out), err
+}
+
 func (s *Server) GetVpnCa(context.Context, api.GetVpnCaRequestObject) (api.GetVpnCaResponseObject, error) {
 	b, err := s.engine.VPNCertificate()
 	if err != nil {

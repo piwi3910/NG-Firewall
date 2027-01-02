@@ -4,7 +4,13 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
-## [0.2.17](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.17), 2027-01-01
+## [0.2.18](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.18), 2027-01-02
+
+OpenVPN, as a server for your users and as a client to a provider or another office. The server asks for a password and a second factor and gives each user a file for their device. The client reads the .ovpn file of a provider. The logo is smaller, and in the menu it stands beside the name of the firewall.
+
+- Add OpenVPN as server and client, with .ovpn files ([#208](https://github.com/piwi3910/NG-Firewall/pull/208))
+
+## [0.2.17](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.17), 2027-01-02
 
 Users can have a portal of their own, over SSL, with the websites and services that are open to them. It asks for a second factor and never shows the firewall itself. DNS keeps answering while changes are applied. The pages for static routes, routing protocols and VRFs show the routes that are in use now, and so does show routes on the command line. The DNS filter answers from the address that was asked, also on a port with more than one.
 

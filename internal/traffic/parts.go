@@ -42,7 +42,7 @@ var ofUnit = map[string]api.LogPart{
 	"systemd-networkd": api.LogPartInterfaces, "frr": api.LogPartRouting,
 	"kvguard-nat64": api.LogPartIpv6, "kvguard-dns64": api.LogPartIpv6, "kvguard-map-t": api.LogPartIpv6, "kvguard-igmpproxy": api.LogPartMulticast,
 	"kvguard-wifi-ap": api.LogPartWifi, "kvguard-wifi-client": api.LogPartWifi, "kvguard-wifi-follow": api.LogPartWifi, "kvguard-radius": api.LogPartWifiAccounts,
-	"kvguard-ipsec": api.LogPartVpn, "kvguard-tailscale": api.LogPartVpn, "kvguard-cloudflared": api.LogPartVpn, "kvguard-cloudflared-net": api.LogPartVpn,
+	"kvguard-ipsec": api.LogPartVpn, "kvguard-openvpn": api.LogPartVpn, "kvguard-tailscale": api.LogPartVpn, "kvguard-cloudflared": api.LogPartVpn, "kvguard-cloudflared-net": api.LogPartVpn,
 	"kvguard-bastion": api.LogPartBastion, "kvguard-portal": api.LogPartPortal, "kvguard-proxy": api.LogPartReverseProxy, "kvguard-webfirewall": api.LogPartWebFirewall,
 	"kvguard-forward": api.LogPartProxy, "kvguard-decrypt": api.LogPartDecryption, "kvguard-apps": api.LogPartApps, "kvguard-ai-gateway": api.LogPartAiGateway,
 	"kvguard-platform": api.LogPartModules, "kvguard-containers": api.LogPartContainers,

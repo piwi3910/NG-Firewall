@@ -66,6 +66,8 @@ func TunnelMTU(c model.Config, i api.Interface) int {
 		return *i.Mtu
 	case i.Type == api.InterfaceTypeIpsec:
 		return 1400
+	case model.OpenvpnClientOf(i): // what servers expect
+		return 1500
 	case slices.ContainsFunc(c.Interfaces, func(o api.Interface) bool { return o.Type == api.InterfaceTypePppoe }):
 		return 1412
 	}
@@ -153,6 +155,14 @@ func vpnInput(c model.Config) []string {
 		case api.InterfaceTypeWireguard:
 			if p := model.Wireguard(i).ListenPort; p != nil {
 				out = append(out, fmt.Sprintf("udp dport %d accept", *p))
+			}
+		case api.InterfaceTypeOpenvpn:
+			if s := model.Openvpn(i); model.OpenvpnServes(i) {
+				protocol := "udp"
+				if model.OpenvpnTCP(s) {
+					protocol = "tcp"
+				}
+				out = append(out, fmt.Sprintf("%s dport %d accept", protocol, model.OpenvpnListens(s)))
 			}
 		case api.InterfaceTypeIpsec:
 			ipsec = true
@@ -447,6 +457,13 @@ func tunnelRoutes(c model.Config, i api.Interface) []netip.Prefix {
 				}
 			} else if model.MayConnect(c, p.Disabled, p.Expires, p.User) {
 				words = append(words, model.List(p.Networks)...)
+			}
+		}
+	case i.Type == api.InterfaceTypeOpenvpn:
+		words = slices.Clone(model.List(model.Openvpn(i).RemoteNetworks))
+		for _, cl := range model.OpenvpnClients(i) {
+			if model.MayConnect(c, cl.Disabled, cl.Expires, cl.User) {
+				words = append(words, model.List(cl.Networks)...)
 			}
 		}
 	case model.ForUsers(i):
