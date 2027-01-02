@@ -7,6 +7,7 @@ import { client, type Config, drop, samePath, take, useDraft, textOf, useEdit, u
 import { Replaced, useGlobal } from "./central";
 import { Changes } from "./commit";
 import { Editor, type Field, type Item } from "./form";
+import { type About, Help } from "./help";
 import { knownAddresses } from "./known";
 import { Making, type Place, Places } from "./making";
 import { Select } from "./picker";
@@ -30,7 +31,7 @@ export type Column = { head: string; cell: (item: Item, config: Config) => React
 export type CollectionProps = {
   name: Name;
   title: string;
-  about: string;
+  about?: About;
   noun: string;
   keyField?: string;
   ordered?: boolean;
@@ -40,9 +41,9 @@ export type CollectionProps = {
    */
   group?: (item: Item) => string;
   /** The groups there can be, by what group returns. They show even without entries, each with a button to add one. */
-  groups?: Record<string, { title: string; about: string; fresh: Item }>;
+  groups?: Record<string, { title: string; about: About; fresh: Item }>;
   /** Entries that the firewall has by itself. They come first, and nobody can change them. */
-  ready?: { title: string; about: string; of: (config: Config) => Item[] };
+  ready?: { title: string; about: About; of: (config: Config) => Item[] };
   columns: Column[];
   fields: Field[];
   fresh: () => Item;
@@ -235,12 +236,14 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
             <Fragment key="ready">
               <tr>
                 <td colSpan={columns.length + (ordered ? 2 : 1)} className="bg-raised py-1!">
+                  <span className="flex items-center gap-2">
                   <button type="button" aria-expanded={readyOpen} className="flex min-w-0 flex-wrap items-center gap-x-2 py-1.5 text-left font-medium text-ink" onClick={() => setFolded(folded.includes("ready") ? folded.filter((f) => f !== "ready") : [...folded, "ready"])}>
                     <ChevronDown size={16} aria-hidden className={readyOpen ? "" : "-rotate-90"} />
                     {ready.title}
                     <span className="text-xs font-normal text-soft">{standing.length}</span>
-                    <span className="text-xs font-normal text-soft">{ready.about}</span>
                   </button>
+                  <Help title={ready.title} about={ready.about} />
+                  </span>
                 </td>
               </tr>
               {readyOpen && standing.map((item) => (
@@ -258,12 +261,14 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                 <tr data-group={title}>
                   <td colSpan={columns.length + (ordered ? 2 : 1)} className={`bg-raised ${kinds ? "py-1!" : "py-2!"}`}>
                     <div className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2">
                     <button type="button" aria-expanded={!folded.includes(title)} className="flex min-w-0 flex-wrap items-center gap-x-2 text-left font-medium text-ink" onClick={() => setFolded(folded.includes(title) ? folded.filter((f) => f !== title) : [...folded, title])}>
                       <ChevronDown size={16} aria-hidden className={folded.includes(title) ? "-rotate-90" : ""} />
                       {kinds?.[title]?.title ?? title}
                       <span className="text-xs font-normal text-soft">{kinds ? of.length || "" : of.length === 1 ? `1 ${noun}` : `${of.length} ${plural}`}</span>
-                      {kinds?.[title] && <span className="text-xs font-normal text-soft">{kinds[title].about}</span>}
                     </button>
+                    {kinds?.[title] && <Help title={kinds[title].title} about={kinds[title].about} />}
+                    </span>
                     {operate && kinds?.[title] && (
                       <Button look="quiet" className="py-1.5!" aria-label={`Add ${noun}: ${kinds[title].title}`} onClick={() => setOpen({ item: { ...fresh(), ...kinds[title]!.fresh }, at: -1 })}>
                         <Plus size={16} /> Add

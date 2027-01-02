@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { type Config, type Problem, samePath } from "./api";
 import { Uses } from "./collection";
 import { type Field, flatten, Input, type Item, unflatten, same, useNaming } from "./form";
+import { type About, Help } from "./help";
 import { Making, making } from "./making";
 import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
 import { descriptionField, disabledField, nameField, names, priorities, tagOptions } from "./pages/collections";
@@ -125,7 +126,7 @@ type Part = {
   /** Whether it can be added. What has a value shows anyway. */
   fits: (i: Item) => boolean;
   start?: Item;
-  about?: string;
+  about?: About;
   links?: (i: Item) => Link[];
 };
 
@@ -659,7 +660,10 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
           {mine.map((p) => (
             <section key={p.key} aria-label={p.title} data-part={p.key} className="rounded-md border border-line px-4 py-3">
               <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
-                <h3 className="mr-auto font-medium">{p.title}</h3>
+                <span className="mr-auto flex items-center gap-1.5">
+                  <h3 className="font-medium">{p.title}</h3>
+                  {p.about && !website && <Help title={p.title} about={p.about} />}
+                </span>
                 {!visited && p.links?.(item).map((l) => <OpenLink key={l.to} label={l.label} onClick={() => void save(l.to)} />)}
                 {!(website && p.way) && <IconButton
                   label={`Remove: ${p.title}`}
@@ -675,7 +679,6 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
                 </IconButton>}
               </div>
               <div className={p.key === "reverseProxy" ? "grid gap-x-4 gap-y-3 md:grid-cols-2 lg:grid-cols-4" : grid}>{fields(p.fields)}</div>
-              {p.about && !website && <p className="mt-2 text-xs text-soft">{p.about}</p>}
               {!p.fits(seen) && <p className="mt-2 text-xs text-warn">This does not go together with the rest of the policy. Remove it, or change what stands above.</p>}
             </section>
           ))}
