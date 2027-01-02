@@ -70,13 +70,18 @@ func applyTC(ctx context.Context, calls [][]string) error {
 // Fence limits what comes out of link, the cable of an app at a bridge, and keeps it away
 // from the other apps there when the policies decide between them.
 func Fence(ctx context.Context, link string, a render.Attachment) error {
+	unlock, err := lockCables()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	apart, proxy := "off", "0"
 	if a.Apart {
 		// The bridge passes nothing on between such cables. The firewall answers for the
 		// other apps instead, and so gets what is for them.
 		apart, proxy = "on", "1"
 	}
-	_, err := call(ctx, "", "/usr/sbin/ip", "link", "set", "dev", link, "type", "bridge_slave", "isolated", apart)
+	_, err = call(ctx, "", "/usr/sbin/ip", "link", "set", "dev", link, "type", "bridge_slave", "isolated", apart)
 	return errors.Join(err, applyTC(ctx, fence(link, a, "action pass")), answerFor(a.Bridge, proxy))
 }
 

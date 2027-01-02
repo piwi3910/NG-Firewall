@@ -114,18 +114,28 @@ func plugsAt(all map[string]render.Attachment) map[string][]plug {
 	return out
 }
 
+// lockCables waits for the plugin for Kubernetes or the manager, which can come at the same
+// time.
+func lockCables() (unlock func(), err error) {
+	lock, err := os.OpenFile("/run/kvguard-plugs.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		lock.Close()
+		return nil, err
+	}
+	return func() { lock.Close() }, nil
+}
+
 // Wire connects the running machines of all to their ports. done has what was done
 // before, to do only what changed; nil does everything.
 func Wire(ctx context.Context, all map[string]render.Attachment, done map[string]string) error {
-	// The plugin for Kubernetes and the manager can come at the same time.
-	lock, err := os.OpenFile("/run/kvguard-plugs.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	unlock, err := lockCables()
 	if err != nil {
 		return err
 	}
-	defer lock.Close()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		return err
-	}
+	defer unlock()
 	var errs []error
 	want := plugsAt(all)
 	for port, plugs := range want {

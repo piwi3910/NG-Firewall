@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 func TestReserve(t *testing.T) {
@@ -148,5 +151,25 @@ func TestRealRoom(t *testing.T) {
 		if err := os.Remove(d + "/fill"); err != nil {
 			t.Errorf("cannot make room: %v", err)
 		}
+	}
+}
+
+// A container that filled the disk stays off until the time is over or something changes.
+func TestPause(t *testing.T) {
+	m := New(false)
+	c := model.Config{Containers: &[]api.Container{{Name: "bad"}, {Name: "good"}}}
+	m.Running(c)
+	m.paused = map[string]paused{"bad": {time.Now().Add(time.Minute), "It wrote too much"}, "good": {time.Now().Add(-time.Minute), "Before"}}
+	l := *m.without(c).Containers
+	if !model.Bool(l[0].Disabled) || model.Bool(l[1].Disabled) || model.Bool((*c.Containers)[0].Disabled) {
+		t.Errorf("%+v", l)
+	}
+	m.judge(context.Background(), m.without(c), nil, errFiles)
+	if s, _ := m.State("bad"); s.State != api.ModuleStateFault || model.Str(s.Message) != "It wrote too much" {
+		t.Errorf("%+v", s)
+	}
+	m.Running(c)
+	if l := *m.without(c).Containers; model.Bool(l[0].Disabled) {
+		t.Error("it stays off after a change")
 	}
 }

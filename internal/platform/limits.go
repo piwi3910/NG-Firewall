@@ -219,7 +219,7 @@ func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
 	used = referenced(shown)
 	one, all := limits(total, free, used[ids[0]], used[group])
 	if r.full && r.slack {
-		all = max(all, used[group]+min(128<<20, max(free-reserve(total)/4, 0)))
+		all = max(all, used[group]+min(128<<20, max(free-reserve(total)/8, 0)))
 	}
 	r.slack = false
 	for id, limit := range map[string]int64{ids[0]: one, group: all} {
@@ -246,16 +246,19 @@ func (m *Manager) limit(ctx context.Context) {
 	m.spill(ctx)
 }
 
-// spill ends the container that wrote most outside its volumes once that left Kubernetes no
+// pause is how long a container that filled the disk stays off.
+const pause = 10 * time.Minute
+
+// spill stops the container that wrote most outside its volumes once that left Kubernetes no
 // room for its own database. Without it, Kubernetes could not even delete that container.
 // The kubelet does the same at ownLayer, but there can be less room than that.
 func (m *Manager) spill(ctx context.Context) {
 	if !m.room.full {
 		return
 	}
-	if time.Since(m.spilled) < time.Minute {
-		m.room.slack = true
-		return
+	m.room.slack = true // only for what comes after this, when nobody else takes it
+	if time.Since(m.spilled) < pause/20 {
+		return // what it wrote is being deleted
 	}
 	worst, most := "", int64(256<<20) // less is not the reason
 	for uid := range m.writers {
@@ -263,23 +266,39 @@ func (m *Manager) spill(ctx context.Context) {
 			worst, most = uid, n
 		}
 	}
-	m.spilled, m.room.slack = time.Now(), true
 	if worst == "" {
 		return
 	}
+	m.spilled = time.Now()
 	name := strings.TrimSuffix(m.writers[worst], "-0")
-	slog.Warn("a container is ended, because it filled the disk outside its volumes", "container", name, "bytes", most)
-	m.publish("container-fault", name, fmt.Sprintf("%s was restarted: it wrote %.1f GB outside its volumes, and the disk has no room left for apps", name, float64(most)/1e9))
+	why := fmt.Sprintf("It wrote %.1f GB outside its volumes, and the disk has no room left for apps. It starts again after %d minutes, or when you change something", float64(most)/1e9, int(pause.Minutes()))
+	slog.Warn("a container is stopped, because it filled the disk outside its volumes", "container", name, "bytes", most)
+	m.mu.Lock()
+	if m.paused == nil {
+		m.paused = map[string]paused{}
+	}
+	m.paused[name] = paused{m.spilled.Add(pause), why}
+	m.mu.Unlock()
 	endPod(worst)
-	// With the room that is there now. Deleting the pod also deletes what it wrote.
+	// With the room that is there now. Kubernetes then deletes what it wrote, see without.
 	if err := m.room.keep(ctx, render.VolumesDir, render.PlatformDir); err != nil {
 		slog.Warn("cannot make room for Kubernetes", "error", err)
 	}
-	if m.client != nil {
-		if err := m.client.remove(ctx, "Pod", UserNamespace, m.writers[worst]); err != nil {
-			slog.Warn("cannot delete a container", "container", name, "error", err)
-		}
+	m.poke()
+}
+
+// paused is a container that stays off for a while.
+type paused struct {
+	until time.Time
+	why   string
+}
+
+// whyPaused is empty for a container that may run. The caller holds the lock.
+func (m *Manager) whyPaused(name string) string {
+	if p, ok := m.paused[name]; ok && time.Now().Before(p.until) {
+		return p.why
 	}
+	return ""
 }
 
 // podGroups finds the control group of a pod.

@@ -78,7 +78,8 @@ type Manager struct {
 	reach      *client      // the same as client, for those who do not wait for Run
 	entered    model.Config // as people see it
 	held       map[string]bool
-	steps      int // that Run took
+	paused     map[string]paused // see spill
+	steps      int               // that Run took
 	backups    *Backups
 	cleaning   cleaning
 	deleting   sync.WaitGroup
@@ -199,7 +200,7 @@ func (m *Manager) Local() {}
 // Running is part of engine.Follower.
 func (m *Manager) Running(c model.Config) {
 	m.mu.Lock()
-	m.config, m.since = c, time.Now()
+	m.config, m.since, m.paused = c, time.Now(), nil
 	m.mu.Unlock()
 	m.poke()
 }
@@ -378,7 +379,9 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 	}
 	m.writers = map[string]string{}
 	for _, p := range pods[UserNamespace] {
-		m.writers[p.Metadata.UID] = p.Metadata.Name
+		if strings.HasSuffix(p.Metadata.Name, "-0") { // and not a virtual machine
+			m.writers[p.Metadata.UID] = p.Metadata.Name
+		}
 	}
 	// StatefulSets leave it to us to replace what is out of date.
 	for _, o := range want {
@@ -737,6 +740,13 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 	}
 
 	for _, x := range model.Containers(c) {
+		m.mu.Lock()
+		why := m.whyPaused(x.Name)
+		m.mu.Unlock()
+		if why != "" {
+			containers[x.Name] = api.ContainerStatus{State: api.ModuleStateFault, Message: &why}
+			continue
+		}
 		if model.Bool(x.Disabled) {
 			continue
 		}
