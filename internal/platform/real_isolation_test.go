@@ -116,7 +116,10 @@ func TestRealIsolation(t *testing.T) {
 			}
 			use()
 			l.wait("the attacker is gone", 2*time.Minute, func() bool { return !strings.Contains(kubectl("get", "pods", "-n", UserNamespace), "bad") })
-			_ = DeleteData(render.VolumesDir, "bad", "")
+			if err := DeleteData(render.VolumesDir, "bad", ""); err != nil {
+				t.Errorf("its data stays: %v", err)
+			}
+			l.wait("the other app can write", time.Minute, func() bool { return fresh(alive, 5*time.Second) })
 			if t.Failed() {
 				t.Log(sh("dmesg | grep -i 'killed process\\|oom-kill' | tail -8"), kubectl("get", "events", "-A", "--sort-by=.lastTimestamp"))
 			}
@@ -150,7 +153,15 @@ func TestRealIsolation(t *testing.T) {
 	} {
 		least = 1 << 62
 		system := free("/")
+		// With little room, Kubernetes has none left before the limit of one container.
+		filler := filepath.Join(render.VolumesDir, "filler")
+		if d.name == "own layer" {
+			if out := sh(fmt.Sprintf("fallocate -l %d %s 2>&1", free(logs)-4<<30, filler)); out != "" {
+				t.Error(out)
+			}
+		}
 		attack(d.name, d.script, 12, 75*time.Second, func() { least = min(least, free(logs)) })
+		_ = os.Remove(filler)
 		t.Logf("%s: room left %d MB", d.name, least>>20)
 		if least < 400<<20 {
 			t.Errorf("%s: an app takes the room of the firewall", d.name)
@@ -190,8 +201,8 @@ func TestRealIsolation(t *testing.T) {
 		for name, x := range map[string]struct{ pod, container, want string }{
 			"good":         {good, ``, ""},
 			"own folder":   {good + `,"volumes":[{"name":"v","hostPath":{"path":"/var/lib/kvguard-volumes/x/data"}}]`, ``, ""},
-			"network":      {good + `,"hostNetwork":true`, ``, "network"},
-			"processes":    {good + `,"hostPID":true`, ``, "processes"},
+			"network":      {good + `,"hostNetwork":true`, ``, "hostNetwork"},
+			"processes":    {good + `,"hostPID":true`, ``, "HostPID"},
 			"users":        {`"automountServiceAccountToken":false`, ``, "root"},
 			"token":        {`"hostUsers":false`, ``, "key"},
 			"privileged":   {good, `"securityContext":{"privileged":true}`, "privileged"},
@@ -211,7 +222,7 @@ func TestRealIsolation(t *testing.T) {
 				t.Fatal(err)
 			}
 			out := kubectl("create", "--dry-run=server", "-f", file)
-			if refused := strings.Contains(out, guardPolicy); refused != (x.want != "") || !strings.Contains(out, x.want) || x.want == "" && !strings.Contains(out, "created") {
+			if refused := strings.Contains(out, guardPolicy) || strings.Contains(out, "Forbidden: when `hostUsers` is false"); refused != (x.want != "") || !strings.Contains(out, x.want) || x.want == "" && !strings.Contains(out, "created") {
 				t.Errorf("%s: %s", name, out)
 			}
 		}
@@ -223,7 +234,7 @@ func TestRealIsolation(t *testing.T) {
 		run(t, "kill", "-STOP", pid)
 		l.wait("it was started again", 9*time.Minute, func() bool { return sh("systemctl show -P MainPID kvguard-platform") != pid })
 		if !fresh(beat, 5*time.Second) || !fresh(alive, 5*time.Second) {
-			t.Error("what runs stopped with Kubernetes")
+			t.Error("what runs stopped with Kubernetes:", sh("ls -l --full-time "+beat+" "+alive+"; date; pgrep -a containerd-shim"))
 		}
 		l.wait("Kubernetes answers", 3*time.Minute, func() bool { s, _ := l.m.ModuleState("platform"); return s.State == api.ModuleStateRunning })
 	})

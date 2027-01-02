@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -117,6 +118,9 @@ func TestRealRoom(t *testing.T) {
 	if err := r.keep(ctx, volumes, kubernetes); err != nil || !r.on {
 		t.Fatal(r.on, err)
 	}
+	if err := os.MkdirAll(volumes+"/full/data", 0o700); err != nil {
+		t.Fatal(err)
+	}
 	for _, d := range []string{volumes, kubernetes} {
 		if out := fill(d); !strings.Contains(out, "quota") {
 			t.Errorf("%s has no limit: %s", d, out)
@@ -146,6 +150,14 @@ func TestRealRoom(t *testing.T) {
 	}
 	if out := fill(volumes); !strings.Contains(out, "quota") {
 		t.Errorf("no limit after a start: %s", out)
+	}
+	for i := range 100000 { // until not even a name fits
+		if os.WriteFile(fmt.Sprintf("%s/full/data/%d", volumes, i), make([]byte, 1500), 0o600) != nil {
+			break
+		}
+	}
+	if err := DeleteData(volumes, "full", ""); err != nil {
+		t.Errorf("the data of an app that filled the disk stays: %v", err)
 	}
 	for _, d := range []string{volumes, kubernetes} {
 		if err := os.Remove(d + "/fill"); err != nil {

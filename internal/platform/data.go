@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/machines"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
@@ -134,7 +136,13 @@ func DeleteData(dir, name, part string) error {
 	}
 	// The name is free at once, also for a new one. Large files take a moment more.
 	gone := filepath.Join(dir, trash+rand.Text())
-	if err := os.Rename(filepath.Join(dir, name, part), gone); err != nil {
+	at := filepath.Join(dir, name, part)
+	err := os.Rename(at, gone)
+	if errors.Is(err, unix.EDQUOT) || errors.Is(err, unix.ENOSPC) {
+		// Once containers used all their room, not even a rename fits. Deleting does.
+		return os.RemoveAll(at)
+	}
+	if err != nil {
 		return err
 	}
 	return os.RemoveAll(gone)
