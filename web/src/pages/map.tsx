@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleHelp, EthernetPort, Globe, type LucideIcon, Network, Plus, Router, Shield, Wifi, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleHelp, EthernetPort, Globe, type LucideIcon, Minus, Network, Plus, Router, Shield, Wifi, X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { components } from "../schema";
@@ -116,7 +116,7 @@ function Wire({ from, to, speed, dim, chosen, dashed }: { from: Point; to: Point
 const row = 40;
 const few = 8;
 const widths = { line: 168, firewall: 132, network: 178 };
-const tree = { port: 136, card: 168, device: 236, gap: 44, height: 70, row: 36 };
+const tree = { port: 156, card: 168, device: 236, gap: 44, height: 70, row: 36 };
 
 function Card({ x, y, width, height, dim, chosen, children }: { x: number; y: number; width: number; height: number; dim: boolean; chosen?: boolean; children: ReactNode }) {
   return (
@@ -133,6 +133,15 @@ const Heading = ({ icon: Icon, children }: { icon: LucideIcon; children: ReactNo
   </span>
 );
 
+let pen: CanvasRenderingContext2D | null | undefined;
+/** How wide a card must be to show the whole name of equipment. Only very long names are cut off. */
+function wideFor(e: Equipment) {
+  pen ??= document.createElement("canvas").getContext("2d");
+  if (!pen) return tree.card;
+  pen.font = `500 14px ${getComputedStyle(document.body).fontFamily}`;
+  return Math.min(300, Math.max(tree.card, Math.ceil(pen.measureText(e.name).width) + 52 + (e.up ? 0 : 42)));
+}
+
 const icons: Record<Equipment["kind"], LucideIcon> = { switch: EthernetPort, "access-point": Wifi, gateway: Router, other: CircleHelp };
 const portName = (p?: string) => (p ? (/^port/i.test(p) ? p : `port ${p}`) : undefined);
 
@@ -144,24 +153,24 @@ const wayOf = (e: Equipment, above?: string) =>
       ? [`Connected to ${e.root} of this firewall`, e.port && `its own ${portName(e.port)}`].filter(Boolean).join(", with ")
       : "Nobody told how it is connected";
 
-/** A port of the firewall or equipment. A click shows the devices that are connected there. */
-function BranchCard({ at, x, speed, dim, chosen, open, about, above, onToggle }: { at: Placed<Spot>; x: number; speed: Speed; dim: boolean; chosen: boolean; open: boolean; about: string; above?: string; onToggle: () => void }) {
+/** A port of the firewall or equipment. A click anywhere on it shows the devices that are connected there; the plus says so. */
+function BranchCard({ at, x, width, speed, dim, chosen, open, about, above, onToggle }: { at: Placed<Spot>; x: number; width: number; speed: Speed; dim: boolean; chosen: boolean; open: boolean; about: string; above?: string; onToggle: (card: HTMLElement) => void }) {
   const { port, equipment: e, devices } = at.branch;
   const Icon = e ? icons[e.kind] : port ? EthernetPort : CircleHelp;
   const name = e?.name ?? port?.port ?? "Place not known";
   const up = e?.up ?? port?.up ?? true;
   const count = devices.length;
   const sum = speed.receive + speed.send;
-  const Chevron = open ? ChevronDown : ChevronRight;
+  const Sign = open ? Minus : Plus;
   return (
     <button
       type="button"
       disabled={count === 0}
       aria-expanded={count ? open : undefined}
-      onClick={onToggle}
+      onClick={(ev) => onToggle(ev.currentTarget)}
       title={e ? [name, e.model, e.address, wayOf(e, above), e.controller ? `Known from ${e.controller}` : "Known from LLDP"].filter(Boolean).join("\n") : about}
-      className={`az-card absolute flex min-w-0 flex-col justify-center overflow-hidden px-3 text-left transition-opacity ${count ? "hover:bg-hover" : "cursor-default"} ${chosen ? "border-accent!" : ""} ${dim ? "opacity-35" : ""}`}
-      style={{ left: x, top: at.middle - (tree.height - 8) / 2, width: e ? tree.card : tree.port, height: tree.height - 8 }}
+      className={`az-card absolute group flex min-w-0 flex-col justify-center px-3 text-left transition-opacity ${count ? "hover:bg-hover" : "cursor-default"} ${chosen ? "border-accent!" : ""} ${dim ? "opacity-35" : ""}`}
+      style={{ left: x, top: at.middle - (tree.height - 8) / 2, width, height: tree.height - 8 }}
     >
       <span className="flex w-full items-center gap-1.5 font-medium">
         <Icon size={15} aria-hidden className="shrink-0 text-soft" />
@@ -171,14 +180,19 @@ function BranchCard({ at, x, speed, dim, chosen, open, about, above, onToggle }:
       <span className="w-full truncate text-xs text-soft">{e ? (e.model && e.model !== name ? e.model : (e.address ?? "")) : about}</span>
       <span className="flex w-full items-center justify-between gap-2 text-xs text-soft tabular-nums">
         {count ? (
-          <span className="flex items-center whitespace-nowrap text-link">
-            <Chevron size={13} aria-hidden className="-ml-0.5" /> {!e && sum > 0 ? count : count === 1 ? "1 device" : `${count} devices`}
+          <span className="whitespace-nowrap">
+            {count === 1 ? "1 device" : `${count} devices`}
           </span>
         ) : (
           <span />
         )}
         {sum > 0 && <span className="whitespace-nowrap">{rate(sum)}</span>}
       </span>
+      {count > 0 && (
+        <span aria-hidden className="absolute top-1/2 -right-2.5 grid size-5 -translate-y-1/2 place-items-center rounded-full border border-accent bg-panel text-link group-hover:bg-hover">
+          <Sign size={13} />
+        </span>
+      )}
     </button>
   );
 }
@@ -337,6 +351,20 @@ export function NetworkMap() {
   useEffect(() => {
     if (there && width) frame.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [there, width > 0]);
+  // The map makes room for the devices that a card shows. The card stays under the pointer, so that a second click closes it again.
+  const toggled = useRef<{ card: HTMLElement; top: number }>(undefined);
+  useLayoutEffect(() => {
+    const t = toggled.current;
+    toggled.current = undefined;
+    if (!t?.card.isConnected) return;
+    window.scrollBy({ top: t.card.getBoundingClientRect().top - t.top, behavior: "instant" });
+    const rows = t.card.parentElement!.querySelectorAll("[aria-pressed]");
+    rows[Math.floor(rows.length / 2)]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [open]);
+  const toggle = (key: string, card: HTMLElement) => {
+    toggled.current = { card, top: card.getBoundingClientRect().top };
+    setOpen(open.includes(key) ? open.filter((k) => k !== key) : [...open, key]);
+  };
   const follow = (key: string) =>
     setParams((old) => {
       const q = new URLSearchParams(old);
@@ -393,8 +421,10 @@ export function NetworkMap() {
   const firsts = plan.placed.filter((p) => p.depth === 0).map((p) => p.middle);
   const middle = byCable && firsts.length ? Math.max((Math.min(...firsts) + Math.max(...firsts)) / 2, lines.length * 46 + 8) : height / 2;
   const lineY = (i: number) => middle + (i - (lines.length - 1) / 2) * 92;
-  const branchX = (depth: number) => rightX + tree.gap + (depth ? tree.port + tree.gap + (depth - 1) * (tree.card + tree.gap) : 0);
-  const rightOf = (p: Placed<Spot>) => branchX(p.depth) + (p.branch.equipment ? tree.card : tree.port);
+  const columns: number[] = [];
+  for (const { depth, branch: b } of plan.placed) columns[depth] = Math.max(columns[depth] ?? tree.port, b.equipment ? wideFor(b.equipment) : 0);
+  const branchX = (depth: number) => columns.slice(0, depth).reduce((at, w) => at + w + tree.gap, rightX + tree.gap);
+  const rightOf = (p: Placed<Spot>) => branchX(p.depth) + columns[p.depth]!;
   const across = byCable ? Math.max(inner, ...plan.placed.map((p) => rightOf(p) + (p.rows.length ? tree.gap / 2 + tree.device : 0))) : inner;
 
   const wires: ReactNode[] = [];
@@ -505,7 +535,8 @@ export function NetworkMap() {
             </div>
           </div>
           <div className="overflow-x-auto p-4">
-            <div ref={frame} className="relative" style={{ height, minWidth: 760 }}>
+            {/* Its height changes at once, also with less motion, where the style sheet gives everything a very short transition. */}
+            <div ref={frame} className="relative transition-none" style={{ height, minWidth: 760 }}>
               {/* The frame is measured, so what is wider only makes it scroll. */}
               <div aria-hidden style={{ width: across, height: 1 }} />
               {width > 0 && (
@@ -533,7 +564,7 @@ export function NetworkMap() {
                   </Card>
                   {cards.map(({ p, speed, dim, part }) => (
                     <div key={p.branch.key} role="group" aria-label={p.branch.equipment?.name ?? p.branch.port?.port ?? "Place not known"}>
-                      <BranchCard at={p} x={branchX(p.depth)} speed={speed} dim={dim} chosen={part} open={isOpen(p.branch)} about={p.branch.port ? networksOf(p.branch.port.interfaces) : "Nobody told its port"} above={p.parent?.branch.equipment?.name} onToggle={() => setOpen(open.includes(p.branch.key) ? open.filter((k) => k !== p.branch.key) : [...open, p.branch.key])} />
+                      <BranchCard at={p} x={branchX(p.depth)} width={columns[p.depth]!} speed={speed} dim={dim} chosen={part} open={isOpen(p.branch)} about={p.branch.port ? networksOf(p.branch.port.interfaces) : "Nobody told its port"} above={p.parent?.branch.equipment?.name} onToggle={(card) => toggle(p.branch.key, card)} />
                       {p.rows.map((r) => deviceRow(r.spot, rightOf(p) + tree.gap / 2, r.middle, tree.device, tree.row - 6))}
                     </div>
                   ))}
