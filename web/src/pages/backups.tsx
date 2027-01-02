@@ -150,7 +150,7 @@ export function Backups() {
       noun="destination"
       title="Backups"
       about={texts.backups}
-      empty="No places yet. The configuration is only on this firewall."
+      empty="No destinations yet. The configuration is only on this firewall."
       fresh={() => ({ name: "", type: "sftp", encrypt: "secrets" })}
       columns={[
         nameColumn,
@@ -190,7 +190,7 @@ export function Backups() {
         <>
           {error && <Notice tone="bad">{error.message}</Notice>}
           <Panel title="Backups" className="mt-4">
-            <Table head={["Destination", "State", "Last backup", "Backups", ""]} empty="A place appears here after the commit.">
+            <Table head={["Destination", "State", "Last backup", "Backups", ""]} empty="Destinations appear here after the commit.">
               {(status.data?.places ?? []).map((p) => (
                 <tr key={p.name}>
                   <Cell>{p.name}</Cell>

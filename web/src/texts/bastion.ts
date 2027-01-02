@@ -38,6 +38,7 @@ export const texts = {
       "\n" +
       "Tell the users about it, as the law may require that. Administrators can watch a session while it goes on, and play recordings later, which the audit log notes.",
   },
+  portalFiles: { doc: "ssl-vpn#files", text: "Users can also browse the server on the portal and upload, download, rename and delete files, with the rights of the remote account. It uses SFTP, and the log names each file." },
   portal: { doc: "ssl-vpn#what-can-be-on-it", text: "Also publishes the server as a terminal on the SSL VPN portal, for the same users. This works while the bastion itself is off." },
   tunnel: { doc: "ssh-bastion", text: "Allows users to pass through to the server with `ssh -J ann@fw:2222 root@nas`. The SSH session is then end-to-end encrypted: they need credentials for the server themselves, and the session cannot be recorded or inspected." },
   during: { doc: "ssh-bastion#only-at-certain-times", text: "Users reach this server only during one of these time ranges. Open sessions end with it. Empty means always." },
@@ -46,6 +47,7 @@ export const texts = {
       "\n" +
       "The server has to trust the certificate authority of the bastion with `TrustedUserCAKeys` in `sshd_config`. It is shown under Connect.",
   },
+  followPolicies: { doc: "ssh-bastion#follow-the-policies", text: "A session opens only if a policy allows SSH from the user's own address to this server, with the zones, users and time ranges of that policy. Otherwise only the allowed users decide, because the firewall itself connects to the server." },
   approval: { doc: "ssh-bastion#approve-each-session", text: "Each session waits until another administrator approves it, for that session or for some time. Requests are on this page. A notification rule for `ssh-request` tells administrators about them." },
   pending: { doc: "ssh-bastion#approve-each-session", text: "Users who wait for a session. This session approves only the one that waits. With a time, the user can come back during it, and open sessions end with it. A request ends after 15 minutes." },
   disabled: { doc: "turning-off", text: "Refuses connections to this server without deleting its settings. Open sessions end within seconds." },

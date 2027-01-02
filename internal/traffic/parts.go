@@ -20,10 +20,10 @@ var ofKind = map[api.EventKind]api.LogPart{
 // ofEvent tells the part for the first word of a system event, or for all of it.
 var ofEvent = map[string]api.LogPart{
 	"link": api.LogPartInterfaces, "line": api.LogPartInternet, "mobile": api.LogPartInternet, "sdwan": api.LogPartSdwan,
-	"monitor": api.LogPartMonitors, "watchdog": api.LogPartWatchdog, "schedule": api.LogPartSchedules,
+	"monitor": api.LogPartMonitors, "incident": api.LogPartIncidents, "watchdog": api.LogPartWatchdog, "schedule": api.LogPartSchedules,
 	"power": api.LogPartUps, "time": api.LogPartTime, "storage": api.LogPartHardware, "hardware": api.LogPartHardware,
 	"threat": api.LogPartThreats, "malware": api.LogPartMalware, "attack": api.LogPartIps, "signatures": api.LogPartIps,
-	"behaviour": api.LogPartBehaviour, "quarantine": api.LogPartQuarantine, "sender": api.LogPartBlocks, "sign-in": api.LogPartBlocks,
+	"honeypot": api.LogPartDecoy, "behaviour": api.LogPartBehaviour, "quarantine": api.LogPartQuarantine, "sender": api.LogPartBlocks, "sign-in": api.LogPartBlocks,
 	"proxy-blocked": api.LogPartProxy, "guest": api.LogPartGuests, "device": api.LogPartDevices, "controller": api.LogPartSwitches,
 	"commit": api.LogPartConfiguration, "fault": api.LogPartConfiguration, "access": api.LogPartConfiguration, "api-key": api.LogPartConfiguration, "change-request": api.LogPartConfiguration,
 	"update": api.LogPartUpdates, "backup": api.LogPartBackups, "workload-backup-failed": api.LogPartWorkloadBackup, "workload-backup-works": api.LogPartWorkloadBackup,
@@ -42,7 +42,8 @@ var ofUnit = map[string]api.LogPart{
 	"systemd-networkd": api.LogPartInterfaces, "frr": api.LogPartRouting,
 	"kvguard-nat64": api.LogPartIpv6, "kvguard-dns64": api.LogPartIpv6, "kvguard-map-t": api.LogPartIpv6, "kvguard-igmpproxy": api.LogPartMulticast,
 	"kvguard-wifi-ap": api.LogPartWifi, "kvguard-wifi-client": api.LogPartWifi, "kvguard-wifi-follow": api.LogPartWifi, "kvguard-radius": api.LogPartWifiAccounts,
-	"kvguard-ipsec": api.LogPartVpn, "kvguard-openvpn": api.LogPartVpn, "kvguard-tailscale": api.LogPartVpn, "kvguard-cloudflared": api.LogPartVpn, "kvguard-cloudflared-net": api.LogPartVpn,
+	"kvguard-ipsec": api.LogPartVpn, "kvguard-openvpn": api.LogPartVpn, "kvguard-tailscale": api.LogPartVpn, "kvguard-cloudflared": api.LogPartVpn, "kvguard-cloudflared-net": api.LogPartVpn, "kvguard-zerotier": api.LogPartVpn,
+	"kvguard-pangolin": api.LogPartVpn, "kvguard-pangolin-net": api.LogPartVpn, "kvguard-ngrok": api.LogPartVpn, "kvguard-ngrok-net": api.LogPartVpn,
 	"kvguard-bastion": api.LogPartBastion, "kvguard-portal": api.LogPartPortal, "kvguard-proxy": api.LogPartReverseProxy, "kvguard-webfirewall": api.LogPartWebFirewall,
 	"kvguard-forward": api.LogPartProxy, "kvguard-decrypt": api.LogPartDecryption, "kvguard-apps": api.LogPartApps, "kvguard-ai-gateway": api.LogPartAiGateway,
 	"kvguard-platform": api.LogPartModules, "kvguard-containers": api.LogPartContainers,

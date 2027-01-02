@@ -1,12 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { client, type Config, take, useAction, useDraft } from "../api";
+import { useState } from "react";
+import { client, type Config, drop, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { scope, live as onFirewall } from "../scope";
+import { type Feed, useFeeds } from "../feeds";
 import { Feature, type Mode, passing, PolicyModes, turn } from "../feature";
 import { LogLink } from "../logs";
 import type { Field } from "../form";
+import { Select } from "../picker";
+import type { components } from "../schema";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { names, offField } from "./collections";
+import { addressObjects, names, offField } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/ips";
 
@@ -30,19 +34,46 @@ const settings: Field[] = [
     none: "Fail open: pass uninspected",
     options: () => [{ value: "deny", label: "Fail closed: drop" }],
   },
-  { key: "homeNetworks", label: "Protected networks (HOME_NET)", type: "list", only: true, options: names("addresses"), help: texts.homeNetworks },
+  { key: "homeNetworks", label: "Protected networks (HOME_NET)", type: "list", only: true, options: addressObjects, help: texts.homeNetworks },
   { key: "updateHours", label: "Signature update interval (hours)", help: texts.updateHours, type: "number", placeholder: "24" },
 ];
 
-const lists: Field[] = [
+const signatures = (feeds: Feed[]) => feeds.filter((f) => f.kind === "signatures");
+
+const lists = (feeds: Feed[]): Field[] => [
   {
     key: "sources",
     label: "Rule sources",
     type: "items",
+    of: "ips.sources",
     help: texts.sources,
     fields: [
       { key: "name", label: "Name", help: texts.name },
-      { key: "url", label: "URL", help: texts.url },
+      { key: "catalog", label: "Source", help: texts.catalog, type: "choice", none: "Custom URL", options: () => signatures(feeds).map((f) => ({ value: f.name, label: f.title })), then: (v, i) => (v ? { url: "", key: "", name: i.name || v } : { key: "" }) },
+      { key: "url", label: "URL", help: texts.url, show: (i) => !i.catalog },
+      { key: "key", label: "Key", type: "password", help: texts.key, show: (i) => Boolean(signatures(feeds).find((f) => f.name === i.catalog)?.needs) },
+      offField,
+    ],
+  },
+  {
+    key: "categories",
+    label: "Category overrides",
+    type: "items",
+    help: texts.categories,
+    fields: [
+      { key: "name", label: "Category", help: texts.category, placeholder: "games" },
+      {
+        key: "action",
+        label: "Action", help: texts.action,
+        type: "choice",
+        none: "By severity",
+        options: () => [
+          { value: "ignore", label: "Suppress" },
+          { value: "detect", label: "Alert" },
+          { value: "block", label: "Drop" },
+        ],
+      },
+      { key: "zones", label: "Zones", type: "list", only: true, options: names("zones"), any: "All inspected traffic", help: texts.categoryZones, show: (i) => i.action !== "ignore" },
       offField,
     ],
   },
@@ -85,9 +116,64 @@ function choose(c: Config, mode: Inspection) {
   for (const p of chosen.length ? chosen : all.filter((p) => !p.disabled)) p.ips = mode;
 }
 
+const actions = [
+  { value: "", label: "By severity" },
+  { value: "ignore", label: "Suppress" },
+  { value: "detect", label: "Alert" },
+  { value: "block", label: "Drop" },
+];
+
+/** The kinds of signatures that the sources have, each with what to do with it. */
+function Categories({ of, config }: { of: components["schemas"]["IpsCategoryStatus"][]; config: Config }) {
+  const edit = useEdit();
+  const { operate } = useRights();
+  const [find, setFind] = useState("");
+  const set = (name: string, action: string) =>
+    edit.mutate((c) => {
+      const ips = (c.ips ??= { blockSeverity: "major", onFailure: "allow" });
+      const l = (ips.categories ??= []);
+      const x = l.find((y) => y.name === name);
+      if (!x) {
+        if (action) l.push({ name, action: action as "ignore" });
+        return;
+      }
+      delete x.disabled;
+      if (action) x.action = action as "ignore";
+      else delete x.action;
+      if (action === "ignore") delete x.zones;
+      if (!x.action && !x.zones?.length) drop(l, (y) => y === x);
+    });
+  const shown = of.filter((x) => x.name.includes(find.trim().toLowerCase()));
+  return (
+    <Panel title="Categories" about={texts.categories} className="mt-4" actions={<input type="search" aria-label="Find a category" placeholder="Find a category" className="field w-44" value={find} onChange={(e) => setFind(e.target.value)} />}>
+      {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
+      <div className="max-h-96 overflow-y-auto">
+        <Table sorts filtered head={["Category", "Signatures", "Set to drop", "Sources", "Zones", "Action"]} empty="No category matches.">
+          {shown.map((x) => {
+            const own = config.ips?.categories?.find((y) => y.name === x.name && !y.disabled);
+            return (
+              <tr key={x.name}>
+                <Cell className="font-medium">{x.name}</Cell>
+                <Cell sort={x.signatures} className="tabular-nums">{x.signatures.toLocaleString()}</Cell>
+                <Cell sort={x.blocking} className="tabular-nums">{x.blocking.toLocaleString()}</Cell>
+                <Cell className="text-sm">{x.sources.join(", ")}</Cell>
+                <Cell className="text-sm">{own?.zones?.join(", ") || "All"}</Cell>
+                <Cell className="w-0 py-1" sort={own?.action ?? ""}>
+                  <Select label={`Action for ${x.name}`} className="w-36!" disabled={!operate || edit.isPending} value={own?.action ?? ""} options={actions} onChange={(v) => set(x.name, v)} />
+                </Cell>
+              </tr>
+            );
+          })}
+        </Table>
+      </div>
+    </Panel>
+  );
+}
+
 export function Ips() {
   const draft = useDraft();
   const live = useQuery({ queryKey: ["ips"], queryFn: () => take(client.GET("/status/ips")), refetchInterval: 5000, enabled: onFirewall });
+  const feeds = useFeeds();
   const update = useAction(() => take(client.POST("/ips/update")));
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
@@ -168,11 +254,12 @@ export function Ips() {
               </Table>
             </Panel>
           )}
+          {(live.data?.categories?.length ?? 0) > 0 && <Categories of={live.data!.categories!} config={config} />}
         </>
       )}
       <div className="mt-4 space-y-4">
         <Section part={{ key: "ips", title: "Settings", fields: settings }} config={config} />
-        <Section part={{ key: "ips", title: "Signatures", fields: lists }} config={config} look="plain" />
+        <Section part={{ key: "ips", title: "Signatures", fields: lists(feeds.data ?? []) }} config={config} look="plain" />
       </div>
     </>
   );

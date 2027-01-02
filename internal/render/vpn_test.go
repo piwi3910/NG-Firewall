@@ -35,6 +35,7 @@ func withTunnels() model.Config {
 func files(c model.Config) Rendered {
 	r := Rendered{Files: map[string]File{}}
 	vpn(&r, c, objects.Contents{})
+	tunnels(&r, c, objects.Contents{})
 	return r
 }
 

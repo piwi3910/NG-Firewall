@@ -2,8 +2,8 @@ import type { Topic } from "../help";
 
 /** Help behind the question marks of pages/vpn.tsx. */
 export const texts = {
-  vpnServers: { doc: "vpn", text: "Remote access and site-to-site VPNs in which the other side connects to this firewall: phones, laptops and branch firewalls. WireGuard, IPsec with IKEv2 and OpenVPN are supported." },
-  vpnClients: { doc: "vpn#connect-to-a-vpn-provider", text: "VPNs in which this firewall dials out: to another firewall, to the server of a company, or to a commercial VPN provider. WireGuard, IPsec with IKEv2 and OpenVPN are supported." },
+  vpnServers: { doc: "vpn", text: "Remote access and site-to-site VPNs in which the other side connects to this firewall: phones, laptops and branch firewalls. WireGuard, IPsec with IKEv2 and OpenVPN are supported. Tailscale, Headscale, ZeroTier, Cloudflare Tunnel, Pangolin and ngrok are interface types under Network › Interfaces." },
+  vpnClients: { doc: "vpn#connect-to-a-vpn-provider", text: "VPNs in which this firewall dials out: to another firewall, to the server of a company, or to a commercial VPN provider. WireGuard, IPsec with IKEv2 and OpenVPN are supported. Tailscale, Headscale, ZeroTier, Cloudflare Tunnel, Pangolin and ngrok are interface types under Network › Interfaces." },
   name: { doc: "vpn", text: "Name of the tunnel interface, such as `vpn0`. Up to 15 letters, digits and dashes. Policies, routes and the routing table use it." },
   zone: { doc: "policies#zones", text: "Zone of the tunnel interface. Policies from and to this zone control the traffic in the tunnel. Choose an existing zone, or type a new name to create one. A separate zone for each purpose keeps the policies simple." },
   addresses: { doc: "vpn#phones-and-laptops", text: "IP address of this firewall inside the WireGuard tunnel, with the prefix length, such as `10.8.0.1/24`. Clients get their addresses from the same network, so it must not overlap with a network at either side. Add an IPv6 address for dual stack." },

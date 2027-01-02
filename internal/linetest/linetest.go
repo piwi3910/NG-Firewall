@@ -585,6 +585,40 @@ func (m *Manager) Last(iface string) (api.SpeedTest, bool) {
 	return api.SpeedTest{}, false
 }
 
+// Recent is how a line was in the last minutes.
+type Recent struct {
+	Milliseconds *float64 // nil without any answer
+	LossPercent  float64
+}
+
+// lately is how many of the newest answers Lately looks at, which is three minutes.
+const lately = 18
+
+// Lately tells how each measured line was in the last minutes.
+func (m *Manager) Lately() map[string]Recent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]Recent{}
+	for name, w := range m.lines {
+		answers := w.answers[max(0, len(w.answers)-lately):]
+		var good []time.Duration
+		for _, a := range answers {
+			if a >= 0 {
+				good = append(good, a)
+			}
+		}
+		if len(answers) == 0 {
+			continue
+		}
+		r := Recent{LossPercent: round(100 * float64(len(answers)-len(good)) / float64(len(answers)))}
+		if slices.Sort(good); len(good) > 0 {
+			r.Milliseconds = model.Ptr(ms(good[len(good)/2]))
+		}
+		out[name] = r
+	}
+	return out
+}
+
 // Status tells everything about the lines.
 func (m *Manager) Status() api.LinesStatus {
 	c := m.config()

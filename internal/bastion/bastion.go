@@ -18,6 +18,8 @@ import (
 
 const (
 	signInTime = 2 * time.Minute
+	// browserTime is for those who sign in somewhere else.
+	browserTime = 5 * time.Minute
 	// Limits on connections that have not signed in yet.
 	maxStrangers     = 200
 	maxStrangersEach = 10
@@ -39,6 +41,7 @@ type Service struct {
 
 	mu        sync.Mutex
 	strangers map[string]int
+	arriving  map[string]net.Conn // who signs in, by address and port
 	visits    map[*visit]bool
 	sessions  map[string]*session
 }
@@ -55,7 +58,7 @@ func NewPortal(socket, recordings string, own func(netip.Addr) bool) *Service {
 func blank(socket, recordings string) *Service {
 	return &Service{
 		control: NewClient(socket), recordings: recordings, kick: make(chan struct{}, 1),
-		strangers: map[string]int{}, visits: map[*visit]bool{}, sessions: map[string]*session{},
+		strangers: map[string]int{}, arriving: map[string]net.Conn{}, visits: map[*visit]bool{}, sessions: map[string]*session{},
 	}
 }
 
@@ -139,11 +142,18 @@ func who(c ssh.ConnMetadata) (user, server string) {
 	return user, server
 }
 
+// exactly is the address of a user for the record.
+func exactly(a net.Addr) string {
+	ap, err := netip.ParseAddrPort(a.String())
+	if err != nil {
+		return ""
+	}
+	return ap.Addr().Unmap().WithZone("").String()
+}
+
 func (s *Service) login(c ssh.ConnMetadata, l Login) (Welcome, error) {
 	l.User, _ = who(c)
-	if ap, err := netip.ParseAddrPort(c.RemoteAddr().String()); err == nil {
-		l.Address = ap.Addr().Unmap().WithZone("").String()
-	}
+	l.Address = exactly(c.RemoteAddr())
 	var w Welcome
 	return w, s.control.Ask("/login", l, &w)
 }
@@ -189,11 +199,60 @@ func (s *Service) finish(c ssh.ConnMetadata, ask ssh.KeyboardInteractiveChalleng
 }
 
 func (s *Service) password(c ssh.ConnMetadata, ask ssh.KeyboardInteractiveChallenge) (*ssh.Permissions, error) {
-	p, err := prompt(ask, "Password: ")
+	u, _ := who(c)
+	q := Browser{User: u, Address: exactly(c.RemoteAddr())}
+	var page Page
+	if err := s.control.Ask("/browser", q, &page); err != nil {
+		slog.Error("cannot offer to sign in with a browser", "error", err)
+	}
+	text := "Password: "
+	if page.Link != "" {
+		text = "Password, or only Enter to sign in with your browser: "
+	}
+	p, err := prompt(ask, text)
 	if err != nil {
 		return nil, err
 	}
+	if p == "" && page.Link != "" {
+		s.mu.Lock()
+		raw := s.arriving[c.RemoteAddr().String()]
+		s.mu.Unlock()
+		if raw != nil {
+			_ = raw.SetDeadline(time.Now().Add(browserTime))
+		}
+		return s.browser(ask, q)
+	}
 	return s.finish(c, ask, Login{Password: p})
+}
+
+// browser waits until the user signed in on the SSL VPN portal and entered the code.
+func (s *Service) browser(ask ssh.KeyboardInteractiveChallenge, q Browser) (*ssh.Permissions, error) {
+	var page Page
+	q.Start = true
+	if err := s.control.Ask("/browser", q, &page); err != nil || page.Code == "" {
+		_, _ = ask("", sentence(ErrNoAnswer.Error()), nil, nil)
+		return nil, errors.Join(errWrong, err)
+	}
+	q.Start, q.ID = false, page.ID
+	text := "Open " + page.Link + " in your browser, sign in, and enter this code: " + page.Code
+	for range 10 {
+		if _, err := ask("", text, []string{"Press Enter when that is done: "}, []bool{true}); err != nil {
+			return nil, errors.Join(errWrong, err)
+		}
+		var now Page
+		if err := s.control.Ask("/browser", q, &now); err != nil {
+			return nil, err
+		}
+		if now.Refused != "" {
+			_, _ = ask("", sentence(now.Refused), nil, nil)
+			return nil, errWrong
+		}
+		if now.Ticket != "" {
+			return allowed(now.Welcome)
+		}
+		text = "The code " + page.Code + " was not entered at " + page.Link + " yet."
+	}
+	return nil, errWrong
 }
 
 func (s *Service) offered(c ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
@@ -243,8 +302,12 @@ type visit struct {
 func (s *Service) welcome(raw net.Conn, from string) {
 	defer raw.Close()
 	_ = raw.SetDeadline(time.Now().Add(signInTime))
+	s.mu.Lock()
+	s.arriving[raw.RemoteAddr().String()] = raw
+	s.mu.Unlock()
 	conn, channels, requests, err := ssh.NewServerConn(raw, s.config)
 	s.mu.Lock()
+	delete(s.arriving, raw.RemoteAddr().String())
 	if s.strangers[from]--; s.strangers[from] == 0 {
 		delete(s.strangers, from)
 	}
@@ -259,9 +322,7 @@ func (s *Service) welcome(raw net.Conn, from string) {
 	}
 	v := &visit{s: s, conn: conn, Welcome: w, links: map[string]*ssh.Client{}}
 	_, v.server = who(conn)
-	if ap, err := netip.ParseAddrPort(raw.RemoteAddr().String()); err == nil {
-		v.address = ap.Addr().Unmap().WithZone("").String()
-	}
+	v.address = exactly(raw.RemoteAddr())
 	s.mu.Lock()
 	s.visits[v] = true
 	s.mu.Unlock()
@@ -337,6 +398,7 @@ func (s *Service) changed() {
 // Report tells the control service who is there, and does what it orders. While
 // the control service restarts, sessions go on. It runs until ctx ends.
 func (s *Service) Report(ctx context.Context) {
+	go s.typing(ctx)
 	t := time.NewTicker(reportEvery)
 	defer t.Stop()
 	for {
@@ -372,6 +434,28 @@ func (s *Service) Report(ctx context.Context) {
 			return
 		case <-s.kick:
 		case <-t.C:
+		}
+	}
+}
+
+// typing passes on what administrators type in sessions that they joined.
+func (s *Service) typing(ctx context.Context) {
+	for ctx.Err() == nil {
+		var all []Typed
+		if err := s.control.ask(ctx, "/typed", Typing{s.portal != nil}, &all); err != nil {
+			select {
+			case <-ctx.Done():
+			case <-time.After(2 * time.Second):
+			}
+			continue
+		}
+		for _, t := range all {
+			s.mu.Lock()
+			x := s.sessions[t.Session]
+			s.mu.Unlock()
+			if x != nil {
+				x.join(t.By, t.Text)
+			}
 		}
 	}
 }

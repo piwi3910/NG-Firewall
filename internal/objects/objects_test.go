@@ -1,6 +1,8 @@
 package objects
 
 import (
+	"context"
+	"net/netip"
 	"path/filepath"
 	"testing"
 	"testing/synctest"
@@ -59,5 +61,24 @@ func TestCommitsDoNotDownloadReadyMadeListsAgain(t *testing.T) {
 		if !m.objects["own"].next.IsZero() {
 			t.Error("a commit used to download other lists again")
 		}
+	}
+}
+
+func TestHoneypotObject(t *testing.T) {
+	m := New(filepath.Join(t.TempDir(), "objects.json"), func() {})
+	a := netip.MustParseAddr("192.0.2.9")
+	var long time.Duration
+	m.Trapped = func(_ context.Context, x time.Duration) []netip.Addr { long = x; return []netip.Addr{a} }
+	c := model.Config{Addresses: []api.Address{{Name: "trapped", Type: api.AddressTypeHoneypot, HitHours: model.Ptr(2)}}}
+	m.Define(c)
+	m.refreshDue(t.Context())
+	if got := m.Resolve(c)["trapped"]; len(got) != 1 || got[0].From != a || long != 2*time.Hour {
+		t.Errorf("%v in %v", got, long)
+	}
+	m.Trapped = func(context.Context, time.Duration) []netip.Addr { return nil }
+	m.Again(api.AddressTypeHoneypot)
+	m.refreshDue(t.Context())
+	if got := m.Resolve(c)["trapped"]; len(got) != 0 {
+		t.Errorf("%v after they were forgotten", got)
 	}
 }

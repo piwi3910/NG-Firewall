@@ -69,6 +69,7 @@ something that is disabled give no warning.
 | OpenVPN client | `interfaces.openvpn.digest` | `sha1` | SHA-1 is deprecated. Use SHA-256 or longer once the server has the same. |
 | OpenVPN client | `interfaces.openvpn.anyCertificate` | `true` | The server is not authenticated properly. Another client of that VPN can pretend to be the server. Ask for a server certificate with the extended key usage for servers, and turn this off. |
 | Tailscale interface | `interfaces.tailscale.serverUrl` | `http://` to a host on the internet | HTTP has no encryption. Use an https address. |
+| ngrok endpoint | `interfaces.ngrok.endpoints.protocol` | `https-no-verify` | The certificate of the server is not verified, so another machine can pretend to be it. Give the server a certificate for its host name and verify it. |
 | Authentication server | `signIn.providers.type` | `radius` with a server of its own | RADIUS over UDP protects passwords only with MD5. Use LDAPS, SAML or OpenID Connect, or reach the server only over a trusted network or a VPN. |
 | RADIUS server | `radiusServers.address` | a host on the internet, over UDP | RADIUS over UDP protects passwords only with MD5, and the server is on the internet. Use TLS (RadSec), or reach the server through a VPN. |
 | RADIUS server | `radiusServers.transport` | not set, or `udp` (a note) | RADIUS over UDP protects passwords only with MD5. Use TLS (RadSec) for sign-in if the server supports it, or keep the server in a trusted network. |
@@ -82,6 +83,7 @@ something that is disabled give no warning.
 | Portal website | `portalApps.serverTls` | none, to a host on the internet | The firewall sends requests to a server on the internet without encryption. Everybody on the way can read and change them. Use TLS with certificate verification, or reach the server through a VPN. |
 | Portal website | `portalApps.serverTls` | none (a note) | The firewall sends requests to the server without encryption. Use TLS if the server supports it, or keep it in a network that you trust. |
 | Portal website | `portalApps.serverTls` | `no-verify` | The certificate of the server is not verified, so another machine can pretend to be it. Give the server a certificate for its host name and verify it. |
+| Portal remote desktop | `portalApps.withoutNla` | `true`, RDP | Without NLA nothing proves which computer answers, and everybody who takes over its address gets the password. Turn on NLA on the computer, and turn this off. |
 | SNMP agent | `telemetry.snmp.community` | any | SNMPv2c sends the community and all data in cleartext. Use SNMPv3 users. |
 | Log server | `telemetry.logServers.protocol` | `tcp`, `udp` | Log entries travel in cleartext. Use TLS. |
 | Flow collector | `telemetry.flowCollectors.host` | a host on the internet | IPFIX has no encryption, and the collector is on the internet. Reach the collector through a VPN. |

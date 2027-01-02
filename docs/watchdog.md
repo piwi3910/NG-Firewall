@@ -15,7 +15,7 @@ It also restarts the firewall when that hangs.
 
 === "Web interface"
 
-    **Alerts and automation › Watchdog**: **Add rule**. On the left is what has to work, on the right
+    **Alerts and automation › Watchdog**: **Add watchdog rule**. On the left is what has to work, on the right
     what happens otherwise.
 
     ![A rule for an internet line](images/gui/watchdog/watchdog+line.png)
@@ -37,7 +37,7 @@ It also restarts the firewall when that hangs.
 
 | `action` | Does |
 | --- | --- |
-| `restart-interface` | Takes the interface down for three seconds and up again. PPPoE, a modem, Tailscale, cloudflared and IPsec connect again instead |
+| `restart-interface` | Takes the interface down for three seconds and up again. PPPoE, a modem, Tailscale, ZeroTier, Cloudflare Tunnel, Pangolin, ngrok and IPsec connect again instead |
 | `restart-container` | Ends the container. Kubernetes starts it again with its data |
 | `restart-module` | The same for a module. Kubernetes itself restarts while the containers go on |
 | `restart-firewall` | Restarts the whole firewall |

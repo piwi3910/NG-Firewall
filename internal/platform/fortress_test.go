@@ -45,6 +45,7 @@ func TestNothingOpensTheFirewall(t *testing.T) {
 	full(reflect.ValueOf(&x).Elem())
 	x.Name, x.Address, x.Interface, x.WaitFor = "app", "192.168.50.10", "apps", model.Ptr("192.168.50.11:5432")
 	(*x.Companions)[0].Name = "db"
+	x.MemoryMb = model.Ptr(512)
 	c := model.Config{
 		Interfaces: []api.Interface{{Name: "apps", Type: api.InterfaceTypeBridge, Addresses: &[]string{"192.168.50.1/24"}}},
 		Containers: &[]api.Container{x},
@@ -105,7 +106,13 @@ func TestNothingOpensTheFirewall(t *testing.T) {
 	}
 	for _, v := range pod["volumes"].([]any) {
 		m := v.(map[string]any)
-		only("a volume", m, "name", "hostPath")
+		only("a volume", m, "name", "hostPath", "emptyDir")
+		if e, ok := m["emptyDir"].(map[string]any); ok {
+			if e["medium"] != "Memory" || e["sizeLimit"] == nil {
+				t.Errorf("a directory without a limit: %v", e)
+			}
+			continue
+		}
 		p := m["hostPath"].(map[string]any)["path"].(string)
 		if !strings.HasPrefix(p, render.VolumesDir+"/app/") && !strings.HasPrefix(p, containerFiles+"/app/") {
 			t.Errorf("it reaches %s", p)

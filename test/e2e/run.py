@@ -1063,6 +1063,35 @@ def t_watchdog():
     commit(undo)
 
 
+def t_incidents():
+    "a commit that breaks something is found as the probable cause, and its incident ends after the way back"
+    c0 = api("GET", "/config/running")
+    listen("wan", 8116, "observed")
+    service = procs[-1]
+    def f(c):
+        c["incidents"] = {"enabled": True}
+        c["monitors"] = [{"name": "observed", "type": "tcp", "target": "203.0.113.1", "port": 8116, "interface": "wan0", "intervalSeconds": 2, "failures": 2}]
+    found = lambda: [i for i in api("GET", "/status/incidents")["incidents"] if "observed" in i["title"]]
+    try:
+        commit(f)
+        wait(lambda: api("GET", "/status/monitors")[0]["tested"] and api("GET", "/status/incidents")["enabled"], "the first test", 40)
+        good = api("GET", "/config/history")[0]["version"]
+        assert api("GET", "/status/monitors")[0]["up"] and not found()
+        commit(lambda c: c["monitors"][0].update(port=8117))
+        wait(found, "the incident", 40)
+        i = found()[0]
+        assert i["state"] == "open" and i["decision"] == "alert" and i["commit"]["related"] and i["commit"]["previous"] == good, i
+        api("PUT", f"/status/incidents/{i['id']}/verdict", {"verdict": "real"})
+        commit(lambda c: c["monitors"][0].update(port=8116))
+        wait(lambda: not found()[0]["signals"][0]["active"], "the end of the signal", 40)
+        assert found()[0]["verdict"] == "real"
+    finally:
+        service.terminate(); service.wait()
+        def undo(c):
+            c["incidents"], c["monitors"] = c0.get("incidents"), c0.get("monitors")
+        commit(undo)
+
+
 def t_feed():
     "a downloaded list is used in policies"
     d = tempfile.mkdtemp(dir=tmp)
@@ -1109,12 +1138,21 @@ def t_threats():
         ev = api("GET", "/events?kind=threat")
         assert {e["listed"] for e in ev} == {"source", "destination"}, ev
         assert all(e["list"] == "evil" for e in ev), ev
+        # The live feed shows both directions, and lets the address through from there.
+        feed = api("GET", "/status/threat-center/events?source=reputation&search=evil")
+        assert {(t["remote"], t.get("outward", False), t["blocked"]) for t in feed} >= {("198.51.100.8", True, True), ("198.51.100.8", False, True)}, feed
+        total = api("GET", "/status/threat-center")
+        assert total["blocked"] >= 2 and "192.168.1.10" in [d["value"] for d in total["devices"]], total
+        api("POST", "/threat-decisions", {"action": "allow", "about": "address", "value": "198.51.100.8"})
+        wait(lambda: reaches("lan", "198.51.100.8") and from_evil(), "the allowed address", 20)
+        commit(lambda c: c["threatBlocking"].update(exceptions=["friend"]))
+        wait(lambda: not from_evil(), "the address to be blocked again", 20)
         commit(lambda c: c["threatBlocking"].update(earlyDrop="off"))
         wait(lambda: not api("GET", "/status/threats")["ports"], "the driver to stop", 20)
         assert not from_evil() and from_evil("198.51.100.7")
     finally:
         p.terminate(); server.terminate()
-        commit(lambda c: (c.pop("threatBlocking"), c["policies"].pop(0), c.update(addresses=[a for a in c["addresses"] if a["name"] not in ("evil", "friend")]),
+        commit(lambda c: (c.pop("threatBlocking"), c["policies"].pop(0), c.update(addresses=[a for a in c["addresses"] if a["name"] not in ("evil", "friend", "threat-allowlist")]),
                           next(z for z in c["zones"] if z["name"] == "outside").update(access=[])))
     assert from_evil() is False and reaches("lan", "198.51.100.8")
 
@@ -1372,6 +1410,8 @@ def t_telemetry():
         # With reports, it waits a moment for the name of the server.
         wait(lambda: any(e["event"]["code"] == "policy-allow" and e["rule"]["name"] == "guest-web" for e in entries()), "the policy of a connection")
         wait(lambda: state()["flows"]["sent"] >= 4, "the flow records")
+        # Those can be of other connections. The one to port 7100 waits for the next packet, at most a second.
+        time.sleep(3)
         capture.send_signal(signal.SIGTERM); capture.wait(20)
         out = sh(f"nfdump -R {flows} -q -o 'fmt:%sa %da %sp %dp %byt %in %out %nsa' 'port 7100'").stdout
         rows = [l.split() for l in out.splitlines() if l.strip()]
@@ -2365,6 +2405,27 @@ def t_decoy():
         wait(lambda: knock(22) == "SSH-2.0", "the decoy", 15)
         wait(alerts, "the alert")
         assert "192.168.1.10" in alerts()[0]["message"] and "port 22" in alerts()[0]["message"], alerts()
+        seen = lambda: next((s for s in api("GET", "/status/honeypot")["senders"] if s["address"] == "192.168.1.10"), None)
+        wait(seen, "the sender in the list")
+        assert seen()["zone"] == "inside" and seen()["mac"] and seen()["hits"][0]["port"] == 22, seen()
+        sh(f"timeout 5 curl -s -u boss:secret http://{trap}/admin", "lan", check=False)
+        wait(lambda: any("User boss" in h["tried"] and "GET /admin" in h["tried"] for h in seen()["hits"]), "what it tried")
+        assert "secret" not in json.dumps(seen()), "passwords are not kept"
+        assert reaches("lan", "203.0.113.1", 80), "a hit alone blocks nothing"
+        made = api("POST", "/policies/from-traffic", {"action": "block", "from": "inside", "to": "outside", "honeypot": True, "apply": True})
+        assert made["made"], made
+        wait(lambda: not reaches("lan", "203.0.113.1", 80), "the policy to stop the sender", 15)
+        api("DELETE", "/status/honeypot/192.168.1.10")
+        wait(lambda: reaches("lan", "203.0.113.1", 80), "the sender to leave the object", 15)
+        knock(445)
+        wait(lambda: not reaches("lan", "203.0.113.1", 80), "a new hit to count without a commit", 15)
+        commit(lambda c: (c["decoy"].update(exceptions=["tester"], services=["ssh"]), c["addresses"].append({"name": "tester", "type": "static", "values": ["192.168.1.10"]}),
+            c.update(policies=[p for p in c["policies"] if p["name"] != made["policy"]])))
+        api("DELETE", "/status/honeypot/192.168.1.10")
+        assert knock(22) == "SSH-2.0" and not knock(21)
+        time.sleep(1)
+        assert not seen(), "an exempt sender is recorded"
+        commit(lambda c: [c["decoy"].pop(k) for k in ("exceptions", "services")])
         assert not reaches("lan", trap, 53), "a service of the firewall shows on the decoy"
         assert reaches("lan", "192.168.1.1", 443) and reaches("lan", "203.0.113.1", 80)
         assert reaches("guest", trap, 445), "from other zones too"
@@ -3008,7 +3069,7 @@ def t_tailscale():
         running.append(tailscaled("fw", "ts0", f"{tmp}/root/etc/kvguard/generated/tailscale.json", f"{tmp}/root/run/kvguard-tailscale"))
         status = lambda: next(s for s in api("GET", "/status/vpn") if s["interface"] == "ts0")
         url = wait(lambda: status().get("loginUrl"), "the address to sign in", 60)
-        assert "not signed in" in status()["error"], status()
+        assert "not registered on the Headscale server" in status()["error"], status()
         assert "true" in sign_in(url)
         wait(lambda: status().get("addresses") and not status().get("error"), "the firewall to join", 30)
 
@@ -3077,6 +3138,216 @@ def t_cloudflared():
             dns_server.terminate(); dns_server.wait()
         sh(f"nsenter --net=/run/netns/fw {net} down")
     assert sh("ip link show cf0", "fw", check=False).returncode, "the interface is still there"
+
+
+def publisher(name, interface, program):
+    """Does what the service manager and networkd do for a program that publishes services.
+    Returns its namespace and a function that ends it."""
+    ns, generated = f"kvguard-{name}", f"{tmp}/root/etc/kvguard/generated"
+    env = " ".join(l.strip() for l in open(f"{generated}/{name}.env") if not l.startswith("#"))
+    net = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/files/cloudflared-net")
+    sh(f"nsenter --net=/run/netns/fw env NS={ns} {env} {net} up"); sh(f"ip addr add {own(interface)} dev {interface}", "fw")
+    running = [spawn(["sh", "-c", f'mount --bind {generated}/{name}.resolv /etc/resolv.conf && exec "$@"', "sh", *program], ns, name)]
+    def end():
+        for p in running:  # dnsmasq of later tests needs the port
+            p.terminate(); p.wait()
+        sh(f"nsenter --net=/run/netns/fw env NS={ns} {net} down")
+        assert sh(f"ip link show {interface}", "fw", check=False).returncode, "the interface is still there"
+    gateway = own(interface).split("/")[0]
+    if not reaches("fw", gateway, 53):  # only another test starts dnsmasq
+        running.append(listen("fw", 53, "dns"))
+        wait(lambda: reaches("fw", gateway, 53), "a DNS server")
+    return ns, end
+
+
+def own(interface):
+    return named(api("GET", "/config/running")["interfaces"], interface)["addresses"][0]
+
+
+def server_certificate(address):
+    """Makes a certificate for a server on the internet and returns its file and that of its key."""
+    at = f"{tmp}/server-{address}"
+    if not os.path.exists(at + ".pem"):
+        sh(f"openssl req -x509 -newkey rsa:2048 -nodes -days 9 -subj /CN={address} -addext subjectAltName=IP:{address} -keyout {at}.key -out {at}.pem")
+    return at + ".pem", at + ".key"
+
+
+def vpn_status(interface):
+    return next(s for s in api("GET", "/status/vpn") if s["interface"] == interface)
+
+
+def published_through(name, inner, address, port):
+    """Checks that a published service follows the policies of the zone that is called like the program."""
+    ns = f"kvguard-{name}"
+    assert not reaches("road", address, port) or not seen_as("road", address, port), "published without a policy"
+    commit(lambda c: c["policies"].append({"name": f"{name}-web", "from": name, "to": "inside", "services": ["http"], "action": "allow"}))
+    wait(lambda: seen_as("road", address, port) == inner, "the published service", 30)
+    assert not reaches(ns, "192.168.1.10", 8443), "a port without a policy"
+    assert reaches(ns, inner.rsplit(".", 1)[0] + ".1", 53) and not reaches(ns, inner.rsplit(".", 1)[0] + ".1", 443), "the firewall itself"
+
+
+def t_pangolin():
+    "a Pangolin server reaches services through Newt only as the policies say, and never the firewall itself"
+    setup_road()
+    # WireGuard answers from the first address of the machine, so the server is at that one.
+    cert, key = server_certificate("203.0.113.1")
+    server = spawn([f"{bins}/pangolin-standin", "203.0.113.1:8444", cert, key, "testsite", "testsecret", "192.168.1.10:80"], "wan", "pangolin-server")
+    def f(c):
+        add_tunnel(c, {"name": "pg0", "type": "pangolin", "mode": "static", "addresses": ["10.255.78.1/30"],
+                       "pangolin": {"endpoint": "https://203.0.113.1:8444", "siteId": "testsite", "secret": "testsecret"}}, "pangolin")
+        named(c["zones"], "pangolin")["access"] = ["dns"]
+    commit(f)
+    health = f"{tmp}/root/run/kvguard-pangolin/health"
+    os.makedirs(os.path.dirname(health), exist_ok=True)
+    assert "does not answer" in vpn_status("pg0")["error"], vpn_status("pg0")
+    _, end = publisher("pangolin", "pg0", ["env", "NEWT_SYSTEM_SUBSTRATE=CONTAINER", f"SSL_CERT_FILE={cert}", f"{bins}/newt", "--config-file",
+                                           f"{tmp}/root/etc/kvguard/generated/pangolin.json", "--health-file", health])
+    try:
+        wait(lambda: "Not connected" in vpn_status("pg0").get("error", ""), "its state", 30)
+        commit(lambda c: c["policies"].append({"name": "pangolin-out", "from": "pangolin", "to": "outside", "action": "allow"}))
+        wait(lambda: not vpn_status("pg0").get("error"), "the connection to the server", 60)
+        published_through("pangolin", "10.255.78.2", "203.0.113.1", 8081)
+        # The server in the test sends its text without reading, so only that direction counts.
+        p = named(vpn_status("pg0")["peers"], "Pangolin")
+        assert p["connected"] and p["txBytes"], p
+        # The stand-in asks for a shell as root whenever a site connects.
+        log = open(f"{tmp}/pangolin-server.log").read()
+        assert "credential store not initialized" in log, log
+        assert not reaches("lan", "10.255.78.2", 20242), "others can ask for its state"
+        commit(lambda c: drop_tunnel(c, "pg0"))
+    finally:
+        server.terminate()
+        end()
+
+
+def t_ngrok():
+    "ngrok publishes HTTP and TCP services as the policies say, and the status has their public addresses"
+    setup_road()
+    cert, key = server_certificate("198.51.100.65")
+    server = spawn([f"{bins}/ngrok-standin", "198.51.100.65:4443", cert, key, "testtoken1", "18080"], "wan", "ngrok-server")
+    def f(c):
+        add_tunnel(c, {"name": "ng0", "type": "ngrok", "mode": "static", "addresses": ["10.255.79.1/30"], "ngrok": {"authtoken": "testtoken1", "endpoints": [
+            {"name": "raw", "protocol": "tcp", "address": "192.168.1.10", "port": 80}]}}, "ngrok")
+        named(c["zones"], "ngrok")["access"] = ["dns"]
+    commit(f)
+    assert "does not answer" in vpn_status("ng0")["error"], vpn_status("ng0")
+    _, end = publisher("ngrok", "ng0", [f"{bins}/kvguard-ngrok", "-config", f"{tmp}/root/etc/kvguard/generated/ngrok.json", "-server", "198.51.100.65:4443", "-ca", cert])
+    try:
+        wait(lambda: "Not connected" in vpn_status("ng0").get("error", ""), "its state", 30)
+        commit(lambda c: c["policies"].append({"name": "ngrok-out", "from": "ngrok", "to": "outside", "action": "allow"}))
+        p = wait(lambda: not vpn_status("ng0").get("error") and named(vpn_status("ng0")["peers"], "raw"), "the connection to ngrok", 90)
+        assert p["connected"] and p["endpoint"] == "tcp://198.51.100.65:18080", p
+        published_through("ngrok", "10.255.79.2", "198.51.100.65", 18080)
+        wait(lambda: named(vpn_status("ng0")["peers"], "raw")["txBytes"], "the counted traffic", 20)
+        assert not reaches("lan", "10.255.79.2", 20243), "others can ask for its state"
+        commit(lambda c: drop_tunnel(c, "ng0"))
+    finally:
+        server.terminate()
+        end()
+
+
+def zerotier(home, method, path, body=None, ns="road"):
+    """Calls the API of a ZeroTier node in another network namespace."""
+    token = open(f"{home}/authtoken.secret").read().strip()
+    data = f" -d '{json.dumps(body)}'" if body is not None else ""
+    out = sh(f"curl -s -m 5 --noproxy 127.0.0.1 -X {method} -H 'X-ZT1-Auth: {token}'{data} http://127.0.0.1:9993{path}", ns, check=False).stdout
+    return json.loads(out) if out.strip().startswith(("{", "[")) else None
+
+
+def t_zerotier():
+    "a ZeroTier member reaches what a policy allows, and the controller cannot send other traffic into the network"
+    setup_road()
+    packaging = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/files")
+    # A node that is the controller, a member, and the root that all others know.
+    road, home = f"{tmp}/road-zerotier", f"{tmp}/root/var/lib/kvguard/zerotier"
+    idtool = lambda *a: subprocess.run(["zerotier-idtool", *a], executable=f"{bins}/zerotier-controller", cwd=road, check=True, capture_output=True, text=True).stdout
+    os.makedirs(f"{road}/moons.d"); os.makedirs(f"{home}/moons.d")
+    idtool("generate", "identity.secret", "identity.public")
+    moon = json.loads(idtool("initmoon", "identity.public"))
+    moon["roots"][0]["stableEndpoints"] = ["198.51.100.66/9993"]
+    json.dump(moon, open(f"{road}/moon.json", "w"))
+    idtool("genmoon", "moon.json")
+    made = next(f for f in os.listdir(road) if f.endswith(".moon"))
+    for d in (road, home):
+        shutil.copy(f"{road}/{made}", f"{d}/moons.d/{made}")
+    node = open(f"{road}/identity.public").read()[:10]
+    network = node + "000001"
+    running = [spawn([f"{bins}/zerotier-controller", "-U", road], "road", "zerotier-road")]
+    try:
+        wait(lambda: os.path.exists(f"{road}/authtoken.secret") and zerotier(road, "GET", "/status"), "the controller", 30)
+        assert zerotier(road, "POST", f"/controller/network/{network}", {
+            "name": "test", "private": True, "v4AssignMode": {"zt": True}, "ipAssignmentPools": [{"ipRangeStart": "10.147.17.10", "ipRangeEnd": "10.147.17.20"}],
+            "routes": [{"target": "10.147.17.0/24", "via": None}, {"target": "192.168.1.0/24", "via": "10.147.17.1"}, {"target": "203.0.113.0/25", "via": "10.147.17.2"}]})
+        zerotier(road, "POST", f"/network/{network}", {})
+        zerotier(road, "POST", f"/controller/network/{network}/member/{node}", {"authorized": True, "ipAssignments": ["10.147.17.2"]})
+        def f(c):
+            add_tunnel(c, {"name": "zt0", "type": "zerotier", "mode": "none", "zerotier": {"networkId": network, "networks": ["10.147.17.0/24"]}}, "zerotier")
+            c["policies"].append({"name": "zerotier-web", "from": "zerotier", "to": "inside", "services": ["http"], "action": "allow"})
+        commit(f)
+        assert "does not answer" in vpn_status("zt0")["error"], vpn_status("zt0")
+        sh(f"{packaging}/zerotier-networks {home} {tmp}/root/etc/kvguard/generated")
+        running.append(spawn([f"{bins}/zerotier-one", "-U", home], "fw", "zerotier-fw"))
+        own = wait(lambda: "Authorize" in vpn_status("zt0").get("error", "") and vpn_status("zt0")["nodeId"], "the controller to refuse the firewall", 90)
+        zerotier(road, "POST", f"/controller/network/{network}/member/{own}", {"authorized": True, "ipAssignments": ["10.147.17.1"]})
+        wait(lambda: vpn_status("zt0").get("addresses") == ["10.147.17.1/24"] and not vpn_status("zt0").get("error"), "the firewall to join", 90)
+        wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 60)
+        assert seen_as("road", "192.168.1.10", 80) == "10.147.17.2"
+        assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
+        assert not reaches("road", "192.168.1.1", 443) and not reaches("road", "10.147.17.1", 443), "the firewall itself"
+        assert not reaches("lan", "10.147.17.2"), "the way back needs its own policy"
+        routes = sh("ip route show dev zt0", "fw").stdout
+        assert "10.147.17.0/24" in routes and "203.0.113" not in routes, routes
+        p = named(vpn_status("zt0")["peers"], f"{node} (controller)")
+        assert p["connected"] and p["endpoint"] == "198.51.100.66:9993", p
+        # It is not in a network any more that the configuration does not have.
+        commit(lambda c: drop_tunnel(c, "zt0"))
+        assert not reaches("wan", "203.0.113.2", 9993, udp=False), "the port of the service"
+    finally:
+        for p in running:
+            p.terminate()
+
+
+def t_headscale():
+    "the firewall and a device join a real Headscale server, and the policies decide"
+    setup_road()
+    at, url = f"{tmp}/headscale", "https://198.51.100.65:8445"
+    os.makedirs(at)
+    cert, key = server_certificate("198.51.100.65")
+    json.dump({"server_url": url, "listen_addr": "198.51.100.65:8445", "metrics_listen_addr": "", "tls_cert_path": cert, "tls_key_path": key,
+               "noise": {"private_key_path": f"{at}/noise.key"}, "prefixes": {"v4": "100.64.0.0/10", "v6": "fd7a:115c:a1e0::/48"},
+               "derp": {"server": {"enabled": True, "region_id": 999, "region_code": "test", "region_name": "test", "stun_listen_addr": "198.51.100.65:3478",
+                                   "private_key_path": f"{at}/derp.key", "automatically_add_embedded_derp_region": True, "ipv4": "198.51.100.65"},
+                        "urls": [], "paths": [], "auto_update_enabled": False},
+               "disable_check_updates": True, "database": {"type": "sqlite", "sqlite": {"path": f"{at}/db.sqlite"}},
+               "unix_socket": f"{at}/headscale.sock", "dns": {"magic_dns": False, "override_local_dns": False, "base_domain": "tail.example.com"}}, open(f"{at}/config.yaml", "w"))
+    admin = lambda what: json.loads(sh(f"{bins}/headscale -c {at}/config.yaml {what} -o json", "wan").stdout)
+    running = [spawn([f"{bins}/headscale", "-c", f"{at}/config.yaml", "serve"], "wan", "headscale")]
+    os.environ["SSL_CERT_FILE"] = cert
+    try:
+        wait(lambda: os.path.exists(f"{at}/headscale.sock") and reaches("wan", "198.51.100.65", 8445), "Headscale", 30)
+        user = admin("users create home")["id"]
+        auth = lambda: admin(f"preauthkeys create --user {user}")["key"]
+        def f(c):
+            add_tunnel(c, {"name": "ts0", "type": "tailscale", "mode": "none", "tailscale": {"serverUrl": url, "authKey": auth(), "networks": ["192.168.1.0/24"]}}, "headscale")
+            c["policies"].append({"name": "headscale-web", "from": "headscale", "to": "inside", "services": ["http"], "action": "allow"})
+        commit(f)
+        running.append(tailscaled("fw", "ts0", f"{tmp}/root/etc/kvguard/generated/tailscale.json", f"{tmp}/root/run/kvguard-tailscale"))
+        wait(lambda: vpn_status("ts0").get("addresses") and not vpn_status("ts0").get("error"), "the firewall to join", 60)
+        fw = admin("nodes list")[0]["id"]
+        admin(f"nodes approve-routes --identifier {fw} --routes 192.168.1.0/24")
+        road = f"{tmp}/road-headscale"
+        json.dump({"Version": "alpha0", "Hostname": "laptop", "ServerURL": url, "AuthKey": auth(), "acceptRoutes": True, "acceptDNS": False}, open(f"{tmp}/laptop.json", "w"))
+        running.append(tailscaled("road", "ts0", f"{tmp}/laptop.json", road))
+        wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 90)
+        laptop = tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"][0]
+        assert seen_as("road", "192.168.1.10", 80) == laptop
+        assert not reaches("road", "192.168.1.10", 8443) and not reaches("road", vpn_status("ts0")["addresses"][0], 443)
+        assert named(vpn_status("ts0")["peers"], "laptop")["connected"]
+        commit(lambda c: drop_tunnel(c, "ts0"))
+    finally:
+        os.environ.pop("SSL_CERT_FILE", None)
+        for p in running:
+            p.terminate()
 
 
 def offloaded(client, target, server="wan"):
@@ -6107,6 +6378,96 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
     assert "dport 4000" not in sh("nft list ruleset", "fw").stdout
 
 
+def t_tenant_restrictions():
+    "each cloud service has its own switch, tenants and bypass, also for what comes through the proxy"
+    d, seven = tempfile.mkdtemp(dir=tmp), "198.51.100.7"
+    os.chmod(tmp, 0o755); os.chmod(d, 0o755)
+    ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
+    sh(f"openssl req -x509 {ec} -days 2 -subj /CN=real -addext keyUsage=critical,keyCertSign,cRLSign -keyout {d}/ca.key -out {d}/real.pem")
+    sh(f"openssl req {ec} -subj /CN=site -keyout {d}/site.key -out {d}/site.csr")
+    open(d + "/ext", "w").write("subjectAltName=DNS:www.google.com,DNS:app.slack.com,DNS:github.com\nauthorityKeyIdentifier=keyid\nsubjectKeyIdentifier=hash")
+    sh(f"openssl x509 -req -in {d}/site.csr -CA {d}/real.pem -CAkey {d}/ca.key -CAcreateserial -days 2 -extfile {d}/ext -out {d}/site.pem")
+    code = f"""
+import http.server, ssl
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        b = "|".join(v for k, v in self.headers.items() if k.lower() in ("x-googapps-allowed-domains", "x-slack-allowed-workspaces", "sec-github-allowed-enterprise")).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+s = http.server.ThreadingHTTPServer(("", 443), H)
+c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain("{d}/site.pem", "{d}/site.key")
+s.socket = c.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
+s.serve_forever()
+"""
+    running = [spawn([sys.executable, "-c", code], "wan", "tenants")]
+    wait(lambda: reaches("fw", seven, 443), "the services", 30)
+    def ask(host, proxy=""):
+        "What the service is told, or closed when the firewall leaves the connection alone."
+        for trust in ("ours", "real"):
+            r = sh(f"curl -s -m 10 {proxy} --cacert {d}/{trust}.pem --resolve {host}:443:{seven} --connect-to {host}:443:{seven}:443 https://{host}/", "lan", check=False)
+            if r.returncode == 0: return r.stdout if trust == "ours" else "closed" + r.stdout
+        return f"curl {r.returncode}"
+    service = lambda c, name: next(s for s in c["tenantRestrictions"][0]["services"] if s["service"] == name)
+    gen = f"{tmp}/root/etc/kvguard/generated"
+    def change(f):
+        commit(f)
+        decrypt.send_signal(signal.SIGHUP)
+        time.sleep(1)
+    def f(c):
+        c["decryption"] = {"enabled": True}
+        c["addresses"] += [{"name": "tr-laptop", "type": "static", "values": ["192.168.1.10"]}]
+        c["users"] = (c.get("users") or []) + [{"name": "tr-ann"}]
+        c["devices"] = (c.get("devices") or []) + [{"name": "tr-device", "macs": [mac], "user": "tr-ann"}]
+        c["tenantRestrictions"] = [{"name": "work", "services": [{"service": "google", "tenants": ["example.com"]}, {"service": "slack", "tenants": ["T1AB"]}, {"service": "github", "tenants": ["7"], "disabled": True}]}]
+        c["policies"].insert(0, {"name": "tr", "from": "inside", "to": "outside", "action": "allow", "tenantRestriction": "work"})
+    states = lambda: {s["service"]: s["state"] for s in api("GET", "/status/tenant-restrictions")[0]["services"]}
+    mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    try:
+        commit(f)
+        for x in ("kvguard-decrypt", "kvguard-forward"): os.makedirs(f"{tmp}/root/run/{x}", exist_ok=True)
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/ours.pem http://kvguard/api/v1/decryption/authority/pem")
+        decrypt = spawn(["env", f"SSL_CERT_FILE={d}/real.pem", f"{bins}/kvguard-decrypt", "-config", f"{gen}/decrypt.json",
+                         "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/kvguard-decrypt/control.sock"], "fw", "decrypt")
+        running.append(decrypt)
+        wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
+        def told(want, proxy=""):
+            got = [ask(h, proxy) for h in ("www.google.com", "app.slack.com", "github.com")]
+            assert got == want, f"{got}, not {want}"
+        # Each service is told its own tenants, and what is off stays closed.
+        told(["example.com", "T1AB", "closed"])
+        assert states() == {"google": "enforced", "slack": "enforced", "github": "disabled"}, states()
+        # A bypass counts for one service, by address and by user.
+        change(lambda c: service(c, "google").update(bypassSources=["tr-laptop"]))
+        told(["closed", "T1AB", "closed"])
+        change(lambda c: (service(c, "google").update(bypassSources=[]), service(c, "slack").update(bypassUsers=["tr-ann"])))
+        told(["example.com", "closed", "closed"])
+        # Off and on again, one by one.
+        change(lambda c: (service(c, "google").update(disabled=True), service(c, "slack").update(bypassUsers=[]), service(c, "github").update(disabled=False)))
+        told(["closed", "T1AB", "7"])
+        # The proxy has one for its clients, and only for them.
+        def through(c):
+            next(p for p in c["policies"] if p["name"] == "tr").pop("tenantRestriction")
+            c["proxy"] = {"enabled": True, "from": ["inside"], "tenantRestriction": "work"}
+        change(through)
+        running.append(spawn([f"{bins}/kvguard-forward", "-config", f"{gen}/forward.json", "-socket", f"{tmp}/root/run/kvguard-forward/control.sock"], "fw", "forward"))
+        wait(lambda: api("GET", "/status/proxy")["running"], "the proxy for devices", 30)
+        told(["closed", "closed", "closed"])
+        told(["closed", "T1AB", "7"], "-x http://192.168.1.1:3128")
+        change(lambda c: service(c, "slack").update(bypassSources=["tr-laptop"]))
+        told(["closed", "closed", "7"], "-x http://192.168.1.1:3128")
+    finally:
+        def undo(c):
+            c["decryption"] = c["tenantRestrictions"] = c["proxy"] = None
+            c["policies"] = [p for p in c["policies"] if p["name"] != "tr"]
+            c["devices"] = [x for x in c["devices"] if x["name"] != "tr-device"]
+            c["users"] = [x for x in c["users"] if x["name"] != "tr-ann"]
+            c["addresses"] = [x for x in c["addresses"] if x["name"] != "tr-laptop"]
+        try:
+            commit(undo)
+        finally:
+            for p in running: p.kill(); p.wait()
+
+
 def t_ai_on_the_way():
     "requests to AI services go through the gateway without any setting in the program, and only company accounts get in"
     d, seven, state = tempfile.mkdtemp(dir=tmp), "198.51.100.7", f"{tmp}/root/var/lib/kvguard-ai"
@@ -6142,7 +6503,7 @@ s.serve_forever()
     status = lambda: api("GET", "/status/ai-gateway")
     def f(c):
         c["decryption"] = {"enabled": True}
-        c["companyAccounts"] = {"google": ["example.com"]}
+        c["companyAccounts"] = {"google": ["example.com"]}  # the earlier form, which becomes a tenant restriction
         c["aiGateway"] = {"enabled": True, "from": ["inside"], "providers": [{"name": "far", "type": "other", "address": "http://203.0.113.1:8066/v1"}],
                           "models": [{"name": "small", "targets": ["far/small-1"]}], "profiles": [{"name": "all", "models": ["small"]}]}
         c["policies"].insert(0, {"name": "ai", "from": "inside", "to": "outside", "action": "allow", "ai": "gateway-only", "companyAccounts": True, "log": True})
@@ -6184,7 +6545,7 @@ s.serve_forever()
     finally:
         shutil.rmtree("/etc/netns/fw", ignore_errors=True)
         def undo(c):
-            c["aiGateway"] = c["companyAccounts"] = c["decryption"] = None
+            c["aiGateway"] = c["tenantRestrictions"] = c["decryption"] = None
             c["policies"] = [p for p in c["policies"] if p["name"] != "ai"]
         try:
             commit(undo)
@@ -7405,7 +7766,7 @@ try:
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
         if t is t_lldp and int(sh("networkctl --version").stdout.split()[1]) < 257:
             lacks = "recent networkctl"
-        missing = [b for b in {t_mobile: ("fakemodem",), t_ptp: ("kvguard-ptp",), t_wifi: ("kvguard-wifi",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("kvguard-decrypt",), t_decrypt_modes: ("kvguard-decrypt",), t_webfirewall: ("kvguard-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        missing = [b for b in {t_mobile: ("fakemodem",), t_ptp: ("kvguard-ptp",), t_wifi: ("kvguard-wifi",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_pangolin: ("newt", "pangolin-standin"), t_ngrok: ("kvguard-ngrok", "ngrok-standin"), t_zerotier: ("zerotier-one", "zerotier-controller"), t_headscale: ("headscale", "tailscaled"), t_decrypt: ("kvguard-decrypt",), t_decrypt_modes: ("kvguard-decrypt",), t_webfirewall: ("kvguard-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
         elif t is t_published and not os.path.exists(f"{bins}/kvguard-dnsproof"):
@@ -7443,7 +7804,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("kvguardd", "kvguardd-branch", "kvguardd-m1", "failover-m1", "kvguardd-m2", "failover-m2", "apps-m1", "apps-m2", "kvguardd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "kvguard-apps", "decrypt", "webfirewall", "echo", "kvguardd-west", "kvguardd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "ups-card", "dbus", "accelerate-west", "accelerate-hq", "kvguardd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
+        for n in ("kvguardd", "kvguardd-branch", "kvguardd-m1", "failover-m1", "kvguardd-m2", "failover-m2", "apps-m1", "apps-m2", "kvguardd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pangolin", "pangolin-server", "ngrok", "ngrok-server", "zerotier-road", "zerotier-fw", "headscale", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "kvguard-apps", "decrypt", "webfirewall", "echo", "kvguardd-west", "kvguardd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "ups-card", "dbus", "accelerate-west", "accelerate-hq", "kvguardd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

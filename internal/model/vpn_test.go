@@ -120,9 +120,9 @@ func TestMayConnect(t *testing.T) {
 	}
 }
 
-func TestCloudflaredAddress(t *testing.T) {
+func TestPublisherAddress(t *testing.T) {
 	for own, want := range map[string]string{"10.0.0.1/30": "10.0.0.2/30", "10.0.0.2/30": "10.0.0.1/30", "10.0.0.5/24": "10.0.0.6/24", "10.0.0.254/24": "10.0.0.253/24", "10.0.0.1/31": ""} {
-		_, p, ok := CloudflaredAddress(api.Interface{Addresses: &[]string{own}})
+		_, p, ok := PublisherAddress(api.Interface{Addresses: &[]string{own}})
 		if ok != (want != "") || ok && p.String() != want {
 			t.Errorf("%s: %s", own, p)
 		}
