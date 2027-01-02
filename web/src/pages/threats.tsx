@@ -6,6 +6,7 @@ import { scope, live as onFirewall } from "../scope";
 import { Cell, Check, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
 import { Section } from "./system";
+import { texts } from "../texts/threats";
 
 const useFeeds = () => useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
 
@@ -16,17 +17,17 @@ const settings: Field[] = [
     type: "list",
     only: true,
     options: names("zones"),
-    help: "Senders on a list are dropped there. Nobody in the other zones reaches an address on a list",
+    help: texts.zones,
   },
-  { key: "lists", label: "Custom blocklists (address objects)", type: "list", only: true, options: names("addresses"), help: "The lists above, and others you made, such as a feed of your own" },
-  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: names("addresses"), help: "Address objects to leave alone here. Policies still decide about them" },
+  { key: "lists", label: "Custom blocklists (address objects)", type: "list", only: true, options: names("addresses"), help: texts.lists },
+  { key: "exceptions", label: "Allowlist", type: "list", only: true, options: names("addresses"), help: texts.exceptions },
   {
     key: "earlyDrop",
     label: "Hardware offload (XDP)",
     type: "choice",
     none: "Native driver mode, if supported",
     options: () => [{ value: "off", label: "Disabled, use nftables" }],
-    help: "Saves the processor work during an attack. Turn it off if the card misbehaves",
+    help: texts.earlyDrop,
   },
 ];
 
@@ -90,7 +91,7 @@ export function Threats() {
   const s = scope.kind === "shared" ? undefined : live.data;
   return (
     <>
-      <PageHead title="Threat blocking" about="IP reputation: drops traffic from and to listed addresses, before any policy." />
+      <PageHead title="Threat blocking" about={texts.threatBlocking} />
       <div className="mb-4 space-y-2 empty:hidden">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {live.error && scope.kind !== "shared" && <Notice tone="bad">{live.error.message}</Notice>}
@@ -100,7 +101,7 @@ export function Threats() {
         part="threatBlocking"
         value={t?.enabled ? "on" : "off"}
         modes={[
-          { value: "off", label: "Off", about: "Only policies decide." },
+          { value: "off", label: "Off", about: texts.off },
           { value: "on", label: "On", about: t?.lists?.length ? "Drops traffic from and to the addresses on the lists you chose." : "Starts with the recommended lists, which you can change below." },
         ]}
         onChange={(c, v) => {
@@ -108,7 +109,6 @@ export function Threats() {
           turn(c, "threatBlocking", v === "on");
         }}
       >
-        <p className="text-sm text-soft">Needs hardly any memory. The lists are downloaded after the commit and kept up to date.</p>
       </Feature>
       {s?.active && (
         <div className="mb-4 space-y-4">

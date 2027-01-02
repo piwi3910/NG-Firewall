@@ -1,13 +1,12 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Check, FilterX, Pause, Play } from "lucide-react";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { client, type Config, take, useDraft, useEdit, useRights } from "../api";
 import { Part, type Range, ranges, storedRange, storeRange, Tile } from "../card";
 import { colors, Legend, Ranking, Spark, TimeChart } from "../charts";
 import { Select } from "../picker";
 import type { components } from "../schema";
-import { scope } from "../scope";
 import { Button, Cell, Choice, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { categories, categoryName, FilterNotice, FilterState, useFilter } from "./dnsfilter";
 
@@ -184,7 +183,7 @@ export function DnsActivity() {
   ];
   return (
     <>
-      <PageHead title="DNS activity">
+      <PageHead title="DNS activity" about={{ doc: "dns-filtering#see-what-devices-ask-for", text: "Queries that the DNS filter answered: by client, domain, category and result. The last 50,000 are kept in memory and not on disk, so a restart clears them.\n\nTo block a domain for a zone or a user, use a web filter in a policy." }}>
         <FilterState />
         <Choice
           label="Time"
@@ -236,15 +235,6 @@ export function DnsActivity() {
       <div id="questions" className="mt-3 scroll-mt-16">
         <Questions on={on} />
       </div>
-      <p className="mt-3 text-sm text-soft">
-        The last 50,000 questions are kept in memory, not on a drive.
-        {scope.kind === "own" && (
-          <>
-            {" "}
-            To block a name for a zone or a person, use a <Link to="/web-filters">web filter</Link>.
-          </>
-        )}
-      </p>
     </>
   );
 }

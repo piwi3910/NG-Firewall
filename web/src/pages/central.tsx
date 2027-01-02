@@ -7,6 +7,8 @@ import { Words } from "../collection";
 import { choices, Editor, type Field, Input, type Item } from "../form";
 import { enter, scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { texts } from "../texts/central";
+import { Help } from "../help";
 
 type Central = NonNullable<Config["central"]>;
 type Firewall = NonNullable<ReturnType<typeof useCentral>["data"]>["firewalls"][number];
@@ -16,7 +18,7 @@ const addresses: Field = {
   label: "Management address",
   type: "list",
   placeholder: "central.example.com or 203.0.113.5",
-  help: "A name or address that works from their location. TCP port 8444 is used unless you add another",
+  help: texts.addresses,
 };
 
 const serverRole: Field = {
@@ -25,7 +27,7 @@ const serverRole: Field = {
   type: "choice",
   none: "Administrator",
   options: choices("operator", "viewer"),
-  help: "This goes to the draft. Below admin, the server cannot change groups, sign-in, the SSH bastion, the assistant and backups either",
+  help: texts.serverRole,
 };
 
 /** Edits a part of the central settings in the draft. */
@@ -212,11 +214,13 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
         >
           {invite.error && <Notice tone="bad">{invite.error.message}</Notice>}
           <div>
-            <label htmlFor="firewall" className="mb-2 block text-sm font-medium text-ink-2">
-              Name
-            </label>
+            <span className="mb-2 flex items-center gap-1.5">
+              <label htmlFor="firewall" className="text-sm font-medium text-ink-2">
+                Name
+              </label>
+              <Help form title="Name" about={{ doc: "central-management", text: "Name of the firewall on this server. Letters, digits, dashes and underscores. With the name of an existing firewall, the new one replaces it, for example after a hardware failure." }} />
+            </span>
             <input id="firewall" className="field" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} placeholder="dubai-office" />
-            <p className="mt-1.5 text-xs text-soft">Letters, digits, dashes and underscores. With the name of a firewall in the list, the new one takes its place</p>
           </div>
           <div className="flex justify-end">
             <Button look="main" type="submit" disabled={!name || invite.isPending}>
@@ -270,19 +274,19 @@ function State({ f }: { f?: Firewall }) {
 }
 
 const sharedFields: Field[] = [
-  { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" },
-  { key: "description", label: "Description" },
-  { key: "all", label: "Assign to all firewalls", type: "check" },
-  { key: "firewalls", label: "Assigned firewalls", type: "list", only: true, show: (i) => !i.all, options: (c) => (c.central?.firewalls ?? []).map((f) => ({ value: f.name })) },
+  { key: "name", label: "Name", help: texts.name },
+  { key: "description", label: "Description", help: texts.description },
+  { key: "all", label: "Assign to all firewalls", help: texts.all, type: "check" },
+  { key: "firewalls", label: "Assigned firewalls", help: texts.firewalls, type: "list", only: true, show: (i) => !i.all, options: (c) => (c.central?.firewalls ?? []).map((f) => ({ value: f.name })) },
   {
     key: "onConflict",
     label: "Conflict resolution",
     type: "choice",
     none: "Enforce: overrides local settings",
     options: () => [{ value: "local", label: "Default: local settings take precedence" }],
-    help: "Shared policies come before those of the firewall in the first case, and after them in the second",
+    help: texts.onConflict,
   },
-  { key: "disabled", label: "Disabled", type: "check" },
+  { key: "disabled", label: "Disabled", help: texts.disabled, type: "check" },
 ];
 
 function Server() {
@@ -360,7 +364,7 @@ function Server() {
           })}
         </Table>
       </Panel>
-      <Panel title="Shared configurations">
+      <Panel title="Shared configurations" about={{ doc: "central-management", text: "Parts of the configuration that several firewalls get, such as address objects, policies or DNS settings. They are evaluated in order: if two contain the same setting, the upper one applies." }}>
         <Table head={["Name", "For", "Precedence", ""]} empty="None yet. A shared configuration holds policies, objects and settings for several firewalls.">
           {shared.map((s) => (
             <tr key={s.name} className={s.disabled ? "opacity-55" : ""}>
@@ -394,7 +398,7 @@ function Server() {
           ))}
         </Table>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-4">
-          <p className="text-xs text-soft">When two shared configurations say something different, the upper one counts.</p>
+          <span />
           <div className="flex flex-wrap gap-2">
             {shared.length > 0 && (
               <Button onClick={() => setPreview(true)}>
@@ -443,7 +447,7 @@ function Server() {
       {settings && (
         <Editor
           title="Server settings"
-          fields={[addresses, { key: "port", label: "Listen port", type: "number", placeholder: "8444" }, { key: "off", label: "Disable central management server", type: "check", help: "They keep working with what they have" }]}
+          fields={[addresses, { key: "port", label: "Listen port", help: texts.port, type: "number", placeholder: "8444" }, { key: "off", label: "Disable central management server", type: "check", help: texts.off }]}
           initial={{ addresses: c.addresses, port: c.port }}
           config={config}
           onClose={() => setSettings(false)}
@@ -466,7 +470,7 @@ export function Central() {
   const role = draft.data?.config.central?.role;
   return (
     <>
-      <PageHead title="Central management" about="See, manage and share settings with several firewalls." />
+      <PageHead title="Central management" about={texts.centralManagement} />
       {!draft.data ? (
         <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>
       ) : role === "server" ? (

@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Printer, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -12,13 +11,14 @@ import { certificates, devices, people } from "../objects";
 import { names } from "./collections";
 import { live as onFirewall } from "../scope";
 import { Section } from "./system";
+import { texts } from "../texts/guests";
 
 type Voucher = components["schemas"]["Voucher"];
 
 const has = (i: Item, method: string) => ((i.methods as string[]) ?? []).includes(method);
 
 const settings: Field[] = [
-  { key: "zones", label: "Guest zones", type: "list", only: true, options: names("zones"), help: "Every device there sees the page first. Policies still decide where guests may go after that" },
+  { key: "zones", label: "Guest zones", type: "list", only: true, options: names("zones"), help: texts.zones },
   {
     key: "methods",
     label: "Authentication method",
@@ -29,24 +29,24 @@ const settings: Field[] = [
       { value: "voucher", label: "voucher: voucher code" },
       { value: "user", label: "user: username and password" },
     ],
-    help: "Any of these is enough",
+    help: texts.methods,
   },
-  { key: "users", label: "Allowed users", type: "list", only: true, options: people, show: (i) => has(i, "user"), help: "Users and groups" },
-  { key: "hours", label: "Session lifetime (hours)", type: "number", placeholder: "24", help: "A voucher has its own time" },
-  { key: "title", label: "Portal title", placeholder: "Guest Wi-Fi", help: "At the top of the page" },
-  { key: "welcome", label: "Welcome text" },
-  { key: "terms", label: "Terms of use", type: "paragraphs", help: "Guests accept them when they connect. Each line is a paragraph" },
-  { key: "destination", label: "Redirect URL after login", placeholder: "https://example.com" },
+  { key: "users", label: "Allowed users", type: "list", only: true, options: people, show: (i) => has(i, "user"), help: texts.users },
+  { key: "hours", label: "Session lifetime (hours)", type: "number", placeholder: "24", help: texts.hours },
+  { key: "title", label: "Portal title", placeholder: "Guest Wi-Fi", help: texts.title },
+  { key: "welcome", label: "Welcome text", help: texts.welcome },
+  { key: "terms", label: "Terms of use", type: "paragraphs", help: texts.terms },
+  { key: "destination", label: "Redirect URL after login", help: texts.destination, placeholder: "https://example.com" },
   {
     key: "certificate",
     label: "Certificate",
     type: "choice",
     none: "None (HTTP)",
     options: certificates,
-    help: "Its first name becomes the address of the page. Signing in with a password needs one",
+    help: texts.certificate,
   },
-  { key: "allow", label: "Walled garden", type: "list", only: true, options: names("addresses"), help: "Address objects, such as your own website. A policy must allow it too" },
-  { key: "devices", label: "MAC bypass list", type: "list", only: true, options: devices, help: "Such as a printer or a television" },
+  { key: "allow", label: "Walled garden", type: "list", only: true, options: names("addresses"), help: texts.allow },
+  { key: "devices", label: "MAC bypass list", type: "list", only: true, options: devices, help: texts.devices },
 ];
 
 function Live() {
@@ -125,11 +125,11 @@ function Cards({ vouchers, title, onDone }: { vouchers: Voucher[]; title: string
 }
 
 const voucherFields: Field[] = [
-  { key: "count", label: "Number of vouchers", type: "number", placeholder: "1" },
-  { key: "hours", label: "Validity after first use (hours)", type: "number", placeholder: "24" },
-  { key: "devices", label: "Devices per voucher", type: "number", placeholder: "1" },
-  { key: "useWithinDays", label: "Expiry if unused (days)", type: "number", placeholder: "365" },
-  { key: "description", label: "Note", placeholder: "Room 12" },
+  { key: "count", label: "Number of vouchers", help: texts.count, type: "number", placeholder: "1" },
+  { key: "hours", label: "Validity after first use (hours)", help: texts.hours2, type: "number", placeholder: "24" },
+  { key: "devices", label: "Devices per voucher", help: texts.devices2, type: "number", placeholder: "1" },
+  { key: "useWithinDays", label: "Expiry if unused (days)", help: texts.useWithinDays, type: "number", placeholder: "365" },
+  { key: "description", label: "Note", help: texts.description, placeholder: "Room 12" },
 ];
 
 function Create({ config, onPrint, onClose }: { config: Config; onPrint: (v: Voucher[]) => void; onClose: () => void }) {
@@ -188,10 +188,10 @@ function Vouchers() {
   if (list.data.length === 0 && !data.config.guestAccess?.methods?.includes("voucher")) return null;
   const unused = list.data.filter((v) => v.state === "unused");
   return (
-    <Panel title="Vouchers">
+    <Panel title="Vouchers" about={{ doc: "guest-wifi", text: "Access codes for guests. Each has a validity and a number of devices. New ones are valid at once, without a commit." }}>
       {drop.error && <Notice tone="bad">{drop.error.message}</Notice>}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
-        <p className="text-sm text-soft">Codes to hand out. They work at once, without a commit.</p>
+        <span />
         <div className="flex gap-2">
           {unused.length > 0 && (
             <Button onClick={() => setCards(unused)}>
@@ -239,21 +239,18 @@ export function Guests() {
   const { config } = draft.data;
   return (
     <>
-      <PageHead title="Captive portal" about="A captive portal: guests accept terms, enter a voucher or sign in first." />
+      <PageHead title="Captive portal" about={texts.captivePortal} />
       <div className="space-y-4">
         <Feature
           title="Captive portal"
           part="guestAccess"
           value={config.guestAccess?.enabled ? "on" : "off"}
           modes={[
-            { value: "off", label: "Off", about: "Devices get on the network without a page." },
-            { value: "on", label: "On", about: "Every device in the zones you choose sees the page first." },
+            { value: "off", label: "Off", about: texts.off },
+            { value: "on", label: "On", about: texts.on },
           ]}
           onChange={(c, v) => turn(c, "guestAccess", v === "on")}
         >
-          <p className="text-sm text-soft">
-            Then choose the zones and how guests get in. A <Link to="/policies">policy</Link> from that zone must also allow the internet.
-          </p>
         </Feature>
         {onFirewall && <Live />}
         {onFirewall && operate && <Vouchers />}

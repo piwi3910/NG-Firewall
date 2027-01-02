@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
 import { client, type Config, take, useDraft } from "../api";
 import { Feature, turn } from "../feature";
 import type { Field } from "../form";
@@ -8,6 +7,7 @@ import { live as onFirewall } from "../scope";
 import { Cell, Notice, PageHead, Panel, Table, when } from "../ui";
 import { names, tagOptions } from "./collections";
 import { Section } from "./system";
+import { texts } from "../texts/proxy";
 
 const protocols = [
   { value: "http", label: "HTTP proxy (HTTP and HTTPS CONNECT)" },
@@ -17,18 +17,18 @@ const protocols = [
 const short: Record<string, string> = { http: "HTTP and HTTPS", socks: "SOCKS", ftp: "FTP" };
 
 const settings: Field[] = [
-  { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: "Never one where the internet comes in" },
-  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), help: "Address objects. Empty means every device in those zones" },
-  { key: "protocols", label: "Protocols", type: "list", only: true, options: () => protocols, help: "Empty means all three" },
-  { key: "signIn", label: "Require authentication", type: "check", help: "With a user of this firewall. Policies and the log then know the person" },
-  { key: "announce", label: "Auto-configuration (WPAD and PAC)", type: "check", help: "With DHCP and a script at /proxy.pac. Only devices that look for a proxy follow it" },
-  { key: "blockSites", label: "Blocked domains", type: "list", placeholder: "example.com", help: "Also example.com/games, or */ads/ for a part of all sites. Parts only work without encryption" },
-  { key: "blockFiles", label: "Blocked file extensions", type: "list", placeholder: "exe", help: "Endings. They work for FTP and for pages without encryption" },
-  { key: "ftpReadOnly", label: "FTP read-only", type: "check" },
-  { key: "httpPort", label: "HTTP proxy port", type: "number", placeholder: "3128", more: true },
-  { key: "socksPort", label: "SOCKS port", type: "number", placeholder: "1080", more: true },
-  { key: "ftpPort", label: "FTP port", type: "number", placeholder: "2121", more: true },
-  { key: "tag", label: "Traffic tag", options: tagOptions, more: true, help: "Policies can then tell them from direct ones" },
+  { key: "from", label: "Allowed source zones", type: "list", only: true, options: names("zones"), help: texts.from },
+  { key: "sources", label: "Allowed source addresses", type: "list", only: true, options: names("addresses"), help: texts.sources },
+  { key: "protocols", label: "Protocols", type: "list", only: true, options: () => protocols, help: texts.protocols },
+  { key: "signIn", label: "Require authentication", type: "check", help: texts.signIn },
+  { key: "announce", label: "Auto-configuration (WPAD and PAC)", type: "check", help: texts.announce },
+  { key: "blockSites", label: "Blocked domains", type: "list", placeholder: "example.com", help: texts.blockSites },
+  { key: "blockFiles", label: "Blocked file extensions", type: "list", placeholder: "exe", help: texts.blockFiles },
+  { key: "ftpReadOnly", label: "FTP read-only", help: texts.ftpReadOnly, type: "check" },
+  { key: "httpPort", label: "HTTP proxy port", help: texts.httpPort, type: "number", placeholder: "3128", more: true },
+  { key: "socksPort", label: "SOCKS port", help: texts.socksPort, type: "number", placeholder: "1080", more: true },
+  { key: "ftpPort", label: "FTP port", help: texts.ftpPort, type: "number", placeholder: "2121", more: true },
+  { key: "tag", label: "Traffic tag", options: tagOptions, more: true, help: texts.tag },
 ];
 
 /** On, it needs a zone. The first one whose devices ask the firewall for names is a good start. */
@@ -115,24 +115,20 @@ export function ProxyServer() {
   const on = !!config.proxy?.enabled;
   return (
     <>
-      <PageHead title="Proxy" about="An explicit (forward) proxy for devices inside. To publish servers, use the reverse proxy." />
+      <PageHead title="Proxy" about={texts.proxy} />
       <Feature
         title="Proxy"
         part="proxy"
         value={on ? "on" : "off"}
         modes={[
-          { value: "off", label: "Off", about: "Devices connect directly. Nothing runs." },
-          { value: "on", label: "On", about: "Devices in the chosen zones can use it for web pages, SOCKS and FTP. Others go on as before." },
+          { value: "off", label: "Off", about: texts.off },
+          { value: "on", label: "On", about: texts.on },
         ]}
         onChange={(c, v) => choose(c, v === "on")}
       >
         {on && !config.proxy?.from?.length ? (
           <Notice tone="warn">Choose the zones whose devices may use it, in the settings below.</Notice>
-        ) : (
-          <p className="text-sm text-soft">
-            The same <Link to="/policies">policies</Link> decide as without the proxy, with their <Link to="/web-filters">web filters</Link>, <Link to="/decryption">SSL inspection</Link> and <Link to="/antivirus">malware scanning</Link>. What a device may not reach directly, it does not reach through the proxy either.
-          </p>
-        )}
+        ) : null}
       </Feature>
       {on && <Connect config={config} />}
       {onFirewall && <Live />}

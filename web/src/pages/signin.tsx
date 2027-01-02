@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ApiError, type Config, home, take } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { Button, Notice } from "../ui";
+import { texts } from "../texts/signin";
 
 const refusals: Record<string, string> = {
   "no-role": "This account does not manage the firewall. Sign in on the SSL VPN portal instead",
@@ -29,14 +30,14 @@ export function SignIn() {
   const first = setup.data?.required === true;
   const fields: Field[] = first
     ? [
-        { key: "code", label: "Setup code", help: "The screen connected to the firewall shows it" },
-        { key: "password", label: "New password for admin", type: "password", help: "At least 10 characters" },
+        { key: "code", label: "Setup code", help: texts.code },
+        { key: "password", label: "New password for admin", type: "password", help: texts.password },
         { key: "again", label: "Confirm password", type: "password" },
       ]
     : [
         { key: "username", label: "Username" },
         { key: "password", label: "Password", type: "password" },
-        ...(needsCode ? [{ key: "code", label: "One-time code (TOTP)", help: "Or one of your recovery codes" }] : []),
+        ...(needsCode ? [{ key: "code", label: "One-time code (TOTP)", help: texts.code2 }] : []),
       ];
   const value = (k: string) => String(item[k] ?? "");
   const send = async () => {
