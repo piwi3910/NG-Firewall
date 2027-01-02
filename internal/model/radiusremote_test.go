@@ -111,3 +111,15 @@ func TestRadiusAccess(t *testing.T) {
 		t.Error("another address for a server changes nothing")
 	}
 }
+
+func TestWeakRadius(t *testing.T) {
+	tls := api.RadiusServerTransport("tls")
+	c := Config{
+		RadiusServers: &[]api.RadiusServer{{Name: "near", Address: "192.168.1.10"}, {Name: "far", Address: "198.51.100.9"}, {Name: "sealed", Address: "198.51.100.10", Transport: &tls}},
+		SignIn:        api.SignIn{Providers: &[]api.Provider{{Name: "shared", Type: "radius"}, {Name: "own", Type: "radius", Server: Ptr("192.168.1.10")}}},
+	}
+	want := []string{"signIn.providers.type.own", "radiusServers.address.far", "radiusServers.transport.near", "radiusServers.transport.far"}
+	if got := weakIDs(c); !slices.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+}
