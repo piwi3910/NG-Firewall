@@ -194,7 +194,7 @@ export function Discovery() {
   return (
     <>
       <PageHead title="mDNS and IGMP" />
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="space-y-4">
         {parts.map((p) => (
           <Section key={p.key} part={p} config={data.config} />
         ))}

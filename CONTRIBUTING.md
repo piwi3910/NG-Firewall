@@ -216,6 +216,13 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   `Button`, `IconButton`, `Check`. A page has one `look="main"` button. `danger`
   is for what cannot be undone.
 - `lines.tsx`: lays out a grid of `Field`s, with checkboxes on lines of their own.
+  A form on a page gets `@container` and `Lines` without `grid`: the columns then fill the
+  card. Never stack inputs in one narrow column or limit the width of a form.
+- Every page is one stack: `PageHead`, then `Panel`s of the full width below each other, with
+  `space-y-4`. Never put panels with different contents next to each other, because their heights
+  differ. Only tiles and cards of one kind share a row. What a panel is for goes in its `about`, and
+  its buttons, also the one that saves, in its `actions`. Both stand in the line of the title. A
+  `CollectionPage` below something else gets `part`. An empty list is one line.
 - `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input of
   your own gets `className="field"`.
   Long forms get columns by themselves. Give a rarely needed field `more: true`. A dialog

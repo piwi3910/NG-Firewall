@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { LogOut, Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
-import { useContext, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { type Config, client, drop, samePath, take, useAction, useDraft, useEdit } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item, same } from "../form";
+import { Lines } from "../lines";
 import { FilterBar, type FilterField, type Filters } from "../filters";
 import { making, Making } from "../making";
 import { Select } from "../picker";
@@ -112,7 +113,7 @@ export function Users() {
         >
           {reset.error && <Notice tone="bad">{reset.error.message}</Notice>}
           {outside.length > 0 && (
-            <Panel title="Signed in through an outside service" className="mt-6">
+            <Panel title="Signed in through an outside service" className="mt-4">
               <Table head={["Name", "Role", "Groups", "Service"]} empty="">
                 {outside.map((u) => (
                   <tr key={u.name}>
@@ -244,6 +245,7 @@ export function SignInSettings() {
   const edit = useEdit();
   const [item, setItem] = useState<Item | null>(null);
   const [open, setOpen] = useState<{ item: Item; at: number } | null>(null);
+  const form = useId();
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   const { config, problems } = data;
   const now = item ?? (config.signIn as Item);
@@ -263,25 +265,30 @@ export function SignInSettings() {
     <>
       <PageHead title="Sign-in" about="One administrator with a password here always stays, for when an outside service is down." />
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-      <div className="space-y-5">
-        <Panel title="Settings" hush>
+      <div className="space-y-4">
+        <Panel
+          title="Settings"
+          actions={
+            <>
+              {item && <Button onClick={() => setItem(null)}>Undo</Button>}
+              <Button look="main" type="submit" form={form} disabled={!item || edit.isPending}>
+                Save to draft
+              </Button>
+            </>
+          }
+        >
           <form
-            className="max-w-2xl space-y-5 p-5"
+            id={form}
+            className="@container space-y-3 px-4 py-3"
             onSubmit={(e) => {
               e.preventDefault();
               const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== "" && v !== undefined && k !== "providers"));
               void edit.mutateAsync((c) => void (c.signIn = { ...kept, providers: c.signIn.providers })).then(() => setItem(null), () => {});
             }}
           >
-            {settings.map((f) => (
+            <Lines fields={settings}>{(f) => (
               <Input key={f.key} field={f} item={now} config={config} onChange={(v) => setItem({ ...now, [f.key]: v })} problems={problems.filter((p) => same(now[f.key], (config.signIn as Item)[f.key]) && samePath(p.path, ["signIn", f.key])).map((p) => p.message)} />
-            ))}
-            <div className="flex justify-end gap-2">
-              {item && <Button onClick={() => setItem(null)}>Undo</Button>}
-              <Button look="main" type="submit" disabled={!item || edit.isPending}>
-                Save to draft
-              </Button>
-            </div>
+            )}</Lines>
           </form>
         </Panel>
         <Panel title="Outside services">
@@ -326,7 +333,7 @@ export function SignInSettings() {
               </tr>
             ))}
           </Table>
-          <div className="flex flex-wrap gap-2 p-5">
+          <div className="flex flex-wrap gap-2 p-4">
             <Button onClick={() => setOpen({ item: { name: "google", label: "Google", type: "oidc", issuer: "https://accounts.google.com" }, at: -1 })}>
               <Plus size={16} /> Add Google
             </Button>
@@ -371,7 +378,7 @@ function Visitors() {
   const now = useQuery({ queryKey: ["visitors"], queryFn: () => take(client.GET("/status/visitors")), refetchInterval: 5000 });
   const end = useAction((user: string) => take(client.DELETE("/status/visitors/{user}", { params: { path: { user } } })));
   return (
-    <div className="mt-5">
+    <div className="mt-4">
       {end.error && <Notice tone="bad">{end.error.message}</Notice>}
       <Panel title="Visitors of published servers">
         <Table head={["User", "From", "Since", "Until", "May reach", ""]} empty="Nobody signed in. Add Pre-authentication to a policy that sends visitors to a load balancer with HTTPS.">

@@ -26,7 +26,7 @@ export function Global({ of }: { of: string[] }) {
   const here = paths.filter((p) => of.includes(p[0] ?? "") && !Array.isArray(config?.[p[0] ?? ""]));
   if (!here.length) return null;
   return (
-    <div className="mb-6">
+    <div className="mb-4">
       <Notice tone="info">
         <p>The central server sets this for several firewalls. It cannot be changed here:</p>
         <ul className="mt-1.5 space-y-1">
@@ -61,7 +61,7 @@ export function Replaced({ own }: { own?: string[] }) {
 export function ScopeBanner() {
   if (scope.kind === "own") return null;
   return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-raised px-5 py-2.5 md:px-9">
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-raised px-4 py-2.5 md:px-9">
       <p>
         {scope.kind === "firewall" ? (
           <>

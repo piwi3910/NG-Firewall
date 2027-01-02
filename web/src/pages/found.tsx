@@ -138,7 +138,7 @@ export function AddToObject({ device, onClose }: { device: Device; onClose: () =
           The object <strong>{done}</strong> now holds this device. Choose it as the source or destination of a policy, or anywhere else that takes an address object.
         </Notice>
         <p className="mt-3 text-sm text-soft">It is in the draft. Commit it with the button at the top of the page.</p>
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-4 flex justify-end gap-2">
           <Button onClick={onClose}>Close</Button>
           <Link to="/policies" className="az-btn az-btn--primary" onClick={onClose}>
             Go to policies
@@ -283,7 +283,7 @@ export function Found() {
     setTimeout(() => setLooking(""), 15000);
   };
   return (
-    <Panel title="On your network" className="mb-6">
+    <Panel title="On your network" className="mb-4">
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2">
         <Choice label="Show devices" value={show} onChange={setShow} options={[{ value: "here", label: "Connected", count: here.length }, { value: "away", label: "Away", count: away.length }, { value: "all", label: "All", count: found.length }]} />
         <Select label="Zone" className="w-auto! max-md:w-full!" value={zone} onChange={setZone} options={[{ value: "", label: "All zones" }, ...zones.map((z) => ({ value: z }))]} />
