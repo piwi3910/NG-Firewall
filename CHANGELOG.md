@@ -23,7 +23,7 @@ Two things to know. The web interface, the API and the page for guests no longer
 - Warnings for weak encryption, and only strong TLS for the web interface ([#242](https://github.com/azrtydxb/Kuvryn-Guard/pull/242))
 - Commands, OpenVPN settings and guide texts that were missing ([#241](https://github.com/azrtydxb/Kuvryn-Guard/pull/241))
 - Ready-made image of the Kubernetes operator with each release ([#249](https://github.com/azrtydxb/Kuvryn-Guard/pull/249))
-- Fix: after an update with a restart, the watchdog reported a start that nobody asked for
+- Fix: after an update with a restart, the watchdog reported a start that nobody asked for ([#253](https://github.com/azrtydxb/Kuvryn-Guard/pull/253))
 
 ## [0.3.3](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.3.3), 2027-01-02
 
