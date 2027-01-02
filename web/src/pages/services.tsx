@@ -27,7 +27,6 @@ export function Services() {
       name="services"
       noun="service"
       title="Services"
-      about="Named protocols and ports for policies, NAT and routes. The firewall knows the usual ones, and you can add your own."
       empty="No services of your own. The firewall already knows the ones below."
       fresh={() => ({ name: "", protocol: "tcp" })}
       columns={[
@@ -67,7 +66,7 @@ export function Services() {
       )}
       <div className="mt-10 mb-4">
         <h2 className="text-lg font-semibold">Known services</h2>
-        <p className="mt-1 max-w-2xl text-sm text-soft">Ready to use in every menu. To change one, add a service of your own with the same name.</p>
+        <p className="mt-1 max-w-2xl text-sm text-soft">To change one, add a service with the same name.</p>
       </div>
       <input aria-label="Search known services" type="search" className="field mb-4" placeholder="Search by name, use or port" value={search} onChange={(e) => setSearch(e.target.value)} />
       <Panel>

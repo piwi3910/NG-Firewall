@@ -41,7 +41,8 @@ export type Mode<T extends string> = { value: T; label: string; about: string; /
 /**
  * The switch of a feature, at the top of its page: one card for each choice, with
  * what it does. Below it stands whether the choice waits for a commit, and how
- * far the modules are that it needs. children is what to do next.
+ * far the modules are that it needs. children is what to do next. The title of the
+ * page stands right above, so its own title is only for screen readers.
  */
 export function Feature<T extends string>({ title, part, choice = part, value, modes, modules = [], onChange, children }: {
   title: string;
@@ -61,7 +62,7 @@ export function Feature<T extends string>({ title, part, choice = part, value, m
   const { operate } = useRights();
   const waits = draft.data?.changes.some((c) => c.path[0] === part || (c.path[0] === "policies" && c.path[2] === choice));
   return (
-    <Panel title={title} className="mb-6">
+    <Panel title={title} hush className="mb-6">
       <div className="space-y-4 p-5">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         <div role="radiogroup" aria-label={title} className={`grid gap-3 ${modes.length > 2 ? "lg:grid-cols-3" : "sm:grid-cols-2"}`}>
@@ -96,7 +97,8 @@ export const passing = (c: Config) => c.policies.filter((p) => p.action === "all
 /** The policies that a feature can apply to, each with its own choice. */
 export function PolicyModes<T extends string>({ title, about, value, modes, onChange }: {
   title: string;
-  about: string;
+  /** What the title and the choices do not say. */
+  about?: string;
   value: (p: Policy) => T;
   modes: { value: T; label: string }[];
   onChange: (p: Policy, value: T, c: Config) => void;
@@ -107,7 +109,7 @@ export function PolicyModes<T extends string>({ title, about, value, modes, onCh
   const policies = draft.data ? passing(draft.data.config) : [];
   return (
     <Panel title={title} className="mb-6">
-      <p className="border-b border-line px-5 py-3 text-sm text-soft">{about}</p>
+      {about && <p className="border-b border-line px-5 py-3 text-sm text-soft">{about}</p>}
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       {policies.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-soft">

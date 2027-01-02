@@ -159,7 +159,7 @@ const Upstreams = () => (
     part
     name="dnsFilter.upstreams"
     title="Servers that only the filter asks"
-    about="The filter usually asks the DNS servers of your network above. With servers here, it asks these instead, in this order. Your own names and devices are still found."
+    about="Asked in this order, instead of the DNS servers of your network above."
     noun="server"
     ordered
     empty="None, so the filter asks the DNS servers of your network."
@@ -179,7 +179,7 @@ const ForwardZones = () => (
     name="dnsFilter.forwardZones"
     keyField="domain"
     title="Domains that the filter asks others about"
-    about="Like the other servers for some domains above, and only for devices on your network. Here the filter can also check signatures."
+    about="Only for devices on your network. Here the filter can also check signatures."
     noun="domain"
     empty="None."
     fresh={() => ({ domain: "", addresses: [] })}
@@ -202,7 +202,7 @@ const Rewrites = () => (
     part
     name="dnsFilter.rewrites"
     title="Other answers for some names"
-    about="For one device group, or to lead a name to another one. They only work while the filter runs. A name that is the same for everybody belongs to Own names above."
+    about="For one device group, or to lead a name to another one. Names for everybody belong in Own names."
     noun="answer"
     empty="None."
     fresh={() => ({ name: "", type: "A", domain: "", value: "" })}
@@ -352,22 +352,22 @@ export function Dns() {
   const shown = filter?.enabled || scope.kind === "shared" || filter?.upstreams?.length || filter?.forwardZones?.length || filter?.rewrites?.length || filter?.options?.length;
   return (
     <>
-      <PageHead title="DNS servers" about="Turns names such as example.com into addresses, for the devices on your network and for the firewall itself." />
+      <PageHead title="DNS servers" />
       <div className="mb-4 space-y-2 empty:hidden">
         <FilterNotice />
       </div>
       <Path config={config} />
-      <Group title="For the devices on your network" about="For every device in a zone with dns access. The firewall uses the servers here too, unless you give it its own below.">
-        <Section part={{ key: "dns", title: "DNS servers", fields: servers }} config={config} />
+      <div className="mb-6 space-y-6">
+        <Section part={{ key: "dns", title: "DNS servers", about: "For devices in a zone with dns access, and for the firewall unless it has its own below.", fields: servers }} config={config} />
         <Section part={{ key: "dns", title: "Own names", fields: ownNames }} config={config} look="plain" />
-      </Group>
+      </div>
       {onFirewall && (
-        <Group title="Only for the firewall itself" about="For what the firewall looks up for its own work, such as updates, lists and time servers. Devices never use this.">
+        <div className="mb-10">
           <Section part={{ key: "system", title: "DNS servers of the firewall itself", fields: itself }} config={config} look="plain" />
-        </Group>
+        </div>
       )}
       {shown ? (
-        <Group title="For the DNS filter" about="The filter stands in front of the servers above and needs none of this. It is for networks with more wishes.">
+        <Group title="For the DNS filter" about="Optional. The filter uses the servers above.">
           <Options config={config} />
           <Upstreams />
           <ForwardZones />

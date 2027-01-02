@@ -466,7 +466,7 @@ export function Central() {
   const role = draft.data?.config.central?.role;
   return (
     <>
-      <PageHead title="Central management" about="One place for several firewalls: see how they are, work on each of them, and give them shared policies and settings." />
+      <PageHead title="Central management" about="See, manage and share settings with several firewalls." />
       {!draft.data ? (
         <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>
       ) : role === "server" ? (

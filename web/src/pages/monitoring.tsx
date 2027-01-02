@@ -28,7 +28,7 @@ export function Monitors() {
       name="monitors"
       noun="monitor"
       title="Monitors"
-      about="Regular tests of hosts and services. They can switch a route to its backup gateway and run actions, such as turning something on or off."
+      about="Regular tests that can switch routes to their backup gateway and run actions."
       empty="No monitors yet."
       fresh={() => ({ name: "", type: "ping", target: "" })}
       columns={[
@@ -123,7 +123,7 @@ export const Actions = () => (
     name="actions"
     noun="action"
     title="Actions"
-    about="What monitors, schedules and the watchdog can do."
+    about="Used by monitors, schedules and the watchdog."
     empty="No actions yet."
     fresh={() => ({ name: "", type: "alert" })}
     columns={[
@@ -161,7 +161,6 @@ export const Schedules = () => (
     name="schedules"
     noun="schedule"
     title="Schedules"
-    about="Actions that run at set times."
     empty="No schedules yet."
     fresh={() => ({ name: "", time: "", actions: [] })}
     columns={[

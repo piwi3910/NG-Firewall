@@ -140,7 +140,7 @@ export function Quarantine() {
   const on = config.quarantine?.enabled;
   return (
     <>
-      <PageHead title="Quarantine" about="Also called automated threat response: cuts a device off for a while when it attacks others, before the damage spreads." />
+      <PageHead title="Quarantine" about="Cuts a device off for a while when it attacks others." />
       <Feature
         title="Cut off devices that attack"
         part="quarantine"
@@ -154,8 +154,8 @@ export function Quarantine() {
           if (v === "on" && c.quarantine && !c.quarantine.zones?.length) c.quarantine.zones = inside(c);
         }}
       >
-        {!config.ips?.enabled && <Notice tone="info">Intrusion prevention finds the attacks, and it is off. Until you turn it on, a device only goes into quarantine by hand or because of a list.</Notice>}
-        <p className="text-sm text-soft">Devices on the same network reach each other through the switch, which the firewall does not see. Use zones of their own for devices you trust less.</p>
+        {!config.ips?.enabled && <Notice tone="info">Intrusion prevention is off, so a device only goes into quarantine by hand or because of a list.</Notice>}
+        <p className="text-sm text-soft">The firewall does not see traffic within one network. Use zones of their own for devices you trust less.</p>
       </Feature>
       {scope.kind !== "shared" && <Live config={config} />}
       <Section part={{ key: "quarantine", title: "Settings", fields: settings }} config={config} />
