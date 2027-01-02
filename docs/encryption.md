@@ -1,12 +1,15 @@
 # Encryption
 
-The firewall uses strong encryption by itself, and no default is weak. Older equipment sometimes needs something
+The firewall uses strong encryption by itself. The one default that also accepts something weaker is that of IPsec
+remote access, because of the VPN clients in Windows and phones. Older equipment sometimes needs something
 weaker. You can still choose that, and the firewall then warns:
 
 - in the form, below the setting, as soon as you choose it
 - on the command line, right after `set`
 - before a commit, in **Review and commit** and with `commit check`
 - under **Protection › Security posture**, for as long as it stays
+
+What is common and acceptable for now gets a note instead of a warning, and has low importance.
 
 It is only a warning. An update never changes such a setting, so nothing that works today stops. What is already
 configured shows up under Security posture.
@@ -60,6 +63,7 @@ something that is disabled give no warning.
 | Tunnel | `interfaces.tunnel.remote` | a host on the internet, GRE, IPIP, VXLAN, GENEVE and L2TP | This type of tunnel has no encryption, and its remote endpoint is on the internet. Use WireGuard or IPsec, or run this tunnel inside one of them. |
 | Wi-Fi network | `interfaces.wifi.security` | `open` | An open network has no encryption. Everybody nearby can read its traffic. Use WPA3, or WPA2/WPA3 for older devices. |
 | IPsec tunnel | `interfaces.ipsec.encryption` | `compatible` | It also accepts AES-CBC and the 2048-bit Diffie-Hellman group 14, which NIST accepts only until 2030. Choose strong proposals once the other side supports AES-GCM and elliptic curves. |
+| IPsec remote access | `interfaces.ipsec.encryption` | not set, or `compatible` (a note) | It also accepts AES-CBC and the 2048-bit Diffie-Hellman group 14, for the VPN clients of Windows and phones. NIST accepts group 14 only until 2030. Choose strong proposals if all clients support AES-GCM and elliptic curves. |
 | OpenVPN client | `interfaces.openvpn.ciphers` | `aes-256-cbc`, `aes-192-cbc`, `aes-128-cbc` | AES-CBC is a legacy cipher of OpenVPN without authenticated encryption. Use AES-GCM or ChaCha20-Poly1305 once the server supports it. |
 | OpenVPN client | `interfaces.openvpn.digest` | `sha1` | SHA-1 is deprecated. Use SHA-256 or longer once the server has the same. |
 | OpenVPN client | `interfaces.openvpn.anyCertificate` | `true` | The server is not authenticated properly. Another client of that VPN can pretend to be the server. Ask for a server certificate with the extended key usage for servers, and turn this off. |
@@ -106,8 +110,6 @@ names that end in `.local`, `.lan`, `.internal` or `.home.arpa` count as inside.
 
 - Passwords of BGP, OSPF, IS-IS and RIP use MD5, because the routing software offers nothing better for all of them.
   They are still better than none, so there is no warning.
-- IPsec for users also accepts the 2048-bit group 14 and AES-CBC unless you choose strong proposals, because the VPN
-  clients that come with Windows and phones often ask for them. Newer clients get the stronger ones.
 - The 802.1X accounts take TLS 1.2 with older cipher suites too, for devices such as printers.
 - Unencrypted connections from the firewall to servers in a server pool give no warning. Many servers inside only
   speak HTTP.

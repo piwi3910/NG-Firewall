@@ -1,4 +1,4 @@
-import { Plus, TriangleAlert, Upload, X } from "lucide-react";
+import { Info, Plus, TriangleAlert, Upload, X } from "lucide-react";
 import { Lines, wholeLine } from "./lines";
 import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -229,8 +229,8 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
       ))}
       {weak && (
         <p className="mt-1.5 flex gap-1.5 text-xs text-ink-2">
-          <TriangleAlert size={14} aria-hidden className="mt-px shrink-0 text-warn" />
-          <span className="min-w-0">{weak}</span>
+          {weak.note ? <Info size={14} aria-hidden className="mt-px shrink-0 text-soft" /> : <TriangleAlert size={14} aria-hidden className="mt-px shrink-0 text-warn" />}
+          <span className="min-w-0">{weak.text}</span>
         </p>
       )}
       {field.help && <span className="sr-only">{plain(field.help)}</span>}

@@ -5,11 +5,16 @@ import { weakness } from "../src/weak.ts";
 const weak = (...of) => weakness(...of) !== undefined;
 
 test("warns about weak encryption in forms", () => {
-  assert.match(weakness("backups.type", "ftp", {}), /^FTP sends .* Use SFTP/);
+  assert.match(weakness("backups.type", "ftp", {}).text, /^FTP sends .* Use SFTP/);
   assert.equal(weak("backups.type", "sftp", {}), false);
   assert.equal(weak("backups.type", "smb", { encrypt: "secrets" }), true);
   assert.equal(weak("backups.type", "smb", { encrypt: "everything" }), false);
   assert.equal(weak("interfaces.encryption", "compatible", { kind: "site" }), true); // the form for VPNs is flat
+  assert.equal(weak("interfaces.encryption", undefined, { kind: "site" }), false);
+  assert.equal(weakness("interfaces.encryption", undefined, { kind: "users" }).note, true);
+  assert.equal(weakness("interfaces.encryption", "compatible", { kind: "site" }).note, false);
+  assert.equal(weak("interfaces.encryption", "modern", { kind: "users" }), false);
+  assert.equal(weak("interfaces.encryption", undefined, { kind: "wireguard" }), false);
   assert.equal(weak("interfaces.ipsec.encryption", "modern", {}), false);
   assert.equal(weak("interfaces.openvpn.ciphers", ["aes-256-gcm", "aes-256-cbc"], {}), true);
   assert.equal(weak("interfaces.wifi.security", "open", { "wifi.role": "access-point" }), true);

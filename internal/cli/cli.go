@@ -138,7 +138,11 @@ func (c *CLI) edit(ctx context.Context, change func(conf.Tree) error) error {
 	c.along(model.Diff(cfg, d.Config))
 	for _, w := range after {
 		if !slices.ContainsFunc(before, func(b model.Weakness) bool { return b.ID() == w.ID() && b.Says == w.Says }) {
-			fmt.Fprintf(c.Out, "Warning: %s. %s\n", w.Title(), w.Better)
+			word := "Warning"
+			if w.Note {
+				word = "Note"
+			}
+			fmt.Fprintf(c.Out, "%s: %s. %s\n", word, w.Title(), w.Better)
 		}
 	}
 	return c.keep(d)

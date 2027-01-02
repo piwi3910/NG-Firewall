@@ -18,7 +18,7 @@ import (
 // weak.json is the one list of settings that choose weak encryption or none. The
 // security check and the command line read it here, and the forms of the web
 // interface in web/src/weak.ts. Such a setting is allowed, because the other side
-// can be old, but it is never a default.
+// can be old. None is a default, except for one that is a note.
 //
 //go:embed weak.json
 var weakList []byte
@@ -36,6 +36,9 @@ type WeakRule struct {
 	Importance api.Importance `json:"importance"`
 	Says       string         `json:"says"`
 	Better     string         `json:"better"`
+	// Note is for what is usual and fine for now. Forms and the command line then
+	// say so without a warning sign, and the importance is low.
+	Note bool `json:"note"`
 	// Check is the security check that reports it, if it is not weak-encryption.
 	Check string `json:"check"`
 }

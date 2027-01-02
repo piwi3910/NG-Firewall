@@ -51,10 +51,10 @@ Report each mistake with the path of the field and a sentence that says what to
 do. Everything that would make a generated file invalid must be caught here,
 because the values end up in files read by programs that run as root.
 
-Weak or missing encryption is never a default. A setting that allows it, because the other side can be old, gets an entry
-in `internal/model/weak.json` and a line in `docs/encryption.md`. The form, the command line, the commit and the security
-check then warn by themselves. A form outside of `Editor` and `Section` needs `PartOf` from `form.tsx` around its
-inputs. Our own TLS servers use `strong.Server`.
+Weak or missing encryption is never a default. A setting that allows it, because the other side can be old, gets an
+entry in `internal/model/weak.json` and a line in `docs/encryption.md`. The form, the command line, the commit and the
+security check then warn by themselves. Use `note` for what is common and fine for now. A form outside of `Editor` and
+`Section` needs `PartOf` from `form.tsx` around its inputs. Our own TLS servers use `strong.Server`.
 
 Subnets and allocations of the address plan are names that stand for addresses.
 `model.Effective` replaces them, adds them to the address objects and fills in what

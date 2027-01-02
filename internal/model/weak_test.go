@@ -30,7 +30,7 @@ func TestWeakRules(t *testing.T) {
 			continue
 		}
 		for _, v := range r.Values {
-			if len(n.Enum) > 0 && !slices.Contains(n.Enum, v) {
+			if len(n.Enum) > 0 && v != "" && !slices.Contains(n.Enum, v) {
 				t.Errorf("%s has no value %q", r.Setting, v)
 			}
 			if d, ok := n.Default.(string); ok && d != "" && d == v {
@@ -45,6 +45,9 @@ func TestWeakRules(t *testing.T) {
 			if owner.At(key) == nil {
 				t.Errorf("%s: there is no setting %s next to it", r.Setting, key)
 			}
+		}
+		if r.Note && r.Importance != api.ImportanceLow {
+			t.Errorf("%s is a note, so it must be of low importance", r.Setting)
 		}
 		if r.What == "" || r.Says == "" || r.Better == "" || !r.Importance.Valid() {
 			t.Errorf("%s is not complete", r.Setting)
@@ -62,6 +65,10 @@ func TestWeakEncryption(t *testing.T) {
 			{Name: "gre1", Type: api.InterfaceTypeGre, Tunnel: &api.Tunnel{Remote: Ptr("10.0.0.9")}},
 			{Name: "gre2", Type: api.InterfaceTypeGre, Tunnel: &api.Tunnel{Remote: Ptr("far")}},
 			{Name: "six0", Type: api.InterfaceTypeSit, Tunnel: &api.Tunnel{Remote: Ptr("198.51.100.9")}},
+			{Name: "users0", Type: api.InterfaceTypeIpsec, Ipsec: &api.IpsecSettings{Role: Ptr(api.IpsecSettingsRoleUsers)}},
+			{Name: "users1", Type: api.InterfaceTypeIpsec, Ipsec: &api.IpsecSettings{Role: Ptr(api.IpsecSettingsRoleUsers), Encryption: Ptr(api.IpsecSettingsEncryptionModern)}},
+			{Name: "site0", Type: api.InterfaceTypeIpsec, Ipsec: &api.IpsecSettings{}},
+			{Name: "site1", Type: api.InterfaceTypeIpsec, Ipsec: &api.IpsecSettings{Encryption: Ptr(api.IpsecSettingsEncryptionCompatible)}},
 			{Name: "ovpn0", Type: api.InterfaceTypeOpenvpn, Openvpn: &api.OpenvpnSettings{Ciphers: &[]api.OpenvpnSettingsCiphers{"aes-256-gcm", "aes-128-cbc"}}},
 		},
 		Addresses: []api.Address{{Name: "far", Type: api.AddressTypeStatic, Values: &[]string{"branch.example.com"}}},
@@ -75,7 +82,7 @@ func TestWeakEncryption(t *testing.T) {
 		Ups:       &api.Ups{Connection: Ptr(api.UpsConnectionUsb), SnmpVersion: Ptr(api.UpsSnmpVersionV1)},
 		Telemetry: &api.Telemetry{Snmp: &api.Snmp{Community: Ptr("public")}},
 	}
-	want := []string{"interfaces.tunnel.remote.gre0", "interfaces.tunnel.remote.gre2", "interfaces.openvpn.ciphers.ovpn0", "backups.type.nas", "backups.type.share"}
+	want := []string{"interfaces.tunnel.remote.gre0", "interfaces.tunnel.remote.gre2", "interfaces.ipsec.encryption.site1", "interfaces.ipsec.encryption.users0", "interfaces.openvpn.ciphers.ovpn0", "backups.type.nas", "backups.type.share"}
 	if got := weakIDs(c); !slices.Equal(got, want) {
 		t.Errorf("%v, want %v", got, want)
 	}

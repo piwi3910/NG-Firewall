@@ -2,7 +2,7 @@ import rules from "../../internal/model/weak.json" with { type: "json" };
 import type { Config } from "./api";
 
 /** The list of weak encryption that the firewall has too, see internal/model/weak.go, which says what the values mean. */
-type Rule = { setting: string; values: string[]; when?: Record<string, string[]>; says: string; better: string };
+type Rule = { setting: string; values: string[]; when?: Record<string, string[]>; says: string; better: string; note?: boolean };
 type Item = Record<string, unknown>;
 
 const inside = /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1?$|f[cd]|fe[89ab])/i;
@@ -27,13 +27,14 @@ function matches(value: unknown, wanted: string[], config?: Config): boolean {
   });
 }
 
-const at = (item: Item, key: string) => item[key] ?? key.split(".").reduce<unknown>((v, k) => (v as Item | undefined)?.[k], item);
+// The form for VPNs has one field for the type and the role.
+const at = (item: Item, key: string) => (key === "ipsec.role" ? item.kind : undefined) ?? item[key] ?? key.split(".").reduce<unknown>((v, k) => (v as Item | undefined)?.[k], item);
 
 // The forms for VPNs are flat and leave out the part that names the type.
 const flat = (setting: string) => setting.replace(/^interfaces\.(wireguard|ipsec|openvpn)\./, "interfaces.");
 
 /** What is weak about the value of a setting, such as backups.type, in the entry item. */
-export function weakness(setting: string, value: unknown, item: Item, config?: Config): string | undefined {
+export function weakness(setting: string, value: unknown, item: Item, config?: Config): { text: string; note: boolean } | undefined {
   const r = (rules as Rule[]).find((r) => (r.setting === setting || flat(r.setting) === setting) && matches(value, r.values, config) && Object.entries(r.when ?? {}).every(([k, v]) => matches(at(item, k), v, config)));
-  return r && `${r.says} ${r.better}`;
+  return r && { text: `${r.says} ${r.better}`, note: Boolean(r.note) };
 }
