@@ -10,6 +10,7 @@ operations-on-the-command-line:
     completeSetup: The setup assistant of the web interface uses it. Whoever can use the command line is past that
     finishSamlSignIn: Signing in through another service happens in a browser
     finishSignIn: Signing in through another service happens in a browser
+    getApiDescription: The page API documentation and programs read it. Here ? and help explain the commands
     getDesk: Dashboards and favourites belong to the web interface
     getKnownAddresses: show objects lists them
     getMetrics: For Prometheus, which collects it
