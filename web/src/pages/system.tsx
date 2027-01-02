@@ -95,6 +95,14 @@ const sections: Part[] = [
         options: certificates,
         help: "Browsers warn about a certificate that the firewall made itself. Add your own on the page Certificates",
       },
+      {
+        key: "powerProfile",
+        label: "Power profile",
+        type: "choice",
+        none: "Balanced",
+        options: () => [{ value: "low-latency", label: "Low latency" }],
+        help: "Low latency disables deep C-states and PCIe ASPM and keeps the clock high. It takes more power. Compare on System, Hardware",
+      },
     ],
   },
 ];

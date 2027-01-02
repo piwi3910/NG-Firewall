@@ -23,6 +23,7 @@ const parts = [
   { value: "sensors", label: "Temperatures and fans" },
   { value: "drives", label: "Drives" },
   { value: "ports", label: "Network adapters" },
+  { value: "acceleration", label: "Acceleration" },
   { value: "capabilities", label: "Capabilities" },
 ] as const;
 type View = (typeof parts)[number]["value"];
@@ -155,6 +156,7 @@ function PacketGraph({ past, h, className }: { past: Past; h: Hardware; classNam
   );
 }
 
+const flowControls: Record<NonNullable<Port["flowControl"]>, string> = { off: "off", on: "on", receive: "receive only", send: "send only" };
 const linkOf = (p: Port) => (!p.up ? "no link" : p.megabits ? (p.megabits >= 1000 ? `${p.megabits / 1000} Gbit/s` : `${p.megabits} Mbit/s`) : "up");
 const attention = (h: Hardware, part: Hardware["problems"][number]["part"], name?: string) => h.problems.some((p) => p.part === part && (!name || p.name === name));
 
@@ -403,7 +405,7 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
   return (
     <div className="space-y-3">
       <Part title="Ports">
-        <Table head={["Port", "Link", "Adapter", "RX", "TX", "CRC errors", "RX missed", "Dropped", "Link flaps"]} empty="No network cards.">
+        <Table head={["Port", "Link", "MTU", "Flow control", "Adapter", "RX", "TX", "CRC errors", "RX missed", "Dropped", "Link flaps"]} empty="No network cards.">
           {h.ports.map((p) => (
             <tr key={p.name}>
               <Cell>
@@ -418,6 +420,11 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
               <Cell className="whitespace-nowrap">
                 <Tag tone={p.halfDuplex ? "warn" : p.up ? "good" : "plain"}>{p.halfDuplex ? `${linkOf(p)}, half duplex` : linkOf(p)}</Tag>
               </Cell>
+              <Cell className="whitespace-nowrap tabular-nums">
+                {p.mtu ?? "—"}
+                {p.mtuMax && <p className="text-xs text-soft">max {p.mtuMax}</p>}
+              </Cell>
+              <Cell className="whitespace-nowrap">{p.flowControl ? flowControls[p.flowControl] : "—"}</Cell>
               <Cell className="min-w-72">
                 {[p.vendor, p.model].filter(Boolean).join(" ") || "—"}
                 <p className="text-xs text-soft">
@@ -473,6 +480,35 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
   );
 }
 
+type Acceleration = components["schemas"]["HardwareAcceleration"];
+const states: Record<Acceleration["state"], { label: string; tone: "good" | "warn" | "plain" }> = {
+  active: { label: "active", tone: "good" },
+  ready: { label: "ready", tone: "plain" },
+  off: { label: "off", tone: "warn" },
+  unavailable: { label: "not available", tone: "plain" },
+};
+
+/** What makes the firewall faster here, and whether it is in use. */
+function AccelerationView() {
+  const q = useQuery({ queryKey: ["hardware-acceleration"], queryFn: () => take(client.GET("/status/hardware/acceleration")), refetchInterval: 10_000 });
+  return (
+    <Part title="Offloads and acceleration">
+      <Table head={["Acceleration", "State", "Found", "Details"]} empty={q.error?.message ?? "Loading…"}>
+        {(q.data ?? []).map((a) => (
+          <tr key={a.name}>
+            <Cell className="font-medium">{a.title}</Cell>
+            <Cell className="whitespace-nowrap">
+              <Tag tone={states[a.state].tone}>{states[a.state].label}</Tag>
+            </Cell>
+            <Cell className="text-sm">{a.found.join(", ") || "—"}</Cell>
+            <Cell className="text-sm">{a.text}</Cell>
+          </tr>
+        ))}
+      </Table>
+    </Part>
+  );
+}
+
 /** What is not here is hidden elsewhere, so this says what and why. */
 function Capabilities() {
   const { all } = useHardware();
@@ -494,7 +530,7 @@ function Capabilities() {
   );
 }
 
-const views: Record<View, (p: { h: Hardware; past: Past }) => ReactNode> = { summary: Summary, processor: ProcessorView, sensors: Sensors, drives: DrivesView, ports: Ports, capabilities: Capabilities };
+const views: Record<View, (p: { h: Hardware; past: Past }) => ReactNode> = { summary: Summary, processor: ProcessorView, sensors: Sensors, drives: DrivesView, ports: Ports, acceleration: AccelerationView, capabilities: Capabilities };
 
 export function HardwarePage() {
   const [params, setParams] = useSearchParams();
@@ -511,7 +547,7 @@ export function HardwarePage() {
       <PageHead title="Hardware" />
       <div className="mb-3 flex flex-wrap justify-between gap-3">
         <Choice label="Component" value={view} options={[...parts]} onChange={(v) => setParams(v === "summary" ? {} : { part: v }, { replace: true })} />
-        {view !== "capabilities" && (
+        {view !== "capabilities" && view !== "acceleration" && (
           <Choice
             label="Time range"
             value={range}

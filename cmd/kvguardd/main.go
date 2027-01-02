@@ -452,7 +452,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go cen.Run(ctx)
 	go clu.Run(ctx)
 	s.FastPath = !sys.NoFastPath
-	go background(ctx, e, s, sys.Services, o.state)
+	go background(ctx, e, s, sys.Services, o.state, o.run)
 	go s.Hardware.Run(ctx)
 	go s.Measure(ctx)
 	go s.WatchUse(ctx)

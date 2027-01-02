@@ -14,6 +14,20 @@ func (s *Server) GetHardware(context.Context, api.GetHardwareRequestObject) (api
 	return api.GetHardware200JSONResponse(s.Hardware.Status()), nil
 }
 
+// GetHardwareAcceleration tells what makes the firewall faster here.
+func (s *Server) GetHardwareAcceleration(context.Context, api.GetHardwareAccelerationRequestObject) (api.GetHardwareAccelerationResponseObject, error) {
+	var early []string
+	c := s.engine.Here()
+	if s.Threats != nil {
+		for _, p := range s.Threats.Status(c).Ports {
+			if p.Early {
+				early = append(early, p.Name)
+			}
+		}
+	}
+	return api.GetHardwareAcceleration200JSONResponse(s.Hardware.Acceleration(c, early)), nil
+}
+
 // GetCapabilities tells what the hardware can do, and which settings lack it.
 func (s *Server) GetCapabilities(context.Context, api.GetCapabilitiesRequestObject) (api.GetCapabilitiesResponseObject, error) {
 	out := api.GetCapabilities200JSONResponse{Capabilities: s.Hardware.Capabilities(), Missing: s.engine.Missing()}

@@ -1999,6 +1999,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/hardware/acceleration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which accelerations the machine has, and which are in use */
+        get: operations["getHardwareAcceleration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/capabilities": {
         parameters: {
             query?: never;
@@ -5584,6 +5601,20 @@ export interface components {
             /** @description Why it is not available */
             reason?: string;
         };
+        HardwareAcceleration: {
+            /** @enum {string} */
+            name: "fast-path" | "fast-path-hardware" | "early-drop" | "segmentation" | "queues" | "udp-gro" | "crypto" | "ipsec-offload" | "pattern-matching" | "virtualization" | "trim" | "idle";
+            title: string;
+            /**
+             * @description Active is in use now. Ready works as soon as something needs it. Off is there, but a setting keeps it from being used. Unavailable is not in this machine
+             * @enum {string}
+             */
+            state: "active" | "ready" | "off" | "unavailable";
+            /** @description Where, such as the network ports */
+            found: string[];
+            /** @description What it does here, or why it does not */
+            text: string;
+        };
         HardwareProblem: {
             /** @enum {string} */
             part: "processor" | "memory" | "temperature" | "fan" | "drive" | "port";
@@ -5857,6 +5888,15 @@ export interface components {
             slotMax?: string;
             /** @description Receive queues. Several spread the packets over the processor */
             queues: number;
+            /** @description Largest packet that the port sends now */
+            mtu?: number;
+            /** @description Largest packet that the card can send */
+            mtuMax?: number;
+            /**
+             * @description Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell
+             * @enum {string}
+             */
+            flowControl?: "off" | "on" | "receive" | "send";
             /** Format: double */
             receiveBitsPerSecond?: number;
             /** Format: double */
@@ -8256,6 +8296,11 @@ export interface components {
             certificate?: string;
             /** @description DNS servers for the lookups of the firewall itself, such as those for updates and lists. Empty means the same as for the network. Local names, and domains with servers of their own, are found as always */
             dnsServers?: string[];
+            /**
+             * @description Balanced, which is the default, lets idle cores of the processor sleep deeply and lowers their clock. Low-latency keeps them ready and the clock high, and keeps PCI Express links awake, so a packet after a pause does not wait for them. That takes more power and makes more heat
+             * @enum {string}
+             */
+            powerProfile?: "balanced" | "low-latency";
             /** @description Find out the app of every allowed connection and show it in the log. Policies that name apps work without this */
             identifyApps?: boolean;
         };
@@ -8307,8 +8352,13 @@ export interface components {
             controllers?: string[];
             tunnel?: components["schemas"]["Tunnel"];
             providerRule?: components["schemas"]["ProviderRule"];
-            /** @description Largest packet size */
+            /** @description Largest packet, without the header of the cable. 9000 is usual for jumbo frames. The ports and VLANs that carry this interface are raised with it. For PPPoE up to 1500, which the provider has to support too (RFC 4638), else 1492 is used. Empty means the normal size, or for a VLAN that of its parent */
             mtu?: number;
+            /**
+             * @description Ethernet flow control (802.3x pause frames) that a physical port negotiates. Off lets a full queue drop packets, which keeps the delay short. Receive stops sending when the other end asks, send asks the other end to stop, and on does both. Empty keeps what the driver of the card does. A change makes the port connect again
+             * @enum {string}
+             */
+            flowControl?: "off" | "on" | "receive" | "send";
             /**
              * @description How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
              * @default lacp
@@ -15250,6 +15300,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Hardware"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getHardwareAcceleration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accelerations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareAcceleration"][];
                 };
             };
             default: components["responses"]["Error"];

@@ -13,6 +13,8 @@ for unit in networking NetworkManager systemd-resolved nftables dnsmasq unbound 
 done
 systemctl disable nut-driver-enumerator.path nut.target 2>/dev/null || true
 systemctl enable usr.mount boot.mount systemd-networkd.service kvguard-boot.service kvguard-trial.service kvguard-rules.service kvguardd.service
+# SSDs stay fast when they learn what is free.
+systemctl enable fstrim.timer 2>/dev/null || true
 systemctl disable systemd-networkd-wait-online.service 2>/dev/null || true
 if [ "$1" = "--services" ]; then exit 0; fi
 if [ -f /etc/network/interfaces ]; then

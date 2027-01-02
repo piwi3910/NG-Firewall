@@ -27,6 +27,9 @@ func perSecond(v *float64) string {
 }
 
 func (c *CLI) showHardware(ctx context.Context, part string) error {
+	if part == "acceleration" {
+		return c.showHardwareAcceleration(ctx)
+	}
 	var h api.Hardware
 	r, err := c.Client.GetHardware(ctx)
 	if err := read(r, err, &h); err != nil {
@@ -46,8 +49,27 @@ func (c *CLI) showHardware(ctx context.Context, part string) error {
 	case "ports":
 		c.hardwarePorts(h)
 	default:
-		return errors.New("use: show hardware [processor|memory|sensors|drives|ports]")
+		return errors.New("use: show hardware [processor|memory|sensors|drives|ports|acceleration]")
 	}
+	return nil
+}
+
+func (c *CLI) showHardwareAcceleration(ctx context.Context) error {
+	var l []api.HardwareAcceleration
+	r, err := c.Client.GetHardwareAcceleration(ctx)
+	if err := read(r, err, &l); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "ACCELERATION\tSTATE\tFOUND\tABOUT")
+		for _, x := range l {
+			found := strings.Join(x.Found, ", ")
+			if found == "" {
+				found = "-"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", x.Title, x.State, found, x.Text)
+		}
+	})
 	return nil
 }
 
@@ -93,6 +115,13 @@ func portKind(k *api.PortKind) string {
 		return "-"
 	}
 	return map[api.PortKind]string{api.PortKindCopper: "copper", api.PortKindSfp: "SFP", api.PortKindWifi: "Wi-Fi", api.PortKindMobile: "mobile"}[*k]
+}
+
+func mtuOf(p api.HardwarePort) string {
+	if p.MtuMax == nil {
+		return maybe(p.Mtu, "%d")
+	}
+	return fmt.Sprintf("%s (max %d)", maybe(p.Mtu, "%d"), *p.MtuMax)
 }
 
 func link(p api.HardwarePort) string {
@@ -219,13 +248,13 @@ func (c *CLI) hardwareDrives(h api.Hardware) {
 
 func (c *CLI) hardwarePorts(h api.Hardware) {
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "PORT\tKIND\tLINK\tCARD\tDRIVER\tRECEIVED\tSENT\tDAMAGED\tMISSED\tDROPPED\tLINK LOST")
+		fmt.Fprintln(w, "PORT\tKIND\tLINK\tMTU\tFLOW CONTROL\tCARD\tDRIVER\tRECEIVED\tSENT\tDAMAGED\tMISSED\tDROPPED\tLINK LOST")
 		for _, p := range h.Ports {
 			card := strings.TrimSpace(or(p.Vendor, "") + " " + or(p.Model, ""))
 			if card == "" {
 				card = "-"
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n", p.Name, portKind(p.Kind), link(p), card, or(p.Driver, "-"), p.Received, p.Sent, p.Damaged, p.Missed, p.Dropped, p.LinkLosses)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n", p.Name, portKind(p.Kind), link(p), mtuOf(p), maybe(p.FlowControl, "%s"), card, or(p.Driver, "-"), p.Received, p.Sent, p.Damaged, p.Missed, p.Dropped, p.LinkLosses)
 		}
 	})
 	first := true

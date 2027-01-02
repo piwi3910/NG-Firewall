@@ -61,7 +61,7 @@ class Firewall:
             mq = f",mq=on,vectors={2 * args.queues + 2}" if args.queues > 1 else ""
             # Nothing arrives already joined, because no cable does that.
             cards += (f" -netdev tap,id={tap},ifname={tap},script=no,downscript=no,vhost=on{many}"
-                      f" -device virtio-net-pci,netdev={tap},mac=52:54:00:00:00:0{n},guest_tso4=off,guest_tso6=off,guest_ecn=off,guest_ufo=off,guest_uso4=off,guest_uso6=off{mq}")
+                      f" -device virtio-net-pci,netdev={tap},mac=52:54:00:00:00:0{n},guest_tso4=off,guest_tso6=off,guest_ecn=off,guest_ufo=off,guest_uso4=off,guest_uso6=off,host_uso=off{mq}")
         opts = f"-device virtio-serial-pci,id=ours -chardev socket,path={control},server=on,wait=off,id=control -device virtserialport,bus=ours.0,chardev=control,name=control{cards}"
         inside = f"{tmp}/inside"
         mods = "nf_flow_table nf_flow_table_inet nft_flow_offload nf_conntrack nft_ct nft_nat nft_masq nft_redir nft_fib_inet nft_reject_inet nft_limit nft_log nfnetlink_log nft_queue nft_hash nfnetlink_queue nf_conntrack_netlink nft_tproxy nft_socket ppp_generic pppoe 8021q sch_cake sch_fq_codel ifb act_mirred act_ctinfo act_skbedit cls_matchall cls_fw wireguard"
@@ -110,15 +110,15 @@ def load(what, ns="lan"):
 
 
 def packets(target, flows=64, size=18):
-    """Million packets of 60 bytes that arrive each second."""
+    """Million packets that arrive each second, of 60 bytes if nothing else is said."""
     count = lambda: int(sh("cat /sys/class/net/twan/statistics/rx_packets", "wan"))
-    p = [spawn([f"{top}/build/load", "send", target, "9", str(args.seconds + 1), str(flows), str(size)], "lan") for _ in range(1)]
-    time.sleep(1)
+    p = spawn([f"{top}/build/load", "send", target, "9", str(args.seconds + 1), str(flows), str(size)], "lan", "send")
+    time.sleep(1.5)
     a, t = count(), time.time()
     time.sleep(args.seconds - 1)
     n = (count() - a) / (time.time() - t) / 1e6
-    for x in p:
-        x.wait()
+    if p.wait():
+        raise RuntimeError("the sender of packets failed")
     return n
 
 
@@ -131,6 +131,7 @@ def measure(what, target="203.0.113.1"):
     idle = json.loads(load(f"ping {target} 7 3"))
     row = [what] + [f"{middle(lambda: iperf(*x)):.2f}" for x in ((1, target), (8, target), (8, target, True))]
     row.append(f"{middle(lambda: packets(target)):.2f}")
+    row.append(f"{middle(lambda: packets(target, 1, 1400)) * 1428 * 8 / 1000:.2f}")
     b = spawn(["sh", "-c", "iperf3 -s -1 -p 5202"], "wan")
     wait(lambda: ":5202" in sh("ss -Hltn", "wan"), "iperf3")
     c = spawn(["iperf3", "-c", target, "-p", "5202", "-t", "6", "-P", "8"], "lan")
@@ -144,7 +145,7 @@ def measure(what, target="203.0.113.1"):
 
 
 def head(title):
-    print(f"\n{title}\n\n| | 1 TCP connection, Gbit/s | 8 out | 8 in | Small packets, million/s | Latency idle, µs | 99% below | Latency under load, µs | 99% below |\n|" + " --- |" * 9, flush=True)
+    print(f"\n{title}\n\n| | 1 TCP connection, Gbit/s | 8 out | 8 in | Small packets, million/s | 1 UDP flow, Gbit/s | Latency idle, µs | 99% below | Latency under load, µs | 99% below |\n|" + " --- |" * 10, flush=True)
 
 
 def spread(ports, on):
@@ -170,7 +171,7 @@ def pppoe():
     os.makedirs("/etc/ppp", exist_ok=True)
     for f in ("chap-secrets",):
         open("/etc/ppp/" + f, "a").write('"me" * "secret" *\n')
-    open(f"{tmp}/options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n")
+    open(f"{tmp}/options", "w").write(f"require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\ndebug\nlogfile {tmp}/pppd-server.log\n")
     spawn(["pppoe-server", "-F", "-k", "-I", "twan", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/options"], "wan", "pppoe-server")
     fw.do("""
 def dsl(c):
@@ -192,6 +193,7 @@ code = 0
 try:
     fw = Firewall()
     spawn([f"{top}/build/load", "echo", "7"], "wan", "echo")
+    spawn([f"{top}/build/load", "sink", "9"], "wan", "sink")
     print(f"Linux {fw.do('answer = os.uname().release')}, {args.cpus} processors, {args.queues} receive queue(s)")
     print(fw.do("answer = sh('ethtool -k lan0 | grep -E \"gro|segmentation|scatter\"; sysctl net.core.default_qdisc; tc qdisc show dev lan0')"))
     if not only or "plain" in only:
@@ -216,6 +218,14 @@ try:
         fw.do("commit(lambda c: c.update(shaping=[{'interface': 'wan0', 'downloadMbit': 950, 'uploadMbit': 950}]))\ntime.sleep(3)")
         measure("Shaping at 950 Mbit/s")
         fw.do("commit(undo)\ntime.sleep(3)")
+    if not only or "jumbo" in only:
+        head("Packets of 9000 bytes")
+        measure("1500")
+        sh("ip link set tlan mtu 9000", "lan"); sh("ip link set twan mtu 9000", "wan")
+        fw.do("sh('ip link set lan0 mtu 9000; ip link set wan0 mtu 9000')")
+        measure("9000")
+        sh("ip link set tlan mtu 1500", "lan"); sh("ip link set twan mtu 1500", "wan")
+        fw.do("sh('ip link set lan0 mtu 1500; ip link set wan0 mtu 1500')")
     if not only or "pppoe" in only:
         why = pppoe()
         if why:

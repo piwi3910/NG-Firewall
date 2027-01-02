@@ -1874,6 +1874,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Hardware' }
         default: { $ref: '#/components/responses/Error' }
+  /status/hardware/acceleration:
+    get:
+      operationId: getHardwareAcceleration
+      tags: [System]
+      summary: Which accelerations the machine has, and which are in use
+      responses:
+        '200':
+          description: Accelerations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HardwareAcceleration' }
+        default: { $ref: '#/components/responses/Error' }
   /status/capabilities:
     get:
       operationId: getCapabilities
@@ -5147,6 +5161,15 @@ components:
         available: { type: boolean }
         found: { type: array, items: { type: string }, description: 'The parts that do it, such as the interface of a modem' }
         reason: { type: string, description: Why it is not available }
+    HardwareAcceleration:
+      type: object
+      required: [name, title, state, found, text]
+      properties:
+        name: { type: string, enum: [fast-path, fast-path-hardware, early-drop, segmentation, queues, udp-gro, crypto, ipsec-offload, pattern-matching, virtualization, trim, idle] }
+        title: { type: string }
+        state: { type: string, enum: [active, ready, 'off', unavailable], description: 'Active is in use now. Ready works as soon as something needs it. Off is there, but a setting keeps it from being used. Unavailable is not in this machine' }
+        found: { type: array, items: { type: string }, description: 'Where, such as the network ports' }
+        text: { type: string, description: 'What it does here, or why it does not' }
     HardwareProblem:
       type: object
       required: [part, name, text, severe]
@@ -5311,6 +5334,9 @@ components:
         slot: { type: string, description: 'Connection to the mainboard now, such as 8.0 GT/s x4' }
         slotMax: { type: string, description: The fastest one that the card can have }
         queues: { type: integer, description: Receive queues. Several spread the packets over the processor }
+        mtu: { type: integer, description: Largest packet that the port sends now }
+        mtuMax: { type: integer, description: Largest packet that the card can send }
+        flowControl: { type: string, enum: ['off', 'on', receive, send], description: 'Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell' }
         receiveBitsPerSecond: { type: number, format: double }
         sendBitsPerSecond: { type: number, format: double }
         receivePacketsPerSecond: { type: number, format: double }
@@ -7741,6 +7767,11 @@ components:
           x-object: address
           description: DNS servers for the lookups of the firewall itself, such as those for updates and lists. Empty means the same as for the network. Local names, and domains with servers of their own, are found as always
           items: { type: string }
+        powerProfile:
+          type: string
+          enum: [balanced, low-latency]
+          x-cli-name: power-profile
+          description: 'Balanced, which is the default, lets idle cores of the processor sleep deeply and lowers their clock. Low-latency keeps them ready and the clock high, and keeps PCI Express links awake, so a packet after a pause does not wait for them. That takes more power and makes more heat'
         identifyApps: { type: boolean, x-cli-name: identify-apps, description: Find out the app of every allowed connection and show it in the log. Policies that name apps work without this }
     Interface:
       type: object
@@ -7794,7 +7825,12 @@ components:
           items: { type: string }
         tunnel: { $ref: '#/components/schemas/Tunnel' }
         providerRule: { $ref: '#/components/schemas/ProviderRule' }
-        mtu: { type: integer, minimum: 1280, maximum: 9216, description: Largest packet size }
+        mtu: { type: integer, minimum: 1280, maximum: 9216, description: 'Largest packet, without the header of the cable. 9000 is usual for jumbo frames. The ports and VLANs that carry this interface are raised with it. For PPPoE up to 1500, which the provider has to support too (RFC 4638), else 1492 is used. Empty means the normal size, or for a VLAN that of its parent' }
+        flowControl:
+          type: string
+          enum: ['off', 'on', receive, send]
+          x-cli-name: flow-control
+          description: 'Ethernet flow control (802.3x pause frames) that a physical port negotiates. Off lets a full queue drop packets, which keeps the delay short. Receive stops sending when the other end asks, send asks the other end to stop, and on does both. Empty keeps what the driver of the card does. A change makes the port connect again'
         bondMode:
           type: string
           enum: [lacp, active-backup]

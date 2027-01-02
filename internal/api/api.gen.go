@@ -2800,6 +2800,78 @@ func (e HangStatusState) Valid() bool {
 	}
 }
 
+// Defines values for HardwareAccelerationName.
+const (
+	HardwareAccelerationNameCrypto           HardwareAccelerationName = "crypto"
+	HardwareAccelerationNameEarlyDrop        HardwareAccelerationName = "early-drop"
+	HardwareAccelerationNameFastPath         HardwareAccelerationName = "fast-path"
+	HardwareAccelerationNameFastPathHardware HardwareAccelerationName = "fast-path-hardware"
+	HardwareAccelerationNameIdle             HardwareAccelerationName = "idle"
+	HardwareAccelerationNameIpsecOffload     HardwareAccelerationName = "ipsec-offload"
+	HardwareAccelerationNamePatternMatching  HardwareAccelerationName = "pattern-matching"
+	HardwareAccelerationNameQueues           HardwareAccelerationName = "queues"
+	HardwareAccelerationNameSegmentation     HardwareAccelerationName = "segmentation"
+	HardwareAccelerationNameTrim             HardwareAccelerationName = "trim"
+	HardwareAccelerationNameUdpGro           HardwareAccelerationName = "udp-gro"
+	HardwareAccelerationNameVirtualization   HardwareAccelerationName = "virtualization"
+)
+
+// Valid indicates whether the value is a known member of the HardwareAccelerationName enum.
+func (e HardwareAccelerationName) Valid() bool {
+	switch e {
+	case HardwareAccelerationNameCrypto:
+		return true
+	case HardwareAccelerationNameEarlyDrop:
+		return true
+	case HardwareAccelerationNameFastPath:
+		return true
+	case HardwareAccelerationNameFastPathHardware:
+		return true
+	case HardwareAccelerationNameIdle:
+		return true
+	case HardwareAccelerationNameIpsecOffload:
+		return true
+	case HardwareAccelerationNamePatternMatching:
+		return true
+	case HardwareAccelerationNameQueues:
+		return true
+	case HardwareAccelerationNameSegmentation:
+		return true
+	case HardwareAccelerationNameTrim:
+		return true
+	case HardwareAccelerationNameUdpGro:
+		return true
+	case HardwareAccelerationNameVirtualization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwareAccelerationState.
+const (
+	HardwareAccelerationStateActive      HardwareAccelerationState = "active"
+	HardwareAccelerationStateOff         HardwareAccelerationState = "off"
+	HardwareAccelerationStateReady       HardwareAccelerationState = "ready"
+	HardwareAccelerationStateUnavailable HardwareAccelerationState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the HardwareAccelerationState enum.
+func (e HardwareAccelerationState) Valid() bool {
+	switch e {
+	case HardwareAccelerationStateActive:
+		return true
+	case HardwareAccelerationStateOff:
+		return true
+	case HardwareAccelerationStateReady:
+		return true
+	case HardwareAccelerationStateUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HardwareDriveHealth.
 const (
 	HardwareDriveHealthFailing HardwareDriveHealth = "failing"
@@ -2842,6 +2914,30 @@ func (e HardwareDriveKind) Valid() bool {
 	case HardwareDriveKindNvme:
 		return true
 	case HardwareDriveKindSsd:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwarePortFlowControl.
+const (
+	HardwarePortFlowControlOff     HardwarePortFlowControl = "off"
+	HardwarePortFlowControlOn      HardwarePortFlowControl = "on"
+	HardwarePortFlowControlReceive HardwarePortFlowControl = "receive"
+	HardwarePortFlowControlSend    HardwarePortFlowControl = "send"
+)
+
+// Valid indicates whether the value is a known member of the HardwarePortFlowControl enum.
+func (e HardwarePortFlowControl) Valid() bool {
+	switch e {
+	case HardwarePortFlowControlOff:
+		return true
+	case HardwarePortFlowControlOn:
+		return true
+	case HardwarePortFlowControlReceive:
+		return true
+	case HardwarePortFlowControlSend:
 		return true
 	default:
 		return false
@@ -3049,6 +3145,30 @@ func (e InterfaceBondMode) Valid() bool {
 	case InterfaceBondModeActiveBackup:
 		return true
 	case InterfaceBondModeLacp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InterfaceFlowControl.
+const (
+	InterfaceFlowControlOff     InterfaceFlowControl = "off"
+	InterfaceFlowControlOn      InterfaceFlowControl = "on"
+	InterfaceFlowControlReceive InterfaceFlowControl = "receive"
+	InterfaceFlowControlSend    InterfaceFlowControl = "send"
+)
+
+// Valid indicates whether the value is a known member of the InterfaceFlowControl enum.
+func (e InterfaceFlowControl) Valid() bool {
+	switch e {
+	case InterfaceFlowControlOff:
+		return true
+	case InterfaceFlowControlOn:
+		return true
+	case InterfaceFlowControlReceive:
+		return true
+	case InterfaceFlowControlSend:
 		return true
 	default:
 		return false
@@ -5512,6 +5632,24 @@ func (e SystemKeyboard) Valid() bool {
 	case SystemKeyboardVn:
 		return true
 	case SystemKeyboardZa:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SystemPowerProfile.
+const (
+	SystemPowerProfileBalanced   SystemPowerProfile = "balanced"
+	SystemPowerProfileLowLatency SystemPowerProfile = "low-latency"
+)
+
+// Valid indicates whether the value is a known member of the SystemPowerProfile enum.
+func (e SystemPowerProfile) Valid() bool {
+	switch e {
+	case SystemPowerProfileBalanced:
+		return true
+	case SystemPowerProfileLowLatency:
 		return true
 	default:
 		return false
@@ -11299,6 +11437,26 @@ type Hardware struct {
 	Time time.Time `json:"time"`
 }
 
+// HardwareAcceleration defines model for HardwareAcceleration.
+type HardwareAcceleration struct {
+	// Found Where, such as the network ports
+	Found []string                 `json:"found"`
+	Name  HardwareAccelerationName `json:"name"`
+
+	// State Active is in use now. Ready works as soon as something needs it. Off is there, but a setting keeps it from being used. Unavailable is not in this machine
+	State HardwareAccelerationState `json:"state"`
+
+	// Text What it does here, or why it does not
+	Text  string `json:"text"`
+	Title string `json:"title"`
+}
+
+// HardwareAccelerationName defines model for HardwareAcceleration.Name.
+type HardwareAccelerationName string
+
+// HardwareAccelerationState Active is in use now. Ready works as soon as something needs it. Off is there, but a setting keeps it from being used. Unavailable is not in this machine
+type HardwareAccelerationState string
+
 // HardwareDrive defines model for HardwareDrive.
 type HardwareDrive struct {
 	// BusyPercent Part of the time in which it had work
@@ -11461,6 +11619,9 @@ type HardwarePort struct {
 	Dropped  int64   `json:"dropped"`
 	Firmware *string `json:"firmware,omitempty"`
 
+	// FlowControl Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell
+	FlowControl *HardwarePortFlowControl `json:"flowControl,omitempty"`
+
 	// HalfDuplex It cannot send and receive at the same time, which is nearly always a fault
 	HalfDuplex *bool `json:"halfDuplex,omitempty"`
 
@@ -11480,7 +11641,13 @@ type HardwarePort struct {
 
 	// Module SFP or QSFP module in the port
 	Module *HardwarePortModule `json:"module,omitempty"`
-	Name   string              `json:"name"`
+
+	// Mtu Largest packet that the port sends now
+	Mtu *int `json:"mtu,omitempty"`
+
+	// MtuMax Largest packet that the card can send
+	MtuMax *int   `json:"mtuMax,omitempty"`
+	Name   string `json:"name"`
 
 	// Queues Receive queues. Several spread the packets over the processor
 	Queues                  int      `json:"queues"`
@@ -11503,6 +11670,9 @@ type HardwarePort struct {
 	Up      bool    `json:"up"`
 	Vendor  *string `json:"vendor,omitempty"`
 }
+
+// HardwarePortFlowControl Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell
+type HardwarePortFlowControl string
 
 // HardwarePortModule SFP or QSFP module in the port
 type HardwarePortModule struct {
@@ -11753,6 +11923,9 @@ type Interface struct {
 	// Disabled Keep this interface down, with everything that is built on it, without deleting it. Policies, zones and services that name it stay as they are
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// FlowControl Ethernet flow control (802.3x pause frames) that a physical port negotiates. Off lets a full queue drop packets, which keeps the delay short. Receive stops sending when the other end asks, send asks the other end to stop, and on does both. Empty keeps what the driver of the card does. A change makes the port connect again
+	FlowControl *InterfaceFlowControl `json:"flowControl,omitempty"`
+
 	// Ipsec Settings of an IPsec tunnel with IKEv2
 	Ipsec *IpsecSettings `json:"ipsec,omitempty"`
 
@@ -11771,7 +11944,7 @@ type Interface struct {
 	// Mode How the interface gets its IPv4 address. Use none for bridge members, PPPoE, mobile and dslite, and where only IPv6 is used. As long as ipv6-mode is empty, this also decides about IPv6
 	Mode InterfaceMode `json:"mode"`
 
-	// Mtu Largest packet size
+	// Mtu Largest packet, without the header of the cable. 9000 is usual for jumbo frames. The ports and VLANs that carry this interface are raised with it. For PPPoE up to 1500, which the provider has to support too (RFC 4638), else 1492 is used. Empty means the normal size, or for a VLAN that of its parent
 	Mtu *int `json:"mtu,omitempty"`
 
 	// Name Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface
@@ -11828,6 +12001,9 @@ type Interface struct {
 
 // InterfaceBondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
 type InterfaceBondMode string
+
+// InterfaceFlowControl Ethernet flow control (802.3x pause frames) that a physical port negotiates. Off lets a full queue drop packets, which keeps the delay short. Receive stops sending when the other end asks, send asks the other end to stop, and on does both. Empty keeps what the driver of the card does. A change makes the port connect again
+type InterfaceFlowControl string
 
 // InterfaceIpv6Mode How the interface gets its IPv6 address, apart from IPv4. Auto takes what the provider offers, slaac only follows router advertisements, and dhcpv6 only asks a DHCPv6 server. Static uses the addresses set here, and prefix a part of the prefix that another interface got (prefix-from). Link-local gives only the address that works on the same cable, and off none at all. Empty follows mode: auto with dhcp or request-prefix, prefix with prefix-from, off with none, and else static or link-local
 type InterfaceIpv6Mode string
@@ -15844,12 +16020,18 @@ type System struct {
 	// Keyboard Layout of a keyboard at the firewall itself, by country, such as be, ch-fr or us-intl. Empty keeps the choice of the installer. The web interface and SSH use the keyboard of your own computer
 	Keyboard *SystemKeyboard `json:"keyboard,omitempty"`
 
+	// PowerProfile Balanced, which is the default, lets idle cores of the processor sleep deeply and lowers their clock. Low-latency keeps them ready and the clock high, and keeps PCI Express links awake, so a packet after a pause does not wait for them. That takes more power and makes more heat
+	PowerProfile *SystemPowerProfile `json:"powerProfile,omitempty"`
+
 	// Timezone Time zone for schedules and times on the console, such as Europe/Brussels. Empty means UTC
 	Timezone *string `json:"timezone,omitempty"`
 }
 
 // SystemKeyboard Layout of a keyboard at the firewall itself, by country, such as be, ch-fr or us-intl. Empty keeps the choice of the installer. The web interface and SSH use the keyboard of your own computer
 type SystemKeyboard string
+
+// SystemPowerProfile Balanced, which is the default, lets idle cores of the processor sleep deeply and lowers their clock. Low-latency keeps them ready and the clock high, and keeps PCI Express links awake, so a packet after a pause does not wait for them. That takes more power and makes more heat
+type SystemPowerProfile string
 
 // Tag defines model for Tag.
 type Tag struct {
@@ -20032,6 +20214,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/hardware (the `GetHardware` operationId).
 	GetHardware(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetHardwareAcceleration Which accelerations the machine has, and which are in use
+	//
+	// Corresponds with GET /status/hardware/acceleration (the `GetHardwareAcceleration` operationId).
+	GetHardwareAcceleration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetHardwareHistory Measurements of the hardware over time, for graphs
 	//
 	// In the same steps as the measurements of the overview.
@@ -23922,6 +24109,21 @@ func (c *Client) DeleteVoucher(ctx context.Context, code string, reqEditors ...R
 // Corresponds with GET /status/hardware (the `GetHardware` operationId).
 func (c *Client) GetHardware(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHardwareRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetHardwareAcceleration Which accelerations the machine has, and which are in use
+//
+// Corresponds with GET /status/hardware/acceleration (the `GetHardwareAcceleration` operationId).
+func (c *Client) GetHardwareAcceleration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHardwareAccelerationRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -31330,6 +31532,33 @@ func NewGetHardwareRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetHardwareAccelerationRequest constructs an http.Request for the GetHardwareAcceleration method
+func NewGetHardwareAccelerationRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/hardware/acceleration"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetHardwareHistoryRequest constructs an http.Request for the GetHardwareHistory method
 func NewGetHardwareHistoryRequest(server string, params *GetHardwareHistoryParams) (*http.Request, error) {
 	var err error
@@ -35994,6 +36223,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/hardware (the `GetHardware` operationId).
 	GetHardwareWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHardwareResponse, error)
+
+	// GetHardwareAccelerationWithResponse Which accelerations the machine has, and which are in use
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/hardware/acceleration (the `GetHardwareAcceleration` operationId).
+	GetHardwareAccelerationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHardwareAccelerationResponse, error)
 
 	// GetHardwareHistoryWithResponse Measurements of the hardware over time, for graphs
 	//
@@ -43723,6 +43959,54 @@ func (r GetHardwareResponse) ContentType() string {
 	return ""
 }
 
+type GetHardwareAccelerationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]HardwareAcceleration
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetHardwareAccelerationResponse) GetJSON200() *[]HardwareAcceleration {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetHardwareAccelerationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHardwareAccelerationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHardwareAccelerationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHardwareAccelerationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHardwareAccelerationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetHardwareHistoryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -50203,6 +50487,19 @@ func (c *ClientWithResponses) GetHardwareWithResponse(ctx context.Context, reqEd
 	return ParseGetHardwareResponse(rsp)
 }
 
+// GetHardwareAccelerationWithResponse Which accelerations the machine has, and which are in use
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/hardware/acceleration (the `GetHardwareAcceleration` operationId).
+func (c *ClientWithResponses) GetHardwareAccelerationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHardwareAccelerationResponse, error) {
+	rsp, err := c.GetHardwareAcceleration(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHardwareAccelerationResponse(rsp)
+}
+
 // GetHardwareHistoryWithResponse Measurements of the hardware over time, for graphs
 //
 // In the same steps as the measurements of the overview.
@@ -56469,6 +56766,39 @@ func ParseGetHardwareResponse(rsp *http.Response) (*GetHardwareResponse, error) 
 	return response, nil
 }
 
+// ParseGetHardwareAccelerationResponse parses an HTTP response from a GetHardwareAccelerationWithResponse call
+func ParseGetHardwareAccelerationResponse(rsp *http.Response) (*GetHardwareAccelerationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHardwareAccelerationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []HardwareAcceleration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetHardwareHistoryResponse parses an HTTP response from a GetHardwareHistoryWithResponse call
 func ParseGetHardwareHistoryResponse(rsp *http.Response) (*GetHardwareHistoryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -59574,6 +59904,9 @@ type ServerInterface interface {
 	// GetHardware The machine itself, with processor, memory, sensors, drives and network cards
 	// (GET /status/hardware)
 	GetHardware(w http.ResponseWriter, r *http.Request)
+	// GetHardwareAcceleration Which accelerations the machine has, and which are in use
+	// (GET /status/hardware/acceleration)
+	GetHardwareAcceleration(w http.ResponseWriter, r *http.Request)
 	// GetHardwareHistory Measurements of the hardware over time, for graphs
 	// (GET /status/hardware/history)
 	GetHardwareHistory(w http.ResponseWriter, r *http.Request, params GetHardwareHistoryParams)
@@ -63187,6 +63520,20 @@ func (siw *ServerInterfaceWrapper) GetHardware(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetHardwareAcceleration operation middleware
+func (siw *ServerInterfaceWrapper) GetHardwareAcceleration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHardwareAcceleration(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHardwareHistory operation middleware
 func (siw *ServerInterfaceWrapper) GetHardwareHistory(w http.ResponseWriter, r *http.Request) {
 
@@ -65142,6 +65489,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/traffic", wrapper.GetTraffic)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/history", wrapper.GetMeasurements)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware", wrapper.GetHardware)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware/acceleration", wrapper.GetHardwareAcceleration)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/capabilities", wrapper.GetCapabilities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware/history", wrapper.GetHardwareHistory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/usage", wrapper.GetUsage)
@@ -70953,6 +71301,44 @@ func (response GetHardwaredefaultJSONResponse) VisitGetHardwareResponse(w http.R
 	return err
 }
 
+type GetHardwareAccelerationRequestObject struct {
+}
+
+type GetHardwareAccelerationResponseObject interface {
+	VisitGetHardwareAccelerationResponse(w http.ResponseWriter) error
+}
+
+type GetHardwareAcceleration200JSONResponse []HardwareAcceleration
+
+func (response GetHardwareAcceleration200JSONResponse) VisitGetHardwareAccelerationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHardwareAccelerationdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetHardwareAccelerationdefaultJSONResponse) VisitGetHardwareAccelerationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHardwareHistoryRequestObject struct {
 	Params GetHardwareHistoryParams
 }
@@ -74523,6 +74909,9 @@ type StrictServerInterface interface {
 	// GetHardware The machine itself, with processor, memory, sensors, drives and network cards
 	// (GET /status/hardware)
 	GetHardware(ctx context.Context, request GetHardwareRequestObject) (GetHardwareResponseObject, error)
+	// GetHardwareAcceleration Which accelerations the machine has, and which are in use
+	// (GET /status/hardware/acceleration)
+	GetHardwareAcceleration(ctx context.Context, request GetHardwareAccelerationRequestObject) (GetHardwareAccelerationResponseObject, error)
 	// GetHardwareHistory Measurements of the hardware over time, for graphs
 	// (GET /status/hardware/history)
 	GetHardwareHistory(ctx context.Context, request GetHardwareHistoryRequestObject) (GetHardwareHistoryResponseObject, error)
@@ -78715,6 +79104,30 @@ func (sh *strictHandler) GetHardware(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHardwareResponseObject); ok {
 		if err := validResponse.VisitGetHardwareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHardwareAcceleration operation middleware
+func (sh *strictHandler) GetHardwareAcceleration(w http.ResponseWriter, r *http.Request) {
+	var request GetHardwareAccelerationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHardwareAcceleration(ctx, request.(GetHardwareAccelerationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHardwareAcceleration")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHardwareAccelerationResponseObject); ok {
+		if err := validResponse.VisitGetHardwareAccelerationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

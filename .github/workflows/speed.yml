@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["--only plain", "--only features", "--only pppoe", "--only plain --queues 3"]
+        what: ["--only plain", "--only features", "--only jumbo", "--only pppoe", "--only plain --queues 3"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
