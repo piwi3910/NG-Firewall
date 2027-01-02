@@ -22,8 +22,8 @@ export const texts = {
       "Quarantine can isolate the device as well.",
   },
   suspiciousHours: { doc: "dns-filtering#suspicious-questions", text: "Hours that the domain of a tunnel stays blocked after the last such query. The default is 24." },
-  suspiciousIgnore: { doc: "dns-filtering#suspicious-questions", text: "Domains that are exempt from detection. Antivirus and content delivery services often encode data in names and would otherwise be reported." },
-  allow: { doc: "dns-filtering", text: "Allowlist: domains with all their subdomains that are never blocked, whatever category or list contains them." },
+  suspiciousIgnore: { doc: "dns-filtering#suspicious-questions", text: "Domains that are exempt from detection. Antivirus and content delivery services often encode data in names and would otherwise be reported. Domain lists work too." },
+  allow: { doc: "dns-filtering", text: "Allowlist: domains with all their subdomains that are never blocked, whatever category or list contains them. Domain lists work too." },
   answer: { doc: "dns-filtering", text: 
       "Answer for a blocked name:\n" +
       "- Null address (`0.0.0.0`, `::`): clients give up at once. This is the default\n" +
@@ -51,5 +51,5 @@ export const texts = {
   networks: { doc: "dns-filtering#other-rules-for-some-devices", text: "Addresses and networks of the clients, such as `192.168.1.32/28`. If a client matches several groups, the most specific prefix applies. Use DHCP reservations for single devices." },
   categories: { doc: "dns-filtering#other-rules-for-some-devices", text: "Categories to block for this group. A category has to be on for groups on the page DNS filtering, otherwise it is missing here." },
   lists: { doc: "dns-filtering#other-rules-for-some-devices", text: "Custom lists that apply to this group." },
-  allow2: { doc: "dns-filtering#other-rules-for-some-devices", text: "Domains that are not blocked for this group, in addition to the allowlist for everyone." },
+  allow2: { doc: "dns-filtering#other-rules-for-some-devices", text: "Domains that are not blocked for this group, in addition to the allowlist for everyone. Domain lists work too." },
 } satisfies Record<string, Topic>;

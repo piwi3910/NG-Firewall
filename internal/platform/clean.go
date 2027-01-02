@@ -3,12 +3,14 @@ package platform
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"maps"
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -22,8 +24,9 @@ import (
 const (
 	// imageStore has all images, ours and downloaded ones.
 	imageStore = render.PlatformDir + "/agent/containerd"
-	// downloadsFile says that there may be downloaded images in it.
-	downloadsFile = render.PlatformDir + "/downloads"
+	// pureFile says that there are no downloaded images in it. Firewalls from before this
+	// file can have some, also if their containers and machines are long gone.
+	pureFile = render.PlatformDir + "/no-downloads"
 	// imagesAgain is how often downloaded images are looked through without a change.
 	imagesAgain = time.Hour
 )
@@ -91,8 +94,9 @@ func (m *Manager) erase(dir string, gone []engine.Gone) {
 			continue
 		}
 		m.deleting.Go(func() {
+			size := measure(filepath.Join(dir, x.Name)).used
 			if err := DeleteData(dir, x.Name, ""); err == nil {
-				slog.Info("deleted the data of a deleted container or virtual machine", "name", x.Name)
+				m.Log("cleanup-data", x.Name, fmt.Sprintf("The data of %s, which was deleted, is gone for good. That freed %s", x.Name, sizeText(size)))
 			} else if !errors.Is(err, fs.ErrNotExist) {
 				slog.Error("the data of a deleted container or virtual machine stays", "name", x.Name, "error", err)
 			}
@@ -139,9 +143,7 @@ func (m *Manager) clean(ctx context.Context, c model.Config, pods map[string][]p
 	settled, due := m.cleaning.settled, m.cleaning.images || time.Since(m.cleaning.looked) > imagesAgain
 	m.mu.Unlock()
 	if hasWorkloads(c) {
-		if _, err := os.Stat(downloadsFile); errors.Is(err, fs.ErrNotExist) {
-			_ = os.WriteFile(downloadsFile, nil, 0o600)
-		}
+		_ = os.Remove(pureFile)
 	}
 	if settled == nil || !due {
 		return
@@ -279,12 +281,34 @@ func (m *Manager) dropImages(ctx context.Context, configs ...model.Config) (wait
 	if len(names) == 0 {
 		return waits, nil
 	}
+	before := measure(imageStore).used
 	if _, err := ctr(ctx, append([]string{"rm", "--sync"}, names...)...); err != nil {
 		return waits, err
 	}
 	m.images = map[string]bool{}
 	slog.Info("deleted images that nothing uses", "images", names)
+	m.sayImages(before - measure(imageStore).used)
 	return waits, nil
+}
+
+// sayImages puts in the log that images went. Containers write meanwhile, so what that
+// freed is not exact, and can look like nothing.
+func (m *Manager) sayImages(freed int64) {
+	text := "Downloaded images that no container or virtual machine uses any more were deleted"
+	if freed > 0 {
+		text += ". That freed " + sizeText(freed)
+	}
+	m.Log("cleanup-images", "images", text)
+}
+
+func sizeText(n int64) string {
+	switch {
+	case n >= 1e9:
+		return fmt.Sprintf("%.1f GB", float64(n)/1e9)
+	case n >= 1e6:
+		return fmt.Sprintf("%.1f MB", float64(n)/1e6)
+	}
+	return fmt.Sprintf("%d kB", (n+999)/1000)
 }
 
 // cleanStopped is clean for when Kubernetes is not needed. containerd does not run then,
@@ -293,8 +317,8 @@ func (m *Manager) cleanStopped(ctx context.Context, c model.Config) {
 	m.mu.Lock()
 	settled, waiting := m.cleaning.settled, len(m.cleaning.gone) > 0
 	m.mu.Unlock()
-	_, err := os.Stat(downloadsFile)
-	images := err == nil && settled != nil && !hasWorkloads(c) && !hasWorkloads(*settled) && !render.NeedsPlatform(*settled)
+	_, err := os.Stat(pureFile)
+	images := errors.Is(err, fs.ErrNotExist) && settled != nil && !hasWorkloads(c) && !hasWorkloads(*settled) && !render.NeedsPlatform(*settled)
 	if !waiting && !images || !stopped(ctx) {
 		return
 	}
@@ -305,16 +329,37 @@ func (m *Manager) cleanStopped(ctx context.Context, c model.Config) {
 	if b, err := os.ReadFile("/proc/mounts"); err != nil || strings.Contains(string(b), " "+imageStore) {
 		return // something still uses it
 	}
-	old := imageStore + trash
-	if err := os.Rename(imageStore, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	freed, err := dropStore(imageStore, pureFile)
+	if err != nil {
 		slog.Warn("images that nothing uses stay", "error", err)
 		return
 	}
-	if err := errors.Join(os.RemoveAll(old), os.Remove(downloadsFile)); err != nil {
-		slog.Warn("images that nothing uses stay", "error", err)
-		return
+	if freed > 0 {
+		m.sayImages(freed)
 	}
-	slog.Info("deleted the images of containers and virtual machines, because there are none left")
+}
+
+// dropStore deletes the whole store of images, notes that in the file pure, and tells
+// what it took.
+func dropStore(store, pure string) (int64, error) {
+	old := store + trash
+	// The firewall can have stopped halfway the last time.
+	if err := os.RemoveAll(old); err != nil {
+		return 0, err
+	}
+	if err := os.Rename(store, old); errors.Is(err, fs.ErrNotExist) {
+		if _, err := os.Stat(filepath.Dir(pure)); errors.Is(err, fs.ErrNotExist) {
+			return 0, nil // Kubernetes never ran
+		}
+		return 0, os.WriteFile(pure, nil, 0o600)
+	} else if err != nil {
+		return 0, err
+	}
+	freed := measure(old).used
+	if err := os.RemoveAll(old); err != nil {
+		return 0, err
+	}
+	return freed, os.WriteFile(pure, nil, 0o600)
 }
 
 // stopped reports whether Kubernetes and all containers have ended.

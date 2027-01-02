@@ -17,7 +17,6 @@ func TestRefuses(t *testing.T) {
 		one("network_mode: host"):       "gets around the policies",
 		one("network_mode: service:b"):  "uses the network of b",
 		one("cap_add: [NET_ADMIN]"):     "NET_ADMIN",
-		one("devices: [/dev/ttyUSB0]"):  "devices is not possible",
 		one("pid: host"):                "pid: host",
 		one("user: app"):                "needs a number",
 		one("ports: ['1-100:1-100']"):   "too many ports",

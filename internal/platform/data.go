@@ -68,6 +68,9 @@ func directoriesOf(name string, configs []model.Config) (used map[string]bool, k
 		if v != nil {
 			used[diskPrefix+model.MainDisk] = true
 			for _, d := range model.List(v.Disks) {
+				if model.Str(d.Profile) != "" {
+					continue // it is on a NAS now, and what is here is left over
+				}
 				used[diskPrefix+d.Name] = true
 			}
 			if model.Str(v.Installer) != "" {

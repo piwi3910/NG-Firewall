@@ -1027,9 +1027,10 @@ def updates(con, token):
     assert "subvol=/@log" in out, out
     root = re.search(r"root=UUID=(\S+)", out)[1]
     code, out = con.run("findmnt -no SOURCE /var/lib/kvguard-platform | cat")
-    assert "@platform-b" in out, out
+    name = next(x["name"] for x in s["systems"] if x["state"] == "running")
+    assert f"@platform-{name}" in out, out
     code, out = con.run("cat /var/lib/kvguard/boot/disk.json")
-    assert json.loads(out[out.index("{"):out.rindex("}") + 1])["systems"]["b"]["fileSystem"] == root, f"{root} is not the second system: {out}"
+    assert json.loads(out[out.index("{"):out.rindex("}") + 1])["systems"][name]["fileSystem"] == root, f"{root} is not the system {name}: {out}"
     if SLOW > 1:
         return token
     # The watchdog of the trial must have stopped.

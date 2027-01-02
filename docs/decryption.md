@@ -92,7 +92,7 @@ opened, so tell the people on your network.
 ### What stays closed
 
 - Sites and devices under **Exclusions**: `set decryption except-host example.com` and
-  `except-address <object>`, for example for a television.
+  `except-address <object>`, for example for a television. `except-host` also takes [domain lists](domain-lists.md).
 - Services known to refuse it, and sites with an extended validation certificate, as many banks
   have, unless `decrypt-all` is set.
 - An app that only accepts its own certificate fails once, and is then left alone for a day.
@@ -155,7 +155,7 @@ fw> clear decryption
 ## Good to know
 
 - `tls` in a policy needs `set decryption enabled`. `set decryption port` changes the ports, which
-  are 443 and 8443.
+  are 443 and 8443. It also takes [services](policies.md#services) with TCP ports, such as `https`.
 - QUIC is refused on policies that open or check, or that have one of these two settings, so browsers use TCP.
 - A policy can name apps and open connections, for example only of social media. Where the app
   decides, connections to the encrypted ports go through the proxy, which reads the

@@ -1,0 +1,39 @@
+[Unit]
+Description=Spanning tree (RSTP) of Kuvryn Guard
+After=systemd-networkd.service
+ConditionPathExists=/etc/kvguard/generated/spanning-tree.json
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/lib/kvguard/kvguard-stp /etc/kvguard/generated/spanning-tree.json
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=1
+# mstpd goes on when this starts again, so that an update does not interrupt the traffic.
+# kvguard-stp finds it, and ends it when no bridge has a spanning tree any more.
+KillMode=process
+# A late BPDU looks like a broken cable to the switches.
+Nice=-10
+RuntimeDirectory=kvguard-stp
+# /sbin/bridge-stp looks there, and it says which ports BPDU guard shut down.
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+DevicePolicy=closed
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+# Not ProtectKernelTunables: mstpd clears the learned addresses of a port in /sys.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK AF_PACKET
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

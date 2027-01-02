@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { client, type Config, take } from "../api";
 import { CollectionPage, Words } from "../collection";
+import { domainLists } from "../known";
 import { scope } from "../scope";
 import { Button, Cell, Notice, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
@@ -129,8 +130,8 @@ export function WebFilters() {
           options: () => (known.data?.categories ?? []).map((c) => ({ value: c.name, label: c.title })),
           show: (i) => !i.onlyAllowed,
         },
-        { key: "block", label: "Custom blocklist", type: "list", placeholder: "example.com", help: texts.block, show: (i) => !i.onlyAllowed },
-        { key: "allow", label: "Allowlist", type: "list", placeholder: "school.example.com", help: texts.allow },
+        { key: "block", label: "Custom blocklist", type: "list", placeholder: "example.com", options: domainLists, help: texts.block, show: (i) => !i.onlyAllowed },
+        { key: "allow", label: "Allowlist", type: "list", placeholder: "school.example.com", options: domainLists, help: texts.allow },
         {
           key: "unnamed",
           label: "Connections without SNI or Host",

@@ -23,6 +23,7 @@ func Modernize(c *Config) {
 	convertEarlyDrop(c)
 	convertTenants(c)
 	convert(c)
+	convertQuarantine(c)
 	for _, s := range SharedConfigs(*c) {
 		if s.Config != nil {
 			Modernize(s.Config)

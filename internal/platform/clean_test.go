@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
@@ -72,6 +73,8 @@ func TestOrphanedParts(t *testing.T) {
 func TestErase(t *testing.T) {
 	dir := t.TempDir()
 	m := New(false)
+	var said []string
+	m.Log = func(kind, name, text string) { said = append(said, kind+" "+name+": "+text) }
 	m.Running(model.Config{Containers: &[]api.Container{{Name: "used"}}})
 	for _, n := range []string{"used", "gone", "other"} {
 		put(t, filepath.Join(dir, n, "data", "x"), 4096)
@@ -80,6 +83,9 @@ func TestErase(t *testing.T) {
 	m.deleting.Wait()
 	if !there(filepath.Join(dir, "used", "data", "x")) || !there(filepath.Join(dir, "other")) || there(filepath.Join(dir, "gone")) {
 		t.Error("the wrong data went")
+	}
+	if len(said) != 1 || !strings.HasPrefix(said[0], "cleanup-data gone: ") || !strings.HasSuffix(said[0], "freed 5 kB") {
+		t.Errorf("the log says %q", said)
 	}
 	// Its pod writes once more while it ends.
 	put(t, filepath.Join(dir, "gone", "data", "x"), 4096)
@@ -133,5 +139,22 @@ ngfw.local/ips:1 application/vnd.oci.image.index.v1+json sha256:ee 1 MiB linux/a
 		if got := fullName(in); got != want {
 			t.Errorf("%s is %s, want %s", in, got, want)
 		}
+	}
+}
+
+// Also of a firewall that deleted its last machine before there was a cleanup.
+func TestDropStore(t *testing.T) {
+	dir := t.TempDir()
+	store, pure := filepath.Join(dir, "containerd"), filepath.Join(dir, "no-downloads")
+	put(t, filepath.Join(store, "blob"), 8192)
+	put(t, filepath.Join(store+trash, "half"), 4096)
+	if n, err := dropStore(store, pure); err != nil || n != 4096 || there(store) || there(store+trash) || !there(pure) {
+		t.Errorf("%d, %v", n, err)
+	}
+	if n, err := dropStore(store, pure); err != nil || n != 0 {
+		t.Errorf("with nothing there: %d, %v", n, err)
+	}
+	if _, err := dropStore(filepath.Join(dir, "never", "containerd"), filepath.Join(dir, "never", "no-downloads")); err != nil {
+		t.Error(err)
 	}
 }

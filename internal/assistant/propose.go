@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
@@ -64,6 +65,8 @@ func apply(c model.Config, commands []string) (model.Config, error) {
 	if err != nil {
 		return c, err
 	}
+	// Who asked for this is not known here, so nobody's device is spared.
+	model.StartQuarantine(c, &next, "", "", time.Time{})
 	model.Modernize(&next)
 	return next, nil
 }
@@ -234,6 +237,8 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			add("Policies allow other websites, where they use %s.", name)
 		case "fileTypes":
 			add("File type %s changes wherever it is blocked or not scanned.", name)
+		case "domainLists":
+			add("Domain list %s changes wherever it is blocked, allowed or left out of inspection.", name)
 		case "tenantRestrictions":
 			add("People can sign in to cloud services with other accounts than before, where policies or the proxy use %s.", name)
 		case "timeRanges":

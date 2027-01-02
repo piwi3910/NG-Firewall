@@ -32,9 +32,6 @@ type ClusterPlan struct {
 	Heartbeat []string           `json:"heartbeat"`
 	Ifaces    []ClusterInterface `json:"interfaces"`
 	Routes    []ClusterRoute     `json:"routes"`
-	// Bridges join several ports. The other member joins the same ones, so only
-	// a spanning tree keeps packets from going round.
-	Bridges []string `json:"bridges,omitempty"`
 }
 
 // ClusterMember is a member and the network ports its work needs.
@@ -126,9 +123,6 @@ func ClusterPlanFile(c model.Config, contents objects.Contents) File {
 			continue
 		}
 		owner := model.ClusterOwner(c, i.Name)
-		if i.Type == api.InterfaceTypeBridge && len(model.List(i.Members)) > 1 {
-			p.Bridges = append(p.Bridges, i.Name)
-		}
 		e := ClusterInterface{Name: i.Name, Owner: owner, Via: n + 1, Outside: model.FromProvider(i)}
 		if v := vrfOf[i.Name]; v != "" {
 			e.Table = model.VrfTable(v)
