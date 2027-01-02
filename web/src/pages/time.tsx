@@ -234,7 +234,7 @@ function Clients() {
   if (!s?.serving) return null;
   return (
     <Panel title="NTP clients" className="mt-4">
-      <Table head={["Address", "Requests", "Rate limited", "Last request"]} empty="No device has asked since the time service started.">
+      <Table head={["Address", "Requests", "Rate limited", "Last request"]} empty="No NTP clients since the service started.">
         {s.clients.map((x) => (
           <tr key={x.address}>
             <Cell className="font-mono">{x.address}</Cell>
@@ -272,7 +272,7 @@ export function Time() {
         noun="time source"
         title="Reference clocks"
         about={texts.referenceClocks}
-        empty="No other time sources."
+        empty="No additional time sources."
         fresh={() => ({ name: "", type: own && can("gps") ? "gps" : "server" })}
         columns={[
           nameColumn,
@@ -291,7 +291,7 @@ export function Time() {
         noun="PTP server"
         title="PTP server"
         about={texts.ptpServer}
-        empty="The firewall gives no time with PTP."
+        empty="No PTP servers."
         fresh={() => ({ interface: "" })}
         columns={[
           { head: "Interface", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },
@@ -325,7 +325,7 @@ export function Time() {
         noun="symmetric key"
         title="Symmetric keys"
         about={texts.symmetricKeys}
-        empty="No keys. Most time servers need none."
+        empty="No symmetric keys."
         fresh={() => ({ id: "", type: "sha256" })}
         columns={[
           { head: "Key ID", cell: (i) => <span className="font-mono">{String(i.id)}</span> },

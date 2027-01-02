@@ -26,7 +26,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { uneven } from "./even.mjs";
-import { cast, inDoc, more, status } from "./example-status.mjs";
+import { cast, inDoc, more, removal, status } from "./example-status.mjs";
 
 // make docs installs it there. CHROME names a browser other than the one of the system.
 const { chromium } = createRequire(resolve("build/playwright/x.js"))("playwright-core");
@@ -111,7 +111,11 @@ async function start() {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.5, reducedMotion: "reduce", colorScheme: "light", timezoneId: "UTC", locale: "en-GB" });
   page = await context.newPage();
   page.setDefaultTimeout(8000);
-  await page.goto(`${home}/`);
+  // Chrome loads its list of authorities after it started, and drops what it was connecting to then.
+  await page.goto(`${home}/`).catch((e) => {
+    if (!e.message.includes("ERR_CERT_VERIFIER_CHANGED")) throw e;
+    return page.goto(`${home}/`);
+  });
   await page.getByLabel("Setup code", { exact: true }).waitFor();
 }
 
@@ -129,6 +133,7 @@ async function signIn() {
     const path = url.pathname.replace("/api/v1", "");
     if (route.request().method() !== "GET") return route.continue();
     if (path === "/config/draft" && calm) return route.fulfill({ json: { ...(await api("GET", path)), changes: [] } });
+    if (path.endsWith("/removal")) return route.fulfill({ json: { ...(await api("GET", path + url.search)), ...removal(path.split("/")[2]) } });
     const example = inDoc[doc]?.[path] ?? status[path] ?? (doc === "dashboards" ? more[path] : undefined);
     if (example) return route.fulfill({ json: typeof example === "function" ? example(url.searchParams) : example });
     return route.continue();
@@ -167,6 +172,9 @@ async function shoot(box, file) {
   await box.waitFor();
   await page.setViewportSize({ width: 1280, height: 2400 });
   await page.evaluate(() => document.activeElement?.blur());
+  // A dialog at the side is as high as the window, so that gets the height of what is in it.
+  const end = await box.evaluate((e) => e.matches(".az-drawer") && Math.ceil(e.lastElementChild.lastElementChild.getBoundingClientRect().bottom - e.getBoundingClientRect().top) + 24);
+  if (end) await page.setViewportSize({ width: 1280, height: Math.min(Math.max(end, 400), 2400) });
   await page.waitForTimeout(150);
   await box.screenshot({ path: file });
 }
@@ -182,7 +190,8 @@ const special = {
     const apps = [
       { kind: "website", name: "nas", label: "Files", description: "Documents of all teams", link: "https://nas.vpn.example.com/" },
       { kind: "vnc", name: "office-pc", label: "Office PC", description: "The computer next to the printer" },
-      { kind: "ssh", name: "web", label: "web", description: "Web server" },
+      { kind: "rdp", name: "reception", label: "Reception", description: "Windows computer at the door" },
+      { kind: "ssh", name: "web", label: "web", description: "Web server", files: true },
       { kind: "website", name: "wiki", label: "Wiki", description: "wiki.example.com", link: "https://wiki.example.com/" },
     ];
     await page.route("https://vpn.example.com/**", (route) => {
@@ -194,6 +203,48 @@ const special = {
     await page.goto("https://vpn.example.com/");
     await page.getByText("Office PC").waitFor();
     await page.waitForLoadState("networkidle");
+    await page.screenshot({ path: file });
+  },
+  /** Which servers of the SSH bastion that portal has. */
+  async _sessions(file) {
+    await open("ssl-vpn");
+    const list = page.locator("section", { has: page.getByRole("heading", { name: "SSH sessions" }) });
+    await list.getByRole("switch", { name: "web is published on the portal" }).waitFor();
+    await list.screenshot({ path: file });
+  },
+  /** An SSH program that wants to sign in there. */
+  async _code(file) {
+    await page.route("https://vpn.example.com/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/page") return route.fulfill({ json: { title: "Example Company", user: "carl@example.com", until: new Date(Date.now() + 9 * 3600e3).toISOString(), apps: [], ssh: true } });
+      if (path === "/api/code") return route.fulfill({ json: { user: "carl@example.com", address: "198.51.100.23" } });
+      return route.fulfill({ path: join(`${web}-portal`, path === "/" ? "index.html" : path) });
+    });
+    await page.setViewportSize({ width: 1000, height: 440 });
+    await page.goto("https://vpn.example.com/?ssh");
+    await page.getByLabel("Code from your SSH program").fill("BKTR-WQZD");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Allow" }).waitFor();
+    await page.screenshot({ path: file });
+  },
+  /** The files of a server on that portal. */
+  async _files(file) {
+    await page.route("https://vpn.example.com/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/page") return route.fulfill({ json: { title: "Example Company", user: "ann", until: new Date(Date.now() + 9 * 3600e3).toISOString(), apps: [{ kind: "ssh", name: "web", label: "web", files: true }] } });
+      const old = (days) => new Date(Date.now() - days * 24 * 3600e3).toISOString();
+      const entries = [
+        { name: "html", folder: true, size: 0, changed: old(2) }, { name: "logs", folder: true, size: 0, changed: old(0) },
+        { name: "backup.tar.gz", size: 48_210_332, changed: old(1) }, { name: "prices.csv", size: 18_420, changed: old(6) }, { name: "readme.txt", size: 812, changed: old(40) },
+      ];
+      if (path.startsWith("/api/files/")) return route.fulfill({ json: { path: "/var/www", entries } });
+      return route.fulfill({ path: join(`${web}-portal`, path === "/" ? "index.html" : path) });
+    });
+    await page.routeWebSocket("wss://vpn.example.com/**", (ws) => ws.url().includes("/api/files") && ws.send(JSON.stringify({ key: "k", home: "/var/www" })));
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await page.goto("https://vpn.example.com/#ssh/web");
+    await page.getByRole("button", { name: "Files" }).click();
+    await page.getByText("prices.csv").waitFor();
     await page.screenshot({ path: file });
   },
   /** A recording of an SSH session, some seconds after it began. */
@@ -320,6 +371,11 @@ const special = {
     await page.getByRole("region", { name: "Answer" }).getByText(/^200( OK)?$/).waitFor(); // the answer itself can have 200 in a UUID
     await whole(file);
   },
+  /** The page 802.1X accounts while remote RADIUS servers are the default. */
+  async _remote(file) {
+    await open("radius");
+    await whole(file);
+  },
   /** The list of firewalls above the menu. */
   async _firewalls(file) {
     await open("overview");
@@ -343,6 +399,18 @@ const special = {
     await page.setViewportSize({ width: 1440, height: 520 });
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
+  },
+  /** What a threat is about, with the buttons to decide. */
+  async _threat(file) {
+    await open("threat-center");
+    await page.getByRole("button", { name: "ET MALWARE Known botnet check-in" }).last().click();
+    await shoot(dialog(), file);
+  },
+  /** The question for the key of a source. */
+  async _key(file) {
+    await open("threat-sources");
+    await page.getByRole("switch", { name: "Use Recorded Future" }).click();
+    await shoot(dialog(), file);
   },
   /** What the services say, with the menu to choose one. */
   async _services(file) {

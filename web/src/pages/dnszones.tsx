@@ -48,7 +48,7 @@ const useZones = () => {
 type Column = { head: string; cell: (h: Hosted, s: Settings, config: Config) => ReactNode };
 
 /** One kind of item, as a table with a dialog. */
-function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, toForm, fromForm, actions }: {
+function Hosts({ kind, of, title, about, noun, empty, columns, fields, fresh = {}, toForm, fromForm, actions }: {
   kind: string;
   title: string;
   about?: About;
@@ -58,6 +58,8 @@ function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, t
   columns: Column[];
   fields: Field[] | ((config: Config, adding: boolean) => Field[]);
   fresh?: Item | (() => Item);
+  /** The list in propose.ts that says how a new one is named. None for names of domains. */
+  of?: string;
   /** The inputs for an item, besides its name and settings. */
   toForm?: (h: Hosted, s: Settings) => Item;
   /** What the inputs mean. The settings it returns go over those there were. */
@@ -156,7 +158,8 @@ function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, t
           config={config}
           problems={problems}
           path={open.old ? ["dnsFilter", "hosted", open.old.name] : []}
-          keyField={list[0]?.key === "name" ? "name" : undefined}
+          keyField={list[0]?.key === "name" ? "name" : kind === "view" ? "view" : undefined}
+          of={of}
           taken={items.filter((h) => h !== open.old && h.name !== open.old?.name).map(nameIn)}
           onClose={() => setOpen(null)}
           onSave={save}
@@ -497,8 +500,8 @@ export function DnsZones() {
         <Hosts
           kind="zone"
           title="Zones"
-          noun="zone"
-          empty="No zones."
+          noun="DNS zone"
+          empty="No DNS zones."
           fields={zoneFields}
           fresh={{ kind: "primary" }}
           toForm={zoneForm}
@@ -528,6 +531,7 @@ export function DnsZones() {
         {(names.length > 0 || named(config, "view").length > 0) && (
           <Hosts
             kind="view"
+            of="dnsFilter.views"
             title="Views (split-horizon DNS)"
             about={texts.viewsSplitHorizonDns}
             noun="view"
@@ -567,6 +571,7 @@ export function DnsZones() {
         )}
         <Hosts
           kind="rpz"
+          of="dnsFilter.rpz"
           title="Response policy zones (RPZ)"
           about={texts.responsePolicyZonesRpz}
           noun="response policy zone"
@@ -613,6 +618,7 @@ export function DnsZones() {
         />
         <Hosts
           kind="key"
+          of="dnsFilter.keys"
           title="TSIG keys"
           about={texts.tsigKeys}
           noun="TSIG key"
@@ -631,6 +637,7 @@ export function DnsZones() {
         />
         <Hosts
           kind="catalog"
+          of="dnsFilter.catalogs"
           title="Catalog zones"
           about={texts.catalogZones}
           noun="catalog zone"

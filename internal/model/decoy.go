@@ -3,12 +3,54 @@ package model
 import (
 	"net/netip"
 	"slices"
+	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // DecoyPort is where the firewall takes the connections to its decoys.
 const DecoyPort = 28013
+
+// decoyServices are those that attackers try first.
+var decoyServices = []struct {
+	name  api.DecoyServices
+	port  int
+	title string
+}{
+	{api.DecoyServicesFtp, 21, "FTP"}, {api.DecoyServicesSsh, 22, "SSH"}, {api.DecoyServicesTelnet, 23, "Telnet"}, {api.DecoyServicesHttp, 80, "HTTP"},
+	{api.DecoyServicesHttps, 443, "HTTPS"}, {api.DecoyServicesSmb, 445, "SMB"}, {api.DecoyServicesMssql, 1433, "SQL Server"}, {api.DecoyServicesMysql, 3306, "MySQL"},
+	{api.DecoyServicesRdp, 3389, "RDP"}, {api.DecoyServicesVnc, 5900, "VNC"}, {api.DecoyServicesHttpAlt, 8080, "HTTP"},
+}
+
+// DecoyPorts are the ports that a decoy seems to offer. The rest stays silent,
+// as behind a firewall.
+func DecoyPorts(c Config) []int {
+	var out []int
+	for _, s := range decoyServices {
+		if c.Decoy == nil || len(List(c.Decoy.Services)) == 0 || slices.Contains(*c.Decoy.Services, s.name) {
+			out = append(out, s.port)
+		}
+	}
+	return out
+}
+
+// DecoyTitle is the name of the service on a port of a decoy.
+func DecoyTitle(port int) string {
+	for _, s := range decoyServices {
+		if s.port == port {
+			return s.title
+		}
+	}
+	return "TCP"
+}
+
+// HitTime is how long a sender stays in an object of the type honeypot.
+func HitTime(a api.Address) time.Duration {
+	if h := Int(a.HitHours); h > 0 {
+		return time.Duration(h) * time.Hour
+	}
+	return 24 * time.Hour
+}
 
 // Decoys lists the addresses where the firewall pretends to be a computer.
 func Decoys(c Config) []netip.Addr {
@@ -68,6 +110,12 @@ func withDecoys(c Config) Config {
 func (v *checker) decoy() {
 	if v.c.Decoy == nil {
 		return
+	}
+	refs(v, byName(v.c.Addresses, func(a api.Address) string { return a.Name }), "address object", List(v.c.Decoy.Exceptions), at("decoy", "exceptions"))
+	for _, s := range List(v.c.Decoy.Services) {
+		if !s.Valid() {
+			v.add(at("decoy", "services"), "%q is not a service of a decoy", s)
+		}
 	}
 	p := at("decoy", "addresses")
 	c := effective(v.c)

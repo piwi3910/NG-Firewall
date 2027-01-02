@@ -36,3 +36,28 @@ func TestRuleFromTheLogAmongPoliciesThatDoMore(t *testing.T) {
 		t.Errorf("apps in the rule set: %v", l)
 	}
 }
+
+func TestRuleForHoneypotSenders(t *testing.T) {
+	c := model.Config{
+		Zones:    []api.Zone{{Name: "inside"}, {Name: "outside"}},
+		Policies: []api.Policy{{Name: "all", From: "inside", To: "outside", Action: api.PolicyActionAllow}},
+	}
+	r := api.TrafficRule{Action: api.TrafficRuleActionBlock, From: "inside", To: "outside", Honeypot: model.Ptr(true)}
+	for range 2 {
+		m := &ruleMaker{rule: r}
+		if err := m.change(&c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Once more neither makes another object nor another policy.
+	if len(c.Addresses) != 1 || c.Addresses[0].Type != api.AddressTypeHoneypot || len(c.Policies) != 2 {
+		t.Fatalf("%+v %+v", c.Addresses, c.Policies)
+	}
+	if p := c.Policies[0]; p.Action != api.PolicyActionReject || !slices.Equal(model.List(p.Sources), []string{c.Addresses[0].Name}) || p.Destinations != nil {
+		t.Errorf("%+v", p)
+	}
+	r.Device = model.Ptr("192.0.2.9")
+	if (&ruleMaker{rule: r}).change(&c) == nil {
+		t.Error("it takes both a device and the honeypot")
+	}
+}

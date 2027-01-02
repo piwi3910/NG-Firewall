@@ -1,12 +1,14 @@
 # IPAM
 
-IPAM means IP address management. Plan your networks and addresses once and use their names everywhere:
+IPAM means IP address management. Every subnet and address in it is an [address object](policies.md#objects-from-ipam), so you
+enter each one once and use its name everywhere:
 
 === "Web interface"
 
-    1. **Network › IPAM**: **Add subnet** for the whole network and for each part of it.
-    2. **Allocate** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add address** takes one you type.
-    3. Use the names elsewhere, such as in the address of an interface.
+    1. **Policies and objects › IPAM**: **Add subnet** for the whole network and for each part of it.
+    2. **Allocate** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add reserved address** takes one you type.
+    3. Use the names elsewhere, such as in a policy or in the address of an interface. Menus for address objects show them under
+       **IPAM**, and add a new subnet or address without leaving the form.
 
     Networks that your interfaces have already are listed there too. **Add** puts one in the plan under the name of its zone, and changes nothing else.
 
@@ -85,3 +87,34 @@ itself and overrides theirs. Say who uses each part:
 
 IPv6 networks from the provider can change, so they are not planned. Use private
 ones, such as fd12:3456::/48.
+
+## From address objects
+
+Address objects that you have already can move to IPAM. They keep their names, so the policies and settings
+that use them stay as they are.
+
+=== "Web interface"
+
+    **Policies and objects › IPAM** lists them under **Address objects not in IPAM**. **Import** moves one, and **Import all** moves all
+    of them. They go into the draft.
+
+    ![Address objects that fit in IPAM](images/gui/address-plan/address-plan~address-objects-not-in-ipam.png)
+
+=== "Command line"
+
+    Delete the object and add the entry under the same name before you commit:
+
+    ```
+    fw# set subnet workshop prefix 192.168.40.0/24
+    fw# set address machines value 192.168.40.64/26
+    fw# set address lathe value 192.168.40.10
+    fw# delete address lathe
+    fw# set allocation lathe subnet workshop address 192.168.40.10
+    ```
+
+    <!-- pictures: delete allocation lathe; set address lathe value 192.168.40.10 -->
+
+- A prefix becomes a subnet, an address a host and a range a reserved range. An address or range needs its subnet in IPAM first.
+- The list has static objects with one value. A prefix has to be private or lie in a subnet of IPAM.
+- Objects with several values, objects that overlap an entry of IPAM and the address of the firewall itself stay address objects.
+- DNS then also answers for a host by its name.

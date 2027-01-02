@@ -2,6 +2,7 @@ package vpn
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -66,7 +67,8 @@ up /bin/evil
 	if err != nil {
 		t.Fatal(err)
 	}
-	all := fmt.Sprintf("%+v %+v", f.Notes, toText(f.Settings))
+	// The keys are random, so they can have any of these words in them.
+	all := regexp.MustCompile(`(?s)-----BEGIN.*?-----END [^-]*-----`).ReplaceAllString(fmt.Sprintf("%+v %+v", f.Notes, toText(f.Settings)), "")
 	for _, bad := range []string{"/bin/", "evil", "/etc/passwd", "7505"} {
 		if strings.Contains(all, bad) {
 			t.Errorf("%q got through: %s", bad, all)

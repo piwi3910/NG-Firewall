@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, Box, Download, ExternalLink, Monitor, RefreshCw, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
-import { client, take, useAction, useDraft, useRights } from "../api";
+import { client, type Config, take, useAction, useDraft, useRights } from "../api";
 import { Along } from "../collection";
-import { type Field, Input, type Item } from "../form";
+import { Orphaned } from "../data";
+import { type Field, Input, type Item, useNaming } from "../form";
 import { making } from "../making";
 import type { Net } from "../networks";
 import { certificates, holdsMachines, outsideZones } from "../objects";
@@ -77,6 +78,9 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
   const network = place === inside ? undefined : place;
   const [accepted, setAccepted] = useState(false);
   const [done, setDone] = useState<Installed | null>(null);
+  // The firewall chooses the same one when no name is typed.
+  const made = draft.data?.config;
+  const naming = useNaming({ of: "installedApps", config: made ?? ({} as Config), taken: [made?.containers, made?.virtualMachines, made?.addresses, made?.serverPools].flatMap((l) => (l ?? []).map((x) => x.name)) });
   const install = useAction(() =>
     take(
       client.POST("/container-apps/{app}/install", {
@@ -97,6 +101,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
   );
   if (!draft.data) return null;
   const { config } = draft.data;
+  const input = (f: Field, of: Item) => <Input key={f.key} field={f} item={of} config={config} onChange={(v) => setItem((i) => ({ ...i, ...(f.key === "place" && { address: undefined }), [f.key]: v }))} />;
   const chosen = config.interfaces.find((i) => i.name === network);
   const zoneOf = (name: string) => config.zones.find((z) => z.interfaces.includes(name))?.name;
   const [newest, ...others] = app.versions;
@@ -133,7 +138,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
           },
         ]
       : []),
-    { key: "name", label: "Name", placeholder: app.name, help: texts.name },
+    { key: "name", label: "Name", help: texts.name },
     ...(app.hasWeb ? [{ key: "hostName", label: "Publish through the reverse proxy", placeholder: `${app.name}.example.com`, help: texts.hostName } satisfies Field] : []),
     ...(item.hostName
       ? [
@@ -184,9 +189,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
           {about(app)} License: {app.license}. {app.source}
         </p>
         <div className={app.machine ? "grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3" : "space-y-4"}>
-          {fields.map((f) => (
-            <Input key={f.key} field={f} item={{ ...item, place }} config={config} onChange={(v) => setItem((i) => ({ ...i, ...(f.key === "place" && { address: undefined }), [f.key]: v }))} />
-          ))}
+          {fields.map((f) => (f.key === "name" ? naming.wrap(f, { ...item, app: app.name }, input) : input(f, { ...item, place })))}
         </div>
         {app.terms.length > 0 && (
           <div className="space-y-3 border-t border-line pt-4 text-sm">
@@ -240,12 +243,11 @@ export function Catalog() {
   const live = useQuery({ queryKey: ["containers"], queryFn: () => take(client.GET("/status/containers")), refetchInterval: 5000 });
   const machines = draft.data?.config.virtualMachines?.filter((m) => m.app) ?? [];
   const running = useQuery({ queryKey: ["virtual-machines"], queryFn: () => take(client.GET("/status/virtual-machines")), refetchInterval: 5000, enabled: machines.length > 0 });
-  const data = useQuery({ queryKey: ["container-data"], queryFn: () => take(client.GET("/status/container-data")), refetchInterval: 30000 });
   const update = useAction((name: string) => take(client.POST("/installed-apps/{name}/update", { params: { path: { name } } })));
-  const remove = useAction((name: string) => take(client.DELETE("/installed-apps/{name}", { params: { path: { name } } })));
-  const erase = useAction((name: string) => take(client.DELETE("/status/container-data/{name}", { params: { path: { name } } })));
+  const remove = useAction((name: string) => take(client.DELETE("/installed-apps/{name}", { params: { path: { name }, query: { deleteData: erase } } })));
   const [chosen, setChosen] = useState<App | null>(null);
-  const [asked, setAsked] = useState<{ kind: "remove" | "erase"; name: string } | null>(null);
+  const [asked, setAsked] = useState("");
+  const [erase, setErase] = useState(true);
 
   const [kind, setKind] = useState<"all" | "machine" | "container">("all");
 
@@ -256,7 +258,6 @@ export function Catalog() {
   const installed = containers.filter((c) => c.app && !c.app.includes("/"));
   const parts = (name: string) => containers.filter((c) => c.name === name || (c.app?.includes("/") && c.name === `${name}-${c.app.split("/")[1]}`));
   const title = (app?: string) => apps.find((a) => a.name === app)?.title ?? app;
-  const left = (data.data ?? []).filter((d) => !d.inUse);
   const failed = draft.error ?? catalog.error ?? live.error ?? running.error ?? update.error;
   return (
     <>
@@ -313,7 +314,8 @@ export function Catalog() {
                           label={`Remove ${c.name}`}
                           onClick={() => {
                             remove.reset();
-                            setAsked({ kind: "remove", name: c.name });
+                            setErase(true);
+                            setAsked(c.name);
                           }}
                         >
                           <Trash2 size={16} />
@@ -355,7 +357,8 @@ export function Catalog() {
                             label={`Remove ${m.name}`}
                             onClick={() => {
                               remove.reset();
-                              setAsked({ kind: "remove", name: m.name });
+                              setErase(true);
+                              setAsked(m.name);
                             }}
                           >
                             <Trash2 size={16} />
@@ -369,6 +372,7 @@ export function Catalog() {
             ]}
           </Table>
         </Panel>
+        <Orphaned />
         <section>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Available apps</h2>
@@ -437,41 +441,11 @@ export function Catalog() {
           </ul>
           <p className="mt-4 text-xs text-soft">Names and logos belong to their owners, who are not connected to Kuvryn Guard and do not endorse it.</p>
         </section>
-        {left.length > 0 && (
-          <Panel title="Orphaned volumes">
-            <Table head={["Container", "Size", ""]} empty="">
-              {left.map((d) => (
-                <tr key={d.name}>
-                  <Cell>{d.name}</Cell>
-                  <Cell className="tabular-nums">{bytes(d.bytes)}</Cell>
-                  <Cell className="w-0 py-1">
-                    {operate && (
-                      <IconButton
-                        label={`Delete the data of ${d.name}`}
-                        onClick={() => {
-                          erase.reset();
-                          setAsked({ kind: "erase", name: d.name });
-                        }}
-                      >
-                        <Trash2 size={16} />
-                      </IconButton>
-                    )}
-                  </Cell>
-                </tr>
-              ))}
-            </Table>
-          </Panel>
-        )}
       </div>
       {chosen && <Install app={chosen} onClose={() => setChosen(null)} />}
-      {asked?.kind === "remove" && (
-        <Confirm title={`Remove ${asked.name}`} action="Remove from draft" busy={remove.isPending} error={remove.error} onClose={() => setAsked(null)} onConfirm={() => remove.mutate(asked.name, { onSuccess: () => setAsked(null) })}>
-          <Along name={asked.name} />
-        </Confirm>
-      )}
-      {asked?.kind === "erase" && (
-        <Confirm title={`Delete the volumes of ${asked.name}`} action="Delete permanently" busy={erase.isPending} error={erase.error} onClose={() => setAsked(null)} onConfirm={() => erase.mutate(asked.name, { onSuccess: () => setAsked(null) })}>
-          This cannot be undone, also not by going back to an earlier version of the configuration.
+      {asked && (
+        <Confirm title={`Remove ${asked}`} action="Remove from draft" busy={remove.isPending} error={remove.error} onClose={() => setAsked("")} onConfirm={() => remove.mutate(asked, { onSuccess: () => setAsked("") })}>
+          <Along name={asked} erase={erase} onErase={setErase} />
         </Confirm>
       )}
     </>

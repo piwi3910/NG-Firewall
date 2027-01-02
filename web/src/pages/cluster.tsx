@@ -4,6 +4,7 @@ import { type Config, client, samePath, take, useAction, useCluster, useEditWhol
 import { Words } from "../collection";
 import { Editor, type Field, Input, type Item } from "../form";
 import { ports } from "../objects";
+import { propose } from "../propose";
 import { scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { texts } from "../texts/cluster";
@@ -30,7 +31,8 @@ function NameInput({ value, onChange, placeholder, help }: { value: string; onCh
 
 function Create() {
   const draft = useWholeDraft();
-  const [name, setName] = useState("");
+  const [typed, setName] = useState<string>();
+  const name = typed ?? (draft.data ? propose("cluster.members", {}, draft.data.config) : "");
   const [item, setItem] = useState<Item>({});
   const create = useAction(() => take(client.POST("/cluster", { body: { name, link: String(item.link) } })));
   if (!draft.data) return null;
@@ -86,7 +88,9 @@ function Join() {
 }
 
 function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: string }) {
-  const [name, setName] = useState(given);
+  const config = useWholeDraft().data?.config;
+  const [typed, setName] = useState<string>();
+  const name = typed ?? (given || (config ? propose("cluster.members", {}, config, config.cluster?.members?.map((m) => m.name)) : ""));
   const [copied, setCopied] = useState(false);
   const invite = useAction(() => take(client.POST("/cluster/invitations", { body: { name } })));
   const code = invite.data?.code;

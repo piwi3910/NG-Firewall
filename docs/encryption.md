@@ -1,8 +1,9 @@
 # Encryption
 
-The firewall uses strong encryption by itself. The one default that also accepts something weaker is that of IPsec
-remote access, because of the VPN clients in Windows and phones. Older equipment sometimes needs something
-weaker. You can still choose that, and the firewall then warns:
+The firewall uses strong encryption by itself. Two defaults are weaker, and the firewall says so: IPsec remote
+access also accepts what the VPN clients in Windows and phones need, and load balancers and portal websites speak
+HTTP with their servers until you choose TLS. Older equipment sometimes needs something weaker. You can still
+choose that, and the firewall then warns:
 
 - in the form, below the setting, as soon as you choose it
 - on the command line, right after `set`
@@ -68,13 +69,23 @@ something that is disabled give no warning.
 | OpenVPN client | `interfaces.openvpn.digest` | `sha1` | SHA-1 is deprecated. Use SHA-256 or longer once the server has the same. |
 | OpenVPN client | `interfaces.openvpn.anyCertificate` | `true` | The server is not authenticated properly. Another client of that VPN can pretend to be the server. Ask for a server certificate with the extended key usage for servers, and turn this off. |
 | Tailscale interface | `interfaces.tailscale.serverUrl` | `http://` to a host on the internet | HTTP has no encryption. Use an https address. |
-| Authentication server | `signIn.providers.type` | `radius` | RADIUS over UDP protects passwords only with MD5. Use LDAPS, SAML or OpenID Connect, or reach the server only over a trusted network or a VPN. |
+| ngrok endpoint | `interfaces.ngrok.endpoints.protocol` | `https-no-verify` | The certificate of the server is not verified, so another machine can pretend to be it. Give the server a certificate for its host name and verify it. |
+| Authentication server | `signIn.providers.type` | `radius` with a server of its own | RADIUS over UDP protects passwords only with MD5. Use LDAPS, SAML or OpenID Connect, or reach the server only over a trusted network or a VPN. |
+| RADIUS server | `radiusServers.address` | a host on the internet, over UDP | RADIUS over UDP protects passwords only with MD5, and the server is on the internet. Use TLS (RadSec), or reach the server through a VPN. |
+| RADIUS server | `radiusServers.transport` | not set, or `udp` (a note) | RADIUS over UDP protects passwords only with MD5. Use TLS (RadSec) for sign-in if the server supports it, or keep the server in a trusted network. |
 | Proxy | `proxy.signIn` | `true` | Devices send the name and password to the proxy in cleartext. Use this only in networks you trust, or match policies by device. |
 | Captive portal | `guestAccess.certificate` | none chosen | The page uses HTTP, so vouchers travel in cleartext. Choose a certificate. |
 | Policy | `policies.sendTo.mode` | `http://` | HTTP has no encryption. Everybody on the way can read and change the pages. Use HTTPS with a certificate. |
 | Reverse proxy | `reverseProxies.mode` | `http://` | HTTP has no encryption. Everybody on the way can read and change the pages. Use HTTPS with a certificate. |
-| Server pool | `serverPools.serverTls` | `no-verify` | The certificate of the servers is not verified, so another machine can pretend to be one. Give the servers a certificate for their host name and verify it. |
+| Load balancer | `serverPools.serverTls` | none, with a server on the internet | The firewall sends requests to a server on the internet without encryption. Everybody on the way can read and change them. Use TLS with certificate verification, or reach the server through a VPN. |
+| Load balancer | `serverPools.serverTls` | none (a note) | The firewall sends requests to the servers without encryption. Use TLS if the servers support it, or keep them in a network that you trust. |
+| Load balancer | `serverPools.serverTls` | `no-verify` | The certificate of the servers is not verified, so another machine can pretend to be one. Give the servers a certificate for their host name and verify it. |
+| Portal website | `portalApps.serverTls` | none, to a host on the internet | The firewall sends requests to a server on the internet without encryption. Everybody on the way can read and change them. Use TLS with certificate verification, or reach the server through a VPN. |
+| Portal website | `portalApps.serverTls` | none (a note) | The firewall sends requests to the server without encryption. Use TLS if the server supports it, or keep it in a network that you trust. |
 | Portal website | `portalApps.serverTls` | `no-verify` | The certificate of the server is not verified, so another machine can pretend to be it. Give the server a certificate for its host name and verify it. |
+| Portal remote desktop | `portalApps.withoutNla` | `true`, RDP | Without NLA nothing proves which computer answers, and everybody who takes over its address gets the password. Turn on NLA on the computer, and turn this off. |
+| Portal remote desktop | `portalApps.kind` | `vnc`, to a host on the internet | VNC has no encryption between the firewall and the computer, which is on the internet. Everybody on the way can see the screen and what is typed. Use RDP with NLA, or reach the computer through a VPN. |
+| Portal remote desktop | `portalApps.kind` | `vnc` | VNC has no encryption between the firewall and the computer. Use RDP with NLA, or keep the computer in a network that you trust. |
 | SNMP agent | `telemetry.snmp.community` | any | SNMPv2c sends the community and all data in cleartext. Use SNMPv3 users. |
 | Log server | `telemetry.logServers.protocol` | `tcp`, `udp` | Log entries travel in cleartext. Use TLS. |
 | Flow collector | `telemetry.flowCollectors.host` | a host on the internet | IPFIX has no encryption, and the collector is on the internet. Reach the collector through a VPN. |
@@ -111,8 +122,10 @@ names that end in `.local`, `.lan`, `.internal` or `.home.arpa` count as inside.
 - Passwords of BGP, OSPF, IS-IS and RIP use MD5, because the routing software offers nothing better for all of them.
   They are still better than none, so there is no warning.
 - The 802.1X accounts take TLS 1.2 with older cipher suites too, for devices such as printers.
-- Unencrypted connections from the firewall to servers in a server pool give no warning. Many servers inside only
-  speak HTTP.
+- A load balancer only counts as unencrypted when the firewall reads the traffic, for the modes `https`, `http` and
+  `tls` and for reverse proxies. With `tcp` and `tls-passthrough` it cannot know what the client and the server do.
+- Containers and virtual machines on the firewall itself get no note, because their traffic does not leave it. For a
+  Kubernetes cluster there is a note, but no stronger warning if its nodes are on the internet.
 - SSL inspection talks to each server on the internet with what that server offers, from TLS 1.2 on.
 - The firewall does not test the other side. A server that offers weak encryption gets no warning unless a setting
   here allows it.

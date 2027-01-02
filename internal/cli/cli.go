@@ -145,7 +145,8 @@ func (c *CLI) edit(ctx context.Context, change func(conf.Tree) error) error {
 			fmt.Fprintf(c.Out, "%s: %s. %s\n", word, w.Title(), w.Better)
 		}
 	}
-	return c.keep(d)
+	earlier := *c.draft
+	return errors.Join(c.keep(d), c.sayData(ctx, newly(earlier, d)))
 }
 
 // along shows what the firewall changed itself, because a container or virtual machine
@@ -269,6 +270,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.signIn(ctx, ws[1:])
 	case "backup":
 		return c.backup(ctx, ws[1:])
+	case "boot-file":
+		return c.bootFile(ctx, ws[1:])
 	case "workload-backup":
 		return c.workloadBackup(ctx, ws[1:])
 	case "restart", "shut-down":
@@ -283,18 +286,26 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "incident":
+		return c.judgeIncident(ctx, ws[1:])
 	case "change-request":
 		return c.changeRequest(ctx, ws[1:])
 	case "behaviour":
 		return c.behaviour(ctx, ws[1:])
 	case "quarantine":
 		return c.quarantine(ctx, ws[1:])
+	case "honeypot":
+		return c.honeypot(ctx, ws[1:])
 	case "load-balancer":
 		return c.turnServer(ctx, ws[1:])
 	case "block":
 		return c.block(ctx, ws[1:])
 	case "unblock":
 		return c.unblock(ctx, ws[1:])
+	case "portal-image":
+		return c.portalImage(ctx, ws[1:])
+	case "threat":
+		return c.threat(ctx, ws[1:])
 	case "voucher":
 		return c.voucher(ctx, ws[1:])
 	case "central":
@@ -631,16 +642,24 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 			return c.showLogSummary(ctx, ws[2:])
 		}
 		return c.log(ctx, ws[1:])
+	case "incidents":
+		return c.showIncidents(ctx, ws[1:])
 	case "behaviour":
 		return c.showBehaviour(ctx, ws[1:])
 	case "security-check":
 		return c.showSecurityCheck(ctx, ws[1:])
 	case "quarantine":
 		return c.showQuarantine(ctx)
+	case "honeypot":
+		return c.showHoneypot(ctx, arg(ws, 1))
 	case "blocked":
 		return c.showBlocked(ctx)
 	case "threats":
 		return c.showThreats(ctx)
+	case "threat-center":
+		return c.showThreatCenter(ctx, ws[1:])
+	case "threat-sources":
+		return c.showThreatSources(ctx)
 	case "threat-feeds":
 		return c.showThreatFeeds(ctx)
 	case "proxy":
@@ -669,6 +688,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDnsFilter(ctx)
 	case "decryption":
 		return c.showDecryption(ctx)
+	case "tenant-restrictions":
+		return c.showTenants(ctx)
 	case "web-firewall":
 		return c.showWebFirewall(ctx)
 	case "services":
@@ -710,6 +731,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showCatalog(ctx, arg(ws, 1))
 	case "address-plan":
 		return c.showAddressPlan(ctx, arg(ws, 1))
+	case "dhcp-options":
+		return c.showDhcpOptions(ctx)
+	case "boot-files":
+		return c.showBootFiles(ctx)
 	case "leases":
 		var s []api.Lease
 		r, err := c.Client.GetLeases(ctx)
@@ -730,6 +755,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showBandwidths(ctx)
 	case "traffic":
 		return c.showTraffic(ctx)
+	case "flows":
+		return c.showFlows(ctx, ws[1:])
 	case "usage":
 		return c.showUsage(ctx, arg(ws, 1))
 	case "report":
@@ -790,6 +817,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showVisitors(ctx)
 	case "guests":
 		return c.showGuests(ctx)
+	case "portal-images":
+		return c.showPortalImages(ctx)
 	case "vouchers":
 		return c.showVouchers(ctx)
 	case "audit":
@@ -1058,10 +1087,17 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 		return nil
 	}
 	req.Revision = c.draft.Revision
-	worse, missing := c.worse(ctx), c.draft.Missing
+	worse, missing, erase := c.worse(ctx), c.draft.Missing, model.List(c.draft.DeleteData)
 	r, err := c.Client.CommitDraft(ctx, req)
 	if err := c.committed(ctx, r, err); err != nil {
 		return err
+	}
+	if len(erase) > 0 {
+		when := "now"
+		if req.ConfirmMinutes != nil && *req.ConfirmMinutes > 0 {
+			when = "once you confirm"
+		}
+		fmt.Fprintf(c.Out, "The data of these is deleted for good %s: %s\n", when, strings.Join(erase, ", "))
 	}
 	c.sayMissing(missing)
 	c.sayWorse(worse)

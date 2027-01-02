@@ -120,6 +120,9 @@ func (c *CLI) showVPN(ctx context.Context) error {
 		if t.LoginUrl != nil {
 			fmt.Fprintf(c.Out, "Sign in at: %s\n", *t.LoginUrl)
 		}
+		if t.NodeId != nil {
+			fmt.Fprintf(c.Out, "Node ID: %s\n", *t.NodeId)
+		}
 		if t.Addresses != nil {
 			fmt.Fprintf(c.Out, "Addresses: %s\n", strings.Join(*t.Addresses, ", "))
 		}

@@ -203,7 +203,7 @@ const chip = "az-badge az-badge--neutral gap-1.5 text-xs";
  * Filters to choose, in front of a log or a list. Each button adds to the last
  * group. Filters of one group have to fit together, and one group has to fit.
  */
-export function FilterBar({ f, first, placeholder, children }: { f: Filters; /** This many fields have a button of their own. */ first: number; placeholder: string; children?: ReactNode }) {
+export function FilterBar({ f, first, placeholder, children }: { f: Filters; /** This many fields have a button of their own. With none, all are behind one button next to the search. */ first: number; placeholder: string; children?: ReactNode }) {
   // What is typed searches after a moment. A click counts at once.
   const [text, setText] = useState(f.search);
   const sent = useRef(f.search);
@@ -241,8 +241,13 @@ export function FilterBar({ f, first, placeholder, children }: { f: Filters; /**
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
+        {first === 0 && (
+          <FilterButton f={f} fields={more} label="Filters" className="az-btn az-btn--secondary">
+            <ListFilter size={15} aria-hidden /> Filters
+          </FilterButton>
+        )}
       </div>
-      <div role="group" aria-label="Filters" className="flex flex-wrap items-center gap-1.5">
+      {first > 0 && <div role="group" aria-label="Filters" className="flex flex-wrap items-center gap-1.5">
         {f.fields.slice(0, first).map((x) => {
           const n = values(last, x.field, false).length + values(last, x.field, true).length;
           return (
@@ -258,7 +263,7 @@ export function FilterBar({ f, first, placeholder, children }: { f: Filters; /**
             <ListFilter size={13} aria-hidden /> More
           </FilterButton>
         )}
-      </div>
+      </div>}
       {!gs && (
         <div aria-label="Chosen filters" role="group" className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className={`${chip} font-mono`}>{f.search}</span>

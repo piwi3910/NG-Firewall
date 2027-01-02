@@ -1,4 +1,5 @@
 import type { Config } from "./api";
+import { plannedIn } from "./ipam";
 import { knownOptions } from "./known";
 import { making, type Option } from "./making";
 
@@ -9,11 +10,11 @@ export const zoneOf = (c: Config, port: string) => c.zones.find((z) => z.interfa
 /** Names that can stand for a typed address: address objects with fixed contents, also ready-made ones, and the address plan. */
 export const fixedObjects = making(
   (c) => [
-    ...[...(c.subnets ?? []).map((s) => ({ name: s.name, is: s.prefix })), ...(c.allocations ?? []).map((a) => ({ name: a.name, is: a.address }))].map((x) => ({ value: x.name, label: `${x.is}  ${x.name}`, group: "IPAM" })),
+    ...plannedIn(c).map((p) => ({ value: p.name, label: `${p.value}  ${p.name}`, group: "IPAM" })),
     ...c.addresses.filter((a) => (a.type ?? "static") === "static" || a.type === "group").map((a) => ({ value: a.name, label: a.values?.length === 1 ? `${a.values[0]}  ${a.name}` : a.name, group: "Address objects" })),
     ...knownOptions(c),
   ],
-  { kind: "addresses", with: { type: "static" } },
+  { kind: "addresses", with: { type: "static" } }, "allocations",
 );
 
 /** The address that a name stands for, or the address itself. */
@@ -39,6 +40,8 @@ export const users = making((c) => c.users.map((x) => ({ value: x.name })), "use
 export const devices = making((c) => (c.devices ?? []).map((x) => ({ value: x.name })), "devices");
 export const monitors = making((c) => (c.monitors ?? []).map((x) => ({ value: x.name })), "monitors");
 export const certificates = making((c) => (c.certificates ?? []).map((x) => ({ value: x.name, note: x.domains.slice(0, 2).join(", ") || undefined })), "certificates");
+/** RADIUS servers elsewhere. */
+export const radiusServers = making((c) => (c.radiusServers ?? []).map((x) => ({ value: x.name, label: `${x.address}  ${x.name}` })), "radiusServers");
 /** Objects that programs, policies and monitors fill. */
 export const dynamicObjects = making((c) => c.addresses.filter((a) => a.type === "dynamic").map((x) => ({ value: x.name })), { kind: "addresses", with: { type: "dynamic" } });
 

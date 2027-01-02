@@ -52,3 +52,21 @@ func TestDecoyBehindARouter(t *testing.T) {
 		t.Error(p)
 	}
 }
+
+func TestHoneypotObject(t *testing.T) {
+	for _, x := range []struct {
+		object api.Address
+		want   string
+	}{
+		{api.Address{Name: "a", Type: api.AddressTypeHoneypot}, ""},
+		{api.Address{Name: "a", Type: api.AddressTypeHoneypot, HitHours: Ptr(72)}, ""},
+		{api.Address{Name: "a", Type: api.AddressTypeHoneypot, HitHours: Ptr(0)}, "720"},
+		{api.Address{Name: "a", Type: api.AddressTypeDynamic, HitHours: Ptr(5)}, "Only a honeypot"},
+	} {
+		v := &checker{c: Config{Addresses: []api.Address{x.object}}}
+		v.addresses(nil, nil)
+		if x.want == "" && len(v.problems) > 0 || x.want != "" && (len(v.problems) != 1 || !strings.Contains(v.problems[0].Message, x.want)) {
+			t.Errorf("%+v: %v", x.object, v.problems)
+		}
+	}
+}

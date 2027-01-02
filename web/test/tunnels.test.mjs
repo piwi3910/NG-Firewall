@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { moveToZone, pageOfTunnel, readWireguard, sideOf } from "../src/tunnels.ts";
+import { isMember, moveToZone, pageOfTunnel, publishes, readWireguard, serviceOf, sideOf } from "../src/tunnels.ts";
 
 test("who starts the connection decides the page", () => {
   const interfaces = [
@@ -44,6 +44,12 @@ test("says what is wrong with a file", () => {
   assert.throws(() => readWireguard(file.replace(/PrivateKey.*/, "")), /private key/);
   assert.throws(() => readWireguard(file.replace(/Endpoint.*/, "")), /address to connect to/);
   assert.throws(() => readWireguard(file.split("[Peer]")[0]), /where to connect/);
+});
+
+test("names the service of a tunnel", () => {
+  assert.equal(serviceOf({ tailscale: { serverUrl: "https://headscale.example.com" } }, "tailscale"), "Headscale");
+  assert.equal(serviceOf({ tailscale: {} }, "tailscale"), "Tailscale");
+  assert.deepEqual(["pangolin", "ngrok", "zerotier", "wireguard"].map((type) => [publishes({ type }), isMember({ type })]), [[true, false], [true, false], [false, true], [false, false]]);
 });
 
 test("puts an interface in one zone", () => {

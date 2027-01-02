@@ -1,6 +1,6 @@
 import {
   Activity, Ban, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarRange, CircleCheck, Clock4, Cloud, Container, CornerDownRight, DatabaseBackup, FileBadge, FileKey, Filter, Fingerprint, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers2, Link2,
-  ListChecks, LockOpen, type LucideIcon, Map as MapIcon, Network, OctagonX, PanelsTopLeft, Radar, RotateCcw, Route, Satellite, Server, Share2, Shield, ShieldAlert, ShieldBan, ShieldCheck, Smartphone, Split, SquareTerminal, Store, Tag, Tags, TriangleAlert, UserCheck, Users, Waypoints, Wifi, Workflow, Wrench, Zap,
+  ListChecks, ListOrdered, LockOpen, type LucideIcon, Map as MapIcon, Network, OctagonX, PanelsTopLeft, Radar, RotateCcw, Route, Satellite, Server, Share2, Shield, ShieldAlert, ShieldBan, ShieldCheck, Smartphone, Split, SquareTerminal, Store, Tag, Tags, TriangleAlert, UserCheck, Users, Waypoints, Wifi, Workflow, Wrench, Zap,
 } from "lucide-react";
 import type { Config } from "./api";
 import type { components } from "./schema";
@@ -18,6 +18,8 @@ export type Live = Partial<{
   controllers: Schemas["ControllerStatus"][];
   dnsFilter: Schemas["DnsFilterStatus"];
   guests: Schemas["GuestStatus"];
+  honeypot: Schemas["HoneypotStatus"];
+  incidents: Schemas["IncidentStatus"];
   interfaces: Schemas["InterfaceStatus"][];
   monitors: Schemas["MonitorStatus"][];
   neighbors: Schemas["RoutingNeighbor"][];
@@ -129,13 +131,14 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
   },
   {
     title: "What policies match and apply",
-    pages: ["/addresses", "/services", "/apps", "/time-ranges", "/shaping", "/web-filters"],
+    pages: ["/addresses", "/address-plan", "/services", "/apps", "/time-ranges", "/web-filters", "/company-accounts"],
     draw: (c) => [
       {
         icon: Tags, name: "Match",
         parts: [
           { name: "Zones", to: "/zones", value: c.zones.length },
           count("Address objects", c.addresses.length, "/addresses"),
+          count("IPAM", (c.subnets?.length ?? 0) + (c.allocations?.length ?? 0), "/address-plan"),
           count("Services", c.services.length, "/services"),
           count("Applications", using(c, (p) => p.apps?.length), "/apps"),
           count("Time ranges", c.timeRanges?.length ?? 0, "/time-ranges"),
@@ -148,12 +151,30 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         icon: ShieldCheck, name: "Security and QoS",
         parts: [
           count("Web filters", using(c, (p) => p.webFilter), "/web-filters"),
+          count("Tenants", using(c, (p) => p.tenantRestriction), "/company-accounts"),
           count("Intrusion prevention", using(c, (p) => p.ips && p.ips !== "off"), "/ips"),
           count("SSL inspection", using(c, (p) => p.tls), "/decryption"),
           count("Traffic shaping", using(c, (p) => p.bandwidth), "/shaping"),
         ],
       },
     ],
+  },
+  {
+    title: "How traffic is shaped",
+    pages: ["/shaping"],
+    draw(c) {
+      const all = c.bandwidths ?? [];
+      const shaped = on(c.shaping);
+      return [
+        { icon: Shield, name: "Policies", to: "/policies", parts: [count("Traffic shaping", using(c, (p) => p.bandwidth), "/policies"), count("Zone defaults", on(c.standards).filter((s) => s.bandwidth).length, "/policies")] },
+        then("Apply"),
+        { icon: Gauge, name: "Shaping profiles", to: "/shaping", parts: [count("Bandwidth limit", all.filter((b) => b.downloadMbit || b.uploadMbit).length), count("Queue priority", all.filter((b) => b.priority).length)] },
+        then("Queue"),
+        { icon: ListOrdered, name: "Bufferbloat control (SQM)", to: "/shaping", value: shaped.length || "Off", off: shaped.length === 0 },
+        then("Send, receive", true),
+        { icon: Cable, name: "WAN interfaces", to: "/interfaces", parts: shaped.slice(0, 3).map((s) => ({ name: s.interface, value: `${s.downloadMbit}/${s.uploadMbit} Mbit/s` })) },
+      ];
+    },
   },
   {
     title: "How a rule set is evaluated",
@@ -204,7 +225,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
       then("TLS"),
       { icon: Globe, name: "Reverse proxy", to: "/reverse-proxy", parts: [{ name: "Host and path" }, { name: "Certificates", to: "/certificates" }] },
       then("Decrypted"),
-      { icon: ShieldAlert, name: "WAF", to: "/web-firewall", parts: [count("Detect", using(c, (p) => p.webFirewall?.mode === "detect")), count("Block", using(c, (p) => p.webFirewall?.mode === "block"))] },
+      { icon: ShieldAlert, name: "WAF", to: "/web-firewall", parts: [count("Detect", using(c, (p) => p.webFirewall?.mode === "detect")), count("Prevent", using(c, (p) => p.webFirewall?.mode === "block"))] },
       then("HTTP"),
       { icon: Split, name: "Load balancer", to: "/server-pools", value: pools(c).length },
       then("Health check"),
@@ -308,6 +329,29 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
     },
   },
   {
+    title: "From signatures and feeds to the live feed",
+    pages: ["/threat-center", "/threat-sources"],
+    draw(c) {
+      const sources = on(c.ips?.sources).length || 1; // none means the standard one
+      const t = c.threatBlocking;
+      return [
+        { icon: Cloud, name: "Signatures and feeds", to: "/threat-sources", parts: [{ name: "Signature sources", to: "/ips", value: sources, off: !c.ips?.enabled }, count("Blocklists", t?.lists?.length ?? 0, "/threats")] },
+        then("Download"),
+        {
+          icon: ShieldCheck, name: "Protections",
+          parts: [
+            { name: "Threat blocking", to: "/threats", off: !t?.enabled },
+            { name: "Intrusion prevention", to: "/ips", off: !c.ips?.enabled },
+            { name: "DNS filtering", to: "/dns-filtering", off: !c.dnsFilter?.enabled },
+            { name: "Honeypot", to: "/decoy", off: !c.decoy?.enabled },
+          ],
+        },
+        then("Verdict"),
+        { icon: Radar, name: "Live feed", to: "/threat-center" },
+      ];
+    },
+  },
+  {
     title: "Where threat blocking acts",
     pages: ["/threats"],
     draw: (c) => [
@@ -320,7 +364,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
   },
   {
     title: "From detection to quarantine",
-    pages: ["/quarantine", "/decoy", "/behaviour"],
+    pages: ["/quarantine", "/behaviour"],
     needs: ["quarantine"],
     draw(c, live) {
       const q = c.quarantine;
@@ -333,6 +377,25 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         { icon: OctagonX, name: "Quarantine", to: "/quarantine", ...(q?.enabled && now ? { value: `${now} isolated`, tone: "warn" } : service(q?.enabled, undefined)), parts: [{ name: "Duration", value: `${q?.minutes || 60} min` }] },
         then("Isolate"),
         { icon: Ban, name: "Enforcement", parts: [{ name: "Firewall", off: !q?.enabled }, { name: "Switches and access points", to: "/switches", off: !(q?.enabled && q.atSwitch) }] },
+      ];
+    },
+  },
+  {
+    title: "From honeypot to policy",
+    pages: ["/decoy"],
+    needs: ["honeypot"],
+    draw(c, live) {
+      const d = c.decoy;
+      const objects = c.addresses.filter((a) => a.type === "honeypot").map((a) => a.name);
+      const used = using(c, (p) => [...(p.sources ?? []), ...(p.destinations ?? [])].some((n) => objects.includes(n)));
+      return [
+        { icon: Radar, name: "Senders", value: live.honeypot ? live.honeypot.senders.length : undefined, tone: live.honeypot?.senders.length ? "warn" : undefined },
+        then("TCP connection"),
+        { icon: Server, name: "Honeypot", to: "/decoy", ...service(d?.enabled, live.honeypot?.answers), parts: [count("Decoys", d?.addresses?.length ?? 0), { name: "Services", value: d?.services?.length || 11 }] },
+        then("Hit"),
+        { icon: OctagonX, name: "Response", parts: [{ name: "Alert", to: "/notifications", off: !d?.enabled }, { name: "Quarantine", to: "/quarantine", off: !(c.quarantine?.enabled && c.quarantine.reasons?.includes("decoy")) }, count("Address objects", objects.length, "/addresses")] },
+        then("Source match"),
+        { icon: Shield, name: "Policies", to: "/policies", value: used, off: used === 0 },
       ];
     },
   },
@@ -453,7 +516,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         then("Session"),
         { icon: PanelsTopLeft, name: "Portal", to: "/ssl-vpn", ...service(c.portal?.enabled, live.portal?.enabled ? live.portal.running : undefined) },
         then("Proxied"),
-        { icon: Server, name: "Internal apps", parts: [count("Websites", apps.filter((a) => a.kind !== "vnc").length), count("VNC", apps.filter((a) => a.kind === "vnc").length), count("SSH", on(c.sshServers).filter((s) => s.portal).length, "/bastion")] },
+        { icon: Server, name: "Internal apps", parts: [count("Websites", apps.filter((a) => (a.kind ?? "website") === "website").length), count("Screens", apps.filter((a) => a.kind === "vnc" || a.kind === "rdp").length), count("SSH", on(c.sshServers).filter((s) => s.portal).length)] },
       ];
     },
   },
@@ -473,7 +536,13 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
     title: "Path of an 802.1X authentication",
     pages: ["/radius"],
     needs: ["radius"],
-    draw: (c, live) => [
+    draw: (c, live) => c.radius?.use === "remote" && !c.radius.enabled ? [
+      { icon: Smartphone, name: "Supplicants" },
+      then("EAP"),
+      { icon: Wifi, name: "Authenticators", to: "/interfaces", value: on(c.interfaces).filter((i) => i.wifi?.role === "access-point" && i.wifi.security === "accounts" && i.wifi.radius !== "built-in").length, parts: [{ name: "Wi-Fi networks" }] },
+      then("RADIUS"),
+      { icon: KeyRound, name: "Remote RADIUS servers", to: "/radius", parts: on(c.radiusServers).filter((s) => c.radius?.servers?.includes(s.name)).map((s) => ({ name: s.name })) },
+    ] : [
       { icon: Smartphone, name: "Supplicants", value: live.radius?.enabled && c.radius?.enabled ? `${live.radius.connected.length} connected` : undefined },
       then("EAP"),
       { icon: Wifi, name: "Authenticators", value: on(c.radiusClients).length, parts: [{ name: "Access points, switches" }] },
@@ -498,6 +567,25 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
         { icon: Shield, name: "Policies", to: "/policies", value: on(c.policies).filter((p) => g?.zones?.includes(p.from)).length, parts: live.guests?.enabled ? [{ name: "Devices", value: live.guests.devices.length }] : undefined },
         then("Allow"),
         internet,
+      ];
+    },
+  },
+  {
+    title: "From signal to root cause",
+    pages: ["/incidents"],
+    needs: ["incidents"],
+    draw(c, live) {
+      const s = live.incidents;
+      const open = (s?.incidents ?? []).filter((i) => i.state === "open" && i.decision !== "ignore");
+      const off = !c.incidents?.enabled;
+      return [
+        { icon: Activity, name: "Signals", off, parts: [{ name: "Events", to: "/log", off }, { name: "Baselines", value: s && !off ? `${s.learned}/${s.measurements}` : undefined, off }, { name: "Log patterns", value: off ? undefined : s?.patterns, off }] },
+        then("Correlate"),
+        { icon: TriangleAlert, name: "Incidents", to: "/incidents", ...(off ? { value: "Off", off } : s ? { value: `${open.length} open`, tone: open.length ? "warn" : "good" } : {}) },
+        then("Decide"),
+        { icon: Bell, name: "Notifications", to: "/notifications", value: on(c.alerts).length, off },
+        then("Analyze"),
+        { icon: BrainCircuit, name: "Assistant", to: "/assistant", value: !c.assistant?.enabled ? "Off" : c.incidents?.analysis === "automatic" ? "Automatic" : "On request", off: off || !c.assistant?.enabled },
       ];
     },
   },

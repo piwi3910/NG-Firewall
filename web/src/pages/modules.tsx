@@ -5,6 +5,7 @@ import type { Field } from "../form";
 import { making } from "../making";
 import type { components } from "../schema";
 import { CollectionPage } from "../collection";
+import { Orphaned } from "../data";
 import { KubernetesFile } from "./kubernetes";
 import { moduleNames, State } from "../feature";
 import { bytes, Cell, Notice, PageHead, Panel, Table } from "../ui";
@@ -23,7 +24,7 @@ export function Modules() {
   const live = useQuery({ queryKey: ["modules"], queryFn: () => take(client.GET("/status/modules")), refetchInterval: 5000, enabled: onFirewall });
   return (
     <>
-      <PageHead title="Modules" about="Each is turned on by its own page, and uses nothing while it is off." />
+      <PageHead title="Modules" about={texts.modules} />
       {live.error && <Notice tone="bad">{live.error.message}</Notice>}
       <Panel>
         <Table head={["Module", "State", "Version", "Memory", "Processor"]} empty="Loading…">
@@ -79,6 +80,7 @@ const sharedDirectories: Field = {
   key: "sharedDirectories",
   label: "Shared volumes",
   type: "items",
+  of: "containers.sharedDirectories",
   help: texts.sharedDirectories,
   fields: [
     { key: "path", label: "Mount path", placeholder: "/data" },
@@ -91,6 +93,7 @@ const hosts: Field = {
   key: "hosts",
   label: "Host aliases",
   type: "items",
+  of: "containers.hosts",
   more: true,
   help: texts.hosts,
   fields: [
@@ -108,7 +111,7 @@ export function Containers() {
       name="containers"
       noun="container"
       title="Containers"
-      about="Your own programs. Each is a device with its own address, in the zone of its bridge."
+      about={texts.containers}
       empty="No containers yet. Kubernetes stays off until a container or module needs it."
       fresh={() => ({ name: "", image: "", interface: "", address: "auto" })}
       convert={addressAsIp}
@@ -157,7 +160,7 @@ export function Containers() {
         { key: "arguments", label: "Command arguments", type: "list", help: texts.arguments },
         { key: "user", label: "User ID (UID)", type: "number", placeholder: "What the image says", help: texts.user },
         { key: "waitFor", label: "Depends on", placeholder: "192.168.50.11:5432", help: texts.waitFor },
-        { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Unlimited" },
+        { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Unlimited", help: texts.memoryMb },
         {
           key: "companions",
           label: "Sidecar containers",
@@ -165,14 +168,14 @@ export function Containers() {
           more: true,
           help: texts.companions,
           fresh: { name: "", image: "" },
-          entry: "companion",
+          of: "containers.companions",
           fields: [
-            { key: "name", label: "Name", placeholder: "db" },
-            { key: "image", label: "Image", placeholder: "docker.io/library/mongo:8.0.40" },
-            { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Unlimited" },
-            { key: "user", label: "User ID (UID)", type: "number", placeholder: "As the image says" },
-            { key: "volumes", label: "Persistent volumes", type: "list", placeholder: "/data/db" },
-            { key: "arguments", label: "Command arguments", type: "list" },
+            { key: "name", label: "Name", placeholder: "db", help: texts.companionName },
+            { key: "image", label: "Image", placeholder: "docker.io/library/mongo:8.0.40", help: texts.image },
+            { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Unlimited", help: texts.memoryMb },
+            { key: "user", label: "User ID (UID)", type: "number", placeholder: "As the image says", help: texts.user },
+            { key: "volumes", label: "Persistent volumes", type: "list", placeholder: "/data/db", help: texts.volumes },
+            { key: "arguments", label: "Command arguments", type: "list", help: texts.arguments },
             { key: "once", label: "Init container", type: "check", help: texts.once },
             ...rare,
             environment,
@@ -180,10 +183,13 @@ export function Containers() {
         },
         ...rare.map((f) => ({ ...f, more: true })),
         hosts,
-        { ...disabledField, label: "Disabled (scaled to 0)" },
+        { ...disabledField, label: "Disabled (scaled to 0)", help: texts.disabled },
       ]}
     >
       {onFirewall && <KubernetesFile />}
+      <div className="mt-6">
+        <Orphaned />
+      </div>
     </CollectionPage>
   );
 }

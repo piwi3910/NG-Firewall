@@ -125,8 +125,14 @@ func UserRights(c Config, user string, groups []string) Rights {
 // AccessChanged reports whether changes touch who may do what.
 func AccessChanged(changes []api.Change) bool {
 	return slices.ContainsFunc(changes, func(c api.Change) bool {
-		return len(c.Path) > 0 && (accessPart(c.Path[0]) || centralAccess(c.Path))
+		return len(c.Path) > 0 && (accessPath(c.Path) || centralAccess(c.Path) || SendsIncidents(c.Path))
 	})
+}
+
+// SendsIncidents reports whether a change decides that incidents go to the service
+// of the assistant by themselves, which is for administrators as the assistant is.
+func SendsIncidents(path []string) bool {
+	return len(path) > 1 && path[0] == "incidents" && path[1] == "analysis"
 }
 
 // CopyCredentials gives the users in to the passwords, second factors, tokens
@@ -409,6 +415,9 @@ func (v *checker) signIn(groups map[string]api.Group) {
 			}
 		case api.ProviderTypeRadius:
 			host := Str(x.Server)
+			if host == "" {
+				break // one from the list, see radiusServers
+			}
 			if h, port, err := net.SplitHostPort(host); err == nil {
 				host = h
 				if _, _, err := PortRange(port); err != nil {

@@ -39,6 +39,11 @@ type Monitor struct {
 	Vici string
 	// Tailscale is the control socket of tailscaled.
 	Tailscale string
+	// Zerotier is the directory of the ZeroTier service, and ZerotierURL answers
+	// for it.
+	Zerotier, ZerotierURL string
+	// Pangolin is a file that exists while the tunnel to the Pangolin server works.
+	Pangolin string
 
 	mu     sync.Mutex
 	looked map[string]time.Time // last lookup of each name
@@ -134,7 +139,13 @@ func (m *Monitor) Status(ctx context.Context, c model.Config) []api.VpnStatus {
 		case api.InterfaceTypeCloudflared:
 			cloudflaredStatus(ctx, i, &st)
 		case api.InterfaceTypeTailscale:
-			m.tailscaleStatus(ctx, &st)
+			m.tailscaleStatus(ctx, &st, model.Str(model.Tailscale(i).ServerUrl) != "")
+		case api.InterfaceTypeZerotier:
+			m.zerotierStatus(ctx, i, &st)
+		case api.InterfaceTypePangolin:
+			m.pangolinStatus(ctx, i, &st)
+		case api.InterfaceTypeNgrok:
+			ngrokStatus(ctx, i, &st)
 		default:
 			continue
 		}

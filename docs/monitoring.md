@@ -13,10 +13,12 @@
 | `show usage day` | Dashboard Status | Devices, apps and destinations with the most traffic |
 | `show devices` | Traffic and logs › Network map | [Devices](devices.md) on your networks and where their traffic goes |
 | `show traffic` | Traffic and logs › Live traffic | Who uses the line now |
-| `show connections` | Traffic and logs › Live traffic | What is open, the largest first, with [filters](#filter-and-sort) |
+| `show flows` | Traffic and logs › Live traffic | Who uses which app now, where it goes and how fast |
+| `show connections` | Traffic and logs › Live traffic, **Sessions** | What is open, the largest first, with [filters](#filter-and-sort) |
 | `show log follow` | Traffic and logs › Log | Decisions of policies, attacks, threats |
 | `show log service` | Traffic and logs › Log, All services | [What DHCP, VPN and every other service did](#what-the-services-did) |
 | `show alerts` | Alerts and automation › Notifications, and the card **Alerts** of a dashboard | Recent events |
+| `show incidents` | Alerts and automation › Incidents | [What goes wrong, with its probable cause](incidents.md) |
 | `show time` | System › Time | Whether the clock is right, and who asks for it |
 | `show audit` | Traffic and logs › Audit log | [Who signed in and changed what](#who-changed-what) |
 
@@ -32,19 +34,25 @@ in a zone but have no link.
 
 === "Web interface"
 
-    **Traffic and logs › Live traffic** lists the devices that use the line now, and every open connection. Choose a
-    device to see only its connections. **Pause** holds the picture still, and **Log** at the end of a row shows what the
-    log says about it. **Clear all sessions** makes everything pass the policies again, such as after a commit that
-    forbids something. Calls and downloads stop then. Connections between the firewall's
-    own services are left out. Turn on **Loopback and local traffic** to see them too. The
-    columns for the tag and the bandwidth are there when a connection has one.
+    **Traffic and logs › Live traffic** shows which devices use which applications now, and the country or zone
+    that goes to. A band is as wide as its speed, both ways together. Click a band or a name to filter by it, and again
+    to remove the filter. The list below has the same traffic with its policy and its speed each way. **Pause** holds
+    the picture still, and **Log** at the end of a row shows what the log says about it.
 
     ![Live traffic](images/gui/monitoring/live.png)
+
+    Choose **Sessions** for the session table, which also has connections that carry nothing now. The columns for the
+    tag and the bandwidth are there when a session has one. Sessions between the firewall's own services are left out.
+    Choose **Show loopback and local sessions** in the menu at the top right to see them too.
+
+    **Clear all sessions** in the same menu makes everything pass the policies again, such as after a commit that
+    forbids something. Calls and downloads stop then.
 
 === "Command line"
 
     ```
     fw> show traffic
+    fw> show flows app:netflix
     fw> show connections device:tablet
     fw> clear connections
     ```
@@ -188,7 +196,9 @@ The log, [reports](reports.md), live traffic and the audit record all filter in 
 Without brackets, `and` goes before `or`. On the command line, `sort:app` sorts by a field and
 `sort:-app` the other way around.
 
-Live traffic has the fields `device`, `source`, `destination`, `address`, `port`, `protocol`, `state`,
+The flows of Live traffic have the fields `device`, `user`, `app`, `destination`, `country`, `address`,
+`port`, `protocol`, `policy`, `from` and `to` (zones), `receive`, `send` and `speed`, as in `receive:>10M`.
+Its sessions have `device`, `source`, `destination`, `address`, `port`, `protocol`, `state`,
 `sent`, `received`, `traffic`, `tag` and `bandwidth`. The audit record has `user`, `from`, `action`,
 `detail`, `token` and `result` (`done` or `refused`).
 
@@ -277,7 +287,7 @@ Ask which policy decides about a connection, without sending anything, or record
 
 === "Web interface"
 
-    **Alerts and automation › Diagnostics**:
+    **Traffic and logs › Diagnostics**:
 
     - **Policy lookup** Enter the addresses, the protocol and the port, and click **Check**. It names the policy
       and each step on the way there. It can also try the draft before you commit.

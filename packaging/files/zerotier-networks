@@ -1,0 +1,22 @@
+#!/bin/sh
+# Tells the ZeroTier service which networks to join, the names of their
+# interfaces and the addresses and routes to accept from their controllers.
+# Usage: zerotier-networks DIRECTORY GENERATED, where GENERATED/zerotier.networks
+# has lines with a network ID, an interface and the networks to accept.
+set -eu
+dir=$1 generated=$2
+mkdir -p "$dir/networks.d"
+cp "$generated/zerotier.json" "$dir/local.conf"
+: >"$dir/devicemap"
+joined=" "
+while read -r id interface accepted; do
+	echo "$id=$interface" >>"$dir/devicemap"
+	# What the controller said last stays in the file, for a start without it.
+	[ -e "$dir/networks.d/$id.conf" ] || : >"$dir/networks.d/$id.conf"
+	printf 'allowManaged=%s\nallowGlobal=1\nallowDefault=0\nallowDNS=0\n' "$accepted" >"$dir/networks.d/$id.local.conf"
+	joined="$joined$id "
+done <"$generated/zerotier.networks"
+for f in "$dir"/networks.d/*.conf; do
+	id=${f##*/} id=${id%%.*}
+	case $joined in *" $id "*) ;; *) rm -f "$f" ;; esac
+done

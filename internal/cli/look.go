@@ -403,10 +403,16 @@ func (c *CLI) updateAppCatalog(ctx context.Context) error {
 // showRemoval says what a container or virtual machine takes along, before somebody deletes it.
 func (c *CLI) showRemoval(ctx context.Context, name string) error {
 	if name == "" {
-		return errors.New("use: show removal <container or virtual machine>")
+		return errors.New("use: show removal <container, virtual machine or imported project>")
 	}
 	var x api.Removal
-	r, err := c.Client.GetContainerRemoval(ctx, name)
+	// What is no container can be an imported project.
+	if err := c.load(ctx); err != nil {
+		return err
+	}
+	installed := !slices.ContainsFunc(model.Containers(c.draft.Config), func(x api.Container) bool { return x.Name == name }) &&
+		!slices.ContainsFunc(model.Machines(c.draft.Config), func(x api.VirtualMachine) bool { return x.Name == name })
+	r, err := c.Client.GetContainerRemoval(ctx, name, &api.GetContainerRemovalParams{Installed: &installed})
 	if err := read(r, err, &x); err != nil {
 		return err
 	}
@@ -416,6 +422,13 @@ func (c *CLI) showRemoval(ctx context.Context, name string) error {
 		for _, u := range x.Uses {
 			fmt.Fprintf(c.Out, "  %s\n", strings.Join(u.Path, " "))
 		}
+	}
+	if len(x.Data) > 0 {
+		fmt.Fprintln(c.Out, "\nIts data on this firewall, which can go too:")
+		for _, d := range x.Data {
+			fmt.Fprintf(c.Out, "  %s, %s, %s used\n", leftName(d), size(d.Bytes), size(d.UsedBytes))
+		}
+		fmt.Fprintf(c.Out, "Backups at a destination, which stay: %d\n", x.Backups)
 	}
 	return nil
 }
@@ -429,13 +442,14 @@ var trafficSettings = []setting{
 	{word: "site", help: "Only this website and everything below it, such as example.com"},
 	{word: "port", help: "Only this protocol and port, in quotes, such as \"tcp 443\""},
 	{word: "user", help: "Only devices of this user"},
+	{word: "honeypot", help: "Instead of a device, everyone who connected to the honeypot lately", alone: true},
 	{word: "incoming", help: "Others connect to the device. Otherwise the device connects to others", alone: true},
 }
 
 func (c *CLI) policyFromTraffic(ctx context.Context, ws []string) error {
 	action, err := conf.Pick(arg(ws, 0), []string{"allow", "block"})
 	if err != nil {
-		return errors.New("use: policy-from-traffic allow|block from <zone> to <zone> [device|address|app|site|port|user <value>] [incoming]")
+		return errors.New("use: policy-from-traffic allow|block from <zone> to <zone> [device|address|app|site|port|user <value>] [honeypot] [incoming]")
 	}
 	m, err := readSettings(ws[1:], trafficSettings)
 	if err != nil {
@@ -448,7 +462,7 @@ func (c *CLI) policyFromTraffic(ctx context.Context, ws []string) error {
 		Action: api.TrafficRuleAction(action), From: m["from"], To: m["to"],
 		Device: optional(m, "device"), Address: optional(m, "address"), App: optional(m, "app"),
 		Site: optional(m, "site"), Port: optional(m, "port"), User: optional(m, "user"),
-		Incoming: model.Ptr(m["incoming"] != ""),
+		Incoming: model.Ptr(m["incoming"] != ""), Honeypot: model.Ptr(m["honeypot"] != ""),
 	}
 	var x api.TrafficRuleResult
 	r, err := c.Client.RuleFromTraffic(ctx, q)

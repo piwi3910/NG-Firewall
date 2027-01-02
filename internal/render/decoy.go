@@ -9,10 +9,6 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
-// DecoyPorts are the ports that a decoy seems to offer, which are those that
-// attackers try first. The rest stays silent, as behind a firewall.
-var DecoyPorts = []int{21, 22, 23, 80, 443, 445, 1433, 3306, 3389, 5900, 8080}
-
 func decoys(c model.Config) string {
 	var out []string
 	for _, a := range model.Decoys(c) {
@@ -30,7 +26,7 @@ func decoys(c model.Config) string {
 func (n *nft) decoyRedirect() {
 	if d := decoys(n.c); d != "" {
 		var ports []string
-		for _, p := range DecoyPorts {
+		for _, p := range model.DecoyPorts(n.c) {
 			ports = append(ports, strconv.Itoa(p))
 		}
 		n.line("    ip daddr %s tcp dport { %s } redirect to :%d", d, strings.Join(ports, ", "), model.DecoyPort)

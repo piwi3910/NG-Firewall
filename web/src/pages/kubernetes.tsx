@@ -1,7 +1,8 @@
 import { Trash2, Upload, X } from "lucide-react";
 import { useState } from "react";
-import { client, take, useAction, useDraft, useRights } from "../api";
-import { type Field, Input, type Item } from "../form";
+import { client, type Config, take, useAction, useDraft, useRights } from "../api";
+import { Along } from "../collection";
+import { type Field, Input, type Item, useNaming } from "../form";
 import { making } from "../making";
 import { certificates, ports } from "../objects";
 import type { components } from "../schema";
@@ -18,7 +19,7 @@ const kinds: { value: Kind; label: string }[] = [
   { value: "helm", label: "Helm chart" },
 ];
 
-const name: Field = { key: "name", label: "Project name", placeholder: "From the file or chart", help: texts.name };
+const name: Field = { key: "name", label: "Project name", help: texts.name };
 const fields: Record<Kind, Field[]> = {
   compose: [
     { key: "text", label: "Compose file", type: "file", placeholder: "services:\n  web:\n    image: ...", help: texts.text },
@@ -102,6 +103,9 @@ function Apply({ onClose }: { onClose: () => void }) {
     const more = await Promise.all(l.map(async (f) => ({ name: f.webkitRelativePath || f.name, text: await f.text() })));
     setFiles((old) => [...old.filter((o) => !more.some((m) => m.name === o.name)), ...more]);
   };
+  const naming = useNaming({ of: "projects", config: draft.data?.config ?? ({} as Config) });
+  // What the name is made from.
+  const source = { ...item, text: kind === "compose" ? item.text : "", chart: kind === "helm" ? item.chart : "", archive: kind === "helm" ? archive?.name : "" };
   const apply = useAction(() => {
     const word = (key: string) => String(item[key] ?? "").trim() || undefined;
     const helm = kind === "helm";
@@ -109,7 +113,7 @@ function Apply({ onClose }: { onClose: () => void }) {
       client.POST("/kubernetes-files", {
         body: {
           text: helm ? undefined : String(item.text ?? ""),
-          name: kind === "kubernetes" ? undefined : word("name"),
+          name: kind === "kubernetes" ? undefined : naming.name(source),
           values: kind === "kubernetes" ? undefined : word("values"),
           files: kind === "compose" && files.length > 0 ? files : undefined,
           chart: helm && !archive ? word("chart") : undefined,
@@ -155,7 +159,8 @@ function Apply({ onClose }: { onClose: () => void }) {
     );
   }
   const empty = kind === "helm" ? !archive && !String(item.chart ?? "").trim() : !String(item.text ?? "").trim();
-  const input = (f: Field) => <Input key={f.key} field={f} item={item} config={draft.data!.config} onChange={(v) => setItem((i) => ({ ...i, [f.key]: v }))} />;
+  const entry = (f: Field, item: Item) => <Input key={f.key} field={f} item={item} config={draft.data!.config} onChange={(v) => setItem((i) => ({ ...i, [f.key]: v }))} />;
+  const input = (f: Field) => (f.key === "name" ? naming.wrap(f, source, entry) : entry(f, item));
   const shown = fields[kind].filter((f) => (f.show?.(item) ?? true) && !(archive && kind === "helm" && ["chart", "repository", "version"].includes(f.key)));
   return (
     <Dialog title="Import project" onClose={onClose} wide>
@@ -229,7 +234,8 @@ export function KubernetesFile() {
   const draft = useDraft();
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
-  const remove = useAction((name: string) => take(client.DELETE("/installed-apps/{name}", { params: { path: { name } } })));
+  const [erase, setErase] = useState(true);
+  const remove = useAction((name: string) => take(client.DELETE("/installed-apps/{name}", { params: { path: { name }, query: { deleteData: erase } } })));
   const made = new Map<string, { kind: string; chart?: string; containers: string[] }>();
   for (const c of draft.data?.config.containers ?? []) {
     const m = madeBy.exec(c.description ?? "");
@@ -255,6 +261,7 @@ export function KubernetesFile() {
                   label={`Remove ${n}`}
                   onClick={() => {
                     remove.reset();
+                    setErase(true);
                     setAsked(n);
                   }}
                 >
@@ -270,10 +277,10 @@ export function KubernetesFile() {
         <Dialog title={`Remove ${asked}`} onClose={() => setAsked(null)}>
           <div className="space-y-4 text-sm">
             {remove.error && <Notice tone="bad">{remove.error.message}</Notice>}
-            <p>Its pods, policies and virtual IPs are removed on commit. Its volumes stay until you delete them.</p>
+            <Along name={asked} installed erase={erase} onErase={setErase} />
             <div className="flex justify-end gap-2 border-t border-line pt-4">
               <Button onClick={() => setAsked(null)}>Cancel</Button>
-              <Button look="main" disabled={remove.isPending} onClick={() => remove.mutate(asked, { onSuccess: () => setAsked(null) })}>
+              <Button look="danger" disabled={remove.isPending} onClick={() => remove.mutate(asked, { onSuccess: () => setAsked(null) })}>
                 Remove
               </Button>
             </div>

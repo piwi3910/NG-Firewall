@@ -37,6 +37,8 @@ func follows(c model.Config, a api.Address) string {
 		return s
 	case api.AddressTypeCountry:
 		return "country " + strings.Join(countryCodes(a), " ")
+	case api.AddressTypeHoneypot:
+		return "honeypot " + model.HitTime(a).String()
 	}
 	return ""
 }
@@ -199,6 +201,14 @@ func (m *Manager) behind(ctx context.Context, interfaces []string) ([]ipset.Rang
 		}
 	}
 	return ipset.Merge(rs), nil
+}
+
+// Behind reads the networks of a zone of the running configuration.
+func (m *Manager) Behind(ctx context.Context, zone string) ([]ipset.Range, error) {
+	m.mu.Lock()
+	c := m.c
+	m.mu.Unlock()
+	return m.behind(ctx, zoneInterfaces(c, api.Address{Zones: &[]string{zone}}))
 }
 
 // uses reads the addresses that hardware addresses have now.

@@ -3,11 +3,9 @@ package guests
 import (
 	"context"
 	"crypto/tls"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"log/slog"
 	"net"
 	"net/http"
@@ -22,15 +20,9 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/auth"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
-	pages "github.com/azrtydxb/Kuvryn-Guard/internal/page"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/strong"
 )
-
-//go:embed page.html
-var pageText string
-
-var pageTemplate = template.Must(pages.New("page").Parse(pageText))
 
 const (
 	maxForm        = 8 << 10
@@ -111,22 +103,6 @@ func (m *Manager) issued(c model.Config) *tls.Certificate {
 
 func (m *Manager) ready(c model.Config) bool { return model.GuestName(c) != "" && m.issued(c) != nil }
 
-// view is what the page shows.
-type view struct {
-	Title, Welcome           string
-	Terms                    []string
-	In                       bool
-	Until                    time.Time
-	Left                     string
-	User                     string
-	Destination              string
-	Accept, Voucher, Account bool
-	NoAccount                bool // accounts are on, but the page has no encryption
-	Error                    string
-	Name, Code               string
-	NeedCode                 bool
-}
-
 // serve answers a device of a guest. Devices look for a page such as this one
 // with a request for some web page of their maker, and get sent here.
 func (p *page) serve(w http.ResponseWriter, r *http.Request) {
@@ -135,7 +111,7 @@ func (p *page) serve(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	m.mu.Lock()
 	c := m.c
 	m.mu.Unlock()
@@ -179,12 +155,8 @@ func (p *page) serve(w http.ResponseWriter, r *http.Request) {
 	m.mu.Unlock()
 	g, _ := model.Guests(c)
 	has := func(x api.GuestAccessMethods) bool { return slices.Contains(model.List(g.Methods), x) }
-	v := view{
-		Title: *g.Title, Welcome: model.Str(g.Welcome), Terms: model.List(g.Terms), Destination: model.Str(g.Destination),
-		In: in, Until: until, User: user, Left: left(time.Until(until)),
-		Accept: has(api.GuestAccessMethodsTerms), Voucher: has(api.GuestAccessMethodsVoucher),
-		Account: has(api.GuestAccessMethodsUser) && p.at == 1, NoAccount: has(api.GuestAccessMethodsUser) && p.at == 0,
-	}
+	account := has(api.GuestAccessMethodsUser) && p.at == 1
+	v := view{In: in, User: user, Left: left(time.Until(until)), NoAccount: !account}
 	status := http.StatusOK
 	switch r.Method + " " + r.URL.Path {
 	case "GET /", "HEAD /":
@@ -206,7 +178,7 @@ func (p *page) serve(w http.ResponseWriter, r *http.Request) {
 	case "POST /":
 		r.Body = http.MaxBytesReader(w, r.Body, maxForm)
 		a := attempt{method: api.GuestAccessMethods(r.PostFormValue("method")), voucher: r.PostFormValue("voucher"), user: strings.TrimSpace(r.PostFormValue("user")), password: r.PostFormValue("password"), code: strings.TrimSpace(r.PostFormValue("code"))}
-		if a.method == api.GuestAccessMethodsUser && !v.Account {
+		if a.method == api.GuestAccessMethodsUser && !account {
 			err = errors.New("signing in with a password is not possible right now")
 		} else {
 			err = m.enter(r.Context(), addr, mac, a)
@@ -216,18 +188,28 @@ func (p *page) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		status = http.StatusUnprocessableEntity
-		v.Name, v.Code, v.NeedCode = a.user, a.voucher, errors.Is(err, auth.ErrCodeNeeded)
+		v.Method, v.Name, v.Code, v.NeedCode = a.method, a.user, a.voucher, errors.Is(err, auth.ErrCodeNeeded)
 		if s := err.Error(); !v.NeedCode {
 			v.Error = strings.ToUpper(s[:1]) + s[1:] + "."
 		}
 	default:
+		if n, ok := strings.CutPrefix(r.URL.Path, "/image/"); ok && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			if b, kind, err := m.Image(n); err == nil && (n == model.GuestLogo || slices.Contains(model.GuestImages(c), n)) {
+				h.Set("Cache-Control", "private, max-age=3600")
+				h.Set("Content-Type", kind)
+				_, _ = w.Write(b)
+				return
+			}
+			http.NotFound(w, r)
+			return
+		}
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
-		if err := pageTemplate.Execute(w, v); err != nil {
+		if err := pageTemplate.Execute(w, m.page(g, v, false)); err != nil {
 			slog.Debug("the page for guests was not sent", "error", err)
 		}
 	}

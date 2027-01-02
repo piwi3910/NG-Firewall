@@ -352,6 +352,16 @@ func (m *Manager) Ask(user, text string, screen *api.Screen) (api.Conversation, 
 	return m.start(user, title, text, screen, nil)
 }
 
+// Investigate starts a conversation about something that the firewall found.
+// question must be from the firewall itself. details can have names and messages from
+// strangers, so they go along as data, like the text of a page.
+func (m *Manager) Investigate(user, title, question, details string) (api.Conversation, error) {
+	if r := []rune(strings.Join(strings.Fields(plain(title)), " ")); len(r) > 80 {
+		title = string(r[:79]) + "…"
+	}
+	return m.start(user, title, question, &api.Screen{Page: "/incidents", Title: "Incident", Text: &details}, nil)
+}
+
 // Check starts a conversation that looks for problems.
 func (m *Manager) Check(user string) (api.Conversation, error) {
 	return m.start(user, "Check of the firewall", checkQuestion, nil, nil)

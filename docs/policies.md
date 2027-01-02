@@ -94,6 +94,31 @@ out who tries a forbidden port.
 Lists of countries come from DB-IP every month, see [IP Geolocation by DB-IP](https://db-ip.com)
 (CC BY 4.0). A VPN or a mobile network can hide where somebody is.
 
+### Objects from IPAM
+
+Every subnet, address and range in [IPAM](address-plan.md) is an address object under its own name. Policies, NAT, routes, groups and
+all other settings that take an object take these too, and a change in IPAM takes effect everywhere.
+
+=== "Web interface"
+
+    **Policies and objects › Address objects** has them in the group **IPAM**, where you can add and edit them as well. Menus for address objects
+    show them with their addresses under **IPAM**, and end with **New IPAM address** and **New IPAM subnet**.
+
+    ![A policy with names from IPAM](images/gui/policies/policies+backup-nas.png)
+
+=== "Command line"
+
+    ```
+    fw# set subnet office prefix 192.168.30.0/24
+    fw# set allocation backup-server subnet office address 192.168.30.10
+    fw# set policy backup-nas from inside to guest source office destination backup-server action allow
+    fw# commit
+    fw# exit
+    fw> show objects office
+    ```
+
+Static objects with one address or prefix can [move to IPAM](address-plan.md#from-address-objects) and keep their name.
+
 ### Ready-made objects
 
 Every firewall has objects for well-known networks. Use them wherever an address object can be chosen, without adding
@@ -159,16 +184,21 @@ an object with several addresses stays a host name.
 
 ### Names
 
-On the command line, you give each policy and object its name. The web interface suggests one when you add
-something, from what you choose: a policy from `kids` to `internet` that denies `https` becomes
+On the command line, you give each entry its name. The web interface suggests one wherever you add something with
+a name, from what you choose: a policy from `kids` to `internet` that denies `https` becomes
 `block-kids-to-internet-https`, and an object with the address 192.168.1.10 becomes `host-192-168-1-10`, or `nas`
 if the firewall knows that address under this name.
+
+Entries inside another one get a name too, such as the servers of a load balancer, the routes of a reverse proxy, SSH
+keys and DHCP reservations. So do API keys, imported projects and the members of a cluster. While you have not chosen
+anything that says more, the name is a number, such as `zone1`.
 
 The suggestion changes along with your choices. Type over it to use a name of your own, which then stays. Empty
 the field to get the suggestion back. A name that exists already gets a number at its end. What is saved keeps its
 name, also when you change its settings later.
 
-There is no suggestion where the name itself matters, such as for a network port, a domain or a group of people.
+There is no suggestion where something else decides the name, such as for a network port, a domain, an HTTP header or
+an environment variable.
 
 ![A new policy with the name that the firewall suggests](images/gui/policies/_suggested-name.png)
 
@@ -287,7 +317,7 @@ What else a policy can do:
 | `web-filter` | Chooses which websites it allows | [Web filter](web-filter.md) |
 | `tls` | Checks certificates, or opens encrypted connections for that | [SSL inspection](decryption.md) |
 | `ai` | Takes requests to AI services to the AI gateway | [AI gateway](ai-gateway.md#programs-that-you-dont-set-up) |
-| `company-accounts` | Tenant restrictions: lets only accounts of your company in | [Tenant restrictions](company-accounts.md) |
+| `tenant-restriction` | Lets only accounts of your company in to cloud services, set for each service | [Tenant restrictions](company-accounts.md) |
 | `way-out` | Policy routing: chooses the line, router or tunnel | [Routing](routing.md), [SD-WAN](sd-wan.md) |
 | `sender` | Source NAT: changes the address that the other side sees | [Below](#source-nat) |
 | `guard` | DoS protection: limits each source, against floods and scans | [Floods and port scans](limits.md) |
@@ -301,7 +331,7 @@ To see what would happen to a connection, ask. Nothing is sent:
 
 === "Web interface"
 
-    **Alerts and automation › Diagnostics**, part **Policy lookup** It can also try the draft before you commit.
+    **Traffic and logs › Diagnostics**, part **Policy lookup** It can also try the draft before you commit.
 
     ![Which policy decides](images/gui/policies/troubleshoot~policy-lookup.png)
 
@@ -437,7 +467,7 @@ same network, or when IPv6 addresses inside should stay the same with every prov
 
 === "Web interface"
 
-    **Policies and objects › Policies**, view **NAT**: **Add translation** under **1:1 NAT (NETMAP)**.
+    **Policies and objects › Policies**, view **NAT**: **Add NAT mapping** under **1:1 NAT (NETMAP)**.
 
     ![A network that others see under other addresses](images/gui/policies/policies.addresses+partner-net.png)
 

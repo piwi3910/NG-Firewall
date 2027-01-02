@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { client, take, useAction, useRights } from "../api";
 import { CollectionPage } from "../collection";
+import { Orphaned } from "../data";
 import { State } from "../feature";
 import type { Field } from "../form";
 import { making } from "../making";
@@ -95,7 +96,7 @@ export function VirtualMachines() {
         { key: "sshKeys", label: "SSH authorized keys", type: "paragraphs", more: true, placeholder: "ssh-ed25519 AAAA… me", help: texts.sshKeys },
         { key: "setup", label: "Cloud-init user data", type: "file", more: true, help: texts.setup },
         {
-          key: "disks", label: "Additional disks", help: texts.disks, type: "items", more: true, fresh: { name: "", sizeGb: 20 }, entry: "disk",
+          key: "disks", label: "Additional disks", help: texts.disks, type: "items", more: true, fresh: { name: "", sizeGb: 20 }, of: "virtualMachines.disks",
           fields: [{ key: "name", label: "Name", help: texts.name3, placeholder: "data" }, sizeField],
         },
         {
@@ -115,6 +116,9 @@ export function VirtualMachines() {
       convert={addressAsIp}
     >
       {error && <Notice tone="bad">{error.message}</Notice>}
+      <div className="mt-6">
+        <Orphaned />
+      </div>
       {screen && <MachineScreen name={screen} onClose={() => setScreen("")} />}
       {asked && (
         <Dialog title={`Restart ${asked}?`} onClose={() => setAsked("")}>

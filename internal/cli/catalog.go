@@ -18,12 +18,14 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
-const appUsage = "use: app install <app> [version <version>] [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [publish <host name> [certificate <name>] publish-to <zone>...] [set <setting>=<value>]... [accept-terms], app update <name>, app remove <name>, app apply <file> or app chart <chart> [repository <address>] [version <version>], both with [name <name>] [values <file>] [from <zone>]... [firewall-address] [interface <bridge>] [certificate <name>]. app apply also takes [remove]"
+const appUsage = "use: app install <app> [version <version>] [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [publish <host name> [certificate <name>] publish-to <zone>...] [set <setting>=<value>]... [accept-terms], app update <name>, app remove <name> [delete-data | keep-data], app delete-data <name>, app keep-data <name>, app apply <file> or app chart <chart> [repository <address>] [version <version>], both with [name <name>] [values <file>] [from <zone>]... [firewall-address] [interface <bridge>] [certificate <name>]. app apply also takes [remove]"
 
 var appCommands = []command{
 	{word: "install", help: "Add an app to the draft. See: show app-catalog", args: installArgs},
 	{word: "update", help: "Bring an app in the draft to the version of the catalogue", args: installedArg},
-	{word: "remove", help: "Take an app, or what a file or chart made, out of the draft. Its data stays", args: removableArg},
+	{word: "remove", help: "Take an app, or what a file or chart made, out of the draft, with its data or without", args: removeArgs},
+	{word: "delete-data", help: "Also delete the data of a container or virtual machine that the draft deletes, once the commit is confirmed", args: goingArg(false)},
+	{word: "keep-data", help: "Keep the data after all", args: goingArg(true)},
 	{word: "apply", help: "Put what a file for Docker Compose or Kubernetes describes in the draft", args: applyArgs},
 	{word: "chart", help: "Put what a Helm chart describes in the draft", args: chartArgs},
 }
@@ -406,14 +408,109 @@ func installedArg(c *CLI, ws []string) []Option {
 		return nil
 	}
 	var out []Option
-	list, _ := c.tree()["containers"].([]any)
-	for _, e := range list {
-		m := e.(conf.Tree)
-		if a, _ := m["app"].(string); a != "" && !strings.Contains(a, "/") {
-			out = append(out, Option{fmt.Sprint(m["name"]), a})
+	for _, k := range []string{"containers", "virtualMachines"} {
+		list, _ := c.tree()[k].([]any)
+		for _, e := range list {
+			m := e.(conf.Tree)
+			if a, _ := m["app"].(string); a != "" && !strings.Contains(a, "/") {
+				out = append(out, Option{fmt.Sprint(m["name"]), a})
+			}
 		}
 	}
 	return out
+}
+
+func removeArgs(c *CLI, ws []string) []Option {
+	if len(ws) == 1 {
+		return []Option{{"delete-data", "Delete its volumes and disks for good, once the commit is confirmed"}, {"keep-data", "Keep them as orphaned data"}}
+	}
+	return removableArg(c, ws)
+}
+
+// goingArg offers what the draft deletes, by whether its data goes too.
+func goingArg(erased bool) func(*CLI, []string) []Option {
+	return func(c *CLI, ws []string) []Option {
+		if len(ws) > 0 || c.load(context.Background()) != nil {
+			return nil
+		}
+		var out []Option
+		for _, n := range going(*c.draft) {
+			if slices.Contains(model.List(c.draft.DeleteData), n) == erased {
+				out = append(out, Option{n, ""})
+			}
+		}
+		return out
+	}
+}
+
+// going lists the containers and virtual machines that the draft deletes.
+func going(d api.Draft) []string {
+	var out []string
+	for _, x := range d.Changes {
+		if len(x.Path) == 2 && x.Kind == api.ChangeKindRemoved && (x.Path[0] == "containers" || x.Path[0] == "virtualMachines") {
+			out = append(out, x.Path[1])
+		}
+	}
+	for _, n := range model.List(d.DeleteData) {
+		if !slices.Contains(out, n) {
+			out = append(out, n) // committed, but not confirmed
+		}
+	}
+	return out
+}
+
+// newly lists what after deletes and before did not.
+func newly(before, after api.Draft) []string {
+	old := going(before)
+	return slices.DeleteFunc(going(after), func(n string) bool { return slices.Contains(old, n) })
+}
+
+// eraseData adds or takes away a name of those whose data goes.
+func (c *CLI) eraseData(ctx context.Context, name string, erase bool) error {
+	if err := c.load(ctx); err != nil {
+		return err
+	}
+	if !slices.Contains(going(*c.draft), name) {
+		return fmt.Errorf("the draft does not delete a container or virtual machine called %s. For what an earlier commit left, use: clear container-data %s", name, name)
+	}
+	l := slices.DeleteFunc(slices.Clone(model.List(c.draft.DeleteData)), func(n string) bool { return n == name })
+	if erase {
+		l = append(l, name)
+	}
+	var d api.Draft
+	r, err := c.Client.PutDraft(ctx, api.DraftUpdate{Revision: c.draft.Revision, Config: c.draft.Config, DeleteData: &l})
+	if err := read(r, err, &d); err != nil {
+		return err
+	}
+	return errors.Join(c.keep(d), c.sayData(ctx, []string{name}))
+}
+
+// sayData tells what happens to the data of names, which were just deleted in the draft.
+func (c *CLI) sayData(ctx context.Context, names []string) error {
+	if len(names) == 0 {
+		return nil
+	}
+	l, err := c.containerData(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range names {
+		var all, used int64
+		for _, x := range l {
+			if x.Name == n && x.InUse {
+				all, used = all+x.Bytes, used+x.UsedBytes
+			}
+		}
+		if all == 0 {
+			continue
+		}
+		if slices.Contains(model.List(c.draft.DeleteData), n) {
+			fmt.Fprintf(c.Out, "The data of %s (%s, %s used) is deleted for good once the commit is confirmed. An earlier version then no longer brings it back. To keep it: app keep-data %s\n", n, size(all), size(used), n)
+		} else {
+			fmt.Fprintf(c.Out, "The data of %s (%s, %s used) stays on this firewall. To delete it too: app delete-data %s\n", n, size(all), size(used), n)
+		}
+	}
+	return nil
 }
 
 func dataArg(c *CLI, ws []string) []Option {
@@ -424,10 +521,18 @@ func dataArg(c *CLI, ws []string) []Option {
 	var out []Option
 	for _, d := range l {
 		if !d.InUse {
-			out = append(out, Option{d.Name, size(d.Bytes)})
+			out = append(out, Option{leftName(d), size(d.UsedBytes) + " used"})
 		}
 	}
 	return out
+}
+
+// leftName is how the command line calls orphaned data, such as web or web/disk:data.
+func leftName(d api.ContainerData) string {
+	if d.Part != nil {
+		return d.Name + "/" + *d.Part
+	}
+	return d.Name
 }
 
 func appKind(a api.ContainerApp) string {
@@ -534,13 +639,17 @@ func (c *CLI) showContainerData(ctx context.Context) error {
 		return err
 	}
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "CONTAINER\tSIZE\tSTATE")
+		fmt.Fprintln(w, "NAME\tTYPE\tSIZE\tUSED\tSTATE")
 		for _, d := range l {
 			state := "in use"
 			if !d.InUse {
-				state = "left behind. Delete it with: clear container-data " + d.Name
+				state = "orphaned. Delete it with: clear container-data " + leftName(d)
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\n", d.Name, size(d.Bytes), state)
+			kind := "container"
+			if d.Machine {
+				kind = "virtual machine"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", leftName(d), kind, size(d.Bytes), size(d.UsedBytes), state)
 		}
 	})
 	return nil
@@ -548,12 +657,14 @@ func (c *CLI) showContainerData(ctx context.Context) error {
 
 func (c *CLI) app(ctx context.Context, ws []string) error {
 	op, err := conf.Pick(arg(ws, 0), words(appCommands))
-	if err != nil || len(ws) < 2 || !slices.Contains([]string{"install", "apply", "chart"}, op) && len(ws) != 2 {
+	if err != nil || len(ws) < 2 || !slices.Contains([]string{"install", "apply", "chart"}, op) && len(ws) != 2 && (op != "remove" || len(ws) != 3) {
 		return errors.New(appUsage)
 	}
 	switch op {
 	case "apply", "chart":
 		return c.apply(ctx, ws[1:], op == "chart")
+	case "delete-data", "keep-data":
+		return c.eraseData(ctx, ws[1], op == "delete-data")
 	case "update", "remove":
 		var d api.Draft
 		if op == "update" {
@@ -565,13 +676,22 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 			if err := c.load(ctx); err != nil {
 				return err
 			}
-			before := c.draft.Config
-			r, err := c.Client.RemoveInstalledApp(ctx, ws[1])
+			erase := false
+			if len(ws) == 3 {
+				w, err := conf.Pick(ws[2], []string{"delete-data", "keep-data"})
+				if err != nil {
+					return errors.New(appUsage)
+				}
+				erase = w == "delete-data"
+			}
+			before := *c.draft
+			r, err := c.Client.RemoveInstalledApp(ctx, ws[1], &api.RemoveInstalledAppParams{DeleteData: &erase})
 			if err := read(r, err, &d); err != nil {
 				return err
 			}
-			c.along(model.Diff(before, d.Config))
-			fmt.Fprintf(c.Out, "%s goes with the next commit. Its data stays. See: show container-data\n", ws[1])
+			c.along(model.Diff(before.Config, d.Config))
+			fmt.Fprintf(c.Out, "%s goes with the next commit\n", ws[1])
+			return errors.Join(c.keep(d), c.sayData(ctx, newly(before, d)))
 		}
 		return c.keep(d)
 	}

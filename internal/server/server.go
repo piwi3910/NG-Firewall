@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -33,6 +34,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/cluster"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/controllers"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ddns"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decoy"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/diag"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/discover"
@@ -42,6 +44,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/forward"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/guests"
 	hw "github.com/azrtydxb/Kuvryn-Guard/internal/hardware"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/incident"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/inuse"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ips"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/kube"
@@ -56,6 +59,7 @@ import (
 	portal "github.com/azrtydxb/Kuvryn-Guard/internal/portal/broker"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/quarantine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/radius"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/review"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/sdwan"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/telemetry"
@@ -78,6 +82,10 @@ const (
 
 // Server implements the API.
 type Server struct {
+	// BootFiles is the directory of the TFTP server.
+	BootFiles string
+	uploads   sync.Mutex // one file at a time
+
 	engine  *engine.Engine
 	certs   *certs.Manager
 	auth    *auth.Auth
@@ -88,6 +96,8 @@ type Server struct {
 	Dir string
 	// inUse asks the networks which addresses devices have.
 	inUse *inuse.Asker
+	// volumes has the data of containers and virtual machines.
+	volumes string
 	// requests are the changes that wait for approval.
 	requests *changes.Book
 	apiOnly  apiOnly
@@ -113,7 +123,8 @@ type Server struct {
 	// Radius knows who joined the network through the RADIUS server.
 	Radius *radius.Manager
 	// Traffic is the log of decisions and alerts.
-	Traffic *traffic.Log
+	Traffic      *traffic.Log
+	threatCenter threatCenter
 	// Reports counts all traffic for reports.
 	Reports *Reports
 	// Cut ends open connections and returns them, and Refuse keeps them from
@@ -128,6 +139,8 @@ type Server struct {
 	Usage *review.Usage
 	// Past remembers measurements for graphs.
 	Past *Past
+	// Incidents puts together what goes wrong.
+	Incidents *incident.Manager
 	// Kube knows the services in Kubernetes clusters.
 	Kube *kube.Manager
 	// Hardware watches the machine itself.
@@ -181,6 +194,8 @@ type Server struct {
 	Portal *portal.Broker
 	// Quarantine cuts off devices that attack others.
 	Quarantine *quarantine.Manager
+	// Honeypot remembers who connected to the decoys.
+	Honeypot *decoy.Manager
 	// Power restarts or stops the machine. Nil where that is not ours to do.
 	Power func(verb string) error
 	// OnSetup runs when a setup code may be needed or no longer needed.
@@ -205,7 +220,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 	}
 	s := &Server{
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
-		inUse: inuse.New(), requests: changes.Open(filepath.Join(filepath.Dir(usersPath), "change-requests.json")),
+		inUse: inuse.New(), volumes: render.VolumesDir, requests: changes.Open(filepath.Join(filepath.Dir(usersPath), "change-requests.json")),
 		desks: newDesks(filepath.Dir(usersPath)),
 		web:   web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {}, Hardware: hw.New(false),
 	}
@@ -445,7 +460,17 @@ func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api
 	if err := s.assign(ctx, &r.Body.Config); err != nil {
 		return nil, err
 	}
-	d, err := s.engine.SetDraft(r.Body.Revision, r.Body.Config, s.guards(ctx)...)
+	erase := r.Body.DeleteData
+	if erase != nil {
+		// An app can have more than one container.
+		before := s.engine.DraftConfig()
+		all := []string{}
+		for _, n := range *erase {
+			all = append(all, catalog.With(before, n)...)
+		}
+		erase = &all
+	}
+	d, err := s.engine.SetDraftAndData(r.Body.Revision, r.Body.Config, erase, s.guards(ctx)...)
 	return api.PutDraft200JSONResponse(d), err
 }
 

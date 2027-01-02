@@ -14,7 +14,8 @@ export const texts = {
       "- Wi-Fi and cellular: a card or modem in this machine\n" +
       "- GRE, IPIP, 6in4, VXLAN, Geneve, L2TP: tunnels without encryption\n" +
       "- 6rd, DS-Lite, MAP-E, MAP-T: IPv4 and IPv6 transition at an ISP\n" +
-      "- Tailscale and Cloudflare Tunnel: tunnels to these services\n" +
+      "- Tailscale, Headscale and ZeroTier: membership in an overlay network\n" +
+      "- Cloudflare Tunnel, Pangolin and ngrok: publishing without an open port\n" +
       "\n" +
       "WireGuard, IPsec and OpenVPN are under Remote access.",
   },
@@ -59,8 +60,27 @@ export const texts = {
   tailscaleNetworks: { doc: "vpn#tailscale", text: "Subnet router: local networks that devices in the tailnet can reach, such as `192.168.1.0/24`. Approve the routes in the Tailscale admin console too. Policies from the zone still apply." },
   tailscaleAcceptRoutes: { doc: "vpn#tailscale", text: "Installs the subnet routes that other devices in the tailnet advertise. Check that they do not overlap with your own networks." },
   tailscaleExitNode: { doc: "vpn#tailscale", text: "Advertises this firewall as an exit node, so that devices in the tailnet can send all their internet traffic through it. Approve it in the admin console. It also needs a policy from this zone to the internet." },
-  tailscaleAuthKey: { doc: "vpn#tailscale", text: "Auth key from the Tailscale admin console, to join without interaction. Empty shows a URL on this page after the commit, where an administrator of the tailnet signs in." },
-  tailscaleServerUrl: { doc: "vpn#tailscale", text: "URL of your own control server, such as `https://headscale.example.com`. Empty uses the service of Tailscale." },
+  tailscaleAuthKey: { doc: "vpn#tailscale", text: "Auth key from the Tailscale admin console, or from `headscale preauthkeys create`, to join without interaction. Empty shows a URL on this page after the commit, where an administrator of the tailnet signs in." },
+  tailscaleServerUrl: { doc: "vpn#headscale", text: "URL of your Headscale server, such as `https://headscale.example.com`. Its certificate must come from a public authority." },
+  controlServer: { doc: "vpn#headscale", text: "Server that authenticates the devices of the network and distributes their keys and routes. Headscale is one that you host yourself." },
+  pangolinEndpoint: { doc: "vpn#pangolin", text: "HTTPS URL of the Pangolin server, without a path. Newt, the connector on this firewall, connects to it. Its certificate must come from a public authority." },
+  pangolinSiteId: { doc: "vpn#pangolin", text: "ID of the site. Pangolin shows it together with the secret when you create a site of the type Newt. The zone needs `dns` in its management access, a policy to the server for TCP port 443 and UDP ports 51820 and 21820, and policies to the servers that you publish." },
+  pangolinSecret: { doc: "vpn#pangolin", text: "Secret of the site. Pangolin shows it only once, when you create the site." },
+  ngrokAuthtoken: { doc: "vpn#ngrok", text: "Authtoken from the ngrok dashboard. The zone needs `dns` in its management access, a policy to the internet for TCP port 443, and policies to the servers that you publish." },
+  ngrokEndpoints: { doc: "vpn#ngrok", text: "Services to publish. Without authentication in the ngrok dashboard, everybody on the internet reaches them." },
+  ngrokName: { doc: "vpn#ngrok", text: "Name of the endpoint on this firewall. The status shows its public URL under this name." },
+  ngrokUrl: { doc: "vpn#ngrok", text: "Public address, such as `https://shop.example.com` or `tcp://1.tcp.ngrok.io:12345`. Reserve it in the ngrok dashboard first. Only your other ngrok endpoints reach a name that ends with `.internal`. Empty lets ngrok assign one." },
+  ngrokProtocol: { doc: "vpn#ngrok", text:
+      "How ngrok passes the traffic on.\n" +
+      "- HTTP: to a web server without encryption\n" +
+      "- HTTPS, verify certificate: to a web server with a certificate of a public authority for its upstream address\n" +
+      "- HTTPS, do not verify: accepts any certificate, also a self-signed one\n" +
+      "- TCP: any TCP service\n" +
+      "- TLS passthrough: the server terminates TLS itself" },
+  ngrokAddress: { doc: "vpn#ngrok", text: "Host name, IP address or address object of the server. A policy from this zone must allow the connection." },
+  ngrokPort: { doc: "vpn#ngrok", text: "TCP port on which the server listens." },
+  zerotierNetworkId: { doc: "vpn#zerotier", text: "ID of the network, 16 hexadecimal digits. The first 10 are the node ID of its controller. After the commit, authorize the node ID of this firewall there." },
+  zerotierNetworks: { doc: "vpn#zerotier", text: "The network of the ZeroTier addresses, and networks behind other members. Addresses and routes outside of them are ignored, so the controller cannot redirect other traffic." },
   mode: { doc: "home-network", text: 
       "IPv4 addressing:\n" +
       "- Static: the addresses below\n" +
@@ -90,7 +110,7 @@ export const texts = {
       "\n" +
       "Never allow `https` or `ssh` in the external zone. Use a VPN for remote administration.",
   },
-  addressObjects: { doc: "policies#address-objects", text: "Named addresses for policies, NAT, routes and other features. A change to an object takes effect everywhere it is used. Static objects are edited here and need a commit. Dynamic ones, such as FQDNs, feeds and devices, update by themselves." },
+  addressObjects: { doc: "policies#address-objects", text: "Named addresses for policies, NAT, routes and other features. A change to an object takes effect everywhere it is used. Static objects are edited here and need a commit. Dynamic ones, such as FQDNs, feeds and devices, update by themselves. Subnets and addresses in IPAM are address objects too and share one namespace with these." },
   readyMade: { doc: "policies#ready-made-objects", text: "Predefined objects for private networks, bogons, multicast, public DNS servers and others. They cannot be edited. To change one, add an object with the same name, which then replaces it." },
   type2: { doc: "devices#static-and-dynamic-objects", text: 
       "- Static: hosts, subnets and ranges\n" +
@@ -101,8 +121,10 @@ export const texts = {
       "- Device and user: their current addresses\n" +
       "- Route tag: prefixes with a tag\n" +
       "- Country: GeoIP\n" +
+      "- Honeypot: senders that connected to the honeypot lately\n" +
       "- Dynamic: filled by the API, policies or monitors",
   },
+  ipamObjects: { doc: "policies#objects-from-ipam", text: "Every subnet, static address and range in IPAM is an address object under its name, for policies, NAT, routes, groups and all other settings that take one. Edit opens the entry of IPAM. When its address changes there, it changes everywhere." },
   values: { doc: "policies#address-objects", text: "IPv4 and IPv6 hosts, subnets and ranges, such as `10.0.0.5`, `10.0.0.0/22` or `10.0.0.5-10.0.0.9`. Both families can be mixed in one object." },
   values2: { doc: "policies#address-objects", text: "Fully qualified domain names, such as `example.com`. The firewall resolves them regularly and uses all A and AAAA records. Wildcards are not possible. For services with many changing addresses, a web filter or app works better." },
   members2: { doc: "policies#address-objects", text: "Address objects in this group. The group holds the addresses of all of them." },
@@ -117,6 +139,7 @@ export const texts = {
   },
   users: { doc: "users", text: "Current addresses of these users and groups: of their devices, their sign-ins and their VPN connections." },
   tags2: { doc: "tags", text: "Prefixes of all routes with one of these tags, from static routes and from dynamic routing." },
+  hitHours: { doc: "decoy#use-the-senders-in-policies", text: "How long a sender stays in the object after its last connection to the honeypot, 1 to 720 hours. The default is 24.\n\nDevices on connected networks are tracked by MAC address, so the object follows them to another IPv4 or IPv6 address." },
   countries: { doc: "policies#address-objects", text: "GeoIP: networks used in these countries, updated every month. VPNs, mobile networks and cloud services can hide where somebody really is, so this lowers the noise but is no access control." },
   hostPart: { doc: "ipv6", text: "Interface ID of one device, such as `::10`. The object then holds only the address that the current prefix of the interface and this ID make. For a server behind a changing prefix. Empty uses the whole subnets." },
   catalog: { doc: "policies#address-objects", text: "Predefined threat feed or list, such as Spamhaus DROP, DShield, IPsum or Tor exit nodes. Choose Custom URL for a list of your own." },
@@ -152,9 +175,40 @@ export const texts = {
       "Android does not support DHCPv6, so do not use it alone for networks with Android devices.",
   },
   leaseMinutes: { doc: "home-network#fixed-addresses-and-names", text: "How long a client keeps its address, in minutes. The default is 720 (12 hours). Clients renew after half the time. Use a short one, such as 60, for guest networks with many changing devices." },
-  dnsServers: { doc: "home-network#dns", text: "DNS servers that clients get, IPv4 and IPv6. Empty announces this firewall, which DNS filtering and local names need." },
+  dhcpGateway: { doc: "home-network#dhcp-options", text: "Default gateway that clients get (option 3). Empty is the address of this firewall on the interface. Another router has to be in the same subnet, and traffic of the clients to other networks then bypasses the policies of this firewall. `none` sends no gateway, for isolated networks." },
+  dnsServers: { doc: "home-network#dns", text: "DNS servers that clients get, IPv4 and IPv6 (option 6, DHCPv6 option 23). Empty announces this firewall, which DNS filtering and local names need. `firewall` stands for it next to others, and needs `dns` in the management access of the zone." },
+  ntpServers: { doc: "home-network#dhcp-options", text: "NTP servers that clients get (option 42, DHCPv6 options 31 and 56). Empty announces this firewall if the zone has `ntp` in its management access, and nothing otherwise. `firewall` stands for it next to others. Option 42 takes addresses, not names." },
+  dhcpDomain: { doc: "home-network#dhcp-options", text: "Domain that clients append to short names (option 15, DHCPv6 option 24), such as `lab.example.com`. Empty sends the local domain of the DNS settings. Names of DHCP clients stay in the local domain of the firewall." },
   reservations: { doc: "home-network#fixed-addresses-and-names", text: "DHCP reservations: a fixed address for a MAC address. The address may be inside or outside the pool, but has to be in the subnet. Local DNS resolves the name." },
-  options: { doc: "home-network#fixed-addresses-and-names", text: "Additional DHCP options by number, such as 66 (TFTP server) for phones, 42 (NTP server) or 43 (vendor-specific). Values are text, numbers, addresses separated by commas, or bytes such as `01:04:00`. Turn on Always send for clients that do not request the option." },
+  dhcpOptions: { doc: "home-network#dhcp-options", text:
+      "Further options that clients get. Choose a known one by its name or number, or type any other number from 1 to 254. `v6-` and a number, such as `v6-59`, is a DHCPv6 option.\n" +
+      "- TFTP server name (66) takes a name, an address or a URL, which IP phones use for provisioning\n" +
+      "- UniFi Network controller and CAPWAP controllers let access points find their controller\n" +
+      "- Classless static routes (121) get the default gateway added, as clients ignore option 3 next to it\n" +
+      "- `firewall` stands for the address of this firewall in the network, or its time zone\n" +
+      "\n" +
+      "An option without a value is not sent, even if the firewall would do so by itself.",
+  },
+  dhcpDeviceOptions: { doc: "home-network#dhcp-options", text: "Options for this device only. They win over those of the network, such as another default gateway (3), other DNS servers (6) or another boot file (67)." },
+  dhcpCode: { doc: "home-network#dhcp-options", text: "Name of a known option, such as `tftp-server`, or its number, such as `66`. Known options with a DHCPv6 counterpart are sent there too when chosen by name." },
+  dhcpType: { doc: "home-network#dhcp-options", text:
+      "Encoding of the value:\n" +
+      "- Auto: by what the value looks like, so 1.2.3.4 is an address, 300 a number and 01:04 bytes\n" +
+      "- Text, also if it looks like something else\n" +
+      "- Hexadecimal bytes, such as `01:04:c0:a8:01:0a`\n" +
+      "- IP addresses\n" +
+      "- Integer of 8, 16 or 32 bits, unsigned or signed\n" +
+      "- Boolean: `on` or `off`",
+  },
+  dhcpAlways: { doc: "home-network#dhcp-options", text: "Sends the option even if the client does not request it in its parameter request list (option 55). Some phones and access points need this." },
+  bootServer: { doc: "home-network#network-boot", text: "TFTP server with the boot files (next-server). Empty is this firewall, which serves the files under Boot files on this page." },
+  bootBios: { doc: "home-network#network-boot", text: "File for PXE clients with a legacy BIOS (architecture 0), such as `undionly.kpxe` or `pxelinux.0`." },
+  bootUefi: { doc: "home-network#network-boot", text: "File for PXE clients with x86-64 UEFI (architectures 7 and 9), such as `ipxe.efi` or `grubx64.efi`." },
+  bootArm: { doc: "home-network#network-boot", text: "File for PXE clients with ARM64 UEFI (architecture 11), such as `ipxe-arm64.efi`." },
+  bootHttp: { doc: "home-network#network-boot", text: "URL for clients with UEFI HTTP boot (architecture 16), which load the file over HTTP instead of TFTP. This firewall has no HTTP server for boot files, so name another one." },
+  bootHttpArm: { doc: "home-network#network-boot", text: "URL for clients with ARM64 UEFI HTTP boot (architecture 19)." },
+  bootIpxe: { doc: "home-network#network-boot", text: "Script for clients that already run iPXE, as a file on the TFTP server or a URL, such as `http://192.168.1.10/menu.ipxe`. Without one, they get no file, so that iPXE does not load itself in a loop." },
+  bootFiles: { doc: "home-network#network-boot", text: "Files of the built-in TFTP server. It is read-only and answers only on interfaces whose DHCP server sends clients to this firewall. TFTP has no encryption and no sign-in, so do not store secrets in these files. Up to 256 MB per file and 1 GB in total. In a cluster, upload them to both members." },
   dhcpRelay: { doc: "home-network#a-dhcp-server-somewhere-else", text: "DHCP relay: forwards requests of clients to a DHCP server in another network. Do not use it on an interface with a DHCP server of this firewall." },
   interface3: { doc: "home-network#a-dhcp-server-somewhere-else", text: "Interface whose clients need addresses. Its own address tells the DHCP server which scope to use (giaddr)." },
   servers: { doc: "home-network#a-dhcp-server-somewhere-else", text: "IP addresses of the DHCP servers. IPv4 addresses are used for DHCPv4, IPv6 addresses for DHCPv6. With several, each gets the request." },

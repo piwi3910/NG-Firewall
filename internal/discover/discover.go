@@ -40,10 +40,12 @@ const (
 	learning = time.Hour
 
 	forgetDays = 30
-	most       = 3000 // devices. A made up address costs an attacker nothing
-	addresses  = 12   // of one device
-	largest    = 1024 // addresses in a network that is searched
-	pause      = 20 * time.Millisecond
+	// fading is how long the kernel can still know a device that no longer exists.
+	fading    = 10 * time.Minute
+	most      = 3000 // devices. A made up address costs an attacker nothing
+	addresses = 12   // of one device
+	largest   = 1024 // addresses in a network that is searched
+	pause     = 20 * time.Millisecond
 )
 
 // Neighbour is a device that the kernel knows on a connected network.
@@ -104,7 +106,8 @@ type Manager struct {
 	mu      sync.Mutex
 	since   time.Time
 	devices map[string]*record
-	habits  map[string]habit // of devices that are not known yet
+	habits  map[string]habit     // of devices that are not known yet
+	gone    map[string]time.Time // until when to ignore what no longer exists
 	inside  []diag.Inside
 	changed bool
 	saved   time.Time
@@ -117,7 +120,7 @@ type file struct {
 
 // New continues with the devices in the file at path.
 func New(path string) *Manager {
-	m := &Manager{path: path, dir: makersDir, ports: usual, now: time.Now, again: make(chan struct{}, 1), devices: map[string]*record{}, habits: map[string]habit{}}
+	m := &Manager{path: path, dir: makersDir, ports: usual, now: time.Now, again: make(chan struct{}, 1), devices: map[string]*record{}, habits: map[string]habit{}, gone: map[string]time.Time{}}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return m
@@ -241,6 +244,10 @@ func (m *Manager) look(ctx context.Context, inside []diag.Inside) {
 			continue
 		}
 		mac := hw.String()
+		if t, ok := m.gone[mac]; ok && now.Before(t) {
+			continue // it shuts down, or only the kernel still knows it
+		}
+		delete(m.gone, mac)
 		r := m.devices[mac]
 		if r == nil {
 			if len(m.devices) >= most {
@@ -308,6 +315,20 @@ func (m *Manager) expire(days int) {
 			delete(m.devices, mac)
 			m.changed = true
 		}
+	}
+}
+
+// Gone drops devices that no longer exist, such as deleted virtual machines.
+func (m *Manager) Gone(macs []string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, mac := range macs {
+		if _, ok := m.devices[mac]; ok {
+			delete(m.devices, mac)
+			m.changed = true
+		}
+		m.gone[mac] = m.now().Add(fading)
+		delete(m.habits, mac)
 	}
 }
 

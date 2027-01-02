@@ -33,6 +33,13 @@ const (
 	nextProtoLink = "kuvryn-guard-central-link/1"
 )
 
+// Images stores pictures by a name that tells what is in them.
+type Images interface {
+	ImagesOf(names []string, most int) map[string][]byte
+	MissingImages(model.Config) []string
+	ImportImages(map[string][]byte) error
+}
+
 // timings can be shortened by tests.
 type timings struct {
 	tick    time.Duration // how often a server asks its firewalls for their state
@@ -60,6 +67,8 @@ type Manager struct {
 	// Uses lists the addresses this firewall uses, for the address plan of a
 	// server.
 	Uses func(context.Context) []api.AddressUse
+	// Images has the pictures that the login page for guests shows. It may be nil.
+	Images Images
 	// Active says whether this firewall plays its role. In a cluster only one
 	// member does. Nil means yes.
 	Active func() bool

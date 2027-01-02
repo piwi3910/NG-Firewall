@@ -35,7 +35,20 @@ type Network struct {
 	Bridge    string `json:"bridge,omitempty"`
 	Hidden    bool   `json:"hidden,omitempty"`
 	Isolate   bool   `json:"isolate,omitempty"`
-	Secret    string `json:"secret,omitempty"` // of the RADIUS server
+	Secret    string `json:"secret,omitempty"` // of the built-in RADIUS server
+	// Servers are RADIUS servers elsewhere, which take the place of the built-in one.
+	Servers []Server `json:"servers,omitempty"`
+	// Identifier tells them which firewall asks.
+	Identifier string `json:"identifier,omitempty"`
+}
+
+// Server is a RADIUS server elsewhere.
+type Server struct {
+	Address string `json:"address"`
+	Port    int    `json:"port"`
+	Secret  string `json:"secret"`
+	// Accounting is the port for reports, or 0 without them.
+	Accounting int `json:"accounting,omitempty"`
 }
 
 // The ways to protect a network, as the configuration names them.
@@ -281,6 +294,18 @@ func (n Network) hostapd(w func(string, ...any), band string) {
 		keys = "WPA-EAP WPA-EAP-SHA256"
 		if band == Band6 {
 			keys, protect = "WPA-EAP-SHA256", 2
+		}
+		if len(n.Servers) > 0 {
+			// hostapd moves on after about 45 seconds of silence. It has no way to look whether the
+			// first server is back (radius_retry_primary_interval just moves to it), so it stays with one that answers.
+			w("ieee8021x=1\nnas_identifier=%s", n.Identifier)
+			for _, s := range n.Servers {
+				w("auth_server_addr=%s\nauth_server_port=%d\nauth_server_shared_secret=%s", s.Address, s.Port, s.Secret)
+				if s.Accounting != 0 {
+					w("acct_server_addr=%s\nacct_server_port=%d\nacct_server_shared_secret=%s", s.Address, s.Accounting, s.Secret)
+				}
+			}
+			break
 		}
 		w("ieee8021x=1\nnas_identifier=%s\nown_ip_addr=127.0.0.1", n.Interface)
 		w("auth_server_addr=127.0.0.1\nauth_server_port=1812\nauth_server_shared_secret=%s", n.Secret)
