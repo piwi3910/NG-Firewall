@@ -1632,7 +1632,7 @@ def cluster_sdwan(talk, power, both, everything):
     commit(there, "run-far")
     commit(f, "run-m2")
     for m in ("m1", "m2", "far"):
-        wait(lambda: not sh("ip link show sdw0-1-1", m, check=False).returncode, "the tunnel between sites")
+        wait(lambda: not sh("ip link show sdw0-1-1", m, check=False).returncode, "the tunnel between sites", 30)
         sh("ip link set sdw0-1-1 up", m)
         like_networkd(m, "x0"); like_networkd(m, "sdw0-1-1")
     # In a cluster, the failover service sets addresses and routes. Here nobody does.

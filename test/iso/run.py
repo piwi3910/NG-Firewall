@@ -94,9 +94,20 @@ def web_port():
 
 
 def api(method, path, body=None, token=None):
+    port = web_port()
+    try:
+        return ask(port, method, path, body, token)
+    except RuntimeError as e:
+        # It started to answer between the two.
+        if port != 443 or ": 308 " not in str(e):
+            raise
+        return ask(4443, method, path, body, token)
+
+
+def ask(port, method, path, body, token):
     ctx = ssl._create_unverified_context()
     # A commit with several tunnels takes long on an emulated processor.
-    c = http.client.HTTPSConnection("192.168.1.1", web_port(), timeout=20 if SLOW == 1 else 180, context=ctx)
+    c = http.client.HTTPSConnection("192.168.1.1", port, timeout=20 if SLOW == 1 else 180, context=ctx)
     h = {"Content-Type": "application/json"}
     if token:
         h["Authorization"] = "Bearer " + token
