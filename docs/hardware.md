@@ -87,7 +87,7 @@ whether it is in use. *Ready* starts as soon as something needs it, and *off* sa
 | Acceleration | What the firewall does with it |
 | --- | --- |
 | Fast path (nftables flowtable) | Always on, except on ports with [traffic shaping](home-network.md#calls-and-games-on-a-busy-line) |
-| Early drop in the driver (XDP) | With [threat blocking](threat-blocking.md), on ports that only carry the internet |
+| Early drop in the driver (XDP) | With [threat blocking](threat-blocking.md), on ports that only carry the internet. Each port has a [switch](home-network.md#xdp-and-other-offloads) |
 | Checksums and segmentation (GRO, TSO) | On where the card has it |
 | UDP receive offload (GRO) | Linux forwards UDP packets of a connection together, such as those of QUIC and WireGuard. On for ports with several receive queues, where one stream got 76 percent faster. Intrusion prevention still sees each packet |
 | Receive queues (RSS) | The card spreads connections over the cores. Linux does it for ports with fewer than four queues, and with PPPoE |

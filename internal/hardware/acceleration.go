@@ -175,6 +175,41 @@ func (m *Monitor) Acceleration(c model.Config, early []string) []api.HardwareAcc
 	return out
 }
 
+// offloads lists what the card of a port and its driver can take over.
+// Whether XDP is in use is for the caller to add, because threat blocking knows.
+func (m *Monitor) offloads(port string, queues int, droppers []string) []api.HardwareOffload {
+	const active, available, unavailable = api.HardwareOffloadStateActive, api.HardwareOffloadStateAvailable, api.HardwareOffloadStateUnavailable
+	features, _ := m.features(port)
+	of := func(name api.HardwareOffloadName, feature string) api.HardwareOffload {
+		f, known := features[feature]
+		switch {
+		case f.On:
+			return api.HardwareOffload{Name: name, State: active}
+		case known && !f.Fixed:
+			return api.HardwareOffload{Name: name, State: available}
+		}
+		return api.HardwareOffload{Name: name, State: unavailable}
+	}
+	rss, xdp := unavailable, unavailable
+	if queues > 1 {
+		rss = active
+	}
+	if slices.Contains(droppers, port) {
+		xdp = available
+	}
+	flow := of(api.HardwareOffloadNameFlowOffload, nic.FlowOffload)
+	if flow.State == active {
+		flow.State = available // the card is ready, but the firewall gives it no connections
+	}
+	return []api.HardwareOffload{
+		{Name: api.HardwareOffloadNameRss, State: rss},
+		of(api.HardwareOffloadNameChecksum, nic.Checksum), of(api.HardwareOffloadNameTso, nic.Tso),
+		of(api.HardwareOffloadNameGro, nic.Gro), of(api.HardwareOffloadNameUdpGro, nic.GroUDP),
+		{Name: api.HardwareOffloadNameXdp, State: xdp},
+		of(api.HardwareOffloadNameIpsec, nic.IPsecOffload), flow,
+	}
+}
+
 // vector names the widest vector instructions of the processor.
 func vector(flags []string) string {
 	for _, f := range []string{"avx512bw", "avx2"} {

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // maybe writes a value with its unit, or a dash for one that is not known.
@@ -246,15 +247,29 @@ func (c *CLI) hardwareDrives(h api.Hardware) {
 	})
 }
 
+// offloadsOf names what the card does now.
+func offloadsOf(p api.HardwarePort) string {
+	var on []string
+	for _, o := range model.List(p.Offloads) {
+		if o.State == api.HardwareOffloadStateActive {
+			on = append(on, string(o.Name))
+		}
+	}
+	if on == nil {
+		return "-"
+	}
+	return strings.Join(on, ",")
+}
+
 func (c *CLI) hardwarePorts(h api.Hardware) {
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "PORT\tKIND\tLINK\tMTU\tFLOW CONTROL\tCARD\tDRIVER\tRECEIVED\tSENT\tDAMAGED\tMISSED\tDROPPED\tLINK LOST")
+		fmt.Fprintln(w, "PORT\tKIND\tLINK\tMTU\tFLOW CONTROL\tOFFLOADS\tCARD\tDRIVER\tRECEIVED\tSENT\tDAMAGED\tMISSED\tDROPPED\tLINK LOST")
 		for _, p := range h.Ports {
 			card := strings.TrimSpace(or(p.Vendor, "") + " " + or(p.Model, ""))
 			if card == "" {
 				card = "-"
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n", p.Name, portKind(p.Kind), link(p), mtuOf(p), maybe(p.FlowControl, "%s"), card, or(p.Driver, "-"), p.Received, p.Sent, p.Damaged, p.Missed, p.Dropped, p.LinkLosses)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n", p.Name, portKind(p.Kind), link(p), mtuOf(p), maybe(p.FlowControl, "%s"), offloadsOf(p), card, or(p.Driver, "-"), p.Received, p.Sent, p.Damaged, p.Missed, p.Dropped, p.LinkLosses)
 		}
 	})
 	first := true

@@ -58,6 +58,7 @@ settings-in-the-web-interface:
     certificate key-type ec256: The same as no choice, which the menu has in words
     cluster secret: Joining fills it in, nobody types it
     interface ipsec post-quantum preferred: The same as no choice, which the menu has in words
+    interface xdp native: The same as no choice, which the menu has in words
     interface wifi country: The list of countries comes from the firewall
     interface wifi width 160: The menu makes the widths from numbers
     policy decrypt: Earlier way to write tls open, which pages offer
@@ -67,7 +68,6 @@ settings-in-the-web-interface:
     rule-set policy decrypt: Earlier way to write tls open, which pages offer
     sdwan private-key: The firewall makes the key itself
     server-pool balance round-robin: The same as no choice, which the menu has in words
-    threat-blocking early-drop auto: The same as no choice, which the menu has in words
     time-source delay end-to-end: The same as no choice, which the menu has in words
     time-source transport ipv4: The same as no choice, which the menu has in words
     user recovery-codes: Made by the firewall when a user turns it on. The page Account does that

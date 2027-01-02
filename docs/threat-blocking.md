@@ -38,7 +38,7 @@ any policy looks at it. It is off until you turn it on:
   time on them (XDP), if the driver can and everything on that port is in the
   zones you named. Otherwise the firewall rules do it. `show threats` tells
   which. A card may lose its link for a moment when this starts.
-  `set threat-blocking early-drop off` avoids the driver.
+  The setting [XDP](home-network.md#xdp-and-other-offloads) of the port turns it off.
 - Each sender and each pair of device and destination is logged once a minute at
   most. The counts have every packet.
 

@@ -6521,6 +6521,8 @@ export interface components {
              * @enum {string}
              */
             flowControl?: "off" | "on" | "receive" | "send";
+            /** @description What the card and its driver take over from the processor */
+            offloads?: components["schemas"]["HardwareOffload"][];
             /** Format: double */
             receiveBitsPerSecond?: number;
             /** Format: double */
@@ -6560,6 +6562,17 @@ export interface components {
              */
             linkLosses: number;
             module?: components["schemas"]["HardwarePortModule"];
+        };
+        HardwareOffload: {
+            /** @enum {string} */
+            name: "rss" | "checksum" | "tso" | "gro" | "udp-gro" | "xdp" | "ipsec" | "flow-offload";
+            /**
+             * @description In use, supported but not in use, or not supported by the card or its driver
+             * @enum {string}
+             */
+            state: "active" | "available" | "unavailable";
+            /** @description Why it is not in use, when the firewall knows */
+            text?: string;
         };
         /** @description SFP or QSFP module in the port */
         HardwarePortModule: {
@@ -9064,6 +9077,11 @@ export interface components {
              * @enum {string}
              */
             flowControl?: "off" | "on" | "receive" | "send";
+            /**
+             * @description Lets the driver of a physical port handle packets before the network stack (XDP). Threat blocking drops listed senders there. Native uses it where the driver can, and is the default. Off leaves everything to nftables, for a card that misbehaves
+             * @enum {string}
+             */
+            xdp?: "native" | "off";
             /**
              * @description How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
              * @default lacp
@@ -12238,7 +12256,7 @@ export interface components {
             /** @description Address objects that are never blocked here, also when a list has them. Policies still decide about them */
             exceptions?: string[];
             /**
-             * @description Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+             * @description Earlier way to turn XDP off. Becomes xdp off on each physical port
              * @enum {string}
              */
             earlyDrop?: "auto" | "off";

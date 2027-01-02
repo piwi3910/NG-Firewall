@@ -313,7 +313,7 @@ export const diagrams = (sideOf: SideOf): Diagram[] => [
     draw: (c) => [
       { icon: Globe, name: "Ingress", value: few(c.threatBlocking?.zones ?? [], "No zone") },
       then("Packets"),
-      { icon: ShieldBan, name: "Threat blocking", to: "/threats", ...service(c.threatBlocking?.enabled, undefined), parts: [count("Feeds", c.threatBlocking?.lists?.length ?? 0, "/addresses"), { name: "XDP early drop", off: c.threatBlocking?.earlyDrop === "off" }] },
+      { icon: ShieldBan, name: "Threat blocking", to: "/threats", ...service(c.threatBlocking?.enabled, undefined), parts: [count("Feeds", c.threatBlocking?.lists?.length ?? 0, "/addresses"), { name: "XDP early drop", to: "/interfaces", off: on(c.interfaces).filter((i) => i.type === "ethernet").every((i) => i.xdp === "off") }] },
       then("Not listed"),
       { icon: Shield, name: "Policies", to: "/policies", value: on(c.policies).length },
     ],

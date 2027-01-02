@@ -5977,6 +5977,7 @@ components:
         mtu: { type: integer, description: Largest packet that the port sends now }
         mtuMax: { type: integer, description: Largest packet that the card can send }
         flowControl: { type: string, enum: ['off', 'on', receive, send], description: 'Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell' }
+        offloads: { type: array, items: { $ref: '#/components/schemas/HardwareOffload' }, description: What the card and its driver take over from the processor }
         receiveBitsPerSecond: { type: number, format: double }
         sendBitsPerSecond: { type: number, format: double }
         receivePacketsPerSecond: { type: number, format: double }
@@ -5988,6 +5989,13 @@ components:
         dropped: { type: integer, format: int64, description: 'Packets that Linux did not want, such as unknown protocols, or had no room for' }
         linkLosses: { type: integer, format: int64, description: How often the link went down since the start }
         module: { $ref: '#/components/schemas/HardwarePortModule' }
+    HardwareOffload:
+      type: object
+      required: [name, state]
+      properties:
+        name: { type: string, enum: [rss, checksum, tso, gro, udp-gro, xdp, ipsec, flow-offload] }
+        state: { type: string, enum: [active, available, unavailable], description: 'In use, supported but not in use, or not supported by the card or its driver' }
+        text: { type: string, description: 'Why it is not in use, when the firewall knows' }
     HardwarePortModule:
       type: object
       description: SFP or QSFP module in the port
@@ -8539,6 +8547,10 @@ components:
           enum: ['off', 'on', receive, send]
           x-cli-name: flow-control
           description: 'Ethernet flow control (802.3x pause frames) that a physical port negotiates. Off lets a full queue drop packets, which keeps the delay short. Receive stops sending when the other end asks, send asks the other end to stop, and on does both. Empty keeps what the driver of the card does. A change makes the port connect again'
+        xdp:
+          type: string
+          enum: [native, 'off']
+          description: 'Lets the driver of a physical port handle packets before the network stack (XDP). Threat blocking drops listed senders there. Native uses it where the driver can, and is the default. Off leaves everything to nftables, for a card that misbehaves'
         bondMode:
           type: string
           enum: [lacp, active-backup]
@@ -11509,9 +11521,10 @@ components:
           items: { type: string }
         earlyDrop:
           type: string
+          x-legacy: true
           x-cli-name: early-drop
           enum: [auto, 'off']
-          description: Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+          description: Earlier way to turn XDP off. Becomes xdp off on each physical port
     AntivirusMode:
       type: string
       enum: [detect, block]

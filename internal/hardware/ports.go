@@ -18,6 +18,7 @@ var vendors = map[string]string{"0x8086": "Intel", "0x10ec": "Realtek", "0x14e4"
 func (m *Monitor) ports(last, now *counters) []api.HardwarePort {
 	out := []api.HardwarePort{}
 	most, _ := m.largest()
+	droppers, _ := m.droppers()
 	for _, dir := range m.glob("sys/class/net/*") {
 		device := dir + "/device"
 		if !exists(device) {
@@ -59,6 +60,7 @@ func (m *Monitor) ports(last, now *counters) []api.HardwarePort {
 			p.Firmware = firmware(name)
 			p.FlowControl = flow(name)
 		}
+		p.Offloads = new(m.offloads(name, p.Queues, droppers))
 		m.describe(&p, dir)
 		if s := text(device + "/current_link_width"); s != "" && s != "0" {
 			short := func(speed string) string { return strings.TrimSuffix(text(device+"/"+speed), " PCIe") }

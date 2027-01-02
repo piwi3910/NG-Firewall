@@ -3010,6 +3010,63 @@ func (e HardwareDriveKind) Valid() bool {
 	}
 }
 
+// Defines values for HardwareOffloadName.
+const (
+	HardwareOffloadNameChecksum    HardwareOffloadName = "checksum"
+	HardwareOffloadNameFlowOffload HardwareOffloadName = "flow-offload"
+	HardwareOffloadNameGro         HardwareOffloadName = "gro"
+	HardwareOffloadNameIpsec       HardwareOffloadName = "ipsec"
+	HardwareOffloadNameRss         HardwareOffloadName = "rss"
+	HardwareOffloadNameTso         HardwareOffloadName = "tso"
+	HardwareOffloadNameUdpGro      HardwareOffloadName = "udp-gro"
+	HardwareOffloadNameXdp         HardwareOffloadName = "xdp"
+)
+
+// Valid indicates whether the value is a known member of the HardwareOffloadName enum.
+func (e HardwareOffloadName) Valid() bool {
+	switch e {
+	case HardwareOffloadNameChecksum:
+		return true
+	case HardwareOffloadNameFlowOffload:
+		return true
+	case HardwareOffloadNameGro:
+		return true
+	case HardwareOffloadNameIpsec:
+		return true
+	case HardwareOffloadNameRss:
+		return true
+	case HardwareOffloadNameTso:
+		return true
+	case HardwareOffloadNameUdpGro:
+		return true
+	case HardwareOffloadNameXdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwareOffloadState.
+const (
+	HardwareOffloadStateActive      HardwareOffloadState = "active"
+	HardwareOffloadStateAvailable   HardwareOffloadState = "available"
+	HardwareOffloadStateUnavailable HardwareOffloadState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the HardwareOffloadState enum.
+func (e HardwareOffloadState) Valid() bool {
+	switch e {
+	case HardwareOffloadStateActive:
+		return true
+	case HardwareOffloadStateAvailable:
+		return true
+	case HardwareOffloadStateUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HardwarePortFlowControl.
 const (
 	HardwarePortFlowControlOff     HardwarePortFlowControl = "off"
@@ -3391,6 +3448,24 @@ func (e InterfaceType) Valid() bool {
 	case InterfaceTypeWifi:
 		return true
 	case InterfaceTypeWireguard:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InterfaceXdp.
+const (
+	InterfaceXdpNative InterfaceXdp = "native"
+	InterfaceXdpOff    InterfaceXdp = "off"
+)
+
+// Valid indicates whether the value is a known member of the InterfaceXdp enum.
+func (e InterfaceXdp) Valid() bool {
+	switch e {
+	case InterfaceXdpNative:
+		return true
+	case InterfaceXdpOff:
 		return true
 	default:
 		return false
@@ -12179,6 +12254,23 @@ type HardwareMemoryModule struct {
 	Vendor *string `json:"vendor,omitempty"`
 }
 
+// HardwareOffload defines model for HardwareOffload.
+type HardwareOffload struct {
+	Name HardwareOffloadName `json:"name"`
+
+	// State In use, supported but not in use, or not supported by the card or its driver
+	State HardwareOffloadState `json:"state"`
+
+	// Text Why it is not in use, when the firewall knows
+	Text *string `json:"text,omitempty"`
+}
+
+// HardwareOffloadName defines model for HardwareOffload.Name.
+type HardwareOffloadName string
+
+// HardwareOffloadState In use, supported but not in use, or not supported by the card or its driver
+type HardwareOffloadState string
+
 // HardwarePort defines model for HardwarePort.
 type HardwarePort struct {
 	// Card Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card
@@ -12221,6 +12313,9 @@ type HardwarePort struct {
 	// MtuMax Largest packet that the card can send
 	MtuMax *int   `json:"mtuMax,omitempty"`
 	Name   string `json:"name"`
+
+	// Offloads What the card and its driver take over from the processor
+	Offloads *[]HardwareOffload `json:"offloads,omitempty"`
 
 	// Queues Receive queues. Several spread the packets over the processor
 	Queues                  int      `json:"queues"`
@@ -12570,6 +12665,9 @@ type Interface struct {
 
 	// Wireguard Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel
 	Wireguard *WireguardSettings `json:"wireguard,omitempty"`
+
+	// Xdp Lets the driver of a physical port handle packets before the network stack (XDP). Threat blocking drops listed senders there. Native uses it where the driver can, and is the default. Off leaves everything to nftables, for a card that misbehaves
+	Xdp *InterfaceXdp `json:"xdp,omitempty"`
 }
 
 // InterfaceBondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
@@ -12586,6 +12684,9 @@ type InterfaceMode string
 
 // InterfaceType A physical port, an interface built on top of others, a Wi-Fi card (wifi), a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
 type InterfaceType string
+
+// InterfaceXdp Lets the driver of a physical port handle packets before the network stack (XDP). Threat blocking drops listed senders there. Native uses it where the driver can, and is the default. Off leaves everything to nftables, for a card that misbehaves
+type InterfaceXdp string
 
 // InterfaceMeasurements Bits per second
 type InterfaceMeasurements struct {
@@ -17253,7 +17354,7 @@ type TelemetryStatusType string
 // ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
 // never blocked here
 type ThreatBlocking struct {
-	// EarlyDrop Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+	// EarlyDrop Earlier way to turn XDP off. Becomes xdp off on each physical port
 	EarlyDrop *ThreatBlockingEarlyDrop `json:"earlyDrop,omitempty"`
 
 	// Enabled Block the lists
@@ -17269,7 +17370,7 @@ type ThreatBlocking struct {
 	Zones *[]string `json:"zones,omitempty"`
 }
 
-// ThreatBlockingEarlyDrop Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+// ThreatBlockingEarlyDrop Earlier way to turn XDP off. Becomes xdp off on each physical port
 type ThreatBlockingEarlyDrop string
 
 // ThreatDevice defines model for ThreatDevice.

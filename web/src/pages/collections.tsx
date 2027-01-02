@@ -96,9 +96,44 @@ export function offWith(c: Config, item: Item): string | undefined {
   return undefined;
 }
 
+const mtuField: Field = { key: "mtu", label: "MTU", help: texts.mtu, type: "number", placeholder: "Automatic" };
+
+const offloadNames: Record<components["schemas"]["HardwareOffload"]["name"], string> = {
+  rss: "RSS", checksum: "Checksum", tso: "TSO", gro: "GRO", "udp-gro": "UDP GRO", xdp: "Native XDP", ipsec: "IPsec (ESP)", "flow-offload": "Flow offload",
+};
+
+/** What the network card of a port supports, and what is in use. */
+function Offloads({ port }: { port: components["schemas"]["HardwarePort"] }) {
+  const of = (state: string) => (port.offloads ?? []).filter((o) => o.state === state);
+  const row = (title: string, state: string, tone: "good" | "plain") =>
+    of(state).length > 0 && (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="w-28 text-soft">{title}</span>
+        {of(state).map((o) => (
+          <Tag key={o.name} tone={tone}>{o.name === "rss" && state === "active" ? `RSS, ${port.queues} queues` : offloadNames[o.name]}</Tag>
+        ))}
+      </div>
+    );
+  const why = port.offloads?.find((o) => o.name === "xdp" && o.state === "available")?.text;
+  return (
+    <div className="space-y-2 text-sm">
+      {row("In use", "active", "good")}
+      {row("Supported", "available", "plain")}
+      {of("unavailable").length > 0 && <p className="text-soft"><span className="inline-block w-28">Not supported</span> {of("unavailable").map((o) => offloadNames[o.name]).join(", ")}</p>}
+      {why && <p className="text-soft">XDP: {why}</p>}
+      <p className="text-soft">
+        {[port.mtu && `MTU in force ${port.mtu}${port.mtuMax ? `, maximum ${port.mtuMax}` : ""}`, port.flowControl && `Flow control negotiated: ${port.flowControl}`].filter(Boolean).join(". ")}
+      </p>
+    </div>
+  );
+}
+
 export function Interfaces() {
   const live = useInterfaces();
   const cardOf = useCards();
+  const { data: machine } = useQuery({ queryKey: ["hardware-problems"], queryFn: () => take(client.GET("/status/hardware")), refetchInterval: 60_000, enabled: onFirewall });
+  const portOf = (name: unknown) => machine?.ports.find((p) => p.name === name);
+  const offloadOf = (name: unknown, offload: string) => portOf(name)?.offloads?.find((o) => o.name === offload);
   const switches = (useDraft().data?.config.controllers ?? []).filter((x) => !x.disabled && !readOnlyMakers.includes(x.type)).map((x) => x.name);
   const { data: mobile } = useQuery({ queryKey: ["mobile"], queryFn: () => take(client.GET("/status/mobile")), refetchInterval: 5000 });
   const { can, found } = useHardware();
@@ -327,14 +362,15 @@ export function Interfaces() {
         { key: "prefixId", label: "IPv6 subnet ID", help: texts.prefixId, at: "IPv6", type: "number", placeholder: "Automatic", show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix" },
         { key: "addresses", label: "Static IPv6 addresses", at: "IPv6", type: "list", part: isIpv6, placeholder: "2001:db8:1::1/64", options: plannedOf(true), show: (i) => hasIpv6(i) && !["off", "link-local"].includes(String(i.ipv6Mode)) && (i.ipv6Mode === "static" || i.ipv6Mode === "prefix" || ((i.addresses as string[] | undefined) ?? []).some((a) => !/^[0-9.]+\//.test(a))), help: texts.addresses3 },
         { key: "requestPrefix", label: "Prefix delegation size", at: "IPv6", type: "number", placeholder: "Do not ask", show: (i) => hasIpv6(i) && !is("gre", "ipip", "sit")(i) && ["auto", "slaac", "dhcpv6", "static"].includes(String(i.ipv6Mode)), help: texts.requestPrefix },
-        { key: "mtu", label: "MTU", help: texts.mtu, type: "number", placeholder: "Automatic", more: true, show: (i) => !joins(i) },
+        { ...mtuField, more: true, show: (i) => !joins(i) && i.type !== "ethernet" },
+        { ...mtuField, tab: "Hardware", show: is("ethernet") },
         {
           key: "flowControl",
           label: "Flow control (802.3x)",
           help: texts.flowControl,
           type: "choice",
           none: "Driver default",
-          more: true,
+          tab: "Hardware",
           show: is("ethernet"),
           options: () => [
             { value: "off", label: "Off" },
@@ -342,6 +378,25 @@ export function Interfaces() {
             { value: "receive", label: "Receive only" },
             { value: "send", label: "Send only" },
           ],
+        },
+        {
+          key: "xdp",
+          label: "XDP",
+          help: texts.xdp,
+          type: "choice",
+          tab: "Hardware",
+          none: "Native (driver mode), if supported",
+          show: (i) => is("ethernet")(i) && (i.xdp === "off" || offloadOf(i.name, "xdp")?.state !== "unavailable"),
+          options: () => [{ value: "off", label: "Off" }],
+        },
+        {
+          key: "offloads",
+          label: "Offloads of the network card",
+          help: texts.offloads,
+          type: "own",
+          tab: "Hardware",
+          show: (i) => is("ethernet")(i) && Boolean(portOf(i.name)),
+          edit: (_, _set, _config, i) => <Offloads port={portOf(i.name)!} />,
         },
         { key: "anySource", label: "Disable reverse path filtering (asymmetric routing)", type: "check", more: true, help: texts.anySource },
         { key: "lldp", label: "LLDP", type: "check", show: is("ethernet"), help: texts.lldp },

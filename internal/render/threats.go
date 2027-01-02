@@ -184,7 +184,7 @@ func EarlyPorts(c model.Config) []string {
 	}
 	var out []string
 	for _, i := range c.Interfaces {
-		if outside[i.Name] && !inside[i.Name] && i.Type == api.InterfaceTypeEthernet {
+		if outside[i.Name] && !inside[i.Name] && i.Type == api.InterfaceTypeEthernet && (i.Xdp == nil || *i.Xdp != api.InterfaceXdpOff) {
 			out = append(out, i.Name)
 		}
 	}

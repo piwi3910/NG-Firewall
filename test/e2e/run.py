@@ -1023,7 +1023,7 @@ def t_threats():
         ev = api("GET", "/events?kind=threat")
         assert {e["listed"] for e in ev} == {"source", "destination"}, ev
         assert all(e["list"] == "evil" for e in ev), ev
-        commit(lambda c: c["threatBlocking"].update(earlyDrop="off"))
+        commit(lambda c: next(i for i in c["interfaces"] if i["name"] == "wan0").update(xdp="off"))
         wait(lambda: not api("GET", "/status/threats")["ports"], "the driver to stop", 20)
         assert not from_evil() and from_evil("198.51.100.7")
     finally:

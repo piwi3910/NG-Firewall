@@ -195,9 +195,9 @@ network and the switch need the same size. Everywhere else 1500 is right, becaus
 
 === "Web interface"
 
-    **Network › Interfaces**: edit the interface, open **More settings** and set **MTU** to 9000.
+    **Network › Interfaces**: edit the interface and set **MTU** to 9000. The field is on the tab **Hardware** of a port, and under **More settings** of other interfaces.
 
-    ![Packets of 9000 bytes](images/gui/home-network/interfaces=eth1--jumbo.png)
+    ![Packets of 9000 bytes](images/gui/home-network/interfaces=eth1--tab-hardware.png)
 
 === "Command line"
 
@@ -223,7 +223,7 @@ drops a packet costs less delay than a link that stands still. An earlier instal
 
 === "Web interface"
 
-    **Network › Interfaces**: edit the port, open **More settings** and choose **Flow control (802.3x)**.
+    **Network › Interfaces**: edit the port, open the tab **Hardware** and choose **Flow control (802.3x)**.
 
 === "Command line"
 
@@ -235,6 +235,29 @@ drops a packet costs less delay than a link that stands still. An earlier instal
 shows what is in force. A change makes the port connect again, which takes a few seconds. Without a value, a port
 keeps what it has until the next restart, and then what the driver does. Priority flow control (PFC, 802.1Qbb) for lossless
 storage networks is not supported.
+
+## XDP and other offloads
+
+The tab **Hardware** of a port has all that concerns its network card: MTU, flow control, XDP, and a list of what the card
+supports and what is in use. `show hardware ports` lists the offloads in use too.
+
+With XDP, the driver of the card handles packets before the network stack. It runs on the processor, so it is not hardware
+offload, but it is the earliest place to drop a packet. [Threat blocking](threat-blocking.md) uses it to drop listed
+senders, on ports where everything is in its external zones. It is on by default where the driver has native XDP. Turn it off for a card that misbehaves:
+
+=== "Web interface"
+
+    **Network › Interfaces**: edit the port, open the tab **Hardware** and set **XDP** to **Off**.
+
+    ![The hardware settings of a port](images/gui/home-network/interfaces=eth0--tab-hardware.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface eth0 xdp off
+    ```
+
+nftables then drops the listed senders. `native` is the default. The link can go down for a moment when XDP starts or stops.
 
 ## Fixed addresses and names
 
