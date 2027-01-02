@@ -19,7 +19,15 @@ var (
 	services   = map[api.ControllerType]string{api.ControllerTypeMeraki: "api.meraki.com", api.ControllerTypeNebula: "api.nebula.zyxel.com"}
 )
 
-// ReadOnly tells whether the firewall only reads from this kind of controller.
+// CanReboot tells whether the firewall can restart devices of this kind.
+func CanReboot(t api.ControllerType) bool {
+	return t != api.ControllerTypeSnmp && t != api.ControllerTypeSonic
+}
+
+// CanSwitch tells whether the firewall can turn interfaces there on and off.
+func CanSwitch(t api.ControllerType) bool { return t != api.ControllerTypeAruba }
+
+// ReadOnly tells whether the firewall can't change VLANs on this kind of controller.
 func ReadOnly(t api.ControllerType) bool {
 	return t == api.ControllerTypeSnmp || t == api.ControllerTypeAruba || t == api.ControllerTypeRuckus
 }
@@ -94,7 +102,7 @@ func (v *checker) controllers() {
 			if _, ok := known[n]; !ok {
 				v.add(at("interfaces", i.Name, "controllers"), "There is no controller %q", n)
 			} else if readOnly[n] {
-				v.add(at("interfaces", i.Name, "controllers"), "The firewall only reads from %q. Create the VLAN there by hand", n)
+				v.add(at("interfaces", i.Name, "controllers"), "The firewall cannot create VLANs on %q. Create the VLAN there by hand", n)
 			}
 		}
 		if len(List(i.Controllers)) > 0 && i.Type != api.InterfaceTypeVlan {

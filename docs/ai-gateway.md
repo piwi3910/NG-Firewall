@@ -291,6 +291,29 @@ claude mcp add --transport http firewall http://192.168.1.1:4000/v1/mcp
   as an open web page.
 - The limits of requests in a minute count for tools too.
 
+## Rates, lengths and certainty
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `requests-per-minute` | Profile: most requests in a minute, for all its users together |
+| `tokens-per-minute` | Profile: most tokens in a minute, for all its users together |
+| `min-tokens` | Rule: only for prompts of at least this many tokens, with the conversation before |
+| `max-tokens` | Rule: only for prompts of at most this many tokens, with the conversation before |
+| `certainty` | Prompt class: how clearly a prompt must be nearer to this class than to others, in percent. Empty means 10 |
+
+```
+fw# set ai-gateway profile children requests-per-minute 20 tokens-per-minute 20000
+fw# set ai-gateway rule long-to-local model chat min-tokens 20000 target ollama/llama3.3
+```
+
+`show ai-models` lists what a server of your own offers, to choose the targets of a model:
+
+```
+fw> show ai-models ollama
+```
+
 ## Good to know
 
 - It is [Fast LLM Proxy](https://github.com/azrtydxb/Fastllm-proxy) in a container, a

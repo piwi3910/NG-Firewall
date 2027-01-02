@@ -121,6 +121,11 @@ func (s section) on(key string) bool {
 	return slices.Contains([]string{"1", "on", "true", "yes", "enabled"}, s.text(key))
 }
 
+// off is for what is on unless the file says otherwise.
+func (s section) off(key string) bool {
+	return slices.Contains([]string{"0", "off", "false", "no", "disabled"}, s.text(key))
+}
+
 // list reads a list, which can also be written as words.
 func (s section) list(key string) []string {
 	if t := s.text(key); t != "" {
@@ -207,6 +212,7 @@ type wrt struct {
 	bridge section
 	vlans  []section // of that bridge
 	ifaces []section
+	devs   []section
 	hosts  []row  // mac-address, port and local
 	uplink string // the port to the firewall
 }
@@ -223,6 +229,9 @@ func (o *openwrt) read(ctx context.Context, macs []string) (w wrt, err error) {
 		return w, err
 	}
 	for _, s := range all {
+		if s.kind() == "device" {
+			w.devs = append(w.devs, s)
+		}
 		switch {
 		case s.kind() == "device" && s.text("type") == "bridge" && (w.bridge == nil || s.text("name") == "br-lan"):
 			w.bridge = s
@@ -355,6 +364,7 @@ func (o *openwrt) Facts(ctx context.Context) (Facts, error) {
 		return f, err
 	}
 	e := Equipment{Name: or(board.Hostname, "OpenWrt"), Model: board.Model, Version: f.Version, Kind: api.ControllerEquipmentKindSwitch, Up: true}
+	e.CanRestart = true
 	f.Networks = []Network{{Name: "untagged"}}
 	var members []string
 	if w.bridge != nil {
@@ -362,9 +372,15 @@ func (o *openwrt) Facts(ctx context.Context) (Facts, error) {
 	}
 	ports := map[string]*Port{}
 	for _, name := range members {
-		ports[name] = &Port{ID: name, Up: links[name].Carrier}
+		ports[name] = &Port{ID: name, Up: links[name].Carrier, CanSwitch: true, Enabled: !w.device(name).off("enabled")}
 		if e.MAC == "" {
 			e.MAC = mac(links[name].MAC)
+		}
+	}
+	// A router may have no bridge at all.
+	for _, name := range slices.Sorted(maps.Keys(links)) {
+		if a := mac(links[name].MAC); e.MAC == "" && a != "00:00:00:00:00:00" {
+			e.MAC = a
 		}
 	}
 	for _, s := range w.vlans {
@@ -394,14 +410,28 @@ func (o *openwrt) Facts(ctx context.Context) (Facts, error) {
 	for _, name := range members {
 		e.Ports = append(e.Ports, *ports[name])
 	}
+	if f.Interfaces, err = o.interfaces(ctx, w, e.MAC); err != nil {
+		return f, err
+	}
+	radioOff := map[string]bool{}
 	for _, s := range air {
-		if s.kind() != "wifi-iface" || s.text("mode") != "ap" {
+		if s.kind() == "wifi-device" {
+			radioOff[s.name()] = s.on("disabled")
+		}
+	}
+	for _, s := range air {
+		if s.kind() != "wifi-iface" {
 			continue
 		}
-		e.Kind = api.ControllerEquipmentKindAccessPoint
-		if v, ok := w.ofInterface(s.text("network")); ok {
-			f.Wifi = append(f.Wifi, Wifi{ID: s.name(), Name: or(s.text("ssid"), s.name()), VLAN: v, Enabled: !s.on("disabled")})
+		on, name := !s.on("disabled") && !radioOff[s.text("device")], or(s.text("ssid"), s.name())
+		if s.text("mode") == "ap" {
+			e.Kind = api.ControllerEquipmentKindAccessPoint
+			if v, ok := w.ofInterface(s.text("network")); ok {
+				f.Wifi = append(f.Wifi, Wifi{ID: s.name(), Name: name, VLAN: v, Enabled: on})
+				continue
+			}
 		}
+		f.Interfaces = append(f.Interfaces, Interface{ID: "wifi/" + s.name(), Name: name, Kind: api.ControllerInterfaceKindWifi, Equipment: e.MAC, Enabled: on})
 	}
 	// These know the wireless devices.
 	var air2 map[string]struct {
@@ -563,6 +593,14 @@ func (o *openwrt) Check(ctx context.Context, f Facts, want Want) ([]Finding, err
 		}
 	}
 
+	var may struct{ Access bool }
+	if err := o.call(ctx, "session", "access", map[string]any{"scope": "ubus", "object": "system", "function": "reboot"}, &may); err != nil && !ubusRefused(err, 6) {
+		return nil, err
+	} else if !may.Access {
+		out = append(out, Finding{ID: "rights", Title: "Rights of the user", Now: "It may not restart the device or see whether its interfaces are connected", Wanted: "The file kuvryn-guard.json from the documentation of this version of the firewall. Put it there again, and restart rpcd",
+			Why: "Older versions of the file do not have these rights"})
+	}
+
 	var services map[string]struct{ Enabled, Running bool }
 	if err := o.call(ctx, "rc", "list", nil, &services); err != nil && !ubusRefused(err, 3, 4, 6) {
 		return nil, err
@@ -703,4 +741,155 @@ func (o *openwrt) Block(ctx context.Context, addr string, on bool) error {
 		}
 		return nil
 	})
+}
+
+// device finds the settings of a port, if it has any.
+func (w wrt) device(name string) section {
+	for _, s := range w.devs {
+		if s.text("name") == name && s.text("type") == "" {
+			return s
+		}
+	}
+	return nil
+}
+
+// kindOfWrt sorts the interfaces by their protocol.
+func kindOfWrt(s section) api.ControllerInterfaceKind {
+	switch s.text("proto") {
+	case "qmi", "mbim", "ncm", "3g", "directip", "modemmanager", "wwan", "qmap", "quectel", "fibocom", "xmm", "atc", "rmnet":
+		return api.ControllerInterfaceKindMobile
+	case "wireguard", "amneziawg", "openvpn", "openconnect", "l2tp", "pptp", "sstp", "vti", "vxlan", "gre", "gretap", "ipip", "xfrm", "tailscale", "zerotier":
+		return api.ControllerInterfaceKindVpn
+	}
+	for _, p := range []string{"wwan", "rmnet", "usb", "ppp", "rndis"} {
+		if strings.HasPrefix(s.text("device"), p) {
+			return api.ControllerInterfaceKindMobile
+		}
+	}
+	return api.ControllerInterfaceKindNetwork
+}
+
+// interfaces lists those of the device, such as lan and wwan.
+func (o *openwrt) interfaces(ctx context.Context, w wrt, own string) ([]Interface, error) {
+	var now struct {
+		All []struct {
+			Name string `json:"interface"`
+			Up   bool   `json:"up"`
+			IPv4 []struct {
+				Address string `json:"address"`
+			} `json:"ipv4-address"`
+			IPv6 []struct {
+				Address string `json:"address"`
+			} `json:"ipv6-address"`
+		} `json:"interface"`
+	}
+	err := o.call(ctx, "network.interface", "dump", nil, &now)
+	known := err == nil
+	if err != nil && !ubusRefused(err, 3, 4, 6) {
+		return nil, err
+	}
+	up, here := map[string]bool{}, map[string]bool{}
+	at := o.addresses(ctx)
+	for _, i := range now.All {
+		up[i.Name] = i.Up
+		for _, a := range append(i.IPv4, i.IPv6...) {
+			here[i.Name] = here[i.Name] || slices.Contains(at, a.Address)
+		}
+	}
+	var out []Interface
+	for _, s := range w.ifaces {
+		x := Interface{ID: s.name(), Name: s.name(), Kind: kindOfWrt(s), Equipment: own, Enabled: !s.on("disabled")}
+		if known {
+			x.Up = model.Ptr(up[s.name()])
+		}
+		if here[s.name()] || !known && slices.ContainsFunc(s.list("ipaddr"), func(a string) bool {
+			a, _, _ = strings.Cut(a, "/")
+			return slices.Contains(at, a)
+		}) {
+			x.Locked = lockedAddress
+		}
+		out = append(out, x)
+	}
+	return out, nil
+}
+
+func (o *openwrt) Switch(ctx context.Context, f Facts, i Interface, on bool) error {
+	flag := map[bool]string{true: "1", false: "0"}
+	if name, ok := strings.CutPrefix(i.ID, "wifi/"); ok {
+		return o.switchWifi(ctx, name, on)
+	}
+	if i.Port != "" {
+		w, err := o.read(ctx, nil)
+		if err != nil {
+			return err
+		}
+		return o.apply(ctx, func() error {
+			values := map[string]any{"enabled": flag[on]}
+			if s := w.device(i.Port); s != nil {
+				return o.set(ctx, "network", s.name(), values)
+			}
+			values["name"] = i.Port
+			return o.call(ctx, "uci", "add", map[string]any{"config": "network", "type": "device", "values": values}, nil)
+		})
+	}
+	w, err := o.read(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if err := o.apply(ctx, func() error { return o.set(ctx, "network", i.ID, map[string]any{"disabled": flag[!on]}) }); err != nil || !on {
+		return err
+	}
+	for _, s := range w.ifaces {
+		// Such an interface waits for somebody to start it.
+		if s.name() == i.ID && s.off("auto") {
+			err := o.call(ctx, "network.interface", "up", map[string]any{"interface": i.ID}, nil)
+			if ubusRefused(err, 6) {
+				return errWrtRights
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+// switchWifi also turns the radio on where that is off. The other networks of
+// that radio then stay off.
+func (o *openwrt) switchWifi(ctx context.Context, name string, on bool) error {
+	air, err := o.sections(ctx, "wireless")
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(air, func(s section) bool { return s.kind() == "wifi-iface" && s.name() == name })
+	if at < 0 {
+		return fmt.Errorf("there is no Wi-Fi network %q", name)
+	}
+	radio := air[at].text("device")
+	wake := on && slices.ContainsFunc(air, func(s section) bool {
+		return s.kind() == "wifi-device" && s.name() == radio && s.on("disabled")
+	})
+	return o.apply(ctx, func() error {
+		if wake {
+			for _, s := range air {
+				if s.kind() == "wifi-iface" && s.text("device") == radio && s.name() != name {
+					if err := o.set(ctx, "wireless", s.name(), map[string]any{"disabled": "1"}); err != nil {
+						return err
+					}
+				}
+			}
+			if err := o.set(ctx, "wireless", radio, map[string]any{"disabled": "0"}); err != nil {
+				return err
+			}
+		}
+		return o.set(ctx, "wireless", name, map[string]any{"disabled": map[bool]string{true: "0", false: "1"}[on]})
+	})
+}
+
+var errWrtRights = errors.New("the user may not do this on the device. Put the file kuvryn-guard.json from the documentation of this firewall there again, because older versions of it lack this right")
+
+func (o *openwrt) Restart(ctx context.Context, _ Equipment) error {
+	err := restarting(o.call(ctx, "system", "reboot", nil, nil))
+	if ubusRefused(err, 6) {
+		return errWrtRights
+	}
+	return err
 }

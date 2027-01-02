@@ -46,3 +46,7 @@ rule set it.
 
 See also
 [Zones, objects and policies](policies.md) and [Routing](routing.md).
+
+## Another number on routes
+
+`route-number` of a tag is for other routers that use another number for it than `number`.

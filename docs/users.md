@@ -12,7 +12,7 @@ within seconds.
 === "Web interface"
 
     1. **Users and devices › Users and groups**: **Add user** with a role, or without one for somebody who only needs policies.
-    2. **Users and devices › Devices**: **Add peer**, or **Add to object** in the list of [devices that the firewall found](devices.md).
+    2. **Users and devices › Devices**: **Add device**, or **Add to object** in the list of [devices that the firewall found](devices.md).
     3. **Policies and objects › Policies**: name the user in a policy.
 
     ![A user](images/gui/users/users+ann.png)
@@ -79,3 +79,43 @@ Somebody from outside can sign in when the configuration has a user for them
 (same mail address, or for LDAP and RADIUS the same name and no password), or a
 group that lists one of their outside groups. Somebody removed from the service
 stays signed in until the session ends, 12 hours unless you change it.
+
+## Settings of an authentication service
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+```
+fw# set sign-in provider directory type ldap server ldaps://dc1.example.com base-dn "dc=example,dc=com"
+fw# set sign-in provider directory bind-user "cn=firewall,dc=example,dc=com" bind-password "a long password"
+fw# set sign-in provider directory default-group staff
+fw# set sign-in require-two-factor session-hours 8
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `issuer` | OpenID Connect: address of the service, such as `https://accounts.google.com` |
+| `trust-email` | OpenID Connect: also accept mail addresses that the service does not mark as verified. Only for a service whose users cannot choose their address |
+| `metadata-url` | SAML: address of the description of the service. With it, `entity-id` and `sso-url` are not needed |
+| `entity-id` | SAML: entity ID of the service |
+| `sso-url` | SAML: sign-in address of the service |
+| `base-dn` | LDAP: where to look for users and groups |
+| `bind-user` | LDAP: account that may look for users, with its `bind-password`. Empty asks without an account |
+| `user-attribute` | LDAP: attribute with the user name. Empty means sAMAccountName for Active Directory and uid for others |
+| `groups-claim` | Claim or attribute that lists the groups of a user. Empty means groups |
+| `default-group` | Group for everyone whom the service accepts. Empty means that only users and groups named in the configuration can sign in |
+| `require-two-factor` | Users with a password on this firewall need a second factor |
+| `session-hours` | How long a sign-in lasts, 12 hours unless set |
+
+
+### Look at users and take access away
+
+```
+fw> show users
+fw> two-factor enable
+fw> two-factor disable
+fw> token delete backup
+```
+
+
+`two-factor` is about your own account. An administrator turns off the second factor of somebody who lost it with
+`two-factor reset` and the name of the user.

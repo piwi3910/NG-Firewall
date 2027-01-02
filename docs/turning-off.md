@@ -78,6 +78,9 @@ night:
   [notification](notifications.md) of the kind `fault`.
 - What comes from a [central server](central-management.md) can only be turned off there.
 
+To turn something off on a switch, access point or router next to the firewall, see
+[network integrations](switches.md#enable-and-disable-interfaces-and-reboot-devices).
+
 !!! note
     To allow or block traffic at set times, a [time range](time-ranges.md) in the policy is simpler. It needs no
     actions and makes no versions.

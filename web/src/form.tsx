@@ -1,4 +1,4 @@
-import { Plus, Upload, X } from "lucide-react";
+import { Info, Plus, TriangleAlert, Upload, X } from "lucide-react";
 import { Lines, wholeLine } from "./lines";
 import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -11,12 +11,16 @@ import { offers, useNetworks, type Wants } from "./networks";
 import { Picker, PortState, Suggest } from "./picker";
 import { propose } from "./propose";
 import { scope } from "./scope";
-import { Button, Check, Dialog, IconButton, Notice } from "./ui";
+import { weakness } from "./weak";
+import { Button, Check, Choice, Dialog, IconButton, Notice } from "./ui";
 
 export type Item = Record<string, unknown>;
 
 /** Whether inputs belong to an entry of a list. Such entries are shared as a whole. */
 const InEntry = createContext(false);
+
+/** The part of the configuration that inputs are in, such as backups or telemetry.snmp. Inputs then warn about weak encryption. */
+export const PartOf = createContext("");
 
 /** The entry that holds the list of entries an input is in. */
 const Around = createContext<Item>({});
@@ -67,6 +71,10 @@ export type Field = {
   part?: (value: string, config: Config) => boolean;
   /** In an Editor: what stands below the input. set changes its value. */
   below?: (item: Item, set: (v: unknown) => void) => ReactNode;
+  /** In an Editor: the tab it is on. Fields without one are on the first tab. */
+  tab?: string;
+  /** What a new entry made from this menu starts with. */
+  with?: (item: Item) => Item;
   /** In an Editor: rarely needed, so it is below "More settings". */
   more?: boolean;
   /** In an Editor: where the setting is in the entry, if key does not say so. */
@@ -219,6 +227,8 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
   const named = field.options?.(config, item, around) ?? [];
   const options = net ? offers(net, networks, known.unused, named, config) : named;
   const invalid = problems.length > 0;
+  const part = useContext(PartOf);
+  const weak = part ? weakness(`${part}.${field.key}`, value, item, config) : undefined;
   const common = { id, disabled, "aria-invalid": invalid, "aria-describedby": `${id}-help`, className: "field" };
   const help = (
     <div id={`${id}-help`}>
@@ -227,6 +237,12 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
           {p}
         </p>
       ))}
+      {weak && (
+        <p className="mt-1.5 flex gap-1.5 text-xs text-ink-2">
+          {weak.note ? <Info size={14} aria-hidden className="mt-px shrink-0 text-soft" /> : <TriangleAlert size={14} aria-hidden className="mt-px shrink-0 text-warn" />}
+          <span className="min-w-0">{weak.text}</span>
+        </p>
+      )}
       {field.help && <span className="sr-only">{plain(field.help)}</span>}
     </div>
   );
@@ -286,9 +302,11 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
     case "items":
       input = (
         <InEntry value={true}>
-          <Around value={item}>
-            <Items field={field} value={(value as Item[]) ?? []} onChange={onChange} config={config} />
-          </Around>
+          <PartOf value={part && `${part}.${field.key}`}>
+            <Around value={item}>
+              <Items field={field} value={(value as Item[]) ?? []} onChange={onChange} config={config} />
+            </Around>
+          </PartOf>
         </InEntry>
       );
       break;
@@ -380,7 +398,7 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
         {input}
         {making && (
           <NewEntry
-            make={making}
+            make={{ ...making, with: field.with ? { ...making.with, ...field.with(item) } : making.with }}
             onDone={(name) => {
               setMaking(null);
               if (name) onChange(field.type === "list" ? [...((value as string[]) ?? []).filter((v) => v !== name), name] : name);
@@ -482,8 +500,10 @@ export function useNaming({ of, key = "name", config, taken, options }: {
 }
 
 /** Edits one entry in a dialog. onSave returns a promise that rejects when the draft was not stored. */
-export function Editor({ title, fields, initial, stored, config, problems = [], path = [], keyField, of, taken, onSave, onDelete, onClose, children }: {
+export function Editor({ title, action = "Save to draft", fields, initial, stored, config, problems = [], path = [], keyField, of, taken, onSave, onDelete, onClose, children }: {
   title: string;
+  /** The main button. */
+  action?: string;
   fields: Field[];
   initial: Item;
   /** The entry as it is in the draft now. What changes there while the dialog is open also changes here, except in inputs that were used. */
@@ -522,6 +542,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   }, [JSON.stringify(stored)]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState("General");
   const shown = fields.filter((f) => f.show?.(item) ?? true);
   /** Without what the chosen type does not use. */
   const keep = (item: Item): Item => Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && (shown.some((f) => f.key === k) || !fields.some((f) => f.key === k))));
@@ -591,8 +612,14 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
           latest.current = { ...latest.current, [f.key]: f.part ? [...rest, ...(v as string[])] : v, ...more };
           setItem(latest.current);
   };
-  const usual = shown.filter((f) => !f.more);
-  const more = shown.filter((f) => f.more);
+  const general = "General";
+  const tabs = [...new Set(shown.map((f) => f.tab ?? general))];
+  // A choice on one tab can take another tab away.
+  const now = tabs.includes(tab) ? tab : general;
+  const visible = shown.filter((f) => (f.tab ?? general) === now);
+  const wrong = (t: string) => shown.some((f) => (f.tab ?? general) === t && !changed(f) && problemsOf(f).length > 0);
+  const usual = visible.filter((f) => !f.more);
+  const more = visible.filter((f) => f.more);
   const first = usual.findIndex((f) => f.at);
   const columns = [...new Set(usual.flatMap((f) => f.at ?? []))];
   const wide = fields.length > 4 || fields.some((f) => f.type === "own");
@@ -607,8 +634,10 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
         }}
       >
         <InEntry value={Boolean(keyField)}>
+          <PartOf value={of ?? (keyField ? path.slice(0, -1) : path).join(".")}>
           <div className="space-y-4">
             {error && <Notice tone="bad">{error}</Notice>}
+            {tabs.length > 1 && <Choice label="Settings" value={now} options={tabs.map((t) => ({ value: t, label: wrong(t) ? `${t} (!)` : t }))} onChange={setTab} />}
             <Lines grid={grid} fields={first < 0 ? usual : usual.slice(0, first)}>{input}</Lines>
             {columns.length > 0 && (
               <div className={`${grid} border-y border-line py-3.5`}>
@@ -631,6 +660,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
               </details>
             )}
           </div>
+          </PartOf>
         </InEntry>
         {children && <div className="mt-4">{children}</div>}
         <div className="sticky bottom-0 z-10 -mx-6 mt-4 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
@@ -642,7 +672,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
           <Button onClick={onClose}>Cancel</Button>
           {/* Keeps the focus where it is, or the button could move away under the pointer before the click. */}
           <Button look="main" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>
-            Save to draft
+            {action}
           </Button>
         </div>
       </form>

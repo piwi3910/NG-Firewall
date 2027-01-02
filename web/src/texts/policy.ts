@@ -28,7 +28,7 @@ export const texts = {
   },
   logKeyword: { doc: "monitoring#search-the-log", text: "Text that is added to the log entries of this policy, to filter by it. Find them with `keyword:` followed by the text. It works only if logging is on." },
   sendToPool: { doc: "published-services#several-servers", text: "Load balancer with the servers, their health checks and the balancing method." },
-  sendToCertificate: { doc: "certificates#which-service-uses-which", text: "TLS certificate that the firewall presents. It has to contain all hostnames below." },
+  sendToCertificate: { doc: "certificates#which-service-uses-which", text: "TLS certificate that the firewall presents. It has to contain all hostnames below. With **Automatic (SNI)**, each hostname gets the certificate that contains it." },
   sendToHostNames: { doc: "published-services", text: "Hostnames in the HTTP Host header or TLS SNI, such as `www.example.com` or `*.example.com`. Several policies can share an address and port with different names. Empty matches any." },
   portForward: { doc: "home-network#port-forwards", text: "Destination NAT (DNAT): forwards connections to the firewall to one internal server, on the same or another port. To distribute them among several servers use a load balancer, and for websites the reverse proxy." },
   sendToAddress: { doc: "home-network#port-forwards", text: "Internal IPv4 or IPv6 address of the server, such as `192.168.1.10`. Give it a static address or a DHCP reservation." },

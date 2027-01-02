@@ -15,7 +15,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 )
 
-const controllerUse = "use: controller scan <name>, controller apply <name> all|<changes>, controller port <name> <switch> <port> <vlan>, controller wifi <name> <network> <vlan>"
+const controllerUse = "use: controller scan <name>, controller apply <name> all|<changes>, controller port <name> <switch> <port> <vlan>, controller wifi <name> <network> <vlan>, controller interface <name> <interface> on|off, controller reboot <name> [<device>]"
 
 func controllerNames(c *CLI, ws []string) []Option {
 	if len(ws) > 0 {
@@ -37,6 +37,12 @@ var controllerCommands = []command{
 	}},
 	{word: "wifi", help: "Put a Wi-Fi network into a VLAN, at once", args: func(c *CLI, ws []string) []Option {
 		return [][]Option{controllerNames(c, ws), {{"<network>", "Name of the Wi-Fi network"}}, {{"<vlan>", "VLAN number, or 0 for the network without one"}}, nil}[min(len(ws), 3)]
+	}},
+	{word: "interface", help: "Turn an interface of a device on or off, at once", args: func(c *CLI, ws []string) []Option {
+		return [][]Option{controllerNames(c, ws), {{"<interface>", "Name or ID, from show controllers"}}, {{"on", "Turn it on"}, {"off", "Turn it off"}}, nil}[min(len(ws), 3)]
+	}},
+	{word: "reboot", help: "Restart a switch, access point or router, at once", args: func(c *CLI, ws []string) []Option {
+		return [][]Option{controllerNames(c, ws), {{"<device>", "Name or hardware address. Not needed if there is only one"}}, nil}[min(len(ws), 2)]
 	}},
 }
 
@@ -89,7 +95,43 @@ func (c *CLI) showControllers(ctx context.Context) error {
 				}
 			}
 			for _, x := range s.Wifi {
-				fmt.Fprintf(w, "Wi-Fi %s\t\t\t\t\t\t\t%d\n", x.Name, x.Vlan)
+				vlan := strconv.Itoa(x.Vlan)
+				if model.Bool(x.Fixed) {
+					vlan = "-"
+				}
+				fmt.Fprintf(w, "Wi-Fi %s\t\t\t\t\t\t\t%s\n", x.Name, vlan)
+			}
+		}
+	})
+	if !slices.ContainsFunc(all, func(s api.ControllerStatus) bool { return len(s.Interfaces) > 0 }) {
+		return nil
+	}
+	fmt.Fprintln(c.Out)
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "INTERFACE\tKIND\tDEVICE\tSTATE\tCONNECTED\tID")
+		for _, s := range all {
+			for _, i := range s.Interfaces {
+				device := s.Name
+				for _, e := range s.Equipment {
+					if e.Mac == model.Str(i.Equipment) {
+						device = e.Name
+					}
+				}
+				state, link := "on", "-"
+				if !i.Enabled {
+					state = "off"
+				}
+				if model.Bool(i.Waiting) {
+					state += ", will change, " + model.Str(i.SwitchedBy)
+				} else if i.SwitchedBy != nil {
+					state += ", by " + *i.SwitchedBy
+				} else if i.Locked != nil {
+					state += ", always"
+				}
+				if i.Up != nil {
+					link = map[bool]string{true: "yes", false: "no"}[*i.Up]
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", i.Name, i.Kind, device, state, link, i.Id)
 			}
 		}
 	})
@@ -181,6 +223,24 @@ func (c *CLI) controller(ctx context.Context, ws []string) error {
 		if draft {
 			fmt.Fprintln(c.Out, "The changes on this firewall are in the draft. Commit them in configuration mode.")
 		}
+		return nil
+	case do == "interface" && len(rest) == 2 && (rest[1] == "on" || rest[1] == "off"):
+		r, err := c.Client.SwitchControllerInterface(ctx, name, api.SwitchControllerInterfaceJSONRequestBody{Interface: rest[0], Enabled: rest[1] == "on"})
+		if err := read(r, err, nil); err != nil {
+			return err
+		}
+		fmt.Fprintln(c.Out, "Changed.")
+		return nil
+	case do == "reboot" && len(rest) < 2:
+		var body api.RebootControllerDeviceJSONRequestBody
+		if len(rest) == 1 {
+			body.Device = &rest[0]
+		}
+		r, err := c.Client.RebootControllerDevice(ctx, name, body)
+		if err := read(r, err, nil); err != nil {
+			return err
+		}
+		fmt.Fprintln(c.Out, "It restarts.")
 		return nil
 	case do == "port" && len(rest) == 3, do == "wifi" && len(rest) == 2:
 		vlan, err := strconv.Atoi(rest[len(rest)-1])

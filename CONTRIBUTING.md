@@ -51,6 +51,11 @@ Report each mistake with the path of the field and a sentence that says what to
 do. Everything that would make a generated file invalid must be caught here,
 because the values end up in files read by programs that run as root.
 
+Weak or missing encryption is never a default. A setting that allows it, because the other side can be old, gets an
+entry in `internal/model/weak.json` and a line in `docs/encryption.md`. The form, the command line, the commit and the
+security check then warn by themselves. Use `note` for what is common and fine for now. A form outside of `Editor` and
+`Section` needs `PartOf` from `form.tsx` around its inputs. Our own TLS servers use `strong.Server`.
+
 Subnets and allocations of the address plan are names that stand for addresses.
 `model.Effective` replaces them, adds them to the address objects and fills in what
 follows from them. The checks, `internal/render` and the followers of the engine get
@@ -242,7 +247,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   `CollectionPage` below something else gets `part`. An empty list is one line.
 - `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input of
   your own gets `className="field"`.
-  Long forms get columns by themselves. Give a rarely needed field `more: true`. A dialog
+  Long forms get columns by themselves. Give a rarely needed field `more: true`, and
+  the fields of a large entry a `tab`. A dialog
   should fit on a screen of 1440 by 780 pixels without scrolling.
 - `help.tsx`: explanations never stand on the page. They stand behind a question mark that shows them on hover and keeps
   them open on a click. Give `help` to a `Field`, and `about` to a `PageHead`, `Panel`, `CollectionPage`, `Feature` mode or
@@ -253,6 +259,12 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   not exist. Only what somebody has to know at that moment stays visible: states, errors, and what a button is about to break.
   The texts of a page stand together in `web/src/texts/PAGE.ts`, and the page uses them as `texts.NAME`. Name options in them
   exactly as their labels do, and change both together.
+- `flows.ts`: the diagram below the title of a page, which shows what comes before and after its feature. `PageHead` draws it for the
+  pages in `pages`, and the same diagram serves every page that is a part of it. A box or a part of one has a technical term, how many
+  there are or whether it works, and `to`, its page. What is off or not there yet is pale (`off`). Arrows say in one or two words what
+  happens between. No sentences: those go behind the question mark. Name what it `needs` of the live state in `sources` of `diagram.tsx`,
+  with the query key of the page. It has to fit next to the menu on a screen of 1440 pixels. Leave it out where nothing flows, or where the
+  page draws this itself. `web/test/flows.test.mjs` checks the pages and links.
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
   to.

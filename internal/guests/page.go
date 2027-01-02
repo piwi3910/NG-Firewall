@@ -24,6 +24,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	pages "github.com/azrtydxb/Kuvryn-Guard/internal/page"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/strong"
 )
 
 //go:embed page.html
@@ -78,12 +79,12 @@ func (p *page) keep(ctx context.Context, on bool) {
 	p.fault("")
 	l = netutil.LimitListener(l, maxConnections)
 	if p.at == 1 {
-		l = tls.NewListener(l, &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+		l = tls.NewListener(l, strong.Server(&tls.Config{GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 			if c := p.m.certificate(); c != nil {
 				return c, nil
 			}
 			return nil, errors.New("there is no certificate yet")
-		}})
+		}}))
 	}
 	p.srv = &http.Server{
 		Handler: http.HandlerFunc(p.serve), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 40 * time.Second,
