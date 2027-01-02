@@ -77,7 +77,7 @@ To take out a drive that still works, do this before you unplug it:
 
 === "Web interface"
 
-    **System › Drives**: choose **Take out** for the drive, and confirm.
+    **System › Drives**: choose **Remove** for the drive, and confirm.
 
 === "Command line"
 

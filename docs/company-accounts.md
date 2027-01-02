@@ -9,7 +9,7 @@ the others. For that the firewall has to open the connections to these services,
 
 === "Web interface"
 
-    1. **Protection › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
+    1. **Protection › SSL inspection**: click **Create certificate** and install it on the devices. Then choose
        **Check certificates only**, or open more if you like.
     2. **Protection › Tenant restrictions**: enter the accounts of your company.
     3. Under **Where it counts**, choose **Company accounts only** for the policy of these devices, and commit. In the

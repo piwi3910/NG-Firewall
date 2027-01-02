@@ -197,7 +197,7 @@ export function WifiPanels() {
         <Panel title="Wi-Fi networks around">
           <div className="flex flex-wrap items-center gap-3 p-4">
             <Button disabled={scan.isFetching} onClick={() => void scan.refetch()}>
-              <Search size={16} /> {scan.isFetching ? "Looking around…" : "Look around"}
+              <Search size={16} /> {scan.isFetching ? "Scanning…" : "Scan"}
             </Button>
             <span className="text-sm text-soft">Shows which networks a client can join, and which channels the neighbors use.</span>
           </div>

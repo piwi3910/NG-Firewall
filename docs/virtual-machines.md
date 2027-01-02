@@ -111,7 +111,7 @@ SHA-256.
 
 === "Web interface"
 
-    Put the address of the ISO file in **Installer**, and leave **Disk image** empty. After the commit, choose **Screen** and install the
+    Put the address of the ISO file in **Installer**, and leave **Disk image** empty. After the commit, choose **Console** and install the
     system. Then empty **Installer** and commit.
 
     ![A machine that starts from an ISO file](images/gui/virtual-machines/virtual-machines+desk.png)
@@ -130,7 +130,7 @@ for disk and network card. We have not tried Windows.
 
 === "Web interface"
 
-    **Screen** shows the screen of the machine, with keyboard and mouse. **Restart** asks the system to
+    **Console** shows the screen of the machine, with keyboard and mouse. **Restart** asks the system to
     shut down and start again, or cuts its power.
 
     ![The page Virtual machines](images/gui/virtual-machines/virtual-machines.png)

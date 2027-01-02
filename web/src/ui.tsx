@@ -233,7 +233,7 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
       {options.map((o) => (
         <div key={o.value} className={`flex items-center gap-2 rounded-md border pr-3 ${o.value === value ? "border-link bg-hover" : "border-line"}`}>
         <label className={`flex min-w-0 flex-1 items-start gap-3 py-2.5 pl-3 ${o.why ? "opacity-55" : "cursor-pointer"}`}>
-          <input type="radio" name={name} className="mt-0.5" aria-describedby={`${name}-${o.value}`} value={o.value} checked={o.value === value} disabled={Boolean(o.why)} onChange={() => onChange(o.value)} />
+          <input type="radio" name={name} className="mt-0.5 accent-accent" aria-describedby={`${name}-${o.value}`} value={o.value} checked={o.value === value} disabled={Boolean(o.why)} onChange={() => onChange(o.value)} />
           <span className="min-w-0">
             <span className="block text-sm font-medium text-ink">{o.label}</span>
             <span id={`${name}-${o.value}`} className={o.why ? "mt-0.5 block text-xs text-soft" : "sr-only"}>{o.why ?? plain(o.help)}</span>
@@ -270,7 +270,7 @@ export function Dialog({ title, onClose, children, side = false, wide = false }:
         ref.current?.close();
       }}
       onCancel={(e) => e.target !== ref.current && e.stopPropagation()}
-      className={`p-0 ${side ? "az-drawer right-[var(--assist)] mr-0 ml-auto h-dvh max-h-none w-full max-w-[min(36rem,calc(100vw-var(--assist)))]" : `az-modal right-[var(--assist)] m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px-var(--assist)))]" : "max-w-[min(570px,calc(100vw-24px-var(--assist)))]"}`} not-open:hidden`}
+      className={`p-0 ${side ? "az-drawer right-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-[min(36rem,100vw)]" : `az-modal m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px))]" : "max-w-[min(570px,calc(100vw-24px))]"}`} not-open:hidden`}
     >
       <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 border-b border-line bg-raised px-6 py-3">
         <h2 className="text-lg font-semibold">{title}</h2>

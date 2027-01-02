@@ -105,7 +105,7 @@ async function start() {
     // Some pages show the address that the browser uses.
     args: [`--host-resolver-rules=MAP 192.168.1.1:443 127.0.0.1:${port}`, "--no-proxy-server"],
   });
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.5, reducedMotion: "reduce", colorScheme: "dark", timezoneId: "UTC", locale: "en-GB" });
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.5, reducedMotion: "reduce", colorScheme: "light", timezoneId: "UTC", locale: "en-GB" });
   page = await context.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(`${home}/`);
@@ -204,7 +204,7 @@ const special = {
     await dialog().screenshot({ path: file });
     calm = true;
   },
-  /** The assistant next to a page, with an example of an answer. */
+  /** The assistant over a page, with an example of an answer. */
   async _panel(file) {
     await open("policies");
     await page.getByRole("button", { name: "Assistant", exact: true }).click();
@@ -214,7 +214,7 @@ const special = {
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
   },
-  /** The terminal below a page, with a few commands. */
+  /** The terminal over a page, with a few commands. */
   async _terminal(file) {
     await open("policies");
     await page.setViewportSize({ width: 1280, height: 800 });

@@ -47,7 +47,7 @@ first, because a device without the certificate shows a warning for every site.
 
 === "Web interface"
 
-    1. **Protection › SSL inspection**: click **Make the certificate**.
+    1. **Protection › SSL inspection**: click **Create certificate**.
     2. Open the address that step 2 shows on each device, such as `https://192.168.1.1/certificate`. Follow the steps for the device, and click **Check this device** at the end.
     3. Turn on [intrusion prevention](intrusion-prevention.md) or [malware scanning](malware-scanning.md), which read what is opened.
     4. Choose **Open connections**, and commit.
