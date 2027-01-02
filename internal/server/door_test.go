@@ -85,7 +85,9 @@ func TestRedirectToWeb(t *testing.T) {
 			r.Header.Set(head[i], head[i+1])
 		}
 		w := httptest.NewRecorder()
-		toWeb(func() int { return 4443 }).ServeHTTP(w, r)
+		toWeb(func() int { return 4443 }, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, "API"+r.Header.Get("Cookie"))
+		})).ServeHTTP(w, r)
 		return w
 	}
 	for url, want := range map[string]string{
@@ -103,6 +105,18 @@ func TestRedirectToWeb(t *testing.T) {
 	}
 	if w := ask("GET", "https://fw/api/v1/status"); !strings.Contains(w.Body.String(), `{"message":"The API is at https://fw:4443/api/v1.`) {
 		t.Error(w.Body)
+	}
+	// Programs from before keep working. The session of a browser does not count here.
+	if w := ask("PUT", "https://fw/api/v1/objects/web/entries", "Authorization", "Bearer key", "Cookie", "__Host-ngfw=x"); w.Code != http.StatusOK || w.Body.String() != "API" {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+	if w := ask("GET", "https://fw/policies", "Authorization", "Bearer key"); w.Code != http.StatusPermanentRedirect {
+		t.Error(w.Code)
+	}
+	for path, want := range map[string]int{"/mcp": 200, "/oauth/token": 200, consentPath: 308} {
+		if w := ask("POST", "https://fw"+path); w.Code != want {
+			t.Errorf("%s: %d", path, w.Code)
+		}
 	}
 	// A page that was open before looks for a newer program, and offers to load it.
 	if w := ask("GET", "https://fw/", "Sec-Fetch-Mode", "cors"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `type="module"`) {

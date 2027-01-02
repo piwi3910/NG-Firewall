@@ -418,7 +418,7 @@ func (n *nft) input(zones map[string]api.Zone) {
 					n.line("    tcp dport { %s, %d } accept", ports(webPorts(n.c)), model.TrustPort)
 				}
 				if a == api.ZoneAccessApi {
-					n.line("    tcp dport %d accept", model.WebPort(n.c))
+					n.line("    tcp dport { %s } accept", ports(webPorts(n.c)))
 				}
 				for _, r := range accessRules[a] {
 					n.line("    %s", r)

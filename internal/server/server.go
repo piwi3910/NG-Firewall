@@ -606,9 +606,10 @@ func (s *Server) Serve(ctx context.Context, socket, tls, redirect net.Listener) 
 		return h, done
 	}
 	a, aDone := serve(socket, s.Handler(true))
-	b, bDone := serve(tls, s.Handler(false))
+	outside := s.Handler(false)
+	b, bDone := serve(tls, outside)
 	if redirect != nil {
-		r, _ := serve(redirect, toWeb(func() int { return model.WebPort(s.engine.View()) }))
+		r, _ := serve(redirect, toWeb(func() int { return model.WebPort(s.engine.View()) }, outside))
 		defer r.Close()
 	}
 	go func() {

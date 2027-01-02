@@ -48,7 +48,8 @@ use ports 80 and 443 of one address. The web interface and its API have [a port 
   A load balancer in mode `tcp` or `tls` needs a port and address to itself. A commit refuses what does not fit together.
 - The web interface and its API answer only in zones with the access `https` or a policy to the firewall. There, port 443
   redirects to them until you publish something on it. Then `https://` and the address of the firewall show what
-  you published, and the web interface is at port 4443 only.
+  you published, and the web interface is at port 4443 only. API clients, Prometheus and the Kubernetes
+  operator with an address without the port then stop, so change that first.
 - Leave that access off for the internet, and use a [VPN](vpn.md) to manage the firewall from outside.
 - A commit refuses a published service or a port forward that would take the port of the web interface.
 

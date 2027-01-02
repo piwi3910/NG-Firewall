@@ -371,6 +371,12 @@ def t_manage():
     get = lambda ns, url: sh(f"curl -gsk -m 5 -o /dev/null -w '%{{http_code}} %{{redirect_url}}' '{url}'", ns, check=False).stdout
     for host in ("192.168.1.1", "[2001:db8:2::1]"):
         assert get("lan", f"https://{host}/system?a=1") == f"308 https://{host}:4443/system?a=1", get("lan", f"https://{host}/system?a=1")
+    # Programs from before the API had this port: monitoring, scripts and the Kubernetes operator.
+    key = api("POST", "/users/admin/tokens", {"name": "from-before"})["token"]
+    for port in ("", ":4443"):
+        r = sh(f"curl -sk -m 5 -H 'Authorization: Bearer {key}' https://192.168.1.1{port}/api/v1/metrics", "lan", check=False).stdout
+        assert "kvguard_" in r or "ngfw_" in r, r[:300]
+    api("DELETE", "/users/admin/tokens/from-before")
     assert get("fw", "https://127.0.0.1/") == "308 https://127.0.0.1:4443/", get("fw", "https://127.0.0.1/")
     assert not reaches("guest", "192.168.20.1", 443) and not reaches("wan", "203.0.113.2", 443)
 
@@ -399,6 +405,8 @@ def t_only_api():
     try:
         wait(lambda: get("guest", "192.168.20.1", "/api/v1/status", *bearer) == "200", "the API")
         assert get("guest", "192.168.20.1", "/") == "401", "the web interface is open to the guests"
+        assert sh(f"curl -sk -m 5 -o /dev/null -w '%{{http_code}}' {bearer[0]} https://192.168.20.1/api/v1/status", "guest", check=False).stdout == "200", "port 443 from before"
+        assert sh(f"curl -skL -m 5 -o /dev/null -w '%{{http_code}}' https://192.168.20.1/", "guest", check=False).stdout == "401", "port 443 leads to the web interface"
         assert get("guest", "192.168.1.1", "/") == "401", "another address of the firewall shows the web interface"
         assert get("lan", "192.168.1.1", "/api/v1/status", *bearer) == "200"
         assert get("lan", "192.168.1.1", "/oauth/authorize") != "403" and get("guest", "192.168.20.1", "/oauth/authorize") == "403"

@@ -67,13 +67,13 @@ func ReachesWeb(c Config, z api.Zone) bool {
 		slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return opensWeb(c, p, z.Name) })
 }
 
-// RedirectsToWeb reports whether port 443 leads to the web interface for z, where
+// RedirectsToWeb reports whether port 443 leads to the web interface and API for z, where
 // nothing is published on it. c is an effective configuration.
 func RedirectsToWeb(c Config, z api.Zone) bool {
 	return WebPort(c) != 443 && !slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool {
 		s := Openvpn(i)
 		return OpenvpnServes(i) && !Bool(i.Disabled) && OpenvpnTCP(s) && OpenvpnListens(s) == 443
-	}) && ReachesWeb(c, z)
+	}) && Manages(c, z, WebPort(c))
 }
 
 // withWebPolicies lets policies to the firewall for port 443 also decide about the web

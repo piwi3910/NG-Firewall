@@ -60,8 +60,7 @@ kubectl -n kvguard-operator create secret generic firewall \
 kubectl apply -k operator/deploy
 ```
 
-The operator needs the [port of the API](install.md#port-of-the-web-interface-and-api) in the address. One from before that port existed stops
-at port 443 until you update it or add the port.
+Use the address with the [port of the API](install.md#port-of-the-web-interface-and-api). Port 443 only works while nothing is published on it.
 
 A changed secret is used within a minute or two, without a restart. Then the firewall lists the services:
 

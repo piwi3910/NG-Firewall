@@ -175,9 +175,17 @@ func (d *Door) Addr() net.Addr {
 	return d.now.Addr()
 }
 
-// toWeb redirects from port 443 to the web interface.
-func toWeb(port func() int) http.Handler {
+// toWeb redirects from port 443 to the web interface. Programs with an API key get their
+// answer from calls. They were set up when the API was on port 443, and most
+// do not send the key again after a redirect to another port.
+func toWeb(port func() int, calls http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" && strings.HasPrefix(r.URL.Path, "/api/") || agentPath(r.URL.Path) || oauthPath(r.URL.Path) {
+			// Browsers send the session to every port of a host. It counts only on its own.
+			r.Header.Del("Cookie")
+			calls.ServeHTTP(w, r)
+			return
+		}
 		h := w.Header()
 		// Something else can be published here tomorrow, so nobody may remember it.
 		h.Set("Cache-Control", "no-store")

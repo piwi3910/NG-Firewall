@@ -110,7 +110,7 @@ function Before({ changes, problems, missing = [] }: { changes: Change[]; proble
           </Notice>
         )}
         {port !== undefined && next === undefined && scope.kind === "own" && (
-          <Notice tone="warn">After the commit, the web interface and API answer on TCP port {port}. This page goes to {webOrigin(window.location.hostname, port)}. API clients need the new port.</Notice>
+          <Notice tone="warn">After the commit, the web interface and API answer on TCP port {port}. This page goes to {webOrigin(window.location.hostname, port)}. Change the port in the URL of API clients.</Notice>
         )}
     </>
   );

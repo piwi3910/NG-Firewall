@@ -11,7 +11,7 @@ export const texts = {
       "\n" +
       "- Ports 80 and 443 stay available for published services, the SSL VPN portal and OpenVPN\n" +
       "- Port 443 redirects to this port while nothing is published on it\n" +
-      "- API clients, Prometheus and the Kubernetes operator need the port in the URL",
+      "- API clients, Prometheus and the Kubernetes operator should have the port in their URL. Without it, they work until something is published on port 443",
   },
   power: { doc: "troubleshooting", text: "Restarts or powers off the firewall. All traffic stops, unless a cluster takes over. Shut down before you disconnect the power. A draft without a commit is kept." },
 } satisfies Record<string, Topic>;

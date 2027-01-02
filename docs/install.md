@@ -155,8 +155,9 @@ are free for [published services](published-services.md), the [SSL VPN portal](s
 
 - Policies to the zone `firewall` that allow or refuse TCP port 443 also count for this port.
 - A commit refuses a port forward, a published service or a VPN that would take this port.
-- **API clients** need the address with the port, such as `https://192.168.1.1:4443/api/v1`. On port 443 they get the status
-  308 with the new address. Many clients, such as `curl` and Python, do not send their token again to another port.
+- **API clients** use the address with the port, such as `https://192.168.1.1:4443/api/v1`. Requests with an API key are also
+  answered on port 443, so clients from before keep working until you publish something there. Change their address before
+  you do.
 - **Firewalls installed before this port existed** move to 4443 with the update. If port 4443 is in use for something
   else there, the web interface stays on 443 until you choose another port.
 
