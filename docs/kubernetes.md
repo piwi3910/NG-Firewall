@@ -1,41 +1,39 @@
-# Objects from a Kubernetes cluster
+# Your Kubernetes clusters
 
-The operator runs in your own Kubernetes cluster and keeps dynamic address objects on the
-firewall equal to addresses in that cluster: nodes, pods, services, ingresses
-and gateways. Rules, NAT and routes on the firewall use those objects by name
-and follow the cluster without a commit.
+The operator runs in your own Kubernetes cluster and tells the firewall what is there. Everything follows the
+cluster without a commit:
 
-It is not for the small Kubernetes that runs on the firewall itself.
+- **[Load balancers](#services-behind-a-load-balancer)** get the pods of a service as their servers.
+- **[Websites](#ingresses-as-websites)** come from the Ingresses and HTTPRoutes of the cluster, with its certificates.
+- **[Address objects](#address-objects)** hold its nodes, pods, services, ingresses and gateways, for rules, NAT and routes.
+
+The small Kubernetes on the firewall itself needs no operator. A load balancer can use its
+[containers](#containers-on-the-firewall) directly.
 
 ## Install
 
-**1. On the firewall**, make the objects and a user that can fill them. The
-operator never makes objects itself, so the firewall decides which exist.
+**1. On the firewall**, add the cluster, with the zone of its nodes and a user for its operator. Each cluster needs its own.
 
 === "Web interface"
 
-    1. **Policies and objects › Address objects**: **Add address object** of the type **Dynamic** for each.
-    2. **Users and devices › Users and groups**: **Add user** with the role **Updater**, and commit.
-    3. Make a token for this user with the command line. The web interface makes tokens for the user who is signed in.
+    1. **Apps and modules › Kubernetes clusters**: **Add cluster**. Choose the zone, and add a user with the role **Updater** from the same menu.
+    2. Commit, and click **Connect** next to the cluster. It makes a token and shows the command that tells the cluster about the firewall.
 
-    ![A dynamic object](images/gui/kubernetes/addresses+k8s-web.png)
-
-    ![The user for the operator](images/gui/kubernetes/users+k8s.png)
+    ![The cluster](images/gui/kubernetes/kubernetes-clusters=home.png)
 
 === "Command line"
 
     ```
-    fw# set address k8s-web type dynamic
-    fw# set address k8s-nodes type dynamic
     fw# set user k8s role updater
+    fw# set kubernetes-cluster home zone inside user k8s
     fw# commit
     fw# exit
     fw> token add k8s home-cluster updater
     ```
 
 The zone in which the cluster is needs access to the web interface (`https`).
-The role `updater` reads and changes dynamic objects and nothing else, but it
-covers **every** dynamic object, also those that other things fill.
+The role `updater` fills dynamic objects and clusters and nothing else. It covers **every** dynamic object, also those
+that other things fill, but only the clusters that name this user or none.
 
 **2. In the cluster**, build the image or take it from a
 [build](https://github.com/azrtydxb/Kuvryn-Guard/actions), put it where the
@@ -47,7 +45,8 @@ docker build -f operator/Dockerfile -t registry.example.com/kvguard-operator:0.1
 docker push registry.example.com/kvguard-operator:0.1
 ```
 
-Then say where the firewall is. It starts with a certificate it made itself, for
+Then say where the firewall is, and which of its clusters this one is. **Connect** in the web interface shows a command
+that does all of this. By hand, it goes as follows. The firewall starts with a certificate it made itself, for
 the name `kvguard`. Copy it as `ca.crt` with this command on the firewall:
 `openssl x509 -in /var/lib/kvguard/web.pem`. With a certificate that computers
 trust already, leave out `ca.crt` and `server-name`.
@@ -56,7 +55,7 @@ trust already, leave out `ca.crt` and `server-name`.
 kubectl apply -f operator/deploy/namespace.yaml
 kubectl -n kvguard-operator create secret generic firewall \
   --from-literal=url=https://192.168.1.1:4443 \
-  --from-literal=token=... \
+  --from-literal=token=... --from-literal=cluster=home \
   --from-file=ca.crt=ca.crt --from-literal=server-name=kvguard
 kubectl apply -k operator/deploy
 ```
@@ -64,9 +63,143 @@ kubectl apply -k operator/deploy
 The operator needs the [port of the API](install.md#port-of-the-web-interface-and-api) in the address. One from before that port existed stops
 at port 443 until you update it or add the port.
 
-A changed secret is used within a minute or two, without a restart.
+A changed secret is used within a minute or two, without a restart. Then the firewall lists the services:
 
-## Use
+=== "Web interface"
+
+    ![A cluster with its services and websites](images/gui/kubernetes/kubernetes-clusters.png)
+
+=== "Command line"
+
+    ```
+    fw> show kubernetes
+    ```
+
+## Services behind a load balancer
+
+A load balancer that follows a service has its ready pods as servers, while they come, go and move. Policies,
+[reverse proxies](published-services.md) and the web firewall use it like any other load balancer.
+
+=== "Web interface"
+
+    **Policies and objects › Load balancer**: **Add load balancer**. Choose the cluster at **Server source**, then the service and its port.
+
+    ![A load balancer that follows a service](images/gui/kubernetes/server-pools=shop.png)
+
+=== "Command line"
+
+    ```
+    fw# set server-pool shop kubernetes cluster home namespace shop service web port http
+    ```
+
+| `reach` | How the firewall gets there |
+| --- | --- |
+| `node-port` | To the nodes on which ready pods run. The service needs the type `NodePort` or `LoadBalancer` |
+| `load-balancer` | To the address that the cluster gave the service |
+| `pod` | Straight to the pods. The firewall needs a route to them, such as over [BGP](routing.md) |
+
+Without it, the firewall takes the first of these that the service has.
+
+## Containers on the firewall
+
+A load balancer can also follow a [container](containers.md) or [virtual machine](virtual-machines.md) on the firewall
+itself. It keeps working when that gets another address.
+
+=== "Web interface"
+
+    **Policies and objects › Load balancer**: choose **Container or VM on this firewall** at **Server source**.
+
+=== "Command line"
+
+    ```
+    fw# set interface br0 type bridge mode static address 192.168.70.1/24
+    fw# set container wiki image example.com/wiki:1 interface br0 address 192.168.70.10
+    fw# set server-pool wiki kubernetes container wiki port 8080
+    ```
+
+## Ingresses as websites
+
+The firewall can answer for the Ingresses and HTTPRoutes of a cluster. You say once which host names the cluster
+may use and who may visit them. After that, the people who work with the cluster publish websites themselves.
+
+=== "Web interface"
+
+    1. **Policies and objects › Reverse proxy**: **Add reverse proxy**. Choose the cluster at **Kubernetes Ingress source** instead of a load balancer, and enter the host names it may use.
+    2. **Policies and objects › Policies**: **Add policy** from the zone of the visitors, with the part **Reverse proxy** and this one chosen. The web firewall and the sign-in of the policy count for all these websites.
+
+    ![A reverse proxy for a cluster](images/gui/kubernetes/reverse-proxy=cluster.png)
+
+=== "Command line"
+
+    ```
+    fw# set acme accept-terms
+    fw# set certificate apps domain apps.example.com challenge http zone outside
+    fw# set reverse-proxy cluster cluster home cluster-certificates certificate apps host-name *.apps.example.com redirect-http
+    fw# set policy cluster-websites from outside service https action allow send-to reverse-proxy cluster
+    fw# set policy cluster-websites web-firewall mode detect
+    ```
+
+The other settings of the reverse proxy, such as routes, headers, limits and HTTP/3, count for every website of the
+cluster. A cache is divided among them. **TLS passthrough** needs a [load balancer that follows the
+service](#services-behind-a-load-balancer) instead, because Ingresses also choose by path.
+
+In the cluster, an Ingress names the class `kuvryn-guard`:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  ingressClassName: kuvryn-guard
+  tls:
+    - hosts: [shop.apps.example.com]
+      secretName: shop-tls
+  rules:
+    - host: shop.apps.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: web, port: { name: http } } }
+```
+
+For the Gateway API, apply `operator/deploy/gateway-class.yaml` and use the GatewayClass `kuvryn-guard`. The
+address at which visitors find the firewall is in the status of the Ingress or Gateway, unless the internet provider
+hands it out.
+
+**Certificates.** With `cluster-certificates`, visitors see the certificate that the Ingress or Gateway names, such as
+one of cert-manager. The operator may not read secrets until you also apply `operator/deploy/certificates.yaml`,
+because Kubernetes can't limit that right to certificates. Names without one get the certificate of the reverse proxy.
+
+**What the firewall refuses.** A cluster never gets a host name outside the list, or one that something else
+on the firewall answers to. It can't send visitors to the firewall itself or to addresses of other zones. The reason is
+in an event of the Ingress, in the status of an HTTPRoute, and on the page of the cluster.
+
+**Not possible yet.** Paths of the type `Exact`, and in HTTPRoutes: filters, weights, services of other namespaces,
+and matches on headers, methods or queries. A service that speaks HTTPS itself needs the annotation
+`guard.kuvryn.io/backend-protocol: HTTPS`.
+
+## Address objects
+
+Make the objects on the firewall first. The operator never does, so the firewall decides which exist.
+
+=== "Web interface"
+
+    **Policies and objects › Address objects**: **Add address object** of the type **Dynamic** for each.
+
+    ![A dynamic object](images/gui/kubernetes/addresses+k8s-web.png)
+
+=== "Command line"
+
+    ```
+    fw# set address k8s-web type dynamic
+    fw# set address k8s-nodes type dynamic
+    fw# commit
+    ```
+
+Then say in the cluster what belongs in them:
 
 ```yaml
 apiVersion: guard.kuvryn.io/v1alpha1
@@ -104,8 +237,8 @@ addresses, and if not, why.
 
 ## Good to know
 
-- **The cluster or the operator is down:** the last addresses stay in force.
-  With `expireAfterMinutes` the object empties itself instead. That is safer in
+- **The cluster or the operator is down:** the last servers and addresses stay in force. For address objects,
+  with `expireAfterMinutes` the object empties itself instead. That is safer in
   a rule that allows, and the wrong choice in a rule that blocks.
 - **Deleting** a FirewallObject empties the object on the firewall first. Delete
   them before the operator. If the firewall is gone for good, remove the

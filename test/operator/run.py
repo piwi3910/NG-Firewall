@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests the Kubernetes operator with a real cluster and a real firewall.
 
-Needs root, docker, nft, dnsmasq, openssl and curl. K3s and kvguardd run in containers on one network. The
+Needs root, docker, nft, dnsmasq, haproxy, openssl and curl. K3s and kvguardd run in containers on one network. The
 operator is installed the way the documentation says.
 """
 import argparse, json, os, signal, subprocess, sys, time
@@ -15,6 +15,7 @@ args = ap.parse_args()
 top = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 NET, FW, K3S = "kvguard-optest", "kvguard-optest-fw", "kvguard-optest-k3s"
 PAUSE = "rancher/mirrored-pause:3.6"  # what K3s wants for every pod
+BUSYBOX = "rancher/mirrored-library-busybox:1.37.0"  # for a website in the cluster
 failed = []
 
 
@@ -117,20 +118,22 @@ def t_install():
         c["addresses"].append({"name": "fixed", "type": "static", "values": ["10.9.9.9"]})
         c["users"] = c.get("users", []) + [{"name": "k8s", "role": "updater"}]
         zone = next(z["name"] for z in c["zones"] if "eth0" in z.get("interfaces", []))
+        c["kubernetesClusters"] = [{"name": "home", "zone": zone, "user": "k8s"}]
         c["policies"].insert(0, {"name": "k8s", "from": zone, "to": zone, "destinations": ["k8s-web", "k8s-nodes", "k8s-lb"], "action": "allow"})
     commit(f)
     token = api("POST", "/users/k8s/tokens", {"name": "cluster", "role": "updater"})["token"]
     wait(lambda: "Ready" in kubectl("get nodes", check=False), "the cluster", 120)
     # So that the cluster itself needs no internet.
-    sh(f"docker pull -q {PAUSE} && docker save {args.image} {PAUSE} | docker exec -i {K3S} ctr -n k8s.io images import -")
+    sh(f"docker pull -q {PAUSE} && docker pull -q {BUSYBOX} && docker save {args.image} {PAUSE} {BUSYBOX} | docker exec -i {K3S} ctr -n k8s.io images import -")
     sh(f"tar -C {top}/operator -c deploy | docker exec -i {K3S} tar -C /tmp -x")
     name, tag = args.image.rsplit(":", 1)
     sh(f"docker exec {K3S} sed -i 's|newName:.*|newName: docker.io/library/{name}|; s|newTag:.*|newTag: {tag}|' /tmp/deploy/kustomization.yaml")
     kubectl("apply -f /tmp/deploy/namespace.yaml")
     sh(f"openssl x509 -in {state}/state/web.pem | docker exec -i {K3S} sh -c 'cat >/tmp/ca.crt'")
     kubectl(f"-n kvguard-operator create secret generic firewall --from-literal=url=https://{fw_ip}:4443 --from-literal=token={token} "
-            "--from-literal=server-name=kvguard --from-file=ca.crt=/tmp/ca.crt")
+            "--from-literal=cluster=home --from-literal=server-name=kvguard --from-file=ca.crt=/tmp/ca.crt")
     kubectl("apply -k /tmp/deploy")
+    kubectl("apply -f /tmp/deploy/certificates.yaml")
     kubectl("-n kvguard-operator rollout status deployment kvguard-operator --timeout=60s")
 
 
@@ -221,6 +224,88 @@ def t_gateways():
     wait(lambda: entries("k8s-gw") == ["192.0.2.81"], "the new address of the gateway", 10)
 
 
+def certificate(name, *more):
+    sh(f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 30 -subj '/CN={name}' -addext 'subjectAltName={','.join('DNS:' + n for n in (name, *more))}' "
+       f"-keyout {state}/{name}.key -out {state}/{name}.crt")
+    return {"chain": open(f"{state}/{name}.crt").read(), "key": open(f"{state}/{name}.key").read()}
+
+
+def proxy():
+    """starts the proxy with the files of the firewall, which starts no services here"""
+    text = open(f"{state}/root/etc/kvguard/generated/haproxy.cfg").read()
+    for was, now in (("/etc/kvguard", "root/etc/kvguard"), ("/var/lib/kvguard", "state"), ("/run/kvguard-proxy", ".")):
+        text = text.replace(was, f"{state}/{now}")
+    text = text.replace("maxconn 10000", "maxconn 500")  # machines for tests may not open that many files
+    text = "\n".join(l for l in text.split("\n") if "bind :::" not in l)  # nor have IPv6
+    with open(f"{state}/haproxy.cfg", "w") as f:
+        f.write(text)
+    sh(f"docker exec {FW} chroot /host sh -c 'pkill -F {state}/haproxy.pid; rm -f {state}/haproxy.pid; haproxy -D -p {state}/haproxy.pid -f {state}/haproxy.cfg >/dev/null 2>{state}/haproxy.log'; cat {state}/haproxy.log")
+
+
+def visit(host, path="/", ca="shop.example.com"):
+    return sh(f"curl -s -m 5 --noproxy {host} -w ' %{{http_code}}' --cacert {state}/{ca}.crt --resolve {host}:8443:{fw_ip} https://{host}:8443{path}", check=False)
+
+
+def cluster():
+    return next(k for k in api("GET", "/status/kubernetes") if k["name"] == "home")
+
+
+def route(name):
+    return next((r for r in cluster()["routes"] if r["name"] == name), None)
+
+
+def t_website():
+    "an ingress publishes a website with the certificate of the cluster"
+    own = certificate("own.example.com", "*.example.com")
+    shop = certificate("shop.example.com")
+    def f(c):
+        zone = next(z["name"] for z in c["zones"] if "eth0" in z.get("interfaces", []))
+        c["certificates"] = [{"name": "own", "challenge": "upload", "domains": [], **own}]
+        c["services"].append({"name": "web-alt", "protocol": "tcp", "ports": ["8443"]})
+        c["reverseProxies"] = [{"name": "cluster", "pool": "", "cluster": "home", "clusterCertificates": True, "certificate": "own", "hostNames": ["*.example.com"]}]
+        c["policies"].insert(0, {"name": "websites", "from": zone, "to": "", "services": ["web-alt"], "action": "allow", "sendTo": {"reverseProxy": "cluster"}})
+    commit(f)
+    page = "mkdir /tmp/w; hostname > /tmp/w/index.html; exec httpd -f -p 8080 -h /tmp/w"
+    kubectl("apply -f -", json.dumps({"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "site", "namespace": "shop"},
+            "spec": {"replicas": 2, "selector": {"matchLabels": {"app": "site"}}, "template": {"metadata": {"labels": {"app": "site"}}, "spec": {
+                "terminationGracePeriodSeconds": 1, "containers": [{"name": "site", "image": "docker.io/" + BUSYBOX, "command": ["sh", "-c", page],
+                                                                    "readinessProbe": {"httpGet": {"port": 8080, "path": "/"}, "periodSeconds": 1}}]}}}}))
+    kubectl("apply -f -", json.dumps({"apiVersion": "v1", "kind": "Service", "metadata": {"name": "site", "namespace": "shop"},
+            "spec": {"type": "NodePort", "ports": [{"name": "http", "port": 80, "targetPort": 8080}], "selector": {"app": "site"}}}))
+    kubectl("apply -f -", json.dumps({"apiVersion": "v1", "kind": "Secret", "type": "kubernetes.io/tls", "metadata": {"name": "shop-tls", "namespace": "shop"},
+            "stringData": {"tls.crt": shop["chain"], "tls.key": shop["key"]}}))
+    def ingress(name, host):
+        kubectl("apply -f -", json.dumps({"apiVersion": "networking.k8s.io/v1", "kind": "Ingress", "metadata": {"name": name, "namespace": "shop"}, "spec": {
+            "ingressClassName": "kuvryn-guard", "tls": [{"hosts": [host], "secretName": "shop-tls"}],
+            "rules": [{"host": host, "http": {"paths": [{"path": "/", "pathType": "Prefix", "backend": {"service": {"name": "site", "port": {"name": "http"}}}}]}}]}}))
+    ingress("shop", "shop.example.com")
+    ingress("bank", "bank.example.net")
+    wait(lambda: (route("shop") or {}).get("accepted") and not route("shop").get("message"), "the route to be accepted")
+    proxy()
+    answer = visit("shop.example.com")
+    assert answer.startswith("site-") and answer.endswith(" 200"), answer
+    assert visit("else.example.com", ca="own.example.com").endswith(" 503"), "a name that the cluster does not have"
+    assert not route("bank")["accepted"], "a name that the firewall does not allow"
+    events = lambda: kubectl("-n shop get events --field-selector involvedObject.name=bank -o jsonpath='{.items[*].message}'")
+    wait(lambda: "host names" in events(), "the event that says why")
+
+
+def t_follows():
+    "the website follows the pods without a commit"
+    commits = len(api("GET", "/config/history"))
+    ready = lambda: max(p["ready"] for s in cluster()["services"] if s["name"] == "site" for p in s["ports"])
+    kubectl("-n shop scale deployment site --replicas=0")
+    wait(lambda: ready() == 0, "the pods to go", 30)
+    def says(code):
+        proxy()
+        return visit("shop.example.com").endswith(f" {code}")
+    wait(lambda: says(503), "the website without servers", 15)
+    kubectl("-n shop scale deployment site --replicas=1")
+    wait(lambda: ready() == 1, "a new pod", 30)
+    wait(lambda: says(200), "the website with the new pod", 15)
+    assert len(api("GET", "/config/history")) == commits, "it needed a commit"
+
+
 def t_token():
     "the token of the operator cannot change the configuration"
     t = kubectl("-n kvguard-operator get secret firewall -o jsonpath='{.data.token}' | base64 -d")
@@ -243,7 +328,7 @@ def t_quiet():
 
 
 try:
-    for t in (t_install, t_nodes, t_pods, t_services, t_refused, t_late, t_gateways, t_token, t_delete, t_quiet):
+    for t in (t_install, t_nodes, t_pods, t_services, t_refused, t_late, t_gateways, t_website, t_follows, t_token, t_delete, t_quiet):
         test(t)
         if failed and t is t_install:
             break

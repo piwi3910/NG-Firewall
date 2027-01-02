@@ -37,14 +37,18 @@ func (c *CLI) current(ctx context.Context) (string, error) {
 }
 
 func (c *CLI) assistant(ctx context.Context, ws []string) error {
-	op, err := conf.Pick(arg(ws, 0), []string{"ask", "reply", "check", "apply"})
+	op, err := conf.Pick(arg(ws, 0), []string{"ask", "reply", "check", "apply", "models", "delete"})
 	if err != nil {
-		return errors.New("use: assistant ask|reply|check|apply")
+		return errors.New("use: assistant ask|reply|check|apply|models|delete")
 	}
 	q := api.Question{Text: strings.Join(ws[1:], " ")}
 	var v api.Conversation
 	seen := 0
 	switch op {
+	case "models":
+		return c.assistantModels(ctx)
+	case "delete":
+		return c.deleteConversation(ctx, arg(ws, 1))
 	case "ask":
 		r, err := c.Client.AskAssistant(ctx, q)
 		if err := read(r, err, &v); err != nil {

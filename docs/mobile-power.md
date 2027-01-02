@@ -78,3 +78,15 @@ a user that may only read. Then enter the same here:
 - The firewall only reads. It does not switch the outlets of such a UPS off, because other machines may hang on it.
   If the power returns before the battery is empty, the firewall stays off until somebody turns it on.
 - `show ups` tells why when the UPS does not answer.
+
+## When the firewall shuts down
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `ups shutdown-percent` | Shut down when the battery has this much charge left or less, 20 unless set |
+| `ups shutdown-minutes` | Shut down when the battery lasts this many minutes or less, 5 unless set |
+| `ups only-warn` | Never shut down |
+| `ups keep-outlets` | Leave the outlets of the UPS on after the shutdown. Otherwise they go off and come back with the power, so the firewall starts again by itself |
+| `mobile roaming` | Mobile interface: also connect to other networks abroad, which can be expensive |

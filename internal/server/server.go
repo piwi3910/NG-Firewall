@@ -43,6 +43,7 @@ import (
 	hw "github.com/azrtydxb/Kuvryn-Guard/internal/hardware"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/inuse"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ips"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/kube"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/linetest"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/malware"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/mobile"
@@ -123,6 +124,8 @@ type Server struct {
 	Usage *review.Usage
 	// Past remembers measurements for graphs.
 	Past *Past
+	// Kube knows the services in Kubernetes clusters.
+	Kube *kube.Manager
 	// Hardware watches the machine itself.
 	Hardware *hw.Monitor
 	// Offsite stores copies of the configuration elsewhere.

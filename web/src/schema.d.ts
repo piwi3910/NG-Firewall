@@ -916,6 +916,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/kubernetes/{cluster}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tell what runs in a Kubernetes cluster
+         * @description For the operator in the cluster. It sends everything at once, when something changes and every
+         *     minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+         */
+        put: operations["replaceKubernetesCluster"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/kubernetes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kubernetes clusters, their services and the routes they ask for */
+        get: operations["getKubernetesClusters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/leases": {
         parameters: {
             query?: never;
@@ -1261,6 +1299,44 @@ export interface paths {
         put?: never;
         /** Put the devices of a Wi-Fi network into a VLAN */
         post: operations["setWifiNetwork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/interface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn an interface of a linked device on or off
+         * @description Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+         *     equipment cannot be turned off
+         */
+        post: operations["switchControllerInterface"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/reboot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restart a linked device */
+        post: operations["rebootControllerDevice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4318,7 +4394,7 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP take no change of VLANs
              * @default unifi
              * @enum {string}
              */
@@ -4356,7 +4432,7 @@ export interface components {
             type: string;
             /** @enum {string} */
             state: "starting" | "connected" | "fault" | "off";
-            /** @description This firewall only reads from it and changes nothing there */
+            /** @description This firewall cannot change VLANs there */
             readOnly: boolean;
             /** @description Why it does not work */
             error?: string;
@@ -4372,6 +4448,38 @@ export interface components {
             equipment: components["schemas"]["ControllerEquipment"][];
             networks: components["schemas"]["ControllerNetwork"][];
             wifi: components["schemas"]["ControllerWifi"][];
+            /** @description What can be turned on and off there */
+            interfaces: components["schemas"]["ControllerInterface"][];
+        };
+        ControllerInterface: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "port" | "wifi" | "mobile" | "vpn" | "network" | "other";
+            /** @description Hardware address of the device it belongs to. Empty for a Wi-Fi network of several access points */
+            equipment?: string;
+            /** @description The port in the list of ports of that device */
+            port?: string;
+            /** @description The entry in the list of Wi-Fi networks */
+            wifi?: string;
+            enabled: boolean;
+            /** @description Whether it has a connection. Missing if the device does not tell */
+            up?: boolean;
+            /** @description Why it cannot be turned off here */
+            locked?: string;
+            /** @description What turned it on or off, such as watchdog line */
+            switchedBy?: string;
+            /** @description An action still has to turn it on or off */
+            waiting?: boolean;
+        };
+        ControllerInterfaceChange: {
+            /** @description Its ID */
+            interface: string;
+            enabled: boolean;
+        };
+        ControllerReboot: {
+            /** @description Hardware address or name of the device. It can be left out if there is only one */
+            device?: string;
         };
         ControllerEquipment: {
             mac: string;
@@ -4386,6 +4494,8 @@ export interface components {
             above?: string;
             /** @description Port there */
             abovePort?: string;
+            /** @description This firewall can restart it */
+            canReboot: boolean;
             ports: components["schemas"]["ControllerPort"][];
         };
         ControllerPort: {
@@ -4407,6 +4517,8 @@ export interface components {
             name: string;
             /** @description Zero is the network without a number */
             vlan: number;
+            /** @description The VLAN cannot be changed here */
+            fixed?: boolean;
             enabled: boolean;
         };
         ControllerScan: {
@@ -4687,6 +4799,107 @@ export interface components {
             txBytes: number;
             /** @description Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer */
             problem?: string;
+        };
+        KubernetesContents: {
+            /** @description Version of the operator */
+            operator?: string;
+            services: components["schemas"]["KubernetesService"][];
+            /** @description What Ingresses and HTTPRoutes ask for, one entry for each host name and path */
+            routes?: components["schemas"]["KubernetesRoute"][];
+            certificates?: components["schemas"]["KubernetesCertificate"][];
+        };
+        KubernetesService: {
+            namespace: string;
+            name: string;
+            /** @description What the load balancer of the cluster gave the service */
+            addresses?: string[];
+            ports: components["schemas"]["KubernetesPort"][];
+        };
+        KubernetesPort: {
+            name?: string;
+            port: number;
+            nodePort?: number;
+            /** @description Pods that are ready */
+            endpoints?: components["schemas"]["KubernetesEndpoint"][];
+        };
+        KubernetesEndpoint: {
+            address: string;
+            port: number;
+            /** @description Address of the node where it runs */
+            node?: string;
+        };
+        KubernetesRoute: {
+            /** @description Ingress or HTTPRoute */
+            kind: string;
+            namespace: string;
+            name: string;
+            /** @description Such as shop.example.com or *.example.com. Empty asks for every name */
+            host?: string;
+            path: string;
+            /** @description Only this path, not what is below it */
+            exact?: boolean;
+            /** @description In the same namespace */
+            service: string;
+            port?: string;
+            /** @description The service itself wants HTTPS */
+            serverTls?: boolean;
+            /** @description One of the certificates, such as shop/shop-tls */
+            certificate?: string;
+        };
+        KubernetesCertificate: {
+            /** @description Namespace and name of the secret, such as shop/shop-tls */
+            name: string;
+            chain: string;
+            /** Format: password */
+            key: string;
+        };
+        KubernetesAnswer: {
+            routes: components["schemas"]["KubernetesRouteStatus"][];
+        };
+        KubernetesRouteStatus: {
+            kind: string;
+            namespace: string;
+            name: string;
+            host?: string;
+            path: string;
+            service: string;
+            accepted: boolean;
+            /** @description Why it is not accepted, or what is missing */
+            message?: string;
+            /** @description The reverse proxy that answers */
+            reverseProxy?: string;
+            /** @description Where visitors find it, if the firewall answers on fixed addresses */
+            addresses?: string[];
+        };
+        KubernetesStatus: {
+            /** @description A cluster, or firewall for the containers and virtual machines on it */
+            name: string;
+            /** @description The operator was heard in the last three minutes */
+            connected: boolean;
+            /**
+             * Format: date-time
+             * @description When the operator was heard last
+             */
+            updated?: string;
+            /** @description Version of the operator */
+            operator?: string;
+            /** @description Addresses that are not in the zone of the cluster, and so are not used */
+            leftOut?: number;
+            services: components["schemas"]["KubernetesServiceStatus"][];
+            routes: components["schemas"]["KubernetesRouteStatus"][];
+        };
+        KubernetesServiceStatus: {
+            namespace?: string;
+            name: string;
+            ports: components["schemas"]["KubernetesPortStatus"][];
+        };
+        KubernetesPortStatus: {
+            name?: string;
+            port: number;
+            /** @description Pods that are ready */
+            ready: number;
+            /** @description The ways the firewall can take, the usual one first */
+            reach?: string[];
         };
         ObjectStatus: {
             name: string;
@@ -6763,6 +6976,10 @@ export interface components {
             name: string;
             /** Format: date-time */
             expires: string;
+            /** @description For the web interface: the certificate itself in PEM, for programs that have to trust it */
+            chain?: string;
+            /** @description For the web interface: a host name in it, which such programs have to expect */
+            host?: string;
         };
         ClientCertificateRequest: {
             /** @description Name of the device or the person, such as laptop-anna */
@@ -7200,6 +7417,8 @@ export interface components {
             serverPools?: components["schemas"]["ServerPool"][];
             /** @description How the firewall answers for websites inside, such as the host names and the certificate. Several policies can send visitors through the same one */
             reverseProxies?: components["schemas"]["ReverseProxy"][];
+            /** @description Kubernetes clusters whose services the load balancer and the reverse proxy can use. The operator in the cluster tells the firewall what runs there */
+            kubernetesClusters?: components["schemas"]["KubernetesCluster"][];
             /** @description Translate whole networks one to one, in both directions */
             networkTranslations?: components["schemas"]["NetworkTranslation"][];
             /** @description Replace the sender's address, such as to share one internet address */
@@ -9022,6 +9241,8 @@ export interface components {
             description?: string;
             /** @description Inside servers that share the work */
             servers: components["schemas"]["PublishedServer"][];
+            /** @description Instead of servers: what runs behind a Kubernetes service, followed while it changes */
+            kubernetes?: components["schemas"]["KubernetesBackend"];
             /**
              * @description Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
              * @enum {string}
@@ -9039,6 +9260,40 @@ export interface components {
             /** @description Time between health checks. Empty means 5 */
             healthSeconds?: number;
         };
+        KubernetesBackend: {
+            /** @description Cluster where the service runs */
+            cluster?: string;
+            /** @description Namespace of the service. Empty means default */
+            namespace?: string;
+            /** @description Name of the service in the cluster */
+            service?: string;
+            /** @description Instead of a cluster and a service: a container or virtual machine on this firewall. It is followed when its address changes */
+            container?: string;
+            /** @description Port of the service, by number or name. It can be empty if the service has only one. A container needs the number */
+            port?: string;
+            /**
+             * @description How the firewall gets there. Node-port goes to the nodes where the pods run, pod straight to
+             *     the pods if the firewall has a route to them, and load-balancer to the address that the cluster
+             *     gave the service. Empty means node-port if the service has one, then load-balancer, then pod
+             * @enum {string}
+             */
+            reach?: "node-port" | "load-balancer" | "pod";
+        };
+        KubernetesCluster: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Use nothing of this cluster and refuse what its operator sends */
+            disabled?: boolean;
+            /**
+             * @description Zone where the nodes are. Addresses of other zones and of the firewall itself are left out, whatever the cluster says
+             * @default
+             */
+            zone: string;
+            /** @description Only the operator with a token of this user may fill this cluster. Empty means every user with the role updater */
+            user?: string;
+        };
         ReverseProxy: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -9049,6 +9304,10 @@ export interface components {
              * @default
              */
             pool: string;
+            /** @description Instead of a pool: answer for the Ingresses and HTTPRoutes of this Kubernetes cluster. They add names and paths by themselves, only within the host names here, and never a name that something else on the firewall answers to */
+            cluster?: string;
+            /** @description Show the certificates that the Ingresses and Gateways of the cluster name, such as those of cert-manager. Other names get the certificate here */
+            clusterCertificates?: boolean;
             /**
              * @description What visitors use. https removes the encryption here (TLS offload), http has none, and
              *     tls-passthrough chooses by the host name of the connection (SNI) and leaves the encryption to
@@ -9814,11 +10073,12 @@ export interface components {
             description?: string;
             /**
              * @description What to do. Turn-on and turn-off change whether an entry of the configuration is used, such as an interface or a
-             *     policy. That is a commit of its own, which leaves your draft alone
+             *     policy. That is a commit of its own, which leaves your draft alone. Those that start with device work on
+             *     equipment linked under controller, without a commit
              * @default alert
              * @enum {string}
              */
-            type: "alert" | "webhook" | "reconnect" | "add-address" | "remove-address" | "turn-on" | "turn-off";
+            type: "alert" | "webhook" | "reconnect" | "add-address" | "remove-address" | "turn-on" | "turn-off" | "device-interface-on" | "device-interface-off" | "device-reboot";
             /** @description Extra text for alert and webhook */
             text?: string;
             /**
@@ -9839,6 +10099,12 @@ export interface components {
             kind?: "interface" | "policy" | "standard" | "network-translation" | "tagging-rule" | "route" | "dhcp-server" | "dhcp-relay" | "dns-host" | "sdwan-line" | "sdwan-site" | "shaping" | "dynamic-dns" | "container" | "virtual-machine" | "monitor" | "schedule" | "watchdog-rule" | "radius-client" | "network-account" | "ssh-server" | "dns-list" | "ai-model" | "ai-rule";
             /** @description For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface */
             item?: string;
+            /** @description For device-interface-on, device-interface-off and device-reboot: the controller or device */
+            controller?: string;
+            /** @description For device-interface-on and device-interface-off: the interface there, by its ID or name from show controllers */
+            deviceInterface?: string;
+            /** @description For device-reboot: hardware address or name of the device. Empty if the controller has only one */
+            device?: string;
         };
         Switched: {
             /** @description Place of the entry in the configuration */
@@ -14083,6 +14349,55 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    replaceKubernetesCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the cluster in the configuration */
+                cluster: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KubernetesContents"];
+            };
+        };
+        responses: {
+            /** @description What the firewall made of it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesAnswer"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getKubernetesClusters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The clusters in the configuration, and the firewall itself */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getLeases: {
         parameters: {
             query?: never;
@@ -14522,6 +14837,58 @@ export interface operations {
         };
         responses: {
             /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    switchControllerInterface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The controller or switch */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllerInterfaceChange"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rebootControllerDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The controller or switch */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllerReboot"];
+            };
+        };
+        responses: {
+            /** @description The device restarts */
             204: {
                 headers: {
                     [name: string]: unknown;

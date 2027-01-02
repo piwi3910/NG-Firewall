@@ -1,7 +1,7 @@
 # Kubernetes operator
 
-Runs in your own Kubernetes cluster and keeps dynamic address objects on the
-firewall equal to addresses in that cluster. How to install and use it is in
+Runs in your own Kubernetes cluster and tells the firewall what is there: services with their
+pods for load balancers, Ingresses and HTTPRoutes for the reverse proxy, and addresses for dynamic address objects. How to install and use it is in
 [docs/kubernetes.md](../docs/kubernetes.md).
 
 ## Development

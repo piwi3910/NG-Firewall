@@ -152,19 +152,33 @@ func (o *omada) Facts(ctx context.Context) (Facts, error) {
 	for _, n := range nets {
 		f.Networks = append(f.Networks, Network{ID: text(n, "id"), Name: text(n, "name"), VLAN: omadaVLAN(n)})
 	}
-	var devices []struct {
-		Mac, Name, Type, Model, IP, FirmwareVersion string
-		Status                                      int
-		UplinkDeviceMac, UplinkDevicePort           string
-	}
+	var devices []omadaDevice
 	if err := o.list(ctx, o.of("v1", "/devices"), &devices); err != nil {
 		return f, err
 	}
+	profiles := map[string]int{}
+	if slices.ContainsFunc(devices, func(d omadaDevice) bool { return d.Type == "switch" }) {
+		// A key may lack the right for this, and the rest works without.
+		all, err := o.profiles(ctx)
+		if isLost(err) {
+			return f, err
+		}
+		for _, p := range all {
+			for _, n := range f.Networks {
+				if p.Flag == 1 && p.NativeNetworkID == n.ID {
+					profiles[p.ID] = n.VLAN
+				}
+			}
+		}
+	}
 	for _, d := range devices {
-		e := Equipment{MAC: mac(d.Mac), Name: or(d.Name, d.Model), Model: d.Model, Address: d.IP, Version: d.FirmwareVersion, Up: d.Status == 1, Above: mac(d.UplinkDeviceMac), AbovePort: d.UplinkDevicePort, Kind: api.ControllerEquipmentKindOther}
+		e := Equipment{CanRestart: true, MAC: mac(d.Mac), Name: or(d.Name, d.Model), Model: d.Model, Address: d.IP, Version: d.FirmwareVersion, Up: d.Status == 1, Above: mac(d.UplinkDeviceMac), AbovePort: d.UplinkDevicePort, Kind: api.ControllerEquipmentKindOther}
 		switch d.Type {
 		case "switch":
 			e.Kind = api.ControllerEquipmentKindSwitch
+			if e.Ports, err = o.ports(ctx, e.MAC, profiles); err != nil {
+				return f, err
+			}
 		case "ap":
 			e.Kind = api.ControllerEquipmentKindAccessPoint
 		case "gateway":
@@ -337,11 +351,8 @@ func (o *omada) SetPort(ctx context.Context, f Facts, equipment, port string, vl
 	if _, err := strconv.Atoi(port); err != nil {
 		return fmt.Errorf("there is no port %q", port)
 	}
-	var profiles []struct {
-		ID, NativeNetworkID string
-		Flag                int
-	}
-	if err := o.list(ctx, o.of("v1", "/lan-profiles"), &profiles); err != nil {
+	profiles, err := o.profiles(ctx)
+	if err != nil {
 		return err
 	}
 	for _, p := range profiles {
@@ -382,4 +393,57 @@ func (o *omada) Block(ctx context.Context, m string, on bool) error {
 		what = "/block"
 	}
 	return o.ask(ctx, http.MethodPost, o.of("v1", "/clients/"+omadaMAC(m)+what), map[string]any{}, nil)
+}
+
+type omadaDevice struct {
+	Mac, Name, Type, Model, IP, FirmwareVersion string
+	Status                                      int
+	UplinkDeviceMac, UplinkDevicePort           string
+}
+
+// omadaProfile is for ports. Flag 1 is one that Omada made for a network.
+type omadaProfile struct {
+	ID, NativeNetworkID string
+	Flag                int
+}
+
+func (o *omada) profiles(ctx context.Context) ([]omadaProfile, error) {
+	var out []omadaProfile
+	return out, o.list(ctx, o.of("v1", "/lan-profiles"), &out)
+}
+
+// ports reads those of a switch. One that is away has none.
+func (o *omada) ports(ctx context.Context, own string, profiles map[string]int) ([]Port, error) {
+	var in struct {
+		PortList []struct {
+			Port       int
+			Name       string
+			Status     int
+			ProfileID  string
+			UplinkPort bool
+			PortStatus struct{ LinkStatus int }
+		}
+	}
+	err := o.ask(ctx, http.MethodGet, o.of("v1", "/switches/"+omadaMAC(own)), nil, &in)
+	if err != nil && !isLost(err) {
+		return nil, nil
+	}
+	var out []Port
+	for _, p := range in.PortList {
+		vlan, known := profiles[p.ProfileID]
+		out = append(out, Port{ID: strconv.Itoa(p.Port), Name: p.Name, Up: p.PortStatus.LinkStatus == 1, VLAN: vlan, NoVLAN: !known, Uplink: p.UplinkPort, Leads: p.UplinkPort, CanSwitch: true, Enabled: p.Status == 1})
+	}
+	return out, err
+}
+
+func (o *omada) Switch(ctx context.Context, _ Facts, i Interface, on bool) error {
+	if i.Wifi != "" {
+		_, ssid, _ := strings.Cut(i.Wifi, "/")
+		return o.ask(ctx, http.MethodPatch, o.of("v1", "/wireless-network/ssids/"+url.PathEscape(ssid)+"/enable"), map[string]any{"ssidEnable": on}, nil)
+	}
+	return o.ask(ctx, http.MethodPut, o.of("v1", "/switches/"+omadaMAC(i.Equipment)+"/ports/"+url.PathEscape(i.Port)+"/status"), map[string]any{"status": map[bool]int{true: 1, false: 0}[on]}, nil)
+}
+
+func (o *omada) Restart(ctx context.Context, e Equipment) error {
+	return o.ask(ctx, http.MethodPost, o.of("v1", "/devices/"+omadaMAC(e.MAC)+"/reboot"), map[string]any{}, nil)
 }

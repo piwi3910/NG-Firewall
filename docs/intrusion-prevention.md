@@ -49,3 +49,21 @@ modules need together. Most traffic is encrypted, so inspection sees more with
 
 When a signature stops something harmless, add an exception for it: the page Intrusion prevention
 has a list of them, and so has `set ips exception`.
+
+## Severity and signatures
+
+In the web interface these are in the same form, rarely used ones under **More settings**.
+
+| Setting | Meaning |
+| --- | --- |
+| `block-severity` | Policies that block stop traffic for signatures of this severity and higher, `major` unless set. Others only raise an alert |
+| `update-hours` | How often to download signatures, every 24 hours unless set |
+
+```
+fw# set ips block-severity critical update-hours 12
+fw# commit
+fw# exit
+fw> update signatures
+```
+
+`update signatures` downloads them at once.

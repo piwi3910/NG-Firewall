@@ -64,6 +64,12 @@ export const texts = {
   port: { doc: "vpn#openvpn-for-people-and-devices", text: "Port on which the server listens. The default is 1194. It is open in every zone without a policy. With TCP, ports 22, 53, 80 and the port of the web interface are not available, because the firewall uses them itself. Port 443 is available if nothing is published on it." },
   serverName2: { doc: "vpn#connect-to-an-openvpn-server", text: "Common name that the certificate of the server must have (`verify-x509-name`). Empty accepts every server certificate that the CA signed." },
   anyCertificate: { doc: "vpn#connect-to-an-openvpn-server", text: "Skips the check that the certificate is marked for a server (`remote-cert-tls server`). Only for old servers. Without the check, another client of the same VPN can impersonate the server." },
+  keyProtection: { doc: "vpn#openvpn-client-settings-from-the-file", text: "How the static key protects the TLS control channel:\n- `tls-auth`: signs the packets\n- `tls-crypt`: signs and encrypts them, with one key for all clients\n- `tls-crypt-v2`: the same, with a key for each client\n\nIt must be the same as in the `.ovpn` file of the server." },
+  sharedKey: { doc: "vpn#openvpn-client-settings-from-the-file", text: "Static key of the server for `tls-auth` or `tls-crypt`, or the client key for `tls-crypt-v2`, as in the `.ovpn` file. It is stored encrypted." },
+  keyDirection: { doc: "vpn#openvpn-client-settings-from-the-file", text: "`key-direction` in the `.ovpn` file, usually 1 for a client. Bidirectional uses the whole key on both sides." },
+  ciphers: { doc: "vpn#openvpn-client-settings-from-the-file", text: "Data ciphers that this client offers (`data-ciphers`). Empty offers AES-GCM and ChaCha20-Poly1305. CBC is only for servers older than OpenVPN 2.4." },
+  digest: { doc: "vpn#openvpn-client-settings-from-the-file", text: "HMAC digest for `tls-auth` and for CBC ciphers (`auth` in the `.ovpn` file). The default is SHA-1, as in OpenVPN." },
+  framing: { doc: "vpn#openvpn-client-settings-from-the-file", text: "For a server with `comp-lzo` or `compress`. Packets get the extra byte, but are never compressed, because compression can leak their contents." },
   encryption: { doc: "vpn#connect-another-firewall", text: 
       "Cipher suites for IKE and ESP:\n" +
       "- Strong: AES-GCM with elliptic-curve key exchange. Default for site-to-site\n" +

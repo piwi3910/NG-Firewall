@@ -138,6 +138,20 @@ Two settings of a policy open connections to a few services, and leave all other
 certificate on the devices, but no intrusion prevention: requests to AI services through the
 [AI gateway](ai-gateway.md#programs-that-you-dont-set-up), and [tenant restrictions](company-accounts.md).
 
+## The certificate on the command line
+
+`show decryption-certificate` tells the name and fingerprint of the certificate that devices have to trust. With `pem` or
+`mobileconfig` it prints the file for Linux and Firefox, or the profile for iPhone and iPad:
+
+```
+fw> show decryption-certificate
+fw> show decryption-certificate pem
+fw> show decryption-certificate mobileconfig
+fw> clear decryption
+```
+
+`clear decryption` forgets which servers and apps refused decryption, so it is tried again.
+
 ## Good to know
 
 - `tls` in a policy needs `set decryption enabled`. `set decryption port` changes the ports, which

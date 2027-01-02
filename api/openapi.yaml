@@ -951,6 +951,46 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ObjectStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /kubernetes/{cluster}:
+    put:
+      operationId: replaceKubernetesCluster
+      tags: [Reverse proxy and certificates]
+      summary: Tell what runs in a Kubernetes cluster
+      description: |
+        For the operator in the cluster. It sends everything at once, when something changes and every
+        minute. Load balancers and reverse proxies that use the cluster follow at once, without a commit.
+      parameters:
+        - name: cluster
+          in: path
+          required: true
+          description: Name of the cluster in the configuration
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KubernetesContents' }
+      responses:
+        '200':
+          description: What the firewall made of it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KubernetesAnswer' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/kubernetes:
+    get:
+      operationId: getKubernetesClusters
+      tags: [Reverse proxy and certificates]
+      summary: Kubernetes clusters, their services and the routes they ask for
+      responses:
+        '200':
+          description: The clusters in the configuration, and the firewall itself
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/KubernetesStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/leases:
     get:
       operationId: getLeases
@@ -1277,6 +1317,39 @@ paths:
             schema: { $ref: '#/components/schemas/WifiChange' }
       responses:
         '204': { description: Done }
+        default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/interface:
+    post:
+      operationId: switchControllerInterface
+      tags: [Devices]
+      summary: Turn an interface of a linked device on or off
+      description: |
+        Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+        equipment cannot be turned off
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: The controller or switch }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ControllerInterfaceChange' }
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/reboot:
+    post:
+      operationId: rebootControllerDevice
+      tags: [Devices]
+      summary: Restart a linked device
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: The controller or switch }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ControllerReboot' }
+      responses:
+        '204': { description: The device restarts }
         default: { $ref: '#/components/responses/Error' }
   /status/devices/search:
     post:
@@ -3957,7 +4030,7 @@ components:
           type: string
           enum: [unifi, omada, mikrotik, openwrt, sonic, meraki, nebula, aruba, ruckus, snmp]
           default: unifi
-          description: UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+          description: UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP take no change of VLANs
         address: { type: string, default: '', description: 'Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used. Empty for Meraki and Nebula. For Aruba and RUCKUS, the API of your region, such as de1.api.central.arubanetworks.com or api.eu.ruckus.cloud' }
         site: { type: string, description: 'Site on the controller, or network of Meraki. Empty means the first. For RUCKUS, the tenant ID' }
         username: { type: string, description: 'Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES' }
@@ -3973,12 +4046,12 @@ components:
         disabled: { type: boolean, description: Turn off without deleting }
     ControllerStatus:
       type: object
-      required: [name, type, state, readOnly, devices, equipment, networks, wifi]
+      required: [name, type, state, readOnly, devices, equipment, networks, wifi, interfaces]
       properties:
         name: { type: string }
         type: { type: string }
         state: { type: string, enum: [starting, connected, fault, off] }
-        readOnly: { type: boolean, description: This firewall only reads from it and changes nothing there }
+        readOnly: { type: boolean, description: This firewall cannot change VLANs there }
         error: { type: string, description: Why it does not work }
         product: { type: string }
         version: { type: string }
@@ -3993,9 +4066,38 @@ components:
         wifi:
           type: array
           items: { $ref: '#/components/schemas/ControllerWifi' }
+        interfaces:
+          type: array
+          description: What can be turned on and off there
+          items: { $ref: '#/components/schemas/ControllerInterface' }
+    ControllerInterface:
+      type: object
+      required: [id, name, kind, enabled]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [port, wifi, mobile, vpn, network, other] }
+        equipment: { type: string, description: Hardware address of the device it belongs to. Empty for a Wi-Fi network of several access points }
+        port: { type: string, description: The port in the list of ports of that device }
+        wifi: { type: string, description: The entry in the list of Wi-Fi networks }
+        enabled: { type: boolean }
+        up: { type: boolean, description: Whether it has a connection. Missing if the device does not tell }
+        locked: { type: string, description: Why it cannot be turned off here }
+        switchedBy: { type: string, description: 'What turned it on or off, such as watchdog line' }
+        waiting: { type: boolean, description: An action still has to turn it on or off }
+    ControllerInterfaceChange:
+      type: object
+      required: [interface, enabled]
+      properties:
+        interface: { type: string, description: Its ID, or its name if only one has it }
+        enabled: { type: boolean }
+    ControllerReboot:
+      type: object
+      properties:
+        device: { type: string, description: Hardware address or name of the device. It can be left out if there is only one }
     ControllerEquipment:
       type: object
-      required: [mac, name, kind, up, ports]
+      required: [mac, name, kind, up, ports, canReboot]
       properties:
         mac: { type: string }
         name: { type: string }
@@ -4006,6 +4108,7 @@ components:
         up: { type: boolean }
         above: { type: string, description: Hardware address of the equipment it is connected to }
         abovePort: { type: string, description: Port there }
+        canReboot: { type: boolean, description: This firewall can restart it }
         ports:
           type: array
           items: { $ref: '#/components/schemas/ControllerPort' }
@@ -4031,6 +4134,7 @@ components:
         id: { type: string }
         name: { type: string }
         vlan: { type: integer, description: Zero is the network without a number }
+        fixed: { type: boolean, description: The VLAN cannot be changed here }
         enabled: { type: boolean }
     ControllerScan:
       type: object
@@ -4353,6 +4457,132 @@ components:
         problem:
           type: string
           description: Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer
+    KubernetesContents:
+      type: object
+      required: [services]
+      properties:
+        operator: { type: string, description: 'Version of the operator' }
+        services:
+          type: array
+          items: { $ref: '#/components/schemas/KubernetesService' }
+        routes:
+          type: array
+          description: What Ingresses and HTTPRoutes ask for, one entry for each host name and path
+          items: { $ref: '#/components/schemas/KubernetesRoute' }
+        certificates:
+          type: array
+          items: { $ref: '#/components/schemas/KubernetesCertificate' }
+    KubernetesService:
+      type: object
+      required: [namespace, name, ports]
+      properties:
+        namespace: { type: string }
+        name: { type: string }
+        addresses:
+          type: array
+          description: What the load balancer of the cluster gave the service
+          items: { type: string }
+        ports:
+          type: array
+          items: { $ref: '#/components/schemas/KubernetesPort' }
+    KubernetesPort:
+      type: object
+      required: [port]
+      properties:
+        name: { type: string }
+        port: { type: integer }
+        nodePort: { type: integer }
+        endpoints:
+          type: array
+          description: Pods that are ready
+          items: { $ref: '#/components/schemas/KubernetesEndpoint' }
+    KubernetesEndpoint:
+      type: object
+      required: [address, port]
+      properties:
+        address: { type: string }
+        port: { type: integer }
+        node: { type: string, description: 'Address of the node where it runs' }
+    KubernetesRoute:
+      type: object
+      required: [kind, namespace, name, path, service]
+      properties:
+        kind: { type: string, description: 'Ingress or HTTPRoute' }
+        namespace: { type: string }
+        name: { type: string }
+        host: { type: string, description: 'Such as shop.example.com or *.example.com. Empty asks for every name' }
+        path: { type: string }
+        exact: { type: boolean, description: 'Only this path, not what is below it' }
+        service: { type: string, description: 'In the same namespace' }
+        port: { type: string }
+        serverTls: { type: boolean, description: 'The service itself wants HTTPS' }
+        certificate: { type: string, description: 'One of the certificates, such as shop/shop-tls' }
+    KubernetesCertificate:
+      type: object
+      required: [name, chain, key]
+      properties:
+        name: { type: string, description: 'Namespace and name of the secret, such as shop/shop-tls' }
+        chain: { type: string }
+        key: { type: string, format: password }
+    KubernetesAnswer:
+      type: object
+      required: [routes]
+      properties:
+        routes:
+          type: array
+          items: { $ref: '#/components/schemas/KubernetesRouteStatus' }
+    KubernetesRouteStatus:
+      type: object
+      required: [kind, namespace, name, path, service, accepted]
+      properties:
+        kind: { type: string }
+        namespace: { type: string }
+        name: { type: string }
+        host: { type: string }
+        path: { type: string }
+        service: { type: string }
+        accepted: { type: boolean }
+        message: { type: string, description: 'Why it is not accepted, or what is missing' }
+        reverseProxy: { type: string, description: 'The reverse proxy that answers' }
+        addresses:
+          type: array
+          description: Where visitors find it, if the firewall answers on fixed addresses
+          items: { type: string }
+    KubernetesStatus:
+      type: object
+      required: [name, connected, services, routes]
+      properties:
+        name: { type: string, description: 'A cluster, or firewall for the containers and virtual machines on it' }
+        connected: { type: boolean, description: 'The operator was heard in the last three minutes' }
+        updated: { type: string, format: date-time, description: When the operator was heard last }
+        operator: { type: string, description: 'Version of the operator' }
+        leftOut: { type: integer, description: 'Addresses that are not in the zone of the cluster, and so are not used' }
+        services:
+          type: array
+          items: { $ref: '#/components/schemas/KubernetesServiceStatus' }
+        routes:
+          type: array
+          items: { $ref: '#/components/schemas/KubernetesRouteStatus' }
+    KubernetesServiceStatus:
+      type: object
+      required: [name, ports]
+      properties:
+        namespace: { type: string }
+        name: { type: string }
+        ports:
+          type: array
+          items: { $ref: '#/components/schemas/KubernetesPortStatus' }
+    KubernetesPortStatus:
+      type: object
+      required: [port, ready]
+      properties:
+        name: { type: string }
+        port: { type: integer }
+        ready: { type: integer, description: 'Pods that are ready' }
+        reach:
+          type: array
+          description: The ways the firewall can take, the usual one first
+          items: { type: string }
     ObjectStatus:
       type: object
       required: [name, type, live, origin, count, entries]
@@ -6015,6 +6245,8 @@ components:
         use: { type: string, enum: [web, vpn-authority, vpn, radius, inspection] }
         name: { type: string, description: The main name in it }
         expires: { type: string, format: date-time }
+        chain: { type: string, description: 'For the web interface: the certificate itself in PEM, for programs that have to trust it' }
+        host: { type: string, description: 'For the web interface: a host name in it, which such programs have to expect' }
     ClientCertificateRequest:
       type: object
       required: [name, password]
@@ -6444,6 +6676,12 @@ components:
           x-cli-key: name
           description: How the firewall answers for websites inside, such as the host names and the certificate. Several policies can send visitors through the same one
           items: { $ref: '#/components/schemas/ReverseProxy' }
+        kubernetesClusters:
+          type: array
+          x-cli-name: kubernetes-cluster
+          x-cli-key: name
+          description: Kubernetes clusters whose services the load balancer and the reverse proxy can use. The operator in the cluster tells the firewall what runs there
+          items: { $ref: '#/components/schemas/KubernetesCluster' }
         networkTranslations:
           type: array
           x-cli-name: network-translation
@@ -6901,7 +7139,7 @@ components:
             central. With central these parts cannot be changed on the firewall and shared policies come
             before its own. With local they are only defaults, and shared policies come after its own
         config:
-          x-cli-omit: [controllers, subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64, watchdog, workloadBackup]
+          x-cli-omit: [controllers, kubernetesClusters, subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64, watchdog, workloadBackup]
           $ref: '#/components/schemas/Config'
     CentralInvitation:
       type: object
@@ -8569,6 +8807,7 @@ components:
           x-cli-key: name
           description: Inside servers that share the work
           items: { $ref: '#/components/schemas/PublishedServer' }
+        kubernetes: { $ref: '#/components/schemas/KubernetesBackend', description: 'Instead of servers: what runs behind a Kubernetes service, followed while it changes' }
         serverTls:
           type: string
           x-cli-name: server-tls
@@ -8581,6 +8820,31 @@ components:
         sticky: { type: boolean, description: 'Keep a visitor on one server with a cookie, for https and http' }
         healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections' }
         healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
+    KubernetesBackend:
+      type: object
+      properties:
+        cluster: { type: string, x-ref: [kubernetesClusters], description: Cluster where the service runs }
+        namespace: { type: string, description: Namespace of the service. Empty means default }
+        service: { type: string, description: Name of the service in the cluster }
+        container: { type: string, x-ref: [containers, virtualMachines], description: 'Instead of a cluster and a service: a container or virtual machine on this firewall. It is followed when its address changes' }
+        port: { type: string, description: 'Port of the service, by number or name. It can be empty if the service has only one. A container needs the number' }
+        reach:
+          type: string
+          enum: [node-port, load-balancer, pod]
+          description: |
+            How the firewall gets there. Node-port goes to the nodes where the pods run, pod straight to
+            the pods if the firewall has a route to them, and load-balancer to the address that the cluster
+            gave the service. Empty means node-port if the service has one, then load-balancer, then pod
+    KubernetesCluster:
+      type: object
+      required: [name, zone]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Use nothing of this cluster and refuse what its operator sends }
+        zone: { type: string, x-ref: [zones], default: '', description: 'Zone where the nodes are. Addresses of other zones and of the firewall itself are left out, whatever the cluster says' }
+        user: { type: string, x-ref: [users], description: 'Only the operator with a token of this user may fill this cluster. Empty means every user with the role updater' }
     ReverseProxy:
       type: object
       required: [name, pool]
@@ -8589,6 +8853,8 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         pool: { type: string, x-ref: [serverPools], default: '', description: Servers that share the work }
+        cluster: { type: string, x-ref: [kubernetesClusters], description: 'Instead of a pool: answer for the Ingresses and HTTPRoutes of this Kubernetes cluster. They add names and paths by themselves, only within the host names here, and never a name that something else on the firewall answers to' }
+        clusterCertificates: { type: boolean, x-cli-name: cluster-certificates, description: 'Show the certificates that the Ingresses and Gateways of the cluster name, such as those of cert-manager. Other names get the certificate here' }
         mode:
           type: string
           enum: [https, http, tls-passthrough]
@@ -9365,11 +9631,12 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [alert, webhook, reconnect, add-address, remove-address, turn-on, turn-off]
+          enum: [alert, webhook, reconnect, add-address, remove-address, turn-on, turn-off, device-interface-on, device-interface-off, device-reboot]
           default: alert
           description: |
             What to do. Turn-on and turn-off change whether an entry of the configuration is used, such as an interface or a
-            policy. That is a commit of its own, which leaves your draft alone
+            policy. That is a commit of its own, which leaves your draft alone. Those that start with device work on
+            equipment linked under controller, without a commit
         text: { type: string, description: Extra text for alert and webhook }
         url: { type: string, format: password, description: Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key }
         interface: { type: string, x-ref: [interfaces], description: 'PPPoE, mobile or DHCP interface to reconnect' }
@@ -9377,6 +9644,9 @@ components:
         address: { type: string, description: 'Host, network or range to add to or remove from the object' }
         kind: { type: string, enum: [interface, policy, standard, network-translation, tagging-rule, route, dhcp-server, dhcp-relay, dns-host, sdwan-line, sdwan-site, shaping, dynamic-dns, container, virtual-machine, monitor, schedule, watchdog-rule, radius-client, network-account, ssh-server, dns-list, ai-model, ai-rule], description: 'For turn-on and turn-off: what kind of entry it is' }
         item: { type: string, x-ref: [interfaces, policies, standards, networkTranslations, tagging, routes, dhcp, dhcpRelay, dns.hosts, sdwan.lines, sdwan.sites, shaping, dynamicDns, containers, virtualMachines, monitors, schedules, watchdog.rules, radiusClients, networkAccounts, sshServers, dnsFilter.lists, aiGateway.models, aiGateway.rules], description: 'For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface' }
+        controller: { type: string, x-ref: [controllers], description: 'For device-interface-on, device-interface-off and device-reboot: the controller or device' }
+        deviceInterface: { type: string, x-cli-name: device-interface, description: 'For device-interface-on and device-interface-off: the interface there, by its ID or name from show controllers' }
+        device: { type: string, description: 'For device-reboot: hardware address or name of the device. Empty if the controller has only one' }
     Switched:
       type: object
       required: [path, on, by, time]

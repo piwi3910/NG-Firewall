@@ -1145,6 +1145,18 @@ def t_switches():
         assert box["ports"][0].get("uplink"), "the port to the firewall can be changed"
         api("POST", "/controllers/office/port", {"equipment": box["mac"], "port": "ether3", "vlan": 20})
         assert there()["interface/bridge/port"][2]["pvid"] == "20"
+        # Interfaces go on and off, by hand and by an action, which also restarts the switch.
+        off = lambda name: next(i for i in there()["interface"] if i["name"] == name)["disabled"] == "yes"
+        api("POST", "/controllers/office/interface", {"interface": "ether5", "enabled": False})
+        assert off("ether5")
+        api("POST", "/controllers/office/interface", {"interface": "ether1", "enabled": False}, want=(502,))  # the port to the firewall
+        act = {"controller": "office"}
+        commit(lambda c: c.update(actions=c.get("actions", []) + [act | {"name": "lte-off", "type": "device-interface-off", "deviceInterface": "lte1"}, act | {"name": "switch-reboot", "type": "device-reboot"}],
+                                  schedules=c.get("schedules", []) + [{"name": "often", "everyMinutes": 1, "actions": ["lte-off", "switch-reboot"]}]))
+        wait(lambda: off("lte1") and there()["reboots"]["count"] >= 1, "the action on the switch", 100)
+        lte = wait(lambda: next((i for i in state()["interfaces"] if i["name"] == "lte1" and not i["enabled"]), None), "the state of the interface", 40)
+        assert lte["switchedBy"] == "schedule often", lte
+        commit(lambda c: c.update(actions=[a for a in c["actions"] if a.get("controller") != "office"], schedules=[s for s in c["schedules"] if s["name"] != "often"]))
         # The switch cuts off a device in quarantine, until its release.
         cut = lambda: {x["src-mac-address"].split("/")[0].lower() for x in there()["interface/bridge/filter"]}
         commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["guest"]}))
